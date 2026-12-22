@@ -288,3 +288,63 @@ console.log('Shouts, misses, ball in the keeper\'s hands and keeper positioning 
   }
 }
 console.log('Slide tackle: double press, winning the ball, a miss, the walls and random matches passed.')
+{
+  // The player's goalkeeper: he keeps hold of the ball until the player chooses what to do with it.
+  const scene=()=>{
+    const seen=[],m=new Match(1,90,e=>seen.push(e)),k=m.keeper(0)
+    m.phase='play';m.owner=null
+    for(const p of m.team(1))Object.assign(p,{x:9,z:p.role*2-2,stun:60})
+    const [a,b,c]=m.team(0)
+    Object.assign(a,{x:-6,z:-4});Object.assign(b,{x:-6,z:4});Object.assign(c,{x:2,z:0})
+    m.gain(k);advance(m,30)
+    return {seen,m,k,a,b,c}
+  }
+  const up={x:.4,z:-.9},down={x:.4,z:.9}
+  {
+    // Left alone he holds it for four seconds, then plays it out by himself.
+    const {m,k}=scene()
+    advance(m,360);assert.ok(k.hands&&m.owner===k,'still holding after three seconds')
+    advance(m,420);assert.ok(m.owner!==k,'let go by himself in the end')
+  }
+  {
+    // Pass: a throw straight from the hands to the team-mate the stick points at.
+    for(const [aim,who] of [[up,'a'],[down,'b']]){
+      const s=scene(),{m,k}=s
+      m.action('pass',aim)
+      assert.ok(!k.hands&&m.owner===null&&m.receiver===s[who],'thrown toward the aim')
+      assert.ok(m.b.y>.7,'from the hands');assert.equal(m.stats[0].passes,1)
+      advance(m,200);assert.equal(m.owner,s[who],'the team-mate receives it')
+    }
+  }
+  {
+    // Shoot: he puts the ball down and waits. The same button then kicks it long.
+    const {seen,m,k,c}=scene()
+    m.action('shoot',neutral)
+    assert.ok(!k.hands&&m.owner===k&&seen.includes('drop'))
+    assert.ok(!m.ch[0].on,'no shot is charged')
+    advance(m,300);assert.ok(m.owner===k&&m.b.y<.3,'the ball is at his feet two and a half seconds later')
+    m.action('shoot',{x:1,z:0});advance(m,40)
+    assert.ok(seen.includes('lob')&&m.receiver?.team===0&&!m.receiver.gk,'a long kick up the pitch')
+  }
+  {
+    // Lob: a long kick out of the hands, struck as the ball drops.
+    const {seen,m,k,c}=scene()
+    m.action('lob',{x:1,z:0});assert.ok(!k.hands&&m.owner===k)
+    advance(m,70);assert.ok(seen.includes('lob')&&m.receiver?.team===0&&!m.receiver.gk&&m.air,'struck on the drop to a team-mate')
+  }
+  {
+    // A ball put down is played out at once if an opponent closes in.
+    const {m,k}=scene(),q=m.team(1)[0]
+    m.action('shoot',neutral);advance(m,30)
+    Object.assign(q,{x:k.x+1.6,z:k.z});advance(m,110)
+    assert.ok(m.owner!==k,'he does not wait to be tackled')
+  }
+  {
+    // The computer's goalkeeper still lets go after about a second, and the buttons do nothing to him.
+    const m=new Match(1,90),k=m.keeper(1)
+    m.phase='play';m.gain(k);advance(m,20)
+    m.action('pass',up);assert.ok(k.hands&&m.owner===k)
+    advance(m,400);assert.ok(m.owner!==k)
+  }
+}
+console.log('Goalkeeper under the player\'s control: hold, throw, put down, long kick and pressure passed.')

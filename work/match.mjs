@@ -90,7 +90,9 @@ export class Match {
     if(this.users[p.team]&&!p.gk&&(k.x||k.z))[p.fx,p.fz]=unit(k.x,k.z)
     else if(p===this.receiver||p.gk){p.fx=p.dir;p.fz=0}
     this.owner=p;p.held=0;p.safe=p.gk?1.6:this.users[p.team]?.45:.31;p.rethink=.26;this.receiver=null
-    if(p.gk){p.hold=.9+Math.random()*.5;p.hands=1;p.safe=2.8;b.vx*=.2;b.vz*=.2}
+    // The computer's goalkeeper lets go after about a second. A player's goalkeeper holds on for
+    // four, waiting for the player to choose (see release).
+    if(p.gk){p.hold=this.users[p.team]?4:.9+Math.random()*.5;p.hands=1;p.dropped=0;p.safe=2.8;b.vx*=.2;b.vz*=.2}
     this.air=null;this.volley=null;this.pending=null
     b.shot=false;b.free=0;b.last=p;b.spin*=.19
     // Cushion the incoming ball on first contact without changing its position.
@@ -221,6 +223,30 @@ export class Match {
     p.lunging=.21;p.wait=.88;p.vx=x*7.4;p.vz=z*7.4;p.fx=x;p.fz=z
     this.event('lunge',p)
   }
+  // The player decides what his goalkeeper does with a ball he holds. Pass throws it out to the
+  // team-mate the stick points at, or to the most open one. Lob is a long kick out of the hands.
+  // Shoot puts the ball down at his feet; pressed again, it is a long kick from the ground.
+  release(p,a,k){
+    if(this.pending?.p===p||p.stun>0)return
+    if(a==='shoot'&&p.hands){p.hands=0;p.hold=0;p.dropped=1;this.event('drop',p);return}
+    const high=a!=='pass',aimed=k&&(k.x||k.z)
+    let chosen=null
+    if(!aimed){
+      // With no aim, a throw goes to the most open team-mate and a kick favours the ones further up.
+      const worth=m=>this.lane(p,m)+(high?gap(p,m)*.12:0)
+      chosen=this.team(p.team).slice().sort((u,v)=>worth(v)-worth(u))[0]
+    }
+    if(p.hands&&!high){
+      // A throw leaves straight from the hands.
+      p.hands=0;p.hold=0
+      this.pass(p,aimed?k.x:0,aimed?k.z:0,chosen,false)
+      p.kick=0;p.grab=.4;p.diveY=1.4
+      return
+    }
+    // A kick: the ball is let go and struck as it drops, or played from the ground.
+    p.hands=0;p.hold=Math.min(p.hold,0);p.dropped=1
+    this.request(p,high?'lob':'pass',{x:aimed?k.x:0,z:aimed?k.z:0,chosen})
+  }
   // Slide tackle: the player goes to ground and slides a couple of metres behind his leading leg.
   // It reaches further than a standing tackle and wins the ball from any side, but he then has to
   // get up, so a miss takes him out of the game for more than a second.
@@ -253,6 +279,8 @@ export class Match {
     if(!p)return
     if(this.phase==='ready'&&this.kickoff===side)this.phase='play'
     if(this.phase!=='play')return
+    const gk=this.keeper(side)
+    if(this.owner===gk&&['pass','lob','shoot'].includes(a)){this.release(gk,a,k);return}
     const has=p===this.owner
     // A player on the ground can do nothing but hand control to a team-mate.
     if(p.slide&&(has||a!=='pass'))return
@@ -583,9 +611,13 @@ export class Match {
     if(this.owner===p){
       p.hold-=dt;p.dx=p.dz=0
       if(p.hold<=0)p.hands=0
-      if(p.hold<-.55&&!this.pending){
+      // A ball the player had him put down stays at his feet for three seconds, unless an opponent
+      // closes in. Then, or if the player never chose, he plays it out by himself.
+      const near=!p.hands&&this.team(1-p.team).some(q=>gap(q,p)<2.8)
+      const wait=p.dropped&&!near?3:p.dropped?.15:.55
+      if(p.hold<-wait&&!this.pending){
         const mates=this.team(p.team),open=mates.slice().sort((u,v)=>this.lane(p,v)-this.lane(p,u))[0]
-        if(p.hold<-2.2)this.pass(p,dir,0,open,true)
+        if(p.hold<-wait-1.65)this.pass(p,dir,0,open,true)
         else this.request(p,gap(p,open)>7?'lob':'pass',{x:0,z:0,chosen:open})
       }
       return

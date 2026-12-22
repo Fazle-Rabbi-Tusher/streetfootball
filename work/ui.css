@@ -279,3 +279,19 @@ body.live .round{width:clamp(32px,3vw,60px)}
   .touchGrid label:first-child{margin-top:0}
   #dialog:has(.touchGrid) .dialogBtn{margin-top:10px}
 }
+/* What the goalkeeper can do while he has the ball */
+#keeperHint{position:absolute;left:50%;bottom:13%;transform:translateX(-50%) skew(-6deg);font:700 clamp(13px,1.25vw,24px) var(--tall);line-height:1.35;letter-spacing:.07em;background:#12201ced;color:#ffdf32;border-bottom:3px solid #ffda3e;padding:4px 15px;white-space:pre}
+@media(orientation:portrait){#keeperHint{bottom:27%}}
+/* Phones: no zoom on double tap, no text selection or call-out on a long press. An iPhone zooms in on
+   a text box whose letters are smaller than 16px and stays zoomed, so text boxes are at least that. */
+html,body,button,canvas,#hud,#home,#overlay{touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#dialog,#dialog *{touch-action:pan-y}
+.field{font-size:16px;touch-action:manipulation;-webkit-user-select:text}
+/* Sideways on a phone the pitch chooser moves to the bottom right, clear of the Kick off row. */
+@media(max-height:540px) and (orientation:landscape){
+ .venue{left:auto;right:var(--x);padding:3px 6px;border-radius:5px;background:#061e1bb8}
+}
+/* On the narrowest phones there is no room beside the Kick off row, so it sits under the top buttons. */
+@media(max-height:540px) and (orientation:landscape) and (max-width:700px){
+ .venue{bottom:auto;top:54px}
+}

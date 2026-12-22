@@ -227,7 +227,7 @@ function open(id){
       }
     }
     const [shootKey,lobKey,feintKey]=touch?['Shoot','Lob','Feint']:pad.active?['B','Y','X']:[keyOf('shoot',true),keyOf('lob'),keyOf('skill')]
-    content+='<p>Hold <strong>'+shootKey+'</strong> to build power. Aim up or down and release to shoot. Without the ball the same '+(touch?'button':'key')+' tackles: press it <strong>twice</strong> for a slide tackle'+(typing?', or use the slide key':'')+'. <strong>In the air</strong>, flick up or lob to a teammate, then press <strong>'+shootKey+'</strong> for a volley, <strong>'+lobKey+'</strong> for a header or <strong>'+feintKey+'</strong> for a bicycle kick. The yellow circle marks the landing spot.'+(typing?' <strong>Esc</strong> pauses.':'')+'</p>'+
+    content+='<p>Hold <strong>'+shootKey+'</strong> to build power. Aim up or down and release to shoot. Without the ball the same '+(touch?'button':'key')+' tackles: press it <strong>twice</strong> for a slide tackle'+(typing?', or use the slide key':'')+'. <strong>In the air</strong>, flick up or lob to a teammate, then press <strong>'+shootKey+'</strong> for a volley, <strong>'+lobKey+'</strong> for a header or <strong>'+feintKey+'</strong> for a bicycle kick. The yellow circle marks the landing spot. <strong>When your goalkeeper holds the ball</strong>, <strong>'+(touch?'Pass':pad.active?'A':keyOf('pass'))+'</strong> throws it to a teammate, <strong>'+shootKey+'</strong> puts it down at his feet and <strong>'+lobKey+'</strong> kicks it long.'+(typing?' <strong>Esc</strong> pauses.':'')+'</p>'+
       btn('okay','Got it',true)+(typing?btn('resetKeys','Default keys'):'')+(touch?btn('layout','Button layout'):'')
   }
   if(id==='touch'){
@@ -398,6 +398,33 @@ function autoPause(){if(game&&!dialog&&!net.role&&$('loading').hidden)open('paus
 addEventListener('blur',autoPause)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)autoPause()})
 addEventListener('resize',()=>{view?.resize();$('full').hidden=noFull()})
+// Phones must never zoom the page: fast taps on the match buttons read as a double tap, and two
+// thumbs on the screen read as a pinch. iPhones ignore the page's request not to zoom, so every
+// gesture that could start one is stopped here.
+let lastTap=0
+addEventListener('touchend',e=>{
+  const el=e.target,quick=e.timeStamp-lastTap<450
+  lastTap=e.timeStamp
+  if(!el?.closest||el.closest('input,textarea,select'))return
+  // In a match every touch belongs to the game, which reads it through pointer events.
+  if(el.closest('#hud')||el.id==='game'){if(e.cancelable)e.preventDefault();return}
+  if(!quick||!e.cancelable)return
+  // The second of two fast taps anywhere else would zoom. Stop it, and press the button it was on.
+  e.preventDefault()
+  el.closest('button')?.click()
+},{passive:false})
+addEventListener('touchmove',e=>{
+  // One finger may scroll a menu. Nothing else moves the page, and two fingers never pinch it.
+  if(e.cancelable&&(e.touches.length>1||!e.target.closest?.('#dialog')))e.preventDefault()
+},{passive:false})
+for(const type of ['gesturestart','gesturechange','gestureend','dblclick'])document.addEventListener(type,e=>e.preventDefault(),{passive:false})
+// If the page is zoomed all the same, put it back: rewriting the viewport setting resets the zoom.
+window.visualViewport?.addEventListener('resize',()=>{
+  if(visualViewport.scale<1.01)return
+  const meta=document.querySelector('meta[name=viewport]'),content=meta.content
+  meta.content=content+',maximum-scale=1.0001'
+  requestAnimationFrame(()=>{meta.content=content})
+})
 if(matchMedia('(pointer: coarse)').matches)document.body.classList.add('touch')
 addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){document.body.classList.add('touch');$('full').hidden=noFull()}},{capture:true})
 $('full').hidden=noFull()
@@ -531,12 +558,19 @@ function hud(){
     const ready={volley:'Volley ready',head:'Header ready',bicycle:'Bicycle kick ready'}[game.volley?.p===user&&(game.volley.kind||'volley')]
     set('airHint',doing||ready||keysHint)
   }
-  const labels={pass:has?'Pass':'Switch',shoot:has?'Shoot':chance?'Volley':'Tackle',lob:chance?'Header':'Lob',skill:chance?'Bicycle':'Feint'}
+  // While your goalkeeper has the ball the three main buttons are his: throw it, put it down, or kick it long.
+  const mine=game.players[2*game.n+game.side],keeper=owner===mine&&phase==='play'?mine.hands?2:1:0
+  const labels=keeper?{pass:keeper===2?'Throw':'Pass',shoot:keeper===2?'Drop':'Kick',lob:'Kick',skill:'Feint'}:{pass:has?'Pass':'Switch',shoot:has?'Shoot':chance?'Volley':'Tackle',lob:chance?'Header':'Lob',skill:chance?'Bicycle':'Feint'}
+  $('keeperHint').hidden=!keeper
+  if(keeper){
+    const [a,b2,c]=touch?['Pass','Shoot','Lob']:pad.active?['A','B','Y']:[keyOf('pass'),keyOf('shoot'),keyOf('lob')]
+    set('keeperHint',touch?'Your goalkeeper has the ball':'Goalkeeper:  '+a+'  '+(keeper===2?'Throw':'Pass')+'  •  '+b2+'  '+(keeper===2?'Put it down':'Long kick')+'  •  '+c+'  Long kick')
+  }
   set('passLabel',labels.pass);set('kickLabel',labels.shoot);set('lobLabel',labels.lob);set('skillLabel',labels.skill)
   // On a phone the Lob button has no use without the ball, so it becomes the slide tackle.
   const sliding=user.slide>0
   for(const el of all('[data-key]')){
-    const text=el.dataset.key==='lob'&&!has&&!chance?'Slide':labels[el.dataset.key]
+    const text=el.dataset.key==='lob'&&!has&&!chance&&!keeper?'Slide':labels[el.dataset.key]
     if(text&&el.textContent!==text)el.textContent=text
     if(el.dataset.key==='shoot')el.style.setProperty('--p',game.charging?game.charge:0)
     if(el.dataset.key==='lob')el.classList.toggle('dim',sliding)
