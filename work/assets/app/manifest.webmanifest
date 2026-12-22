@@ -1,7 +1,7 @@
 {
  "name": "Goli Football",
  "short_name": "Goli",
- "description": "Street football in Bangladesh: 3 v 3 or 5 v 5, against the computer or a friend online.",
+ "description": "Street football in Bangladesh: 4 v 4, against the computer or a friend online.",
  "start_url": "./",
  "scope": "./",
  "display": "fullscreen",

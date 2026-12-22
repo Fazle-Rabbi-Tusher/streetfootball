@@ -1,12 +1,12 @@
 # Goli Football
 
-A 3D street football game set in Bangladesh, for one player against the computer or two players online. Each side has three or five outfield players and a goalkeeper. Choose Old Dhaka (পুরান ঢাকা) or the riverbank (নদীর পাড়) with the arrows at the bottom of the title screen. Choose 3 v 3 or 5 v 5 with the buttons above Kick off. Both have a goalkeeper on each side. The 3 v 3 pitch is 29.1 by 15 metres and the 5 v 5 pitch is 37.7 by 19.4 metres. The gear opens match length, difficulty and camera settings. A match lasts 1, 3 or 5 minutes of active play. Goal celebrations and restarts pause the clock.
+A 3D street football game set in Bangladesh, for one player against the computer or two players online. Every match is 4 v 4: three outfield players and a goalkeeper on each side. Choose Old Dhaka (পুরান ঢাকা), the riverbank (নদীর পাড়) or the neighbourhood field, Para Field (পাড়ার মাঠ), with the arrows at the bottom of the title screen. The pitch is 33.3 by 17.2 metres. The gear opens match length, difficulty and camera settings. A match lasts 1, 3 or 5 minutes of active play. Goal celebrations and restarts pause the clock.
 
 ## Play
 
 Open **Goli Football.html** in a WebGL 2 browser such as Chrome or Edge. The file includes all runtime code, art and fonts. You can play offline.
 
-You control Shobuj, the green team. The twelve player names are dealt out at random for every match. Attack the goal on the right. Follow the yellow triangle and ring. The bar under the player's name shows remaining stamina. The ball rebounds from the edges. There are no throw-ins or offsides.
+You control Shobuj, the green team. The player names are dealt out at random for every match. Attack the goal on the right. Follow the yellow triangle and ring. The bar under the player's name shows remaining stamina. The ball rebounds from the edges. There are no throw-ins or offsides.
 
 | Action | Keyboard | Standard controller |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ You control Shobuj, the green team. The twelve player names are dealt out at ran
 
 Live never turns more than about 14 degrees, so up, down, left and right on the stick always mean the same directions on the pitch and are not rotated with the camera. On an upright phone it stands further back and higher, with a wider lens. The settings are at the top of `camera.mjs`.
 
-Hold the shot button, aim up or down, then release. Use short taps for quick finishes. Hold the lob button in the same way: the direction picks who gets the ball and the power picks how far, so a tap goes to the nearest teammate in that direction and a full hold to the furthest. With no aim held, the lob goes the way your player faces. Aim toward a teammate and press pass to switch to the receiver. Use a feint just before a defender reaches the ball. When defending, switch to a player ahead of the attacker and time a tackle as the ball comes within reach.
+Hold the shot button, aim up or down, then release. Use short taps for quick finishes. Let go inside the green band of the power bar for a perfect shot (see below). Hold the lob button in the same way: the direction picks who gets the ball and the power picks how far, so a tap goes to the nearest teammate in that direction and a full hold to the furthest. With no aim held, the lob goes the way your player faces. Aim toward a teammate and press pass to switch to the receiver. Use a feint just before a defender reaches the ball. When defending, switch to a player ahead of the attacker and time a tackle as the ball comes within reach.
 
 **Slide tackle.** Press the tackle key twice, or the slide key. The player goes to ground and slides about two metres in the direction you hold, turning toward the ball when it is close and ahead. The slide reaches further than a standing tackle and takes the ball from any side: the carrier is knocked off his stride, the ball stays at the slider's foot and he gets up with it. He needs more than a second to slide and stand up, and can do nothing else in that time, so a miss leaves a gap. He cannot slide again straight away. If the first press of a double press already wins the ball, the second press is ignored rather than starting a shot.
 
@@ -44,6 +44,8 @@ Hold the shot button, aim up or down, then release. Use short taps for quick fin
 **Goalkeepers and shooting.** Each team has a goalkeeper the computer controls. He stands on the line between the ball and the middle of the goal, side-steps to stay there, comes out to narrow the angle and sets himself when the ball is close. He dives at full stretch and takes a moment to get back up, so the far corner can be out of his reach. He holds soft shots at the chest and parries hard ones.
 
 **Your goalkeeper with the ball.** When your goalkeeper catches the ball, he holds it and waits for you; a line on screen and the button labels show the choices. **Pass** throws it to the team-mate you aim at, or to the most open one if you aim nowhere. **Lob** is a long kick out of his hands. **Shoot** puts the ball down at his feet, where Pass plays it short and Shoot or Lob kicks it long. If you do nothing he plays it out himself after four seconds, and a ball he has put down goes at once if an opponent closes in. The computer's goalkeeper puts the ball down and passes out after about a second. A shot goes where you aim: the further you push up or down, the closer to the post it goes, and pushed all the way it can hit the post or go wide, more so with full power. With no aim held, the shot stays fairly central and leans a little to the side the goalkeeper has left open. Harder shots are less accurate.
+
+**The perfect shot.** While you hold Shoot, a bar fills above your player, with a green band at high but not full power. On a phone the Shoot button fills too and shows the same band. Let go inside the band and the shot is perfect: it says "Perfect!", the ball leaves a bright trail, flies 12% faster and lower, and goes just inside the post on the side you aim at, without ever touching the post. The goalkeeper reacts a little later and reaches a little less far, so from 10 metres a perfect shot goes in about twice as often as an ordinary one. If it comes straight at him he still saves it. The band is 68 to 82% of the charge on Normal, wider on Easy (65 to 85%) and narrower on Hard (70 to 80%), and it moves up by as much as 8% from far out. Let go before it for a softer shot; past it the bar turns red and the shot is hard but risky, as full power always was. Volleys, headers, bicycle kicks and lobs have no band. Computer players hit perfect shots too: rarely on Easy, more often on Hard. Online both players get the Normal band. The guest's bar runs on his own screen without delay, and the charge he let go at is sent along, so the connection does not spoil the timing; the host decides the rest.
 
 **Goal celebrations.** When you score, three buttons appear: **Twerk**, **Knee slide** and **Siuu**. Press one (keys 1, 2 and 3, or X, Y and B on a controller) and the scorer does it, with the camera on him; the kick-off waits until he is done. You can pick one per goal, until play restarts. Near the goal he turns to the pitch first, so there is room to slide. Computer sides celebrate about two goals in five. Online, both players see it.
 
@@ -69,7 +71,7 @@ All the texts are in `lang.mjs`: the code is written in English, and `t('Kick of
 
 ## Online play
 
-Run `node server.mjs` in this folder and open `http://localhost:8787` on two devices on the same network, or host the server and use its address. Choose **Online**, then **Quick match**, or **Create room** and give the four-letter code to your friend. The host plays green and the guest plays red, attacking left. The faster device hosts: a computer before a phone, and more processor cores on a tie. The pitch, team size and match length are those of the player who made the room.
+Run `node server.mjs` in this folder and open `http://localhost:8787` on two devices on the same network, or host the server and use its address. Choose **Online**, then **Quick match**, or **Create room** and give the four-letter code to your friend. The host plays green and the guest plays red, attacking left. The faster device hosts: a computer before a phone, and more processor cores on a tie. The pitch and match length are those of the player who made the room.
 
 The match runs in the host's browser, which sends 30 updates a second. The guest sends its controls and draws a smoothed copy. The guest's own player moves at once from the local controls and is then corrected against the host, so running and turning do not wait for the connection; passes, shots and tackles still do. The match stops for both if either player leaves, and it stalls while the host's tab is hidden.
 
@@ -97,7 +99,7 @@ The voice is the device's own speech voice: a Bangla one if the device has it, o
 
 Each player has a weighted 3D mesh with a skeleton, clothing, a face texture and separate joints for the feet and hands. Running uses distance travelled to advance the stride. Foot placement uses leg length and the knee angle to keep the support foot stable through a step. Shoulder rotation, head movement and weight shifts blend into the turn and kick. A shot has a short wind-up, a strike and a follow-through. Players step behind a falling ball to make room for a volley.
 
-The simulation advances at 120 fixed steps per second. Dribbling uses separate touches that carry the ball on the player's heading. A defender in front can take it or interrupt the approach to a shot. The visible wet patches align with the areas that slow the ball. Photographs form the distant backdrop. In front of them the scenery is solid geometry: onlookers who jump when a goal goes in, a tea stall, a rickshaw, awnings, balconies and lamps in Old Dhaka, and boats, palms, a hut and drying nets on the riverbank. The goals are lashed bamboo. The players, ball, shadows, nets, puddles, dust and mud are rendered during play.
+The simulation advances at 120 fixed steps per second. Dribbling uses separate touches that carry the ball on the player's heading. A defender in front can take it or interrupt the approach to a shot. The visible wet patches align with the areas that slow the ball. Photographs form the distant backdrop. In front of them the scenery is solid geometry: onlookers who jump when a goal goes in, a tea stall, a rickshaw, awnings, balconies and lamps in Old Dhaka, and boats, palms, a hut and drying nets on the riverbank. The neighbourhood field is grass, worn to earth in the goal mouths and the centre circle. It has no puddles, and the ball rolls and bounces as on dry ground in Old Dhaka; feet throw up bits of grass instead of dust. The goals are lashed bamboo. The players, ball, shadows, nets, puddles, dust and mud are rendered during play.
 
 ## Edit and rebuild
 
@@ -119,6 +121,7 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | server.mjs | Room server for online matches |
 | scenery.mjs | Onlookers, stalls, rickshaw, boats, palms and other solid scenery |
 | physics.mjs | Pitch dimensions, rolling resistance, gravity and collisions |
+| field.mjs | The neighbourhood field: grass, chalk lines, painted walls, trees, club, school, houses and road |
 | goals.mjs | Bamboo goal frames and animated netting |
 | ground.mjs | Surface wear, water reflections, dust, footprints and mud spray |
 | celebrate.mjs | The goal celebrations: their names and how long each lasts |
@@ -141,11 +144,14 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | keeper-test.mjs | The player's goalkeeper: throw, put down and long kick on a computer and a phone |
 | celebrate-test.mjs | Celebration buttons on a computer, a controller and three phone screens, and the held lob. Build its page first: `node build.mjs --test --out=test-b.html` |
 | lang-test.mjs | The language switch, and every screen in Bangla on five screen sizes: no English left, nothing cut off. Build its page first: `node build.mjs --test --out=test-c.html` |
+| pitch-test.mjs | The three pitches: the arrows, the saved choice, a match on the field by day and night, and the pitch an online guest gets. Build its page first: `node build.mjs --test --out=test-e.html` |
 | zoom-test.mjs | Phone: double taps never zoom the page, fast taps still press buttons, no overlapping title buttons |
 | live-test.mjs | Live player count: the server's tally, the title screen, the Online menu, a player leaving, a stopped server |
 | install-test.mjs | The Install button on Android, iPhone and in-app browsers, and the rotate hint |
 | voice-test.mjs | Voices against stand-in phone speech engines, and the random names |
 | controls-test.mjs | Changing keys, the slide tackle in the browser, and every phone layout on three screen sizes |
+| trail.mjs | The bright trail and flash of a perfect shot |
+| perfect-sheet.mjs | Pictures of the 4 v 4 title screen and kick-off, the power bar and the perfect shot (`snapshots/four-*.jpg`, `snapshots/perfect-*.jpg`). Build its page first: `node build.mjs --test --out=test-d.html` |
 | slide-sheet.mjs | Renders the slide tackle frame by frame for checking the animation |
 | move-sheet.mjs | Renders the goalkeeper's saves, shots, passes, runs, turns and receiving frame by frame (`snapshots/move-*.jpg`), and measures standing time, goals and joint speeds. Build its page first: `node build.mjs --test --out=test-d.html` |
 
@@ -155,12 +161,12 @@ The reference photos guided the settings. The game uses original movement code a
 
 The sun or moon button at the top right, on the title screen and in a match, fades between day and night in about a second. **Time** in Match settings does the same. The choice is saved in the browser. Until you make one, the game follows your clock: night from 18:00 to 05:00, otherwise day. It changes only what you see, so in an online match each player has their own. Automatic tests start by day.
 
-By day a low sun throws long shadows, leaves shade the edges of the pitch, and there are kites and birds. By night Old Dhaka is lit by tube lights on bamboo poles, a string of bulbs, the street lamps, the shops and the windows, and a rickshaw passes the end of the side street now and then. The riverbank has two pole lights, hurricane lamps, a moon over the water and fireflies. The crowd watches the ball and throws paper and marigold petals at a goal.
+By day a low sun throws long shadows, leaves shade the edges of the pitch, and there are kites and birds. By night Old Dhaka is lit by tube lights on bamboo poles, a string of bulbs, the street lamps, the shops and the windows, and a rickshaw passes the end of the side street now and then. The riverbank has two pole lights, hurricane lamps, a moon over the water and fireflies. The neighbourhood field has bulbs on bamboo poles, a lamp at the tea stall, lit windows, street lamps, and moths and fireflies near the trees; a rickshaw passes on the road and children run along the far side. The crowd watches the ball and throws paper and marigold petals at a goal.
 
 | File | What to change |
 | --- | --- |
 | sky.mjs | Where the lamps are, colours and strength of the light by day and night, sky, glows, insects, birds, contact shadows and confetti |
 | life.mjs | The crowd's movements, and cloth, flags and leaves in the wind |
-| scene-sheet.mjs | Saves pictures of both pitches by day and night in `snapshots/scene-*.jpg` and measures frame times. Build its page first: `node build.mjs --test --out=test-e.html` |
+| scene-sheet.mjs | Saves pictures of the three pitches by day and night in `snapshots/scene-*.jpg` and measures frame times. `cams`, `corners` and `strip` show the four cameras, the corners and goals, and six seconds of play; `cover --venue=2` draws the field's title pictures into `assets/`. Build its page first: `node build.mjs --test --out=test-e.html` |
 
 One number, `night`, from 0 to 1, drives every change. There are three real lights and only one casts shadows; pools of light on the ground are painted into a light map, and glows are small squares that face the camera, drawn together.

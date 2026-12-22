@@ -557,7 +557,7 @@ export function player(scene,initial){
       if(p.kind==='flick')force=0
     }
     kicked=p.kick;since+=step
-    if(wind&&wind.prep>0){since=9;force=wind.a==='shot'?wind.power===undefined?.8:.45+.55*wind.power:wind.a==='lob'?.42:wind.a==='flick'?0:.15}
+    if(wind&&wind.prep>0){since=9;force=wind.a==='shot'?wind.perfect?1:wind.power===undefined?.8:.45+.55*wind.power:wind.a==='lob'?.42:wind.a==='flick'?0:.15}
     const over=p.slide||p.lunging||p.stun||p.dive||p.volley||p.head||p.bike||p.feint
     if(!wind&&since>.6||over||p.kind==='flick'&&!wind||wind?.a==='flick'){planted=false;since=9;return}
     const d=p.strikeFoot,o=now,shot=force>=.44,prep=wind?wind.prep:1

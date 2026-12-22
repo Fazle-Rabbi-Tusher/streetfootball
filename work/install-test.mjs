@@ -18,7 +18,7 @@ const files={
 for(const [,p,w] of fonts)files[`/font/${p}-${w}`]=['font/woff2',()=>fs.readFileSync(`node_modules/@fontsource/${p}/files/${p}-latin-${w}-normal.woff2`)]
 files['/']=['text/html;charset=utf-8',()=>`<!DOCTYPE html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="/style.css"><body>
 <main id="home"><div id="cover"></div><div class="country">Bangladesh</div><div class="front"><h1><canvas id="logo" width="1260" height="885"></canvas></h1>
-<div class="meta"><span>3 MIN</span></div><div class="sizes"><button data-size="3" class="on">3 v 3</button><button data-size="5">5 v 5</button></div>
+<div class="meta"><span>3 MIN</span><i></i><span>4 v 4</span></div>
 <div class="row"><button id="play" class="big primary">Kick off</button><button id="online" class="outline">Online</button><button id="how" class="outline">Controls</button>${part1}</div></div></main>
 <header id="tools"><button class="round">1</button><button class="round">2</button><button class="round">3</button></header>
 <div id="hud" class="lay-0" hidden><div id="score"><span class="green">Shobuj</span><b>0</b><time>3:00</time><b>0</b><span class="red">Lal</span></div>

@@ -1,16 +1,19 @@
 import {setupInstall} from './install.mjs'
 import {photosReady} from './photos.mjs'
 import {View} from './view.mjs'
-import {Match,clamp} from './match.mjs'
+import {Match,SIZE,clamp} from './match.mjs'
 import {lettering,AudioFX} from './menu.mjs'
-import {Link,encode,decode,tick,pack,predict,remember,settle} from './net.mjs'
+import {Link,encode,decode,tick,pack,predict,remember,settle,hold} from './net.mjs'
 import {Voice} from './voice.mjs'
+import {venue} from './physics.mjs'
 import {CELEBRATIONS} from './celebrate.mjs'
 import {t,num,who,lang,setLang,isLang,languages,dress} from './lang.mjs'
 const $=id=>document.getElementById(id), all=sel=>document.querySelectorAll(sel)
 const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
-const fx=new AudioFX(),voice=new Voice(VOICE_CLIPS),prefs={pitch:0,level:1,minutes:3,wide:3,sound:1,server:'',size:3,voice:2,lay:0,hand:0,padSize:1,keys:{}}
+const fx=new AudioFX(),voice=new Voice(VOICE_CLIPS),prefs={pitch:0,level:1,minutes:3,wide:3,sound:1,server:'',voice:2,lay:0,hand:0,padSize:1,keys:{}}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('goli-prefs-1')||'{}'))}catch{}
+// Every match is 4 v 4 now. Forget the team size an earlier version saved.
+delete prefs.size
 // The Live camera came later than the others: a player who chose before it existed starts on it once. A choice made since is kept.
 if(!prefs.cam){prefs.cam=1;prefs.wide=3}
 // Language: ?lang=bn or ?lang=en in the address comes first, then the player's saved choice, then the browser's own.
@@ -91,8 +94,7 @@ function readPad(){
   }
   if(!game){
     if(pressed(0)||pressed(9))start()
-    if(pressed(14)||pressed(15))swap()
-    if(pressed(12)||pressed(13))resize()
+    if(pressed(14)||pressed(15))swap(pressed(14)?-1:1)
     if(pressed(3))open('controls')
     return
   }
@@ -116,7 +118,9 @@ addEventListener('gamepadconnected',()=>{if(!polling){polling=true;poll()}})
 addEventListener('gamepaddisconnected',()=>{
   if(!Array.from(navigator.getGamepads()).some(Boolean)){polling=false;readPad();autoPause()}
 })
-const names=[['Old Dhaka','পুরান ঢাকা'],['Riverbank','নদীর পাড়']]
+const names=[['Old Dhaka','পুরান ঢাকা'],['Riverbank','নদীর পাড়'],['Para Field','পাড়ার মাঠ']]
+// Anything else that was saved, by hand or by another version, starts in Old Dhaka.
+prefs.pitch=venue(prefs.pitch)
 const fonts=Promise.all([document.fonts.load('400 120px Anton'),document.fonts.load('700 42px Hind','বাংলাদেশ'),document.fonts.load('700 20px Condensed')]).catch(()=>{})
 const drawLogo=()=>lettering(lang()==='bn')
 fonts.then(drawLogo)
@@ -132,7 +136,6 @@ function sync(){
   $('venueTitle').textContent=pitchName(prefs.pitch);$('bn').textContent=names[prefs.pitch][1]
   $('bn').hidden=$('bn').previousElementSibling.hidden=lang()==='bn'
   $('length').textContent=t('{n} MIN',{n:prefs.minutes})
-  for(const b of all('[data-size]')){const on=+b.dataset.size===prefs.size;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
   // Phone buttons: one of four layouts, on either side, in three sizes.
   const cl=document.body.classList
   prefs.lay=[0,1,2,3].includes(prefs.lay)?prefs.lay:0
@@ -143,7 +146,7 @@ function sync(){
   if(!fx.on)voice.stop()
   if(fx.master)fx.master.gain.value=fx.on?.21:0
   // Day or night. The button shows what it switches to.
-  const dark=isNight();cl.toggle('night',dark);view?.setNight(dark)
+  const dark=isNight();cl.toggle('night',dark);cl.toggle('field',prefs.pitch===2);view?.setNight(dark)
   $('time').innerHTML=icon(dark?'sun':'moon');$('time').title=t(dark?'Switch to day':'Switch to night');$('time').setAttribute('aria-label',$('time').title)
   $('sound').innerHTML=icon(fx.on?'vol':'mute')
   $('sound').title=t(fx.on?'Mute sound':'Enable sound')
@@ -168,11 +171,8 @@ function resume(tell){
   if(tell)net.send({t:'resume'})
   if(dialog==='pause'){fromPause=false;close()}
 }
-function swap(){press();prefs.pitch=1-prefs.pitch;sync()}
-for(const id of ['pitch','prev','next'])$(id).onclick=swap
-// Team size is chosen on the title screen.
-function resize(n){press();prefs.size=n||(prefs.size===3?5:3);sync()}
-for(const b of all('[data-size]'))b.onclick=()=>resize(+b.dataset.size)
+function swap(step=1){press();prefs.pitch=(prefs.pitch+step+names.length)%names.length;sync()}
+for(const [id,step] of [['pitch',1],['prev',-1],['next',1]])$(id).onclick=()=>swap(step)
 $('time').onclick=()=>{prefs.time=isNight()?0:1;sync();press()}
 $('sound').onclick=()=>{prefs.sound=1-prefs.sound;sync();press()}
 // Full screen. iPhones and in-app browsers cannot do it from a page, so there the button explains how.
@@ -286,6 +286,7 @@ function open(id){
     const names={shoot:shootKey,lob:lobKey,feint:feintKey,pass:touch?t('Pass'):pad.active?'A':keyOf('pass'),keys:t(pad.active?'X, Y or B':'1, 2 or 3')}
     content+='<p>'+[
       'Hold <strong>{shoot}</strong> to build power. Aim up or down and release to shoot: the ball goes where you point, and hard over at full power it can hit the post.',
+      'Let go while the power bar is inside the <strong>green band</strong> for a <strong>perfect shot</strong>: harder, more accurate and difficult to save.',
       'Hold <strong>{lob}</strong> the same way to lob: a tap finds the nearest teammate in that direction, a full hold the furthest.',
       touch?'Without the ball the same button tackles: press it <strong>twice</strong> for a slide tackle.':typing?'Without the ball the same key tackles: press it <strong>twice</strong> for a slide tackle, or use the slide key.':'Without the ball the same key tackles: press it <strong>twice</strong> for a slide tackle.',
       '<strong>In the air</strong>, flick up or lob to a teammate, then press <strong>{shoot}</strong> for a volley, <strong>{lob}</strong> for a header or <strong>{feint}</strong> for a bicycle kick. The yellow circle marks the landing spot.',
@@ -322,7 +323,7 @@ function open(id){
     const mine=x=>x[me],theirs=x=>x[1-me],sides=[t('Shobuj'),t('Lal')]
     const pct=Math.round(100*m.hold/(m.hold+n.hold||1))
     const row=(v,title,r,head=false)=>'<div class="stat '+(head?'head':'')+'"><b>'+num(v)+'</b><span>'+t(title)+'</span><b>'+num(r)+'</b></div>'
-    content='<div class="eyebrow">'+(a===b?t('Draw'):a>b?t('You win!'):t('{team} wins',{team:sides[1-me]}))+' &nbsp; / &nbsp; '+pitchName(game.rural?1:0)+'</div>'+row(sides[me],'vs',sides[1-me],true)+row(a,'Goals',b,true)+row(m.shots,'Shots',n.shots)+row(mine(game.saves),'Saves',theirs(game.saves))+row(mine(game.volleys),'Volleys',theirs(game.volleys))+row(mine(game.headers),'Headers',theirs(game.headers))+row(mine(game.bikes),'Bicycle kicks',theirs(game.bikes))+row(m.passes,'Pass attempts',n.passes)+row(pct+'%','Possession',100-pct+'%')+(game.mirror?'<p>'+t('Waiting for the host to start a rematch.')+'</p>':btn('again',t(net.role?'Rematch':'Play again'),true))+btn('homeBtn',t('Main menu'))
+    content='<div class="eyebrow">'+(a===b?t('Draw'):a>b?t('You win!'):t('{team} wins',{team:sides[1-me]}))+' &nbsp; / &nbsp; '+pitchName(game.venue)+'</div>'+row(sides[me],'vs',sides[1-me],true)+row(a,'Goals',b,true)+row(m.shots,'Shots',n.shots)+row(mine(game.saves),'Saves',theirs(game.saves))+row(mine(game.volleys),'Volleys',theirs(game.volleys))+row(mine(game.headers),'Headers',theirs(game.headers))+row(mine(game.bikes),'Bicycle kicks',theirs(game.bikes))+row(m.passes,'Pass attempts',n.passes)+row(pct+'%','Possession',100-pct+'%')+(game.mirror?'<p>'+t('Waiting for the host to start a rematch.')+'</p>':btn('again',t(net.role?'Rematch':'Play again'),true))+btn('homeBtn',t('Main menu'))
   }
   if(id==='fullscreen')content='<p>'+['This browser cannot switch a page to full screen.','<strong>iPhone:</strong> in Safari, tap Share, choose <strong>Add to Home Screen</strong>, then open Goli Football from its icon. It starts full screen.','<strong>Inside another app</strong> such as Messenger or Facebook: open the link in Chrome or Safari first.'].map(s=>t(s)).join('</p><p>')+'</p>'+btn('okay',t('OK'),true)
   if(id==='oops')content='<p>'+t('This game needs WebGL 2. Enable graphics acceleration in Chrome or Edge, then reopen the game.')+'</p>'+btn('okay',t('Back'),true)
@@ -401,7 +402,7 @@ async function seek(request){
   if($('server')){prefs.server=$('server').value.trim();sync()}
   if(request.t==='join'&&request.code.trim().length<4){status('Enter the four-letter room code.');return}
   status('Connecting…')
-  net.score=power();net.cfg={pitch:prefs.pitch,minutes:prefs.minutes,size:prefs.size}
+  net.score=power();net.cfg={pitch:prefs.pitch,minutes:prefs.minutes}
   try{
     if(!net.live)await net.open(wsUrl())
     net.send(request)
@@ -425,7 +426,7 @@ function onNet(t,m){
   }
   if(t==='resume'&&game)resume(false)
   if(t==='a'&&net.role==='host'&&game&&!halted()&&['pass','shoot','release','skill','lob','lobRelease','flick','volley','roll','slide'].includes(m.a)){
-    game.action(m.a,{x:+m.k?.x||0,z:+m.k?.z||0},1)
+    game.action(m.a,{x:+m.k?.x||0,z:+m.k?.z||0},1,typeof m.v==='number'?m.v:null)
   }
   if(t==='a'&&m.a==='celebrate'&&net.role==='host'&&game&&!halted())game.celebrate(String(m.c),1)
   if(t==='left'||t==='closed'&&m){
@@ -450,7 +451,7 @@ function input(){
 function action(a){
   if(dialog||!game||!$('loading').hidden)return
   const k=input()
-  if(game.mirror)net.send({t:'a',a,k:{x:k.x,z:k.z}})
+  if(game.mirror){const v=hold(game,a);net.send({t:'a',a,k:{x:k.x,z:k.z},...(v===null?{}:{v})})}
   else game.action(a,k)
 }
 // ---- Goal celebrations. The side that scored gets a button for each one, a moment after the goal, so
@@ -503,8 +504,7 @@ function handleKey(e){
   }
   if(dialog)return
   if(!game){
-    if(k==='ArrowLeft'||k==='ArrowRight')swap()
-    if(k==='ArrowUp'||k==='ArrowDown')resize()
+    if(k==='ArrowLeft'||k==='ArrowRight')swap(k==='ArrowLeft'?-1:1)
     if(k==='Enter'&&document.activeElement===document.body)start()
     return
   }
@@ -612,6 +612,8 @@ function shout(key,p,urgent=false){
   Object.assign(bubble,{p,until:performance.now()+1500})
   $('shout').textContent=text;$('shout').classList.toggle('jeer',key==='miss')
 }
+// "Perfect!" over whoever hit a perfect shot.
+const ace={p:null,until:0}
 let scorer=0
 function announceText(){$('announce').textContent=scorer===(game?.side||0)?t('Goal!'):t('{team} scores!',{team:t(scorer?'Lal':'Shobuj')})}
 // The guest of an online match attacks the other way.
@@ -628,6 +630,11 @@ function events(e,p){
     if(p===me)setTimeout(()=>{if(game?.phase==='goal')shout('cheer',null,true)},1100)
   }
   view?.flash(e,p)
+  if(e==='perfect'){
+    Object.assign(ace,{p,until:performance.now()+1000})
+    // Hiding it first starts its animation again.
+    $('perfect').hidden=true;$('perfect').offsetWidth;$('perfect').classList.toggle('foe',p.team!==me)
+  }
   if(e==='end')open('end')
   if(e==='goal'){scorer=p;announceText()}
   if(e==='ready'&&view?.scene)view.reset()
@@ -644,13 +651,13 @@ async function start(mode='',cfg=null){
   try{
     if(!view)view=new View($('game'))
     view.setNight(isNight())
-    const pitch=cfg?cfg.pitch:prefs.pitch,minutes=cfg?cfg.minutes:prefs.minutes,size=cfg?cfg.size:prefs.size
-    Object.assign(halt,{until:0,mine:false,left:2,theirs:2});bubble.until=0
+    const pitch=venue(cfg?cfg.pitch:prefs.pitch),minutes=cfg?cfg.minutes:prefs.minutes
+    Object.assign(halt,{until:0,mine:false,left:2,theirs:2});bubble.until=ace.until=0
     game=null
-    const match=new Match(prefs.level,minutes*60,mode==='guest'?()=>{}:events,pitch,!!mode,size,cfg?.names)
+    const match=new Match(prefs.level,minutes*60,mode==='guest'?()=>{}:events,pitch,!!mode,SIZE,cfg?.names)
     if(mode==='guest'){match.side=1;match.mirror=true}
     game=match;net.ev=[];net.steps=0
-    if(mode==='host')net.send({t:'cfg',pitch,minutes,size,names:match.names})
+    if(mode==='host')net.send({t:'cfg',pitch,minutes,names:match.names})
     view.load(game,pitch);setScreen('game')
     promptText()
     $('prompt').classList.toggle('left',mode==='guest')
@@ -677,8 +684,19 @@ function hud(){
   place('marker',x,y);set('name',who(user.name));$('energy').style.width=(100*user.energy)+'%'
   $('power').hidden=!game.charging
   if(game.charging){
-    place('power',x,y-$('marker').offsetHeight-5)
-    $('power').firstElementChild.style.width=(100*game.charge)+'%'
+    const bar=$('power'),c=game.ch[game.side],v=c.v,sweet=c.kind==='shot'
+    // It stays on the screen even when the player is at the edge of the picture.
+    const half=bar.offsetWidth/2+6
+    place('power',clamp(x,half,innerWidth-half),Math.max(bar.offsetHeight+4,y-$('marker').offsetHeight-6))
+    bar.classList.toggle('aim',sweet);bar.classList.toggle('in',sweet&&v>=c.lo&&v<=c.hi);bar.classList.toggle('over',sweet&&v>c.hi)
+    bar.style.setProperty('--v',v);bar.style.setProperty('--lo',c.lo);bar.style.setProperty('--hi',c.hi)
+  }
+  const flash=ace.until>performance.now()
+  $('perfect').hidden=!flash
+  if(flash){
+    set('perfect',t('Perfect!'))
+    const [px,py]=view.project(ace.p.x,2.1,ace.p.z),half=$('perfect').offsetWidth/2+8
+    place('perfect',clamp(px,half,innerWidth-half),clamp(py-(ace.p===user?$('marker').offsetHeight:0),innerHeight*.3,innerHeight-20))
   }
   $('announce').hidden=phase!=='goal'
   $('help').hidden=phase==='goal'
@@ -721,6 +739,10 @@ function hud(){
   for(const el of all('[data-key]')){
     const text=el.dataset.key==='lob'&&!has&&!chance&&!keeper?t('Slide'):labels[el.dataset.key]
     if(text&&el.textContent!==text)el.textContent=text
+    if(el.dataset.key==='shoot'){
+      const c=game.ch[game.side],on=c.on&&c.kind==='shot'
+      el.style.setProperty('--lo',on?c.lo:0);el.style.setProperty('--hi',on?c.hi:0)
+    }
     if(el.dataset.key==='shoot'||el.dataset.key==='lob')el.style.setProperty('--p',game.charging&&(game.ch[game.side].kind==='lob')===(el.dataset.key==='lob')?game.charge:0)
     if(el.dataset.key==='lob')el.classList.toggle('dim',sliding)
     if(el.dataset.key==='flick'||el.dataset.key==='roll')el.classList.toggle('dim',!has)

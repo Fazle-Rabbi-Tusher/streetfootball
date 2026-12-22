@@ -7,26 +7,33 @@ import {people,cloth as inWind,hang,MOOD} from './life.mjs'
 const shirts=[0xc8412f,0x2f6f8f,0xe0b23a,0x3d7d4c,0xe9e2cf,0x7a3f8a,0xd9772b,0x2b3f6b,0xb7c4c9,0x8c2f3a]
 const cloth=[0x4a5d7a,0x6b4a3a,0x2f4d3f,0x7d6b4f,0x39424e,0x8a3b3b]
 const skins=[0x9a5a3c,0x8a4e33,0xa9684a,0x7c4429]
-function bamboo(g,a,b,r=.035){
+export function bamboo(g,a,b,r=.035){
   const len=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]),k=Math.max(1,Math.round(len/.45))
   const at=t=>a.map((v,i)=>v+(b[i]-v)*t)
   for(let i=0;i<k;i++)line(g,[0xc4b062,0xb39f52,0xd0be74][i%3],at(i/k),at((i+1)/k),r,r*.94,7)
 }
 // A simple person about 1.65 m tall, facing +Z in its own space. The head and the arms are marked so that
 // life.mjs can move them; folded arms stay with the body.
-function person(parent,x,z,turn,{scale=1,sit=false,arms=0}={}){
+export function person(parent,x,z,turn,{scale=1,sit=false,floor=false,run=false,arms=0}={}){
   const g=parent?group(parent,x,0,z):new T.Group()
   g.rotation.y=turn;g.scale.setScalar(scale)
   const shirt=pick(shirts),legs=pick(cloth),skin=pick(skins),lungi=random()<.4
-  const hip=sit?.46:.84
-  if(sit){
+  // floor: cross-legged on the ground. run: legs that life.mjs can swing.
+  const hip=floor?.13:sit?.46:.84
+  if(floor)for(const s of [-1,1]){
+    box(g,legs,s*.17,.09,.15,.14,.14,.4).rotation.y=s*.62
+    box(g,legs,s*.1,.07,.32,.36,.11,.12).rotation.y=s*.35
+  }else if(run)for(const s of [-1,1]){
+    const part=[s<0?4:5,s*.09,hip]
+    box(g,legs,s*.09,hip*.5,0,.12,hip,.13).userData.part=part;box(g,0x2a2622,s*.09,.03,.04,.11,.06,.22).userData.part=part
+  }else if(sit){
     for(const s of [-1,1]){
       box(g,legs,s*.1,hip,.2,.13,.13,.42)
       box(g,legs,s*.1,hip*.5,.4,.12,hip,.12)
     }
   }else if(lungi)box(g,legs,0,hip*.52,0,.3,hip*.96,.2)
   else for(const s of [-1,1])box(g,legs,s*.09,hip*.5,0,.12,hip,.13)
-  for(const s of [-1,1])box(g,0x2a2622,s*.09,.03,sit?.44:.04,.11,.06,.22)
+  if(!floor&&!run)for(const s of [-1,1])box(g,0x2a2622,s*.09,.03,sit?.44:.04,.11,.06,.22)
   box(g,shirt,0,hip+.29,0,.37,.58,.21)
   const head=[1,0,0]
   oval(g,skin,0,hip+.72,0,.105,.125,.11,1).userData.part=head
@@ -40,7 +47,7 @@ function person(parent,x,z,turn,{scale=1,sit=false,arms=0}={}){
   }
   return g
 }
-function wheel(g,x,y,z,r){
+export function wheel(g,x,y,z,r){
   const rim=tube(g,0x1d1d1d,x,y,z,r,r,.035,18);rim.rotation.x=PI/2
   const hub=tube(g,0xb9b3a4,x,y,z+.001,r*.82,r*.82,.04,18);hub.rotation.x=PI/2
   for(let i=0;i<6;i++){
@@ -49,7 +56,7 @@ function wheel(g,x,y,z,r){
   }
   tube(g,0x55514a,x,y,z+.03,.035,.035,.07,8).rotation.x=PI/2
 }
-function rickshaw(g,x,z){
+export function rickshaw(g,x,z){
   const c=group(g,x,0,z)
   wheel(c,-.55,.36,-.36,.36);wheel(c,-.55,.36,.36,.36);wheel(c,.95,.36,0,.36)
   line(c,0x23457a,[-.55,.36,-.36],[-.55,.36,.36],.03)
@@ -87,7 +94,7 @@ function balcony(g,x,y,w){
   for(let i=0;i<3;i++)hang(box(g,pick(shirts),x-w*.3+i*w*.28,y+.5,-7.46,.3,.52,.015),{top:y+.76,k:.17})
   oval(g,0x3f6b35,x+w*.38,y+.32,-7.72,.16,.2,.16,1);tube(g,0x9a5a3a,x+w*.38,y+.14,-7.72,.1,.075,.16,8)
 }
-function stall(g,x){
+export function stall(g,x){
   const z=-7.72
   box(g,0x7a5a3c,x,.46,z,1.7,.92,.5);box(g,0x9b7a52,x,.94,z,1.8,.05,.6)
   for(const s of [-1,1])for(const d of [-.3,.3])bamboo(g,[x+s*.86,0,z+d],[x+s*.86,2.25-d*.5,z+d],.03)
@@ -103,7 +110,7 @@ function stall(g,x){
   box(g,0x6d5237,x-.1,.42,-7.12,1.5,.05,.28)
   for(const s of [-1,1])for(const d of [-.1,.1])box(g,0x5a422c,x-.1+s*.66,.21,-7.12+d,.05,.42,.05)
 }
-function bicycle(g,x,z){
+export function bicycle(g,x,z){
   const c=group(g,x,0,z);c.rotation.z=.12
   wheel(c,-.5,.33,0,.33);wheel(c,.5,.33,0,.33)
   for(const [a,b] of [[[-.5,.33,0],[-.12,.82,0]],[[-.12,.82,0],[.36,.84,0]],[[.36,.84,0],[.5,.33,0]],[[-.12,.82,0],[.05,.33,0]],[[.05,.33,0],[-.5,.33,0]],[[.36,.84,0],[.05,.33,0]]])line(c,0x25262a,a,b,.018)
@@ -114,20 +121,20 @@ function lamp(g,x){
   line(g,0x4b4d48,[x,4.3,-7.5],[x,4.55,-6.75],.03,.025,6)
   box(g,0x3a3c38,x,4.52,-6.62,.16,.07,.34);oval(g,0xfff2c2,x,4.47,-6.62,.06,.035,.13,1)
 }
-function drums(g,x,z){
+export function drums(g,x,z){
   for(let i=0;i<3;i++){
     tube(g,[0x2f66a8,0x2a5c9a,0xc85a2a][i],x+i*.52,.42,z+(i%2)*.1,.24,.24,.84,12)
     tube(g,0x1f3f66,x+i*.52,.85,z+(i%2)*.1,.25,.25,.03,12)
   }
 }
-function crates(g,x,z){
+export function crates(g,x,z){
   for(let i=0;i<5;i++){
     const y=.17+Math.floor(i/2)*.34
     const c=box(g,pick([0xb8873f,0xa77936,0xc49648]),x+(i%2)*.52-(i===4?-.26:0),y,z,.5,.32,.38);c.rotation.y=(random()-.5)*.2
     for(let j=0;j<4;j++)oval(g,pick([0xe07b1f,0xd8a51e,0x9fb533]),c.position.x-.16+j*.1,y+.17,z+(j%2)*.1-.05,.055,.05,.055,0)
   }
 }
-function bunting(g,x0,x1,y,z,rural){
+export function bunting(g,x0,x1,y,z,rural){
   const n=Math.round(Math.abs(x1-x0)/.34)
   for(let i=0;i<n;i++){
     const t=i/n,u=(i+1)/n,sag=t=>y-4*t*(1-t)*.5
@@ -170,7 +177,7 @@ function palm(g,x,z,h,bend){
   }
   for(let i=0;i<5;i++)oval(g,0x6b7a2f,last[0]+Math.cos(i*1.3)*.16,last[1]-.16,last[2]+Math.sin(i*1.3)*.16,.11,.13,.11,1)
 }
-function banana(g,x,z){
+export function banana(g,x,z){
   line(g,0x7f9a4a,[x,0,z],[x+.05,1.5,z],.1,.07,7)
   for(let i=0;i<6;i++){
     const a=i/6*PI*2,len=1.25+random()*.4
@@ -197,12 +204,11 @@ function nets(g,x){
   for(let j=0;j<7;j++)hang(line(g,0xd9d2bd,[x-1.25,1.6-j*.2,z],[x+1.3,1.6-j*.2-.05,z+.02],.006,.006,3),{top:1.8,k:.05})
 }
 // Lamps and their posts. Where they stand, and the light they give, is in sky.mjs.
-function lighting(g,rural){
-  for(const {type,x,y,z,post} of lamps(rural)){
+export function lighting(g,venue){
+  for(const {type,x,y,z,post,bare} of lamps(venue)){
     if(type==='street')lamp(g,x)
     if(type==='tube'){
-      bamboo(g,[x-.02,0,z],[x+.03,y+.45,z],.045)
-      bamboo(g,[x-.68,y+.1,z+.02],[x+.68,y+.08,z+.02],.022)
+      if(!bare){bamboo(g,[x-.02,0,z],[x+.03,y+.45,z],.045);bamboo(g,[x-.68,y+.1,z+.02],[x+.68,y+.08,z+.02],.022)}
       box(g,0xc9ccc6,x,y+.045,z+.05,1.24,.05,.07);tube(g,0xf4f7f6,x,y,z+.06,.022,.022,1.16,7).rotation.z=PI/2
       for(const s of [-1,1])box(g,0x54585a,x+s*.59,y,z+.06,.05,.06,.05)
     }
@@ -210,6 +216,16 @@ function lighting(g,rural){
       const s=Math.sign(x)
       bamboo(g,[x+s*.1,0,z],[x+s*.12,3.62,z],.045);line(g,0x2b2b2b,[x+s*.11,3.3,z],[x,3.24,z],.012)
       oval(g,0xfff3cf,x,y,z,.05,.07,.05,1);tube(g,0x2b2b2b,x,y+.09,z,.03,.03,.07,7)
+    }
+    if(type==='flood'){
+      // Two bulbs in tin shades on a cross-piece, tied to a tall bamboo pole.
+      bamboo(g,[x,0,z-.12],[x+.04,y+.95,z-.12],.055);bamboo(g,[x-.62,y+.42,z-.05],[x+.62,y+.45,z-.05],.028)
+      for(const s of [-1,1]){line(g,0x2b2b2b,[x+s*.48,y+.42,z],[x+s*.48,y+.16,z],.009);tube(g,s>0?0x2f6d5a:0x9a3b2c,x+s*.48,y+.17,z,.05,.24,.14,12);oval(g,0xfff3cf,x+s*.48,y+.03,z,.055,.08,.055,1)}
+    }
+    if(type==='hang'){line(g,0x2b2b2b,[x,y+.5,z],[x,y+.08,z],.008);oval(g,0xfff3cf,x,y,z,.045,.065,.045,1)}
+    if(type==='road'){
+      line(g,0x4b4d48,[x,0,z-.7],[x,y+.12,z-.7],.055,.04,8);line(g,0x4b4d48,[x,y+.12,z-.7],[x,y+.12,z],.03,.025,6)
+      box(g,0x3a3c38,x,y+.07,z,.18,.07,.36);oval(g,0xfff2c2,x,y+.02,z,.06,.035,.14,1)
     }
     if(type==='pole'){
       bamboo(g,[x-.32,0,z-.1],[x-.28,4.75,z-.1],.055);bamboo(g,[x-.3,4.42,z-.1],[x+.12,4.5,z],.024)
@@ -223,7 +239,7 @@ function lighting(g,rural){
       line(g,0x4a4a46,[x-.055,y+.12,z],[x,y+.34,z],.005,.005,4);line(g,0x4a4a46,[x+.055,y+.12,z],[x,y+.34,z],.005,.005,4)
     }
   }
-  for(const w of wires(rural)){
+  for(const w of wires(venue)){
     const n=Math.round(Math.hypot(...w.a.map((v,i)=>v-w.b[i]))/.95)
     for(let i=0;i<n;i++){
       line(g,0x25231f,along(w,i/n),along(w,(i+1)/n),.007,.007,4)
@@ -231,7 +247,7 @@ function lighting(g,rural){
     }
   }
 }
-function bench(g,x,z,w){
+export function bench(g,x,z,w){
   box(g,0x7b5c3c,x,.43,z,w,.05,.3)
   for(const s of [-1,1])for(const d of [-.11,.11])box(g,0x5a422c,x+s*(w/2-.1),.21,z+d,.05,.42,.05)
 }
@@ -286,17 +302,21 @@ export function scenery(scene,fixed,life,rural,k=1){
   }
   people(scene,folk);inWind(fixed);inWind(life)
   if(rural)return ()=>{}
-  // Every now and then a rickshaw goes by at the end of the side street, with a small lamp at night.
-  const ride=group(scene,0,0,-12.6*k),r=rickshaw(ride,0,0)
+  // Every now and then a rickshaw goes by at the end of the side street.
+  return traffic(scene,{z:-12.6*k,from:8*k,to:22*k,secs:6.5,every:15})
+}
+// A rickshaw that rides from one side to the other and later back again, with a small lamp at night.
+export function traffic(scene,{z,from,to,secs,every}){
+  const ride=group(scene,0,0,z),r=rickshaw(ride,0,0)
   person(r,.36,0,PI/2,{sit:true}).position.y=.4;person(r,-.5,0,PI/2,{sit:true}).position.y=.24
   batch(ride,true)
   const lamp=new T.Sprite(new T.SpriteMaterial({map:halo(),color:0xffb45a,blending:T.AdditiveBlending,transparent:true,depthWrite:false,fog:false}))
   lamp.position.set(.75,.72,.12);lamp.scale.setScalar(.9);ride.add(lamp)
   return function(game,t){
-    const u=t%15/6.5,back=t%30>15
+    const u=t%every/secs,back=t%(2*every)>every
     ride.visible=u<1
     if(!ride.visible)return
-    ride.position.x=(back?22-14*u:8+14*u)*k;ride.rotation.y=back?PI:0;ride.position.y=.012*Math.abs(Math.sin(t*9))
+    ride.position.x=back?to+(from-to)*u:from+(to-from)*u;ride.rotation.y=back?PI:0;ride.position.y=.012*Math.abs(Math.sin(t*9))
     lamp.visible=night.value>.02;lamp.material.opacity=night.value
   }
 }

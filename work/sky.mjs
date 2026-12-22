@@ -15,9 +15,19 @@ const c=hex=>{const q=new T.Color(hex);return 'vec3('+[q.r,q.g,q.b].map(v=>v.toF
 
 // ---- Where the lights are, in the units of the 3 v 3 pitch. scenery.mjs builds the lamps, this file lights them.
 //   street: old lamp post   tube: tube light on a bamboo pole   bulb: bare bulb   lantern: hurricane lamp
-export function lamps(rural){
+//   flood: two shaded bulbs on a tall bamboo pole   hang: bulb on a wire   road: lamp post beyond the wall
+// The pitch is 0 Old Dhaka, 1 riverbank or 2 the neighbourhood field.
+export const TEA={x:-2.7,z:-8.75}
+export function lamps(venue){
   const list=[]
-  if(rural){
+  if(venue===2){
+    for(const x of [-6.9,1.5,11.6])list.push({type:'flood',x,y:3.62,z:-8.3,pool:4.6})
+    for(const s of [-1,1])for(const z of [-5,4.6])list.push({type:'flood',x:s*15.1,y:3.5,z,pool:3.6,post:true})
+    list.push({type:'hang',x:TEA.x+.1,y:1.86,z:TEA.z+.25,pool:2.6},{type:'tube',x:-11.2,y:2.5,z:-10.1,pool:3.6,bare:true})
+    for(const x of [-15.5,-1.2,9.3,20])list.push({type:'road',x,y:4.05,z:-12.1,pool:4.4})
+    return list
+  }
+  if(venue===1){
     for(const x of [-9.9,4.75])list.push({type:'pole',x,y:4.05,z:-7.05,pool:4.6})
     list.push({type:'lantern',x:-1.75,y:1.62,z:-7.02,pool:2.2},{type:'lantern',x:-9.05,y:.98,z:-7.35,pool:2},{type:'lantern',x:9.4,y:1,z:-7.3,pool:2.1},{type:'lantern',x:4.02,y:1.5,z:-7.5,pool:1.8})
     for(const s of [-1,1])for(const z of [-4.9,4.6])list.push({type:'lantern',x:s*14.5,y:1.22,z,pool:2.6,post:true})
@@ -29,8 +39,14 @@ export function lamps(rural){
   return list
 }
 // The wire of bare bulbs along the far side and down both ends of the lane: posts, sag and spacing.
-export function wires(rural){
-  if(rural)return []
+export function wires(venue){
+  if(venue===1)return []
+  if(venue===2){
+    // From the club roof to the trees, the gate and the far corner.
+    const list=[],at=[[-7.5,3.95],[-3.7,4.25],[1.5,4.05],[4.7,4.2],[7.9,3.9],[11.6,4.1],[15.6,3.9]]
+    for(let i=0;i<6;i++)list.push({a:[...at[i],-8.75],b:[...at[i+1],-8.75],sag:.34})
+    return list
+  }
   const y=4.62,list=[],top=[-12.6,-6.7,-.4,2.9,9.2,14.6]
   for(let i=0;i<5;i++)list.push({a:[top[i],y,-7],b:[top[i+1],y,-7],sag:.42})
   for(const s of [-1,1])for(const [p,q] of [[-7,-4.6],[-4.6,4.1]])list.push({a:[s*14.72,p===-7?y:3.5,p],b:[s*14.72,3.5,q],sag:.5})
@@ -137,22 +153,27 @@ export function photograph(mat,kind){
 }
 
 // ---- The ground: pools of light at night, and the shade of leaves that move in the wind by day.
-export function groundLight(mat,rural){
-  const w=512,h=266,s=w/32
-  const pools=canvas(w,h,g=>{
+// Lamplight on a piece of ground of wide by deep units around the middle of the pitch.
+export function poolMap(venue,w,h,wide){
+  const s=w/wide,map=canvas(w,h,g=>{
     g.fillStyle='#000';g.fillRect(0,0,w,h);g.translate(w/2,h/2);g.scale(s,s);g.globalCompositeOperation='lighter'
     const pool=(x,z,r,col,a)=>{
       const q=g.createRadialGradient(x,z,0,x,z,r),k=v=>'rgba('+col+','+v*a+')'
       q.addColorStop(0,k(1));q.addColorStop(.3,k(.62));q.addColorStop(.65,k(.18));q.addColorStop(1,k(0));g.fillStyle=q;g.fillRect(x-r,z-r,2*r,2*r)
     }
-    for(const l of lamps(rural)){
+    for(const l of lamps(venue)){
       const z=l.z+(Math.abs(l.z)>6?.75:0),x=l.x-(l.post?Math.sign(l.x)*.5:0)
       pool(x,z,l.pool,l.type==='tube'?'196,222,255':l.type==='lantern'?'255,142,52':'255,170,84',l.type==='tube'?.85:1)
     }
-    if(!rural){pool(-8.6,-6.9,3.2,'255,160,70',.8);pool(8.2,-6.9,3.4,'255,196,130',.7)}
+    if(venue===0){pool(-8.6,-6.9,3.2,'255,160,70',.8);pool(8.2,-6.9,3.4,'255,196,130',.7)}
     // The middle of the pitch is evenly lit so the ball can be followed anywhere.
-    g.scale(1,.55);pool(0,0,14.5,rural?'255,190,124':'255,192,126',.4)
+    g.scale(1,.55);pool(0,0,14.5,venue===1?'255,190,124':'255,192,126',.4)
   })
+  map.colorSpace=T.NoColorSpace;return map
+}
+// rural is false, true or, for the field, 2.
+export function groundLight(mat,rural){
+  const w=512,h=266,s=w/32,pools=poolMap(+rural,w,h,32)
   const leaves=canvas(w,h,g=>{
     g.fillStyle='#000';g.fillRect(0,0,w,h);g.translate(w/2,h/2);g.scale(s,s);g.globalCompositeOperation='lighter'
     // Two layers of leaves, in red and in green, sway against each other.
@@ -166,10 +187,11 @@ export function groundLight(mat,rural){
         }
       }
     }
-    if(rural){tree(-12.4,-4.4,4.4,3.2,95);tree(13,-5.2,3.6,2.5,62);tree(-13.6,6.4,3.4,2.2,50)}
+    if(rural===2){tree(-13.2,2,3.4,5,120);tree(-3.4,-7.7,4.6,1.5,80);tree(4.7,-7.9,2.8,1.1,44);tree(14.2,-4.6,2.4,2.8,46)}
+    else if(rural){tree(-12.4,-4.4,4.4,3.2,95);tree(13,-5.2,3.6,2.5,62);tree(-13.6,6.4,3.4,2.2,50)}
     else{tree(-13,-2.6,4,4.4,120);tree(-11,6.9,4.6,1.9,60);tree(13.8,5.2,3.2,2.9,66)}
   })
-  leaves.colorSpace=pools.colorSpace=T.NoColorSpace
+  leaves.colorSpace=T.NoColorSpace
   mat.lightMap=pools;mat.lightMapIntensity=0
   mat.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,{night,clock,leaves:{value:leaves}})
@@ -190,13 +212,16 @@ const quad=()=>{
 }
 // Every glow, insect, bird, kite and puff of steam is one small square that faces the camera, all in one draw call.
 const GLOW=0,FIREFLY=1,MOTH=2,STEAM=3,BIRD=4,KITE=5,BOAT=6
-function flyers(rural){
+function flyers(venue){
   const at=[],size=[],hue=[],move=[]
   const add=(kind,x,y,z,w,h,color,m=[0,0,0,0])=>{at.push(x,y,z);size.push(w,h,kind,rnd());hue.push(...new T.Color(color).toArray());move.push(...m)}
   const S=Math.sqrt(K)
-  for(const l of lamps(rural)){
+  for(const l of lamps(venue)){
     const x=l.x*K,y=l.y*K,z=l.z*K+.06
-    if(l.type==='tube'){
+    if(l.type==='flood'){
+      for(const s of [-1,1])add(GLOW,x+s*.48*K,y,z,1.05*S,1.05*S,0xffd9a0,[0,0,0,1])
+      for(let i=0;i<4;i++)add(MOTH,x,y-.05,z+.1,.04,.04,0xffe6b8,[.62,.32,.25,2+rnd()*2.5])
+    }else if(l.type==='tube'){
       add(GLOW,x,y,z,1.75*S,.95*S,0xd6e8ff,[.33,l.flicker||0,0,1])
       for(let i=0;i<5;i++)add(MOTH,x,y,z+.12,.045,.045,0xfff2d8,[.62,.3,.25,2+rnd()*2.5])
     }else{
@@ -205,12 +230,22 @@ function flyers(rural){
       if(!small)for(let i=0;i<3;i++)add(MOTH,x,y,z+.1,.04,.04,0xffe6b8,[.35,.3,.25,2+rnd()*2.5])
     }
   }
-  for(const w of wires(rural)){
+  for(const w of wires(venue)){
     const n=Math.round(Math.hypot(...w.a.map((v,i)=>v-w.b[i]))/.95)
     for(let i=1;i<n;i++){const p=along(w,i/n);add(GLOW,p[0]*K,(p[1]-.1)*K,p[2]*K+.05,.3*S,.3*S,0xffb45c,[0,0,0,.85])}
   }
   const back=-8.24*(K-1)
-  if(rural){
+  if(venue===2){
+    // Jonaki among the trees behind the wall and at both ends, never over the pitch.
+    for(let i=0;i<30;i++){
+      const end=i%5<2,x=rnd()*28-14,s=i%2?1:-1
+      add(FIREFLY,(end?s*(16.2+rnd()*1.6):x)*K,(.9+rnd()*2.2)*K,(end?rnd()*13-7:-9.7-rnd()*1.2)*K,.13,.13,0xb9f24a,[end?.5:1.1+rnd(),.35,.4,.25+rnd()*.3])
+    }
+    for(let i=0;i<7;i++)add(STEAM,TEA.x*K-.5,1.24,TEA.z*K,.11,.11,0xe8e4de,[i/7,1.05,.42,.5])
+    // Crows, and kites over the road and in the gaps between the houses.
+    for(let i=0;i<9;i++)add(BIRD,0,(i<5?4.5:5.6)*K+rnd()*.7,-14.5*K,.24,.17,i%4?0x23242a:0x4a4e58,[80*K,i<5?i*.012:.45+i*.013,.16,2.4])
+    for(const [x,y,z,h,s] of [[6.3,5,-19,0xe0342b,0],[8.6,6.3,-22,0xf0c02e,1],[-4.8,5.5,-20,0x2f7dc0,2],[-17,9,-20,0xe0342b,3],[17.6,7.5,-20,0xf0c02e,4]])add(KITE,x*K,y*K,z*K,.42*K,.6*K,h,[1.1,.5,0,.36+s*.05])
+  }else if(venue===1){
     // Jonaki: along the bank, behind the goals and on the near side, never over the pitch, where a small
     // bright spot could be taken for the ball.
     for(let i=0;i<34;i++){
@@ -336,18 +371,19 @@ function petals(){
   mesh.frustumCulled=false;mesh.visible=false;return mesh
 }
 
-function dome(rural){
+function dome(venue){
+  const rural=venue===1,[low,high]=[[0xf6e2bd,0x9fc0d8],[0xdfbcae,0xd2b3ac],[0xffe3b0,0x86b9dd]][venue]
   const mesh=new T.Mesh(new T.SphereGeometry(1,20,12),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,depthTest:true,uniforms:{night,clock},
     vertexShader:`varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`,
     fragmentShader:`varying vec3 d;uniform float night,clock;${noise}
     void main(){
       vec3 q=normalize(d);float h=max(0.,q.y);vec2 p=q.xz/(h+.28);
-      vec3 day=mix(${c(rural?0xdfbcae:0xf6e2bd)},${c(rural?0xd2b3ac:0x9fc0d8)},smoothstep(0.,.5,h));
+      vec3 day=mix(${c(low)},${c(high)},smoothstep(0.,.5,h));
       day=mix(day,${c(0xfff6e4)},smoothstep(.48,.78,cloud(p*1.4+clock*.01))*${rural?.2:.7});
       vec3 k=day;
       if(night>0.){
         vec3 n=dusk(h*${rural?'.5+.53':'1.25'},p*.9,clock);
-        vec3 e=normalize(vec3(-.3,.5,-.9));vec2 s=vec2(dot(q,normalize(cross(vec3(0,1,0),e)))*-1.,q.y-e.y)/.042;
+        vec3 e=normalize(vec3(${venue===2?'.2,.15,-.97':'-.3,.5,-.9'}));vec2 s=vec2(dot(q,normalize(cross(vec3(0,1,0),e)))*-1.,q.y-e.y)/.042;
         if(q.z<${rural?'-9.':'0.'}){vec4 m=moon(s);n=mix(n+m.rgb*.6,m.rgb,m.a);}
         k=mix(day,n,night);
       }
@@ -363,21 +399,23 @@ const looks=[
   {day:{sky:0xd9e6ff,earth:0xcdb396,amb:1.55,sun:0xffd092,power:3.5,dir:[-15,13.2,7.5],fog:0xd8d0bf,rim:0xffe6c4,back:.2,shade:.92},
     night:{sky:0x6478f0,earth:0x4b3040,amb:1.0,sun:0xffd29a,power:3.15,dir:[-5,11.5,8],fog:0x2c2350,rim:0x8f9dff,back:.9,shade:.62}},
   {day:{sky:0xfff4e2,earth:0xeeae81,amb:1.72,sun:0xffd592,power:2.95,dir:[-18.5,11.6,-6.5],fog:0xffd9a7,rim:0xffe6c4,back:.2,shade:.9},
-    night:{sky:0x6a7cf4,earth:0x4a3040,amb:1.05,sun:0xffd09a,power:2.9,dir:[-5.5,11.5,7],fog:0x4a3560,rim:0x9db0ff,back:.85,shade:.6}}]
+    night:{sky:0x6a7cf4,earth:0x4a3040,amb:1.05,sun:0xffd09a,power:2.9,dir:[-5.5,11.5,7],fog:0x4a3560,rim:0x9db0ff,back:.85,shade:.6}},
+  {day:{sky:0xdfeaff,earth:0xb7ad72,amb:1.5,sun:0xffcf8c,power:3.7,dir:[-17,10.4,6],fog:0xe9d2a6,rim:0xffe6c4,back:.25,shade:.88},
+    night:{sky:0x6a7ef0,earth:0x3c4048,amb:1.05,sun:0xffd6a0,power:3,dir:[-5,11.5,8],fog:0x33295c,rim:0x93a4ff,back:.9,shade:.62}}]
 // How far the change has come. It is kept when another pitch is loaded.
 let level=0
 export class Sky{
-  constructor(scene,rural,{hemi,sun,land,dirt}){
+  constructor(scene,venue,{hemi,sun,land,dirt}){
     Object.assign(this,{hemi,sun,land,dirt,scene,fog:scene.fog})
     scene.background=null
-    const look=looks[rural?1:0]
+    const look=looks[venue]
     this.a=look.day;this.b=look.night
     this.tint=[look.day,look.night].map(l=>[l.sky,l.earth,l.sun,l.fog,l.rim].map(v=>new T.Color(v)))
     this.back=new T.DirectionalLight(0xffffff,0);this.back.position.set(3,6,-10);scene.add(this.back)
     this.fits=[this.fit(look.day.dir),this.fit(look.night.dir)]
     this.used=null
-    this.things=flyers(rural);this.petals=petals()
-    scene.add(dome(rural),this.things,this.petals)
+    this.things=flyers(venue);this.petals=petals()
+    scene.add(dome(venue),this.things,this.petals)
     this.goal=0;this.joy=0
     cheer.value=0
     this.apply()

@@ -89,14 +89,16 @@ try{
   assert.deepEqual((await state(page)).cel,[[0,'knee']],'Y on a gamepad')
   await page.close()
   console.log('Celebration buttons, keys, mouse and gamepad, and the held lob on a computer passed.')
-  // ---- 5 v 5 kick-off, for looking at
-  const five=await browser.newPage({viewport:size});watch(five)
-  await five.goto(url);await five.click('[data-size="5"]');await five.click('#play');await ready(five);await five.waitForTimeout(400);await shot(five,'kick-5');await five.close()
+  // ---- The 4 v 4 kick-off, for looking at. A team size saved by an earlier version changes nothing and is forgotten.
+  const four=await browser.newPage({viewport:size});watch(four)
+  await four.addInitScript(()=>{if(!localStorage['goli-prefs-1'])localStorage['goli-prefs-1']='{"size":5,"minutes":5}'})
+  await four.goto(url);await four.click('#play');await ready(four);await four.waitForTimeout(400);await shot(four,'kick-4')
+  assert.deepEqual(await four.evaluate(()=>[checkGame.game.players.length,Math.ceil(checkGame.game.time/60),JSON.parse(localStorage['goli-prefs-1']).size??null]),[8,5,null]);await four.close()
   // ---- Phones
   for(const [name,size] of [['land',{width:844,height:390}],['small',{width:667,height:375}],['port',{width:390,height:844}]]){
     const ctx=await browser.newContext({viewport:size,hasTouch:true,isMobile:true}),p=await ctx.newPage();watch(p)
     await p.goto(url);await p.tap('#play');await ready(p);await p.waitForTimeout(400)
-    if(name==='land')await shot(p,'kick-3-phone')
+    if(name==='land')await shot(p,'kick-4-phone')
     for(const hand of [0,1]){
       await p.evaluate(h=>document.body.classList.toggle('lefty',h===1),hand)
       await score(p);await inGoal(p);await open(p);await layout(p,name+' hand '+hand,size)
@@ -118,7 +120,6 @@ try{
       assert.ok(fill[0]>.3&&fill[1]===0,'only the Lob button fills: '+fill);await shot(p,'lob-power-phone')
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForTimeout(250)
       assert.equal((await after(p)).lobs,1)
-      await p.tap('#pause');await p.tap('#homeBtn');await p.tap('[data-size="5"]');await p.tap('#play');await ready(p);await p.waitForTimeout(400);await shot(p,'kick-5-phone')
     }
     await ctx.close()
   }

@@ -5,14 +5,14 @@ import {bake,batchMat,shape,group} from './art.mjs'
 import {clock,cheer,ballAt} from './sky.mjs'
 
 // The same change is made to the material that is seen and to the one that draws the shadow.
-function moving(name,pars,body,normal=''){
+function moving(name,pars,body,normal='',of=batchMat){
   const patch=s=>{
     Object.assign(s.uniforms,{clock,cheer,ballAt})
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float clock,cheer;uniform vec3 ballAt;\n'+pars)
       .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n'+normal)
       .replace('#include <begin_vertex>','#include <begin_vertex>\n'+body)
   }
-  const seen=batchMat.clone(),dark=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
+  const seen=of.clone(),dark=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
   for(const m of [seen,dark]){m.onBeforeCompile=patch;m.customProgramCacheKey=()=>name}
   return [seen,dark]
 }
@@ -30,28 +30,40 @@ export function cloth(g){
     geom.setAttribute('sway',new T.BufferAttribute(a,1))
   },m=>m.userData.hang)
   if(!geo)return
-  windy||=moving('windy','attribute float sway;',`
+  windy||=moving('windy','attribute float sway;',blow)
+  return put(g,geo,windy)
+}
+const blow=`
     float gust=.55+.45*sin(clock*.47+position.x*.23+position.z*.3),ride=clock*2.1+position.x*1.3+position.z*.8;
     transformed.z+=sway*gust*(sin(ride)+.42*sin(ride*2.3+position.y*3.)+.5);
     transformed.x+=sway*gust*.5*sin(ride*.8+1.3);
-    transformed.y+=sway*sway*gust*.6;`)
-  return put(g,geo,windy)
+    transformed.y+=sway*sway*gust*.6;`
+// The same wind for another material: the leaves of trees, which are pictures on small cards.
+export function breezy(material,more){
+  const [seen]=moving('breezy','attribute float sway;',blow,'',material),patch=seen.onBeforeCompile
+  seen.onBeforeCompile=s=>{patch(s);more(s)}
+  return seen
 }
 // People: what one does with himself. Heads always follow the ball.
-export const MOOD={stand:0,wave:1,clap:2,point:3,sit:4}
+export const MOOD={stand:0,wave:1,clap:2,point:3,sit:4,run:5}
 const live=`
 attribute vec4 root,act;attribute vec2 mood;
 vec2 turn(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(v.x*c+v.y*s,v.y*c-v.x*s);}
 void live(inout vec3 p,inout vec3 n){
-  float part=act.x,seed=act.w,keen=mood.y,sits=step(3.5,mood.x);
-  vec2 d=ballAt.xz-root.xz;float look=atan(d.x,d.y)-root.w;look=atan(sin(look),cos(look));
+  float part=act.x,seed=act.w,keen=mood.y,runs=step(4.5,mood.x),sits=step(3.5,mood.x)-runs;
+  vec2 d=ballAt.xz-root.xz;float look=atan(d.x,d.y)-root.w;look=atan(sin(look),cos(look))*(1.-runs);
   look=clamp(look,-1.25,1.25)+.12*sin(clock*.6+seed*3.);
   if(part>.5&&part<1.5){p.xz=turn(p.xz,look*.75);n.xz=turn(n.xz,look*.75);p.y+=.012*sin(clock*1.7+seed);}
-  if(part>1.5){
+  if(part>3.5){
+    // The legs of a runner swing from the hip.
+    float a=.85*sin(clock*11.+seed+(part<4.5?0.:3.1416));vec2 q=vec2(p.y-act.z,p.z);
+    p.y=act.z+q.x*cos(a)+q.y*sin(a);p.z=q.y*cos(a)-q.x*sin(a);n.yz=vec2(n.y*cos(a)+n.z*sin(a),n.z*cos(a)-n.y*sin(a));
+  }else if(part>1.5){
     float s=part<2.5?-1.:1.,a=.1+.07*sin(clock*.9+seed+s),close=0.;
     if(mood.x>.5&&mood.x<1.5)a=2.7+.32*sin(clock*(1.7+keen)+seed+s*.8);
     else if(mood.x>1.5&&mood.x<2.5){a=1.35;close=.3+.2*sin(clock*6.4+seed);}
     else if(mood.x>2.5&&mood.x<3.5&&s>0.)a=1.5+.12*sin(clock*2.6+seed);
+    if(runs>.5)a=.2+.9*sin(clock*11.+seed+(s<0.?3.1416:0.));
     a=mix(a,2.75+.3*sin(clock*9.+seed+s),cheer*step(.55,keen));close*=1.-cheer;
     vec3 j=vec3(act.yz,0.),q=p-j;float reach=length(q);
     q.yz=vec2(q.y*cos(a)+q.z*sin(a),q.z*cos(a)-q.y*sin(a));n.yz=vec2(n.y*cos(a)+n.z*sin(a),n.z*cos(a)-n.y*sin(a));
@@ -61,7 +73,8 @@ void live(inout vec3 p,inout vec3 n){
   float up=max(0.,p.y-.5)*(1.-sits*.5),slow=clock*(.55+keen*.5)+seed;
   p.xz+=up*vec2(.05*sin(slow)+.02*sin(slow*2.7),.035*sin(slow*.83+1.)+.05*cheer);
   float twist=look*.32*smoothstep(.5,1.,p.y);p.xz=turn(p.xz,twist);n.xz=turn(n.xz,twist);
-  p.y+=cheer*abs(sin(clock*(5.2+keen*2.)+seed))*.32*keen*(1.-sits*.75);
+  p.y+=runs*.07*abs(sin(clock*11.+seed));
+  p.y+=cheer*(1.-runs)*abs(sin(clock*(5.2+keen*2.)+seed))*.32*keen*(1.-sits*.75);
   p.xz=turn(p.xz,root.w);n.xz=turn(n.xz,root.w);p+=root.xyz;
 }`
 export function people(scene,list){

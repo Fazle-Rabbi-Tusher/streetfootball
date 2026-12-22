@@ -10,20 +10,26 @@ try{
     const p=await ctx.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message))
     await p.goto(new URL('test.html',import.meta.url).href);await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(300)
     // No two buttons of the title screen overlap, and all are on screen.
-    const boxes=await p.evaluate(()=>[...document.querySelectorAll('#home button,#tools button')].filter(b=>!b.hidden&&b.offsetWidth).map(b=>{const r=b.getBoundingClientRect();return {id:b.id||b.dataset.size,l:r.left,t:r.top,r:r.right,b:r.bottom}}))
+    const boxes=await p.evaluate(()=>[...document.querySelectorAll('#home button,#tools button')].filter(b=>!b.hidden&&b.offsetWidth).map(b=>{const r=b.getBoundingClientRect();return {id:b.id,l:r.left,t:r.top,r:r.right,b:r.bottom}}))
     for(const a of boxes){
       assert.ok(a.l>=0&&a.t>=0&&a.r<=w+.5&&a.b<=h+.5,`${w}x${h}: ${a.id} is off screen`)
       for(const b of boxes)if(a!==b&&a.id<b.id)assert.ok(a.r<=b.l+2||b.r<=a.l+2||a.b<=b.t+2||b.b<=a.t+2,`${w}x${h}: ${a.id} and ${b.id} overlap`)
     }
+    // One format, 4 v 4, stated once: nothing to choose, and no note about goalkeepers.
+    assert.equal((await p.innerText('#format')).trim().toLowerCase(),'4 v 4');assert.equal(await p.locator('[data-size]').count(),0)
+    assert.doesNotMatch(await p.innerText('#home'),/3 v 3|5 v 5|goalkeeper/i)
+    const meta=await p.evaluate(()=>{const r=document.querySelector('.meta').getBoundingClientRect(),q=document.querySelector('.row').getBoundingClientRect();return {l:r.left,r:r.right,b:r.bottom,next:q.top}})
+    assert.ok(meta.l>=0&&meta.r<=w&&meta.b<=meta.next+1,`${w}x${h}: the line above Kick off does not fit ${JSON.stringify(meta)}`)
+    await p.screenshot({path:`snapshots/four-title-en-${w}x${h}.jpg`,type:'jpeg',quality:80})
     if(w===740)await p.screenshot({path:'snapshots/home-land.jpg',type:'jpeg',quality:80})
-    // Two fast taps on the pitch arrow change the pitch twice, and the second tap's own zoom gesture is stopped.
+    // Two fast taps on the pitch arrow change the pitch twice (three taps in all go round the three pitches), and the second tap's own zoom gesture is stopped.
     await p.evaluate(()=>{window.stopped=0;window.seen=0;window.open=[];addEventListener('touchend',e=>{seen++;setTimeout(()=>{if(e.defaultPrevented)stopped++;else open.push(e.target.id||e.target.dataset?.key||e.target.className||e.target.tagName)},0)},{capture:true})})
     const pitch=()=>p.textContent('#venueTitle')
     const first=await pitch()
     await p.tap('#next');await p.waitForTimeout(600);const second=await pitch()
     assert.notEqual(second,first)
     await p.tap('#next');await p.tap('#next');await p.waitForTimeout(100)
-    assert.equal(await pitch(),second,'both fast taps counted')
+    assert.equal(await pitch(),first,'both fast taps counted')
     assert.ok(await p.evaluate(()=>stopped)>=1,'the double tap was stopped')
     // In a match, every touch on the controls is stopped from reaching the browser, and still plays.
     await p.waitForTimeout(600);await p.tap('#play')

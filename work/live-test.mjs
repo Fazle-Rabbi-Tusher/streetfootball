@@ -49,7 +49,7 @@ try{
   await c.screenshot({path:'snapshots/live-port.jpg',type:'jpeg',quality:82})
   // The count does not overlap or push anything off a small screen.
   for(const [p,w] of [[b,844],[c,390]]){
-    const r=await p.evaluate(()=>{const m=document.querySelector('#live').getBoundingClientRect(),s=document.querySelector('.sizes').getBoundingClientRect();return {right:m.right,bottom:m.bottom,next:s.top}})
+    const r=await p.evaluate(()=>{const m=document.querySelector('#live').getBoundingClientRect(),s=document.querySelector('.row').getBoundingClientRect();return {right:m.right,bottom:m.bottom,next:s.top}})
     assert.ok(r.right<=w&&r.bottom<=r.next+1,'the count fits: '+JSON.stringify(r))
   }
   // One starts a match against the computer: the Online menu of another says so.

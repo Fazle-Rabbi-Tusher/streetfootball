@@ -1,6 +1,6 @@
 # Goli Football
 
-Play street football in Bangladesh: three or five outfield players and a goalkeeper on each side, against the computer or a friend online. Take the green team through a match on a lane in Old Dhaka or on a sandy riverbank at sunset.
+Play street football in Bangladesh: 4 v 4, three outfield players and a goalkeeper on each side, against the computer or a friend online. Take the green team through a match on a lane in Old Dhaka or on a sandy riverbank at sunset.
 
 **[Download the offline game](https://github.com/Fazle-Rabbi-Tusher/streetfootball/raw/refs/heads/main/outputs/Goli%20Football.html)** · [Watch the slow-motion preview](outputs/Footwork.mp4) · [Controls and development guide](work/README.md)
 

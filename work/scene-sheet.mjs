@@ -1,6 +1,7 @@
 // Pictures and measurements of day and night, shadows and background life, saved in snapshots/scene-*.jpg.
 // Build its page first: node build.mjs --test --out=test-e.html
-// node scene-sheet.mjs [view fade shadow life goal title big perf bench] [--page=test-e.html] [--tag=before-]
+// node scene-sheet.mjs [view fade shadow life goal title big perf bench cams corners strip] [--venue=2] [--time=0,1] [--page=test-e.html] [--tag=before-]
+// cams: the four cameras. corners: the ball in every corner and at both goals, from each camera. strip: 6 s of background life.
 import {chromium} from 'playwright-core'
 import fs from 'node:fs'
 import {fileURLToPath} from 'node:url'
@@ -8,8 +9,8 @@ process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const args=process.argv.slice(2),flag=(n,d)=>args.find(a=>a.startsWith('--'+n+'='))?.slice(n.length+3)??d
 const file=flag('page','test-e.html'),tag=flag('tag',''),only=args.filter(a=>!a.startsWith('--'))
 const parts=only.length?only:['view','fade','shadow','life','goal','title','big','perf']
-const venues=flag('venue','0,1').split(',').map(Number),times=flag('time','0,1').split(',').map(Number)
-const place=['dhaka','river'],when=['day','night']
+const venues=flag('venue','0,1,2').split(',').map(Number),times=flag('time','0,1').split(',').map(Number)
+const place=['dhaka','river','field'],when=['day','night']
 fs.mkdirSync('snapshots',{recursive:true})
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
 const jpg=(name,data)=>{fs.writeFileSync('snapshots/scene-'+tag+name+'.jpg',data);console.log('snapshots/scene-'+tag+name+'.jpg')}
@@ -20,7 +21,7 @@ async function make({page=file,w=1280,h=720,touch=false,scale=1,play=true,...pre
     localStorage['goli-prefs-1']=JSON.stringify(prefs)
     // The same match every time.
     let s=77;Math.random=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)
-  },{sound:0,lang:'en',...prefs})
+  },{sound:0,lang:'en',size:4,...prefs})
   await p.goto(new URL(page,import.meta.url).href);await p.evaluate(()=>document.fonts.ready)
   if(play){
     await p.evaluate(()=>document.querySelector('#play').click())
@@ -58,6 +59,42 @@ try{
         await p.evaluate(()=>{checkGame.game.restart(0)});await p.waitForTimeout(4200)
         await shot(p,name+'-'+size+(wide===1?'-wide':''));await p.context().close()
       }
+    }
+    for(const wide of parts.includes('corners')?flag('cam','3,2,0,1').split(',').map(Number):[]){
+      const [w,h,touch]=flag('phone','')?[844,390,true]:[1280,720,false],p=await make({w,h,touch,pitch,time,wide});await hold(p)
+      save(name+'-corners-'+['follow','wide','street','live'][wide]+(touch?'-phone':''),await p.evaluate(wide=>{
+        const {g,v}=lab,s=lab.sheet(3,2,innerWidth>innerHeight*2?844:800,innerWidth>innerHeight*2?390:450),X=Math.abs(g.keeper(0).x)+.75,Z=6.7*X/13
+        for(const [x,z,text] of [[-1,-1,'far left'],[1,-1,'far right'],[-.96,0,'left goal'],[-1,1,'near left'],[1,1,'near right'],[.96,0,'right goal']]){
+          g.restart(0);g.phase='play';const u=g.user;for(const q of g.players)if(q!==u)q.stun=99;g.owner=null
+          Object.assign(u,{x:x*(X-1.4),z:z*(Z-.6)});Object.assign(g.b,{x:x*(X-1),z:z*(Z-.5),y:.137,vx:0,vy:0,vz:0});v.reset();lab.run(2.2,false,wide);lab.add(s,text)
+        }
+        return lab.out(s)
+      },wide));await p.context().close()
+    }
+    if(parts.includes('cams')){
+      const p=await make({pitch,time});await hold(p)
+      save(name+'-cams',await p.evaluate(()=>{const s=lab.sheet(2,2,960,540);lab.g.restart(0);for(const [m,t] of [[3,'Live'],[2,'Street'],[0,'Follow'],[1,'Wide']]){lab.v.reset();lab.run(2,false,m);lab.add(s,t)}return lab.out(s)}));await p.context().close()
+    }
+    // The title picture of the field, rendered from the pitch itself into assets/ (the build puts it in the page).
+    if(parts.includes('cover')){
+      const p=await make({w:1440,h:810,pitch,time,scale:1});await hold(p)
+      const data=await p.evaluate(()=>{
+        const {g,v}=lab,r=v.renderer;g.restart(0);g.phase='play'
+        const u=g.user,[a,b]=g.team(1),far=g.players.filter(q=>q!==u&&q!==a&&q!==b)
+        far.forEach((q,i)=>Object.assign(q,{x:-9+i*4.5,z:-5+i%2*1.4,stun:99}))
+        Object.assign(u,{x:-1.2,z:-3.4});g.owner=u;Object.assign(g.b,{x:u.x+.3,z:u.z+.3})
+        const k={x:.62,z:.78,sprint:true};for(let i=0;i<67;i++){Object.assign(a,{x:u.x-1.75,z:u.z-1.7,stun:0,vx:u.vx,vz:u.vz,angle:u.angle,fx:u.fx,fz:u.fz});Object.assign(b,{x:u.x-3.5,z:u.z-2.5,vx:u.vx,vz:u.vz,angle:u.angle,fx:u.fx,fz:u.fz});g.lock=99;lab.real(1/120,k);if(i%2)v.draw=()=>{},lab.draw(1/60,40+i/120,3)}
+        Object.assign(g.b,{x:u.x+.62,y:.137,z:u.z+.5});for(const q of far)q.x=60;lab.draw(.0001,41,3)
+        v.sky.spots.visible=true;v.sel.visible=false;v.target.visible=false;v.camera.fov=38;v.camera.updateProjectionMatrix()
+        lab.look([u.x-.5,1.15,u.z+5.1],[u.x-1.75,1.36,u.z-2])
+        const s=document.createElement('canvas');s.width=1152;s.height=648;const c=s.getContext('2d');c.imageSmoothingQuality='high';c.drawImage(r.domElement,0,0,1152,648)
+        return s.toDataURL('image/webp',.52).split(',')[1]
+      })
+      fs.writeFileSync('assets/'+place[pitch]+'-'+when[time]+'.webp',Buffer.from(data,'base64'));console.log('assets/'+place[pitch]+'-'+when[time]+'.webp',data.length);await p.context().close()
+    }
+    if(parts.includes('strip')){
+      const p=await make({pitch,time});await hold(p)
+      save(name+'-strip',await p.evaluate(()=>{const s=lab.sheet(3,2,800,450);lab.g.restart(0);lab.run(13.5,false);for(let i=0;i<6;i++){lab.run(1,false);lab.look([-1,3.4,9],[.5,2.3,-9]);lab.add(s,(i+1)+' s')}return lab.out(s)}));await p.context().close()
     }
     if(parts.includes('big')){
       const p=await make({pitch,time,size:5,wide:1});await p.waitForTimeout(3500);await shot(p,name+'-5v5')
@@ -106,7 +143,7 @@ try{
       }));await p.context().close()
     }
     if(parts.includes('perf')){
-      for(const [w,h,scale,touch] of [[844,390,3,true],[1280,720,1,false]])for(const size of flag('sizes','3').split(',').map(Number)){
+      for(const [w,h,scale,touch] of [[844,390,3,true],[1280,720,1,false]])for(const size of flag('sizes','4').split(',').map(Number)){
         const p=await make({w,h,scale,touch,pitch,time,size,quality:1})
         await p.waitForTimeout(1500)
         const m=await p.evaluate(async()=>{
@@ -133,7 +170,7 @@ try{
   if(parts.includes('bench'))for(const pitch of venues)for(const [w,h,scale,touch] of [[844,390,3,true],[1280,720,1,false]]){
     const old=flag('against',file),pages=[]
     for(const [name,page,time] of [['before',old,0],['day',file,0],['night',file,1]]){
-      const p=await make({page,w,h,scale,touch,pitch,time,size:+flag('size','3')});await hold(p)
+      const p=await make({page,w,h,scale,touch,pitch,time,size:+flag('size','4')});await hold(p)
       await p.evaluate(()=>{const {v}=lab,r=v.renderer,gl=r.getContext(),px=new Uint8Array(4);lab.list=[]
         const draw=lab.draw;lab.timed=()=>{let t=lab.t||9;for(let i=0;i<40;i++){lab.real(1/120,{x:0,z:0});lab.real(1/120,{x:0,z:0});t+=1/60;const a=performance.now();draw(1/60,t,3);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);lab.list.push(performance.now()-a)}lab.t=t}})
       pages.push([name,p])
@@ -152,8 +189,8 @@ try{
     save(place[pitch]+'-fade',await p.evaluate(()=>{const s=lab.sheet(3,2,640,360);lab.v.setNight(false);lab.run(1.5,false);lab.add(s,'0 s');lab.v.setNight(true);for(let i=1;i<6;i++){lab.run(.22,false);lab.add(s,(i*.22).toFixed(2)+' s')}return lab.out(s)}))
     await p.context().close()
   }
-  if(parts.includes('title'))for(const time of times)for(const [size,w,h,touch] of [['pc',1280,720,false],['phone',844,390,true],['small',568,320,true],['port',390,844,true]]){
+  if(parts.includes('title'))for(const pitch of venues)for(const lang of flag('lang','en').split(','))for(const time of times)for(const [size,w,h,touch] of [['pc',1280,720,false],['phone',844,390,true],['small',568,320,true],['port',390,844,true]]){
     if(tag&&time)continue
-    const p=await make({w,h,touch,time,play:false});await p.waitForTimeout(1300);await shot(p,'title-'+when[time]+'-'+size);await p.context().close()
+    const p=await make({w,h,touch,time,pitch,lang,play:false});await p.waitForTimeout(1300);await shot(p,'title-'+place[pitch]+(lang==='en'?'':'-'+lang)+'-'+when[time]+'-'+size);await p.context().close()
   }
 }finally{await browser.close()}

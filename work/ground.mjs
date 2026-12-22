@@ -124,8 +124,9 @@ export function pools(scene,mask){
   scene.add(mirror);return mirror
 }
 export class Dirt{
-  constructor(scene,rural){
-    this.rural=rural;this.index=0;this.stamp=0;this.counter=0
+  // bare(x,z) says how far the grass of the field is worn down to the earth; the other pitches have none.
+  constructor(scene,venue,bare){
+    this.rural=venue;this.bare=bare;this.index=0;this.stamp=0;this.counter=0
     this.entries=Array.from({length:490},()=>({life:0}))
     const geo=new T.BufferGeometry()
     this.pos=new T.BufferAttribute(new Float32Array(this.entries.length*3),3)
@@ -153,7 +154,12 @@ export class Dirt{
           float code=part.z;
           float a=part.y;
           vec3 c;
-          if(code<.5){
+          if(code>3.5){
+            // A blade of grass, turned at random.
+            float t=part.w*37.;vec2 q=mat2(cos(t),-sin(t),sin(t),cos(t))*uv;
+            if(abs(q.x)>.13*(1.-2.*abs(q.y)))discard;
+            c=mix(vec3(.13,.2,.035),vec3(.5,.47,.16),fract(part.w*7.3));a=.95;
+          }else if(code<.5){
             vec2 p=gl_PointCoord*5.+part.w*13.;
             float g=noise(p)*.61+noise(p*2.7)*.28+noise(p*6.5)*.11;
             a*=smoothstep(.0,.63,1.-d)*(.24+g);
@@ -193,18 +199,21 @@ export class Dirt{
   }
   emit(x,z,vx,vz,strength,step=false){
     const wetness=wet(x,z,this.rural),mud=wetness>.26,random=Math.random
+    const grass=!!this.bare&&this.bare(x,z)<.5
+    // A slide or a lunge tears a strip out of the grass.
+    if(grass&&step===true&&strength>1.05)this.mark(x,z,Math.atan2(vx,vz),.8)
     const n=Math.ceil((mud?12:6)*strength)
     for(let i=0;i<n;i++){
       const m=this.entries[this.index++%this.entries.length]
-      const cloud=i<(mud?0:Math.ceil(strength*1.56)),a=random()*pi*2,r=random()*strength
-      m.type=cloud?0:mud?(random()<.15?3:2):1
+      const cloud=!grass&&i<(mud?0:Math.ceil(strength*1.56)),a=random()*pi*2,r=random()*strength
+      m.type=cloud?0:grass?4:mud?(random()<.15?3:2):1
       m.x=x+(random()-.5)*.28;m.z=z+(random()-.5)*.26;m.y=.048+random()*.083
       const scale=step?-.24:.115
       m.vx=(Math.cos(a)*r+vx*scale)*(cloud?.51:1)
       m.vz=(Math.sin(a)*r+vz*scale)*(cloud?.51:1)
       m.vy=cloud?.41+random()*.68:.54+random()*Math.min(4.15,1.35*strength)
       m.span=m.life=cloud?.54+random()*.38:.6+random()*.43
-      m.size=cloud?.73+random()*.67+.22*strength:.017+random()*(mud?.057:.041)
+      m.size=cloud?.73+random()*.67+.22*strength:.017+random()*(mud?.057:.041)+(grass?.05:0)
       m.id=random()
     }
   }
@@ -218,7 +227,7 @@ export class Dirt{
         if(mud>.24)this.traces[p.i]=5
         if(this.traces[p.i]>0){this.mark(x,z,p.angle,1.15);this.traces[p.i]--}
         const speed=Math.hypot(p.vx,p.vz)
-        if(speed>3.15||mud>.18)this.emit(x,z,p.vx,p.vz,clamp((speed-2)*.29,.46,1.45),true)
+        if(speed>3.15||mud>.18)this.emit(x,z,p.vx,p.vz,clamp((speed-2)*.29,.46,1.45),'foot')
       }
       this.steps[p.i]=count
     }
@@ -233,6 +242,7 @@ export class Dirt{
       m.life-=dt
       m.x+=m.vx*dt;m.z+=m.vz*dt;m.y+=m.vy*dt
       if(!m.type){m.vy-=dt*.52;m.vx+=dt*.68}
+      else if(m.type===4){m.vy-=dt*6;m.vy*=1-dt*2.2;m.vx*=1-dt*1.5;m.vz*=1-dt*1.5}
       else m.vy-=dt*9.81
       if(m.y<0){
         if(m.type===2&&m.id>.8)this.mark(m.x,m.z,m.id*pi,.39)

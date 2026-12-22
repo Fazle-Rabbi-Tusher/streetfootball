@@ -153,7 +153,7 @@ for(const [press,stat] of [['lob','headers'],['skill','bikes']]){
   m.side=1;assert.equal(m.user,m.users[1])
 }
 console.log('Headers, bicycle kicks, goalkeeper saves and two-player control passed.')
-// 5 v 5: five outfield players and a goalkeeper each, through a full match with both humans.
+// The rules still run with the larger squad the game no longer offers: five outfield players and a goalkeeper each, through a full match with both humans.
 {
   const m=new Match(2,60,()=>{},true,true,5)
   assert.equal(m.players.length,12);assert.equal(m.team(1).length,5);assert.equal(m.users[1],m.players[5])
@@ -172,20 +172,20 @@ console.log('Headers, bicycle kicks, goalkeeper saves and two-player control pas
     assert.ok(Number.isFinite(m.b.x+m.b.z+m.b.y))
   }
   assert.equal(m.phase,'end')
-  // A 3 v 3 match afterwards is back on the small pitch (12% bigger than the original), with a goalkeeper each.
-  const small=new Match(1,60)
+  // The other older squad: three outfield players and a goalkeeper on the small pitch (12% bigger than the original).
+  const small=new Match(1,60,()=>{},false,false,3)
   assert.ok(Math.abs(X-14.56)<1e-9&&Math.abs(Z-7.504)<1e-9);assert.equal(small.players.filter(p=>p.gk).length,2)
 }
-console.log('5 v 5 squads, bigger pitch and a full two-player match passed.')
+console.log('Larger squads, bigger pitch and a full two-player match passed.')
 {
   // Team-mates tell a carrier in range to shoot, and a shot against the end wall is reported as a miss.
   const seen=[],m=new Match(1,60,e=>seen.push(e)),u=m.user,k=m.keeper(1)
   m.phase='play';m.owner=u;m.callWait=[0,0];u.held=1
-  Object.assign(u,{x:8,z:0});Object.assign(m.b,{x:8.4,z:0,y:R,vx:0,vy:0,vz:0})
+  Object.assign(u,{x:X-6.56,z:0});Object.assign(m.b,{x:X-6.16,z:0,y:R,vx:0,vy:0,vz:0})
   advance(m,20)
   assert.ok(seen.includes('callShoot'))
   m.owner=null
-  Object.assign(m.b,{x:10,z:4.5,y:.3,vx:14,vz:0,vy:0,shot:true,last:u,free:.3})
+  Object.assign(m.b,{x:X-4.56,z:4.5,y:.3,vx:14,vz:0,vy:0,shot:true,last:u,free:.3})
   advance(m,60)
   assert.ok(seen.includes('miss'))
   // A goalkeeper holds the ball at the chest, then puts it down before playing it out.
@@ -204,7 +204,7 @@ console.log('Shouts, misses, ball in the keeper\'s hands and keeper positioning 
 {
   // Slide tackle. An opponent carries the ball toward the user; everyone else is out of the way.
   const {SLIDE}=await import('./match.mjs')
-  const scene=(size=3)=>{
+  const scene=(size=4)=>{
     const seen=[],m=new Match(1,60,e=>seen.push(e),false,false,size),u=m.user,o=m.players[m.n]
     m.phase='play';m.owner=o;o.safe=0;m.b.last=o
     for(const p of m.players)if(p!==u&&p!==o)Object.assign(p,{x:p.dir*-(X-1),z:Z-1,stun:9})
@@ -255,7 +255,7 @@ console.log('Shouts, misses, ball in the keeper\'s hands and keeper positioning 
   }
   {
     // Into the corner at full speed: he stops at the wall and never leaves the pitch.
-    for(const size of [3,5]){
+    for(const size of [4,5]){
       const {m,u}=scene(size)
       Object.assign(u,{x:X-1,z:Z-1,vx:6,vz:6})
       m.action('slide',{x:.7,z:.7})
@@ -275,7 +275,7 @@ console.log('Shouts, misses, ball in the keeper\'s hands and keeper positioning 
   {
     // Random slides in a full match never break anything.
     for(let run=0;run<6;run++){
-      const m=new Match(run%3,40,()=>{},run%2===1,false,run<3?3:5)
+      const m=new Match(run%3,40,()=>{},run%2===1,false,run<3?4:5)
       let t=0
       while(m.phase!=='end'&&t++<40*120+2000){
         const a=t*.013+run,k={x:Math.cos(a),z:Math.sin(a*1.7),sprint:t%400<250}
@@ -433,7 +433,7 @@ console.log('Lob by power and direction, separate releases and shot aim passed.'
 {
   // Celebrations.
   const {CELEBRATIONS}=await import('./celebrate.mjs')
-  const goal=(team=0,at={x:6,z:1},versus=false,size=3)=>{
+  const goal=(team=0,at={x:6,z:1},versus=false,size=4)=>{
     const seen=[],m=new Match(1,60,(e,v)=>seen.push(e)&&(seen.last={...seen.last,[e]:v}),false,versus,size)
     const s=team?-1:1,p=m.players[team*m.n]
     m.phase='play';m.owner=null;p.x=at.x*s;p.z=at.z
@@ -512,7 +512,7 @@ console.log('Celebrations: who, when, how long, how far, the walls, computer sid
 {
   // The goalkeeper's other moves, and an arm raised for the ball.
   const {SET,BLOCK,BEATEN,DIVE}=await import('./match.mjs'),{encode,decode,tick}=await import('./net.mjs')
-  const shot=(far,z,speed,size=3)=>{
+  const shot=(far,z,speed,size=4)=>{
     const seen=[],m=new Match(1,60,e=>seen.push(e),false,false,size),k=m.keeper(0),o=m.players[m.n]
     m.phase='play';m.owner=null
     for(const p of m.players)if(p!==k)Object.assign(p,{x:X-2,z:p.i*.8-3,stun:60})
@@ -521,7 +521,7 @@ console.log('Celebrations: who, when, how long, how far, the walls, computer sid
   }
   // He hops to set himself as the shot is struck, and dives for the corner without leaving the goal.
   const real=Math.random
-  for(const size of [3,5])for(const s of [-1,1]){
+  for(const size of [4,5])for(const s of [-1,1]){
     const {m,k,seen}=shot(8,1.45*s,16,size)
     assert.equal(k.set,SET)
     Math.random=()=>.6
@@ -552,7 +552,7 @@ console.log('Celebrations: who, when, how long, how far, the walls, computer sid
   {
     // Computer players hardly ever stand still.
     let slow=0,all=0
-    for(const size of [3,5]){
+    for(const size of [4,5]){
       const m=new Match(1,60,()=>{},false,false,size);m.phase='play'
       while(m.phase!=='end'){m.users[0]=null;m.update(1/120,neutral);if(m.phase==='play')for(const p of m.players)if(!p.gk){all++;if(Math.hypot(p.vx,p.vz)<.3)slow++}}
     }
@@ -560,3 +560,126 @@ console.log('Celebrations: who, when, how long, how far, the walls, computer sid
   }
 }
 console.log('Set step, dive and gather, spread block, beaten goalkeeper, moving team-mates and their online copy passed.')
+{
+  // The game is 4 v 4: three outfield players and a goalkeeper a side, whatever an older copy asks for.
+  const {SIZE,lineup}=await import('./match.mjs'),{Link}=await import('./net.mjs')
+  assert.equal(SIZE,4)
+  for(const size of [undefined,4,0,7,null,'5','x',NaN]){
+    const m=new Match(1,60,()=>{},false,false,size)
+    assert.ok(Math.abs(X-16.64)<1e-9&&Math.abs(Z-8.576)<1e-9,'pitch for '+size);assert.equal(m.players.length,8)
+    for(const s of [0,1]){
+      const squad=m.squad(s);assert.equal(squad.length,4);assert.equal(squad.filter(p=>p.gk).length,1)
+      assert.equal(new Set(squad.map(p=>p.name)).size,4);assert.equal(new Set(squad.map(p=>p.num)).size,4)
+    }
+    assert.equal(new Set(m.players.map(p=>p.name)).size,8)
+  }
+  for(let i=0;i<50;i++)assert.equal(new Set(lineup()).size,12)
+  // Kick-off: everyone on his own half, spread out, the taker at the ball.
+  for(const side of [0,1]){
+    const m=new Match(1,60);m.restart(side)
+    for(const p of m.players){assert.ok(p.x*p.dir<0);for(const q of m.players)if(q!==p)assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>2.4)}
+    assert.ok(Math.hypot(m.owner.x-m.b.x,m.owner.z-m.b.z)<.6)
+  }
+  // The online room settings no longer carry a size. One that an old copy sends is ignored.
+  for(const size of [undefined,3,5,99,'x',null]){
+    let got=null;const l=new Link((t,m)=>{if(t==='start')got=m});l.seat='guest';l.score=1;l.useDirect=false
+    l.agree({score:9,cfg:{pitch:1,minutes:5,size}});assert.deepEqual(got,{role:'guest',cfg:{pitch:1,minutes:5}});l.reset()
+  }
+  // In possession one stays back while the others are ahead of him, and the job changes hands during a match.
+  let back=0,all=0;const stayed=new Set(),m=new Match(1,90,()=>{},false,false);m.phase='play'
+  while(m.phase!=='end'){
+    m.users[0]=null;m.update(1/120,neutral)
+    if(m.phase!=='play'||!m.owner||m.owner.gk||m.owner.held<1.5)continue
+    const s=m.owner.team,a=m.anchor[s];stayed.add(a.i);all++
+    if(m.team(s).every(p=>p===a||p.x*p.dir>a.x*a.dir-1))back++
+  }
+  assert.ok(back/all>.8,'someone stays back: '+back/all);assert.ok(stayed.size>=3,'the job rotates: '+[...stayed])
+}
+console.log('4 v 4: squads, names, kick-off, unknown sizes and one player staying back passed.')
+{
+  // The perfect shot.
+  const {sweetSpot,CHARGE,PERFECT_SPEED}=await import('./match.mjs'),{encode,decode,hold,tick}=await import('./net.mjs')
+  const width=l=>{const [a,b]=sweetSpot(l,8);return b-a}
+  assert.ok(width(0)>width(1)&&width(1)>width(2));assert.deepEqual(sweetSpot(1,8).map(v=>+v.toFixed(2)),[.68,.82])
+  for(const l of [0,1,2])for(const d of [0,9,16,40]){const [a,b]=sweetSpot(l,d);assert.ok(a>.6&&b<.96)}
+  assert.ok(sweetSpot(1,15)[0]>sweetSpot(1,8)[0]+.05)
+  const real=Math.random
+  // A shot from "far" metres out and z to the side, let go at the charge "at", with only the goalkeeper in the way.
+  const scene=(far,z,{level=1,side=0,venue=0,gk=true}={})=>{
+    const seen=[],m=new Match(level,60,(e,p)=>seen.push([e,p]),venue,side===1),u=m.players[side*m.n],k=m.keeper(1-side),s=u.dir
+    m.phase='play';m.users[side]=u
+    for(const p of m.players)if(p!==u&&(p!==k||!gk))Object.assign(p,{x:-s*(X-1.5),z:p.i-3,stun:99})
+    Object.assign(u,{x:s*(X-far-.45),z,fx:s,fz:0,angle:s*Math.PI/2,vx:0,vz:0,safe:99});m.owner=u;m.lock=0
+    Object.assign(m.b,{x:s*(X-far),z,y:R,vx:0,vy:0,vz:0,last:u})
+    m.step=(n=1,i=neutral)=>{for(;n>0;n--)side?m.update(1/120,neutral,i):m.update(1/120,i)}
+    return {m,u,k,seen,s,has:e=>seen.some(x=>x[0]===e)}
+  }
+  const charge=(o,at)=>{const {m,u}=o,c=m.ch[u.team];m.action('shoot',neutral,u.team);while(c.v<(at??(c.lo+c.hi)/2))m.step();return c}
+  const strike=(o,aim)=>{o.m.action('release',aim,o.u.team);for(let i=0;i<60&&!o.m.b.shot;i++)o.m.step();assert.ok(o.m.b.shot)}
+  // Only a release inside the band is perfect: before it, after it and a tap are ordinary shots.
+  for(const [at,want] of [[0,false],[.5,false],[.66,false],[.7,true],[.8,true],[.85,false],[1,false]]){
+    const o=scene(8,0);charge(o,at);strike(o,{x:.7,z:.7});assert.equal(o.has('perfect'),want,'release at '+at);assert.equal(!!o.m.b.perfect,want)
+  }
+  // Holding Lob through the same charge is still a lob.
+  {const o=scene(8,0);o.m.action('lob',neutral);while(o.m.ch[0].v<.75)o.m.step();o.m.action('lobRelease',{x:-1,z:0});o.m.step(40);assert.ok(o.has('lob')&&!o.has('perfect'))}
+  // No goalkeeper: from everywhere, for both sides and on every pitch it goes in, beside the post it was aimed at,
+  // and never touches the post or the bar. It is 12% faster than the same charge would be.
+  for(const side of [0,1])for(const venue of [0,1,2])for(const [far,z] of [[3,0],[6,0],[10,0],[16,0],[24,-2],[5.6,5.6],[5.6,-5.6],[3,3.5],[9,7]])for(const a of [-1,-.7,.7,1]){
+    const o=scene(far,z,{side,venue,gk:false}),c=charge(o),v=c.v
+    strike(o,{x:o.s*Math.sqrt(1-a*a),z:a})
+    const speed=Math.hypot(o.m.b.vx,o.m.b.vz);assert.ok(Math.abs(speed-(13.2+(.24+.76*v)*11.6)*PERFECT_SPEED)<.5,'speed '+speed+' '+[side,venue,far,z,a,v,c.lo,c.hi])
+    let top=0;for(let i=0;i<400&&o.m.phase==='play';i++){top=Math.max(top,o.m.b.y);o.m.step()}
+    const what=JSON.stringify({side,venue,far,z,a,end:o.m.b.z})
+    assert.ok(!o.has('post')&&o.m.phase==='goal','goes in: '+what);assert.ok(o.m.b.z*a>0&&Math.abs(o.m.b.z)<MOUTH-R-POST,'inside the post: '+what)
+    if(Math.abs(z)<1&&far<20)assert.ok(Math.abs(o.m.b.z)>1.35,'close to the post: '+what);if(far<=10)assert.ok(top<1.3,'flat: '+top)
+  }
+  // Against the goalkeeper: well placed it goes in most of the time and clearly more often than an ordinary
+  // shot. One straight at him is saved as often as any.
+  let seed=9;const roll=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
+  const rate=(level,at,aim,block)=>{
+    let goals=0
+    for(let i=0;i<150;i++){
+      Math.random=roll;const o=scene(block?6:10,0,{level});o.m.step(120);o.u.stun=0
+      charge(o,at(i));strike(o,{x:.7,z:i%2?aim:-aim})
+      if(block)o.k.z=o.m.b.z+o.m.b.vz*(o.k.x-o.m.b.x)/o.m.b.vx
+      for(let n=0;n<260&&o.m.phase==='play'&&!o.m.saves[1];n++)o.m.step()
+      if(o.m.phase==='goal')goals++
+    }
+    Math.random=real;return goals/150
+  }
+  for(const level of [0,1,2]){
+    const good=rate(level,()=>.76,.7),plain=rate(level,i=>i%3?.2+.4*(i%11)/11:.95,.7),middle=rate(level,()=>.76,.7,true)
+    console.log('  level '+level+', central 10 m: perfect '+(100*good).toFixed(0)+'%, ordinary '+(100*plain).toFixed(0)+'%; perfect but straight at him from 6 m '+(100*middle).toFixed(0)+'%')
+    assert.ok(good>.45&&good>plain*1.5,'perfect '+good+' ordinary '+plain);assert.ok(middle<.45,'straight at him '+middle)
+  }
+  // Computer players do it too: hardly ever on Easy, more often on Hard.
+  const used=[0,1,2].map(level=>{
+    let perfect=0,shots=0
+    for(let i=0;i<14;i++){
+      Math.random=roll;const m=new Match(level,60,e=>{if(e==='perfect')perfect++;if(e==='shot')shots++});m.phase='play'
+      while(m.phase!=='end'){m.users[0]=null;m.update(1/120,neutral)}
+    }
+    Math.random=real;return perfect/shots
+  })
+  assert.ok(used[0]<.1&&used[1]>used[0]&&used[2]>used[1]&&used[2]<.45,'computer players: '+used)
+  // Online. The guest's meter starts at once on his own screen, ignores the host's late reports, and the host
+  // counts the charge the guest saw. The host's flag for a perfect shot reaches the guest with the ball.
+  for(const [late,at,want] of [[12,.75,true],[24,.75,true],[24,.5,false]]){
+    const o=scene(8,0,{side:1}),host=o.m,guest=new Match(0,60,()=>{},false,true);guest.side=1;guest.mirror=true
+    const wire=[],copy=()=>JSON.parse(JSON.stringify(encode(host,[])));decode(guest,copy());tick(guest,1/60)
+    const say=(a,v)=>wire.push([late,()=>host.action(a,{x:-.7,z:.7},1,v)])
+    const both=()=>{host.update(1/120,neutral,neutral);for(const w of wire.splice(0))--w[0]>0?wire.push(w):w[1]();wire.push([late,(s=>()=>decode(guest,s))(copy())]);tick(guest,1/120)}
+    for(let i=0;i<40;i++)both()
+    assert.equal(hold(guest,'shoot'),null);say('shoot',null)
+    assert.ok(guest.ch[1].on,'the meter shows at once');assert.ok(Math.abs(guest.ch[1].hi-guest.ch[1].lo-.14)<1e-9,'both online players get the Normal band')
+    let before=0;while(guest.ch[1].v<at){both();assert.ok(guest.ch[1].on&&guest.ch[1].v>=before,'the meter never jumps back');before=guest.ch[1].v}
+    assert.ok(Math.abs(before-at)<2/120*CHARGE)
+    const v=hold(guest,'release');assert.ok(Math.abs(v-before)<.001);say('release',v)
+    let seen=false;for(let i=0;i<110;i++){both();assert.ok(!guest.ch[1].on,'no old meter after the release');seen||=guest.b.perfect}
+    assert.equal(o.has('perfect'),want);assert.equal(seen,want)
+  }
+  // A charge that is far from what the host saw is not believed, and one it never saw starts nothing.
+  {const o=scene(8,0,{side:1});charge(o,.2);o.m.action('release',{x:-.7,z:.7},1,.75);o.m.step(30);assert.ok(!o.has('perfect')&&o.has('shot'))}
+  {const g=new Match(1,60,()=>{},false,true);g.side=1;assert.equal(hold(g,'shoot'),null);assert.equal(hold(g,'release'),null)}
+}
+console.log('Perfect shot: sweet spot, speed, placing, goalkeeper, computer players and online passed.')

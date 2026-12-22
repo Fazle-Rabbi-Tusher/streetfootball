@@ -51,6 +51,21 @@ try{
   await page.keyboard.down('j');await page.waitForTimeout(200)
   assert.ok(await page.evaluate(()=>checkGame.game.ch[0].on),'J charges a shot')
   await page.keyboard.up('j')
+  // The perfect shot, with the real key: the bar shows the green band, and letting go inside it says "Perfect!".
+  const perfect=async(down,up)=>{
+    for(let i=0;i<8;i++){
+      await page.evaluate(()=>{const g=checkGame.game,u=g.players[0];g.level=0;g.restart(0);g.phase='play';g.users[0]=u;for(const q of g.players)if(q!==u)q.stun=9;const x=Math.abs(g.keeper(1).x)-7;Object.assign(u,{x,z:0});Object.assign(g.b,{x:x+.45,z:0,vx:0,vy:0,vz:0});g.owner=u})
+      await down();await page.waitForFunction(()=>checkGame.game.ch[0].v>.3||!checkGame.game.ch[0].on)
+      assert.ok(await page.isVisible('#power i'),'the green band shows')
+      // Let go from inside the page, on the first picture that is in the band. A slow computer can jump over it, then try again.
+      const hit=await page.evaluate(()=>new Promise(done=>{const look=()=>{const c=checkGame.game.ch[0];if(!c.on||c.v>c.hi)return done(false);if(c.v>=c.lo)return done(true);requestAnimationFrame(look)};look()}).then(ok=>{if(ok)dispatchEvent(new KeyboardEvent('keyup',{code:'KeyJ'}));return ok}))
+      await up()
+      if(hit){await page.waitForSelector('#perfect',{state:'visible',timeout:3000});assert.equal(await page.textContent('#perfect'),'Perfect!');return}
+      await page.waitForTimeout(700)
+    }
+    assert.fail('never inside the band')
+  }
+  await perfect(()=>page.keyboard.down('j'),()=>page.keyboard.up('j'))
   await scene(page)
   const x0=await page.evaluate(()=>checkGame.game.user.x)
   await page.keyboard.down('d');await page.waitForTimeout(500);await page.keyboard.up('d')

@@ -77,7 +77,7 @@ async function check(p,name){
 }
 const problems=[]
 async function apart(p,sel,name){
-  const list=await p.evaluate(sel=>[...document.querySelectorAll(sel)].filter(b=>b.checkVisibility()&&b.offsetWidth).map(b=>{const r=b.getBoundingClientRect();return {id:b.id||b.dataset.size||b.dataset.key||b.dataset.party||b.className,round:getComputedStyle(b).borderRadius==='50%',l:r.left,t:r.top,r:r.right,b:r.bottom}}),sel)
+  const list=await p.evaluate(sel=>[...document.querySelectorAll(sel)].filter(b=>b.checkVisibility()&&b.offsetWidth).map(b=>{const r=b.getBoundingClientRect();return {id:b.id||b.dataset.key||b.dataset.party||b.className,round:getComputedStyle(b).borderRadius==='50%',l:r.left,t:r.top,r:r.right,b:r.bottom}}),sel)
   const {width:w,height:h}=p.viewportSize()
   for(const [i,a] of list.entries()){
     if(!(a.l>=0&&a.t>=0&&a.r<=w+.5&&a.b<=h+.5))problems.push(name+': '+a.id+' is off screen')
@@ -169,6 +169,10 @@ try{
     }
     await p.evaluate(()=>{const c=document.body.classList;for(let i=0;i<4;i++)c.toggle('lay-'+i,!i);c.remove('pad-s','pad-l')});await shot(p,name+'-air')
     for(const f of ['volley','head','bike']){await p.evaluate(f=>{checkGame.game.user[f]=.3},f);await p.waitForTimeout(60);await check(p,at(f));await p.evaluate(f=>{checkGame.game.user[f]=0},f)}
+    // A shot being held, and the word over a perfect one, for either side.
+    await p.evaluate(()=>{const g=checkGame.game;g.air=null;Object.assign(g.ch[0],{on:true,v:.75,kind:'shot',lo:.68,hi:.82})});await p.waitForTimeout(60);assert.ok(await p.isVisible('#power i'));await apart(p,'#power,#tools button,#score',at('power bar'))
+    for(const s of [0,1]){await p.evaluate(s=>checkGame.game.event('perfect',checkGame.game.team(s)[0]),s);await p.waitForTimeout(200);assert.equal(await p.textContent('#perfect'),'পারফেক্ট!');await check(p,at('perfect shot by side '+s))}
+    await p.evaluate(()=>{checkGame.game.ch[0].on=false})
     // Our goalkeeper has the ball, first in his hands and then at his feet.
     await freeze(p,false);await keeperBall(p);await p.waitForFunction(()=>checkGame.game.players[2*checkGame.game.n].hands);await freeze(p);await p.waitForTimeout(80);await check(p,at('keeper'));await apart(p,HUD,at('keeper'));await shot(p,name+'-keeper')
     await p.evaluate(()=>{checkGame.game.players[2*checkGame.game.n].hands=0});await p.waitForTimeout(60);await check(p,at('keeper, ball down'))

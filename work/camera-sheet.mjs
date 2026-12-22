@@ -62,11 +62,11 @@ function driver(){
     update(dt,k)
   }
 }
-async function match({w,h,touch=false,size=3,pitch=0,mode=3,file='test-a.html'}){
+async function match({w,h,touch=false,pitch=0,mode=3,file='test-a.html'}){
   const ctx=await browser.newContext({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch})
   const page=await ctx.newPage();page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message)})
   await page.addInitScript(clockwork)
-  await page.addInitScript(p=>localStorage.setItem('goli-prefs-1',JSON.stringify(p)),{size,pitch,wide:mode,level:1,minutes:5,sound:0,voice:0,lang:'en'})
+  await page.addInitScript(p=>localStorage.setItem('goli-prefs-1',JSON.stringify(p)),{pitch,wide:mode,level:1,minutes:5,sound:0,voice:0,lang:'en'})
   await page.goto(new URL(file,import.meta.url).href);await page.evaluate(()=>document.fonts.ready)
   await page.evaluate(()=>reseed(5))
   if(touch)await page.tap('#play');else await page.click('#play')
@@ -171,7 +171,7 @@ try{
       for(let tries=0;tries<3&&good.size<8;tries++){
         const shots=[]
         for(const file of [same,'test-a.html']){
-          const page=await match({...o,mode:n,file,size:n===1?5:3}),list=[]
+          const page=await match({...o,mode:n,file}),list=[]
           await page.evaluate(()=>{const r=checkGame.view.renderer,draw=r.render.bind(r);window.paint=draw;r.render=()=>{};auto=true})
           for(let i=0;i<8;i++)list.push(await page.evaluate(i=>{
             const g=checkGame.game,v=checkGame.view,r=v.renderer;if(i===5){g.restart(1);g.phase='play';Object.assign(g.b,{x:X-1,z:0,vx:17,vz:0,vy:0,y:.2});g.owner=null;Object.assign(g.keeper(1),{z:5})}
@@ -189,18 +189,18 @@ try{
     }
   }
   if(doing('move')){
-    for(const [name,o] of [['move',desktop],['phone',phone],['move-river',{...desktop,pitch:1,size:5}],['wide',{...desktop,mode:1}],['street',{...desktop,mode:2}]]){
+    for(const [name,o] of [['move',desktop],['phone',phone],['move-river',{...desktop,pitch:1}],['wide',{...desktop,mode:1}],['street',{...desktop,mode:2}]]){
       const page=await match(o);await move(page,name,o===phone?3:4,o===phone?640:480);await page.context().close()
     }
   }
-  if(doing('corners'))for(const [name,o] of [['corners-3',{...desktop,size:3}],['corners-5',{...desktop,size:5,pitch:1}],['corners-phone',{...phone,size:3}],['corners-phone-5',{...phone,size:5,pitch:1}]]){
+  if(doing('corners'))for(const [name,o] of [['corners',desktop],['corners-river',{...desktop,pitch:1}],['corners-phone',phone],['corners-phone-river',{...phone,pitch:1}]]){
     const page=await match(o)
     for(const [x,z,label] of [[-1,-1,'far left'],[0,-1,'far middle'],[1,-1,'far right'],[-.93,0,'left goal'],[0,0,'middle'],[.93,0,'right goal'],[-1,1,'near left'],[0,1,'near middle'],[1,1,'near right']]){
       await place(page,x,z);await snap(page,label)
     }
     await sheet(name,3,o.touch?640:560);await page.context().close()
   }
-  if(doing('lob'))for(const [name,o] of [['lob',{...desktop,size:5}],['lob-phone',{...phone,size:3,pitch:1}]]){
+  if(doing('lob'))for(const [name,o] of [['lob',desktop],['lob-phone',{...phone,pitch:1}]]){
     const page=await match(o);await place(page,-.55,.3)
     await page.evaluate(()=>{const g=checkGame.game,[p,m]=g.team(0);Object.assign(m,{x:p.x+13,z:-3,stun:0});g.owner=p;g.lock=0;g.pass(p,1,-.4,m,true)})
     for(let i=0;i<9;i++){await page.evaluate(i=>step(i?13:1),i);await snap(page,(i*.22).toFixed(2)+' s')}
@@ -223,7 +223,7 @@ try{
   }
   if(doing('numbers')){
     const rows={}
-    for(const [label,o] of [['computer 3v3',desktop],['computer 5v5 river',{...desktop,size:5,pitch:1}],['phone 3v3',phone],['phone 3v3 river',{...phone,pitch:1}],['phone 5v5',{...phone,size:5}],['upright 3v3',tall],['upright 5v5',{...tall,size:5}]])
+    for(const [label,o] of [['computer',desktop],['computer river',{...desktop,pitch:1}],['phone',phone],['phone river',{...phone,pitch:1}],['upright',tall]])
       for(const mode of modes){
         const page=await match({...o,mode});const r=rows[label+' '+names[mode]]=await measure(page);await page.context().close()
         console.log(label.padEnd(20),names[mode].padEnd(7),JSON.stringify(r))

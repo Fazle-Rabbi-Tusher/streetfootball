@@ -6,13 +6,13 @@
 import fs from 'node:fs'
 import {pathToFileURL} from 'node:url'
 const args=process.argv.slice(2),tag=args.find(a=>!a.startsWith('--'))||'',only=args.find(a=>a.startsWith('--only='))?.slice(7)||''
-// ---- Computer against computer, on both pitch sizes, with the same random numbers every time.
+// ---- Computer against computer, with the same random numbers every time.
 if(!only){
   const {Match,DIVE,MOUTH}=await import(process.env.MATCH?pathToFileURL(process.env.MATCH).href:'./match.mjs')
   const real=Math.random
   class Auto extends Match{restart(s){super.restart(s);this.users=[null,null];if(this.delay===Infinity)this.delay=1}}
   const RUNS=+process.env.RUNS||60
-  for(const size of process.env.SIZE?[+process.env.SIZE]:[3,5]){
+  for(const size of process.env.SIZE?[+process.env.SIZE]:[4]){
     let slow=0,all=0,gslow=0,gall=0,far=0,dives=0,blocks=0,sum=0
     const goals=[0,0],shots=[0,0],saves=[0,0],passes=[0,0],hold=[0,0]
     for(let run=0;run<RUNS;run++){

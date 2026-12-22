@@ -6,6 +6,7 @@ import {player} from './player.mjs'
 import {Dirt} from './ground.mjs'
 import {Sky} from './sky.mjs'
 import {LiveCamera} from './camera.mjs'
+import {Trail} from './trail.mjs'
 export class View{
   constructor(canvas){
     this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
@@ -25,9 +26,9 @@ export class View{
     this.camera.aspect=w/h
     this.camera.updateProjectionMatrix()
   }
-  load(game,rural){
+  load(game,venue){
     const names=game.players.map(p=>p.name).join()
-    if(this.scene&&rural===this.rural&&game.players.length===this.poses.length){
+    if(this.scene&&venue===this.venue&&game.players.length===this.poses.length){
       // Same pitch and team size: keep the street. The names change every match, so the players
       // are built again with the new name on each shirt.
       if(names!==this.names){
@@ -44,27 +45,28 @@ export class View{
     }
     this.names=names
     if(this.scene){
-      this.land.mirror.material.uniforms.wetMap.value.dispose()
-      this.land.mirror.dispose()
+      this.land.mirror?.material.uniforms.wetMap.value.dispose()
+      this.land.mirror?.dispose()
       this.scene.traverse(m=>{
         if(m.material){m.material.userData?.grain?.dispose();m.material.map?.dispose();m.material.dispose();m.geometry.dispose()}
         if(m.shadow)m.shadow.dispose()
         m.skeleton?.dispose()
       })
     }
-    this.game=game;this.rural=rural
+    this.game=game;this.venue=venue
     const scene=this.scene=new T.Scene()
-    scene.fog=new T.FogExp2(rural?0xffd9a7:0xc8cfcd,rural?.013:.007)
+    scene.fog=new T.FogExp2(0xffffff,[.007,.013,.0105][venue])
     // Colours, strengths, the direction of the light and the area of the shadow picture are set in sky.mjs.
     const hemi=new T.HemisphereLight(),sun=this.sun=new T.DirectionalLight()
     scene.add(hemi);sun.castShadow=true
     sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0003;sun.shadow.normalBias=.012
     scene.add(sun)
-    this.land=world(scene,rural)
-    this.dirt=new Dirt(scene,!!rural)
-    this.sky=new Sky(scene,rural,{hemi,sun,land:this.land,dirt:this.dirt})
+    this.land=world(scene,venue)
+    this.dirt=new Dirt(scene,venue,this.land.bare)
+    this.sky=new Sky(scene,venue,{hemi,sun,land:this.land,dirt:this.dirt})
     this.ball=football(scene);this.sky.ball=this.ball.children[0].material;this.shade=shadow(scene,.731,.9)
     this.poses=game.players.map(p=>player(scene,p));this.sky.players(this.poses)
+    this.trail=new Trail(scene)
     const sel=this.sel=group(scene)
     const ring=(color,inner,outer,y)=>{
       const m=shape(sel,new T.RingGeometry(inner,outer,56),new T.MeshBasicMaterial({color,side:T.DoubleSide}),0,y,0)
@@ -80,11 +82,12 @@ export class View{
   reset(){
     this.cx=0;this.cz=0;this.bx=0;this.bz=0;this.zoom=1;this.pan=0;this.focusGoal=0;this.street=0;this.lift=0;this.star=null;this.cut=true
     this.live.reset()
-    this.dirt?.reset()
+    this.dirt?.reset();this.trail?.clear()
   }
   flash(e,p){
     const b=this.game?.b
     if(!this.dirt||!b)return
+    if(e==='perfect'){this.trail.strike(b);return}
     if(['pass','shot','lob','flick','bounce','tap','wall'].includes(e)&&b.y<.37){
       const strength={shot:3.1,pass:1.7,lob:2.17,flick:1.6,bounce:1.07,tap:.52,wall:.98}[e]
       this.dirt.emit(b.x,b.z,b.vx,b.vz,strength)
@@ -104,7 +107,7 @@ export class View{
     }
     this.land.animate(game,t)
     this.sky.fade(this.dark||0,dt);this.sky.update(dt,t,game)
-    this.land.mirror.visible=this.quality>.87
+    if(this.land.mirror)this.land.mirror.visible=this.quality>.87
     // A sliding player scuffs up dust all the way along the slide.
     this.scuff=(this.scuff||0)+dt
     if(this.scuff>.06){
@@ -156,6 +159,7 @@ export class View{
     this.shoot(dt,live&&!scored)
     camera.lookAt(this.look)
     camera.updateMatrixWorld()
+    this.trail.update(dt,b,camera)
     this.renderer.render(this.scene,camera)
   }
   // Moves from the fixed view worked out above to the Live camera, or back: after a goal, and when the

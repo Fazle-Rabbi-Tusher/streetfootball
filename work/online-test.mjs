@@ -88,6 +88,23 @@ try{
   await guest.waitForFunction(()=>checkGame.game.owner===checkGame.game.user,null,{timeout:3000})
   await guest.keyboard.down('q');await guest.waitForFunction(()=>checkGame.game.charging&&checkGame.game.ch[1].kind==='lob'&&checkGame.game.charge>.2,null,{timeout:3000});await guest.keyboard.up('q')
   await host.waitForFunction(()=>checkGame.game.lobs[1]===1,null,{timeout:3000})
+  // The guest's perfect shot: his own meter runs at once on his own screen, the host counts the charge he saw, and "Perfect!" shows on both.
+  let perfect=false
+  for(let i=0;i<8&&!perfect;i++){
+    await host.evaluate(()=>{const g=checkGame.game,u=g.players[g.n],x=5.45-Math.abs(g.keeper(0).x);g.restart(1);g.phase='play';g.users[1]=u;for(const q of g.players)if(q!==u)q.stun=9;Object.assign(u,{x:x+.45,z:0});Object.assign(g.b,{x,z:0,vx:0,vy:0,vz:0});g.owner=u;window.perfects=0;g.eventWas??=g.event;g.event=(e,p)=>{if(e==='perfect')perfects++;g.eventWas(e,p)}})
+    await guest.waitForFunction(()=>checkGame.game.owner===checkGame.game.user&&checkGame.game.phase==='play'&&Math.abs(checkGame.game.user.z)<.3,null,{timeout:3000});await guest.waitForTimeout(300)
+    const r=await guest.evaluate(()=>new Promise(done=>{
+      const c=checkGame.game.ch[1],key=t=>dispatchEvent(new KeyboardEvent(t,{code:'KeyS'}));key('keydown')
+      const first=c.on,look=()=>{if(!c.on||c.v>c.hi){key('keyup');return done({first,ok:false})}if(c.v>=c.lo){key('keyup');return done({first,ok:true})}requestAnimationFrame(look)};look()
+    }))
+    assert.ok(r.first,'the meter starts with the press')
+    if(r.ok){
+      await Promise.all([host,guest].map(p=>p.waitForSelector('#perfect',{state:'visible',timeout:3000})))
+      assert.equal(await host.evaluate(()=>perfects),1);perfect=true;await guest.screenshot({path:'snapshots/perfect-online-guest.jpg',type:'jpeg',quality:82})
+    }else await guest.waitForTimeout(900)
+  }
+  assert.ok(perfect,'the guest hit a perfect shot')
+  await host.evaluate(()=>checkGame.game.restart(1));await guest.waitForTimeout(300)
   // A pause by one player stops the match for both; only that player can resume early, and only twice.
   const state=p=>p.evaluate(()=>({dialog:checkGame.dialog,time:checkGame.game.time,left:checkGame.halt.left,note:document.querySelector('#haltNote')?.textContent||''}))
   for(const round of [1,2]){
@@ -141,12 +158,12 @@ try{
   console.log('Guest prediction on a slow link passed.')
 
   // ---- 3. A phone makes the room and a computer joins: the computer hosts, with the phone's settings.
-  const phone=await make('?server=localhost:8797',true,p=>p.tap('[data-size="5"]')),pc=await make('?server=localhost:8797')
+  const phone=await make('?server=localhost:8797',true,async p=>{await p.tap('#settings');await p.tap('[data-opt="minutes"][data-val="5"]');await p.tap('#okay')}),pc=await make('?server=localhost:8797')
   await meet(phone,pc)
-  const roles=[await phone.evaluate(()=>({role:checkGame.net.role,mirror:!!checkGame.game.mirror,players:checkGame.game.players.length})),
-    await pc.evaluate(()=>({role:checkGame.net.role,mirror:!!checkGame.game.mirror,players:checkGame.game.players.length}))]
+  const role=p=>p.evaluate(()=>({role:checkGame.net.role,mirror:!!checkGame.game.mirror,players:checkGame.game.players.length,minutes:Math.ceil(checkGame.game.time/60)}))
+  const roles=[await role(phone),await role(pc)]
   console.log(roles)
-  assert.deepEqual(roles,[{role:'guest',mirror:true,players:12},{role:'host',mirror:false,players:12}])
+  assert.deepEqual(roles,[{role:'guest',mirror:true,players:8,minutes:5},{role:'host',mirror:false,players:8,minutes:5}])
   await phone.screenshot({path:'snapshots/online-phone.jpg',type:'jpeg',quality:80})
   console.log('Faster device hosts with the room maker\'s settings passed.')
 }finally{

@@ -3,6 +3,7 @@ import {photos} from './photos.mjs'
 import {weather,pools} from './ground.mjs'
 import {goal} from './goals.mjs'
 import {scenery} from './scenery.mjs'
+import {field} from './field.mjs'
 import {hang} from './life.mjs'
 import {PI,group,shape,box,tube,oval,line,canvas,batch,random,pick,pitch} from './art.mjs'
 import {K} from './physics.mjs'
@@ -190,7 +191,10 @@ function soften(scene,rural){
   const shade=shape(scene,new T.PlaneGeometry(32,1664/96),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,opacity:rural?.52:.85}),0,.008,0)
   shade.castShadow=shade.receiveShadow=false;shade.rotation.x=-PI/2
 }
-export function world(root,rural){
+// venue: 0 Old Dhaka, 1 riverbank, 2 the neighbourhood field, which is built in field.mjs.
+export function world(root,venue){
+  if(venue===2)return field(root)
+  const rural=venue===1
   // The ground, buildings and their fittings grow with the pitch. Goals, people and vehicles keep their size.
   const scene=group(root);scene.scale.setScalar(K)
   const diffuse=pitch(rural),mask=weather(diffuse,rural),mirror=pools(scene,mask)

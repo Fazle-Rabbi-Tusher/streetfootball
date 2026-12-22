@@ -28,7 +28,7 @@ try{
    const move={x:1,z:0,sprint:true},still={x:0,z:0}
    v.quality=1;v.resize()
    for(const river of [false,true]){
-     g.restart(0);g.rural=river;v.load(g,+river)
+     g.restart(0);g.rural=river;g.venue=+river;v.load(g,+river)
      const p=g.user,b=g.b
      p.z=b.z=river?.63:1.12
      for(const [i,q] of g.team(1).entries()){

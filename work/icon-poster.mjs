@@ -48,7 +48,7 @@ try{
 <path d="M-200 1197L1197 -200L1377 -200L-200 1377Z" fill="#2c55a6" clip-path="url(#disc)"/>
 <use href="#poster" clip-path="url(#ball)"/>
 <g font-family="Anton" fill="#f4f6f1" transform="translate(${L+36} ${T+112}) skewX(-9)"><text font-size="88" letter-spacing="1">GOLI FOOTBALL</text></g>
-<text font-family="Georgia,serif" font-weight="700" font-size="39" letter-spacing="3" fill="#0d3312"><textPath href="#arc" startOffset="50%" text-anchor="middle">3 V 3  •  5 V 5</textPath></text>
+<text font-family="Georgia,serif" font-weight="700" font-size="39" letter-spacing="3" fill="#0d3312"><textPath href="#arc" startOffset="50%" text-anchor="middle">4 V 4</textPath></text>
 <g font-family="Georgia,serif" font-weight="700" fill="#f4f6f1" text-anchor="middle" letter-spacing="3">
  <text font-size="32" transform="translate(668 652) rotate(-45)">PLAY ONLINE</text>
  <text font-size="26" transform="translate(700 684) rotate(-45)">WITH FRIENDS</text>

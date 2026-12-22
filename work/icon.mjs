@@ -38,7 +38,7 @@ const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
 <g font-family="Anton" fill="#fbfaf5" stroke="#1d6a22" paint-order="stroke">
  <text font-size="104" letter-spacing="3" stroke-width="8" transform="translate(40 112) skewX(-10)">GOLI</text>
  <text font-size="50" letter-spacing="2" stroke-width="6" transform="translate(36 166) skewX(-10)">FOOTBALL</text>
- <text font-size="34" letter-spacing="3" stroke-width="6" transform="translate(262 490) skewX(-10)">3 V 3  •  5 V 5</text>
+ <text font-size="34" letter-spacing="3" stroke-width="6" transform="translate(262 490) skewX(-10)">4 V 4</text>
 </g>
 <text font-family="Anton" font-size="23" letter-spacing="3" fill="#14312c" text-anchor="middle" transform="translate(96 404) rotate(-45)">STREET FOOTBALL</text>
 <text font-family="Anton" font-size="23" letter-spacing="3" fill="#14312c" text-anchor="middle" transform="translate(418 82) rotate(-45)">BANGLADESH</text>

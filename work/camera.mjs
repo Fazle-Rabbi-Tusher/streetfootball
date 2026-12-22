@@ -107,8 +107,9 @@ export class LiveCamera{
     tilt=clamp(tilt,this.down(ux,0,uz)-low,this.down(ux,2.2,uz)+top)
     tilt=clamp(tilt,this.down(b.x,max(0,b.y-.2),b.z)-low,this.down(b.x,b.y+.2,b.z)+top)
     // Never look over the top of the houses.
+    // (The field has open sky above its trees.)
     const roof=(game.rural?6.6:9.5)*K
-    if(!air)tilt=max(tilt,half-atan((roof-h)/(z+8.24*K)))
+    if(!air&&game.venue!==2)tilt=max(tilt,half-atan((roof-h)/(z+8.24*K)))
     this.x=x;this.z=z;this.yaw=yaw;this.pitch=this.spring(PITCH,tilt,.3,dt)
     this.fov=2*half*180/Math.PI;this.reach=dist
     this.fresh=false

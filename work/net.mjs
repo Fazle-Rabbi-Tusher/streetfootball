@@ -3,8 +3,9 @@
 // player, which it moves at once and then corrects against the host.
 // The two browsers talk directly (WebRTC) when their networks allow it, and through the room server
 // otherwise. The faster device is made the host.
-import {X,Z,wet,clamp} from './physics.mjs'
+import {X,Z,wet,clamp,venue} from './physics.mjs'
 import {CELEBRATIONS} from './celebrate.mjs'
+import {CHARGE} from './match.mjs'
 const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','volley','scoop','roll','rollSide','feint','lunging','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','head','bike','diveY','grab','hands','slide','set','block','beaten','call']
 const kinds=['','shot','pass','lob','flick','volley','head','bicycle']
 const parties=['',...Object.keys(CELEBRATIONS)]
@@ -18,7 +19,7 @@ export function encode(g,ev){
   const idx=p=>p?p.i:-1,b=g.b,c=g.ch,held=h=>h.on?h.kind==='lob'?2:1:0
   return {t:'s',
     g:[g.phase,r(g.time),g.delay===Infinity?99:r(g.delay),g.kickoff,g.goalTeam??-1,g.points[0],g.points[1],idx(g.owner),idx(g.receiver),idx(g.users[0]),idx(g.users[1]),held(c[0]),r(c[0].v),held(c[1]),r(c[1].v),r(g.elapsed)],
-    b:[b.x,b.y,b.z,b.vx,b.vy,b.vz,b.spin].map(r).concat(+!!b.shot),
+    b:[b.x,b.y,b.z,b.vx,b.vy,b.vz,b.spin].map(r).concat(b.shot?b.perfect?2:1:0),
     p:g.players.map(p=>PF.map(f=>r(p[f])).concat(kinds.indexOf(p.kind),Math.max(0,parties.indexOf(p.cel)),r(p.celT))),
     air:g.air?[g.air.type,r(g.air.tx),r(g.air.tz)]:0,
     pend:g.pending?[g.pending.p.i,r(g.pending.prep),g.pending.a]:0,
@@ -33,9 +34,11 @@ export function decode(g,s){
   const P=i=>i<0?null:g.players[i],n=g.net||(g.net={age:0,gap:1/30,pt:g.players.map(()=>null),bt:null})
   const jump=phase==='ready'&&g.phase!=='ready'||!n.bt
   Object.assign(g,{phase,time,delay,kickoff,goalTeam,elapsed,owner:P(owner),receiver:P(receiver),users:[P(u0),P(u1)]})
-  g.points=[p0,p1];for(const [i,on,v] of [[0,c0,v0],[1,c1,v1]])Object.assign(g.ch[i],{on:!!on,v,kind:on===2?'lob':'shot'})
+  g.points=[p0,p1];n.charging=!!(g.side?c1:c0)
+  for(const [i,on,v] of [[0,c0,v0],[1,c1,v1]])Object.assign(g.ch[i],{on:!!on,v,kind:on===2?'lob':'shot'})
+  meter(g)
   const [x,y,z,vx,vy,vz,spin,shot]=s.b
-  Object.assign(g.b,{vx,vy,vz,spin,shot:!!shot})
+  Object.assign(g.b,{vx,vy,vz,spin,shot:!!shot,perfect:shot===2})
   n.bt={x,y,z}
   if(jump){Object.assign(g.b,n.bt);n.be={...n.bt};n.me=-1}
   n.gap=Math.min(.2,Math.max(1/60,n.age));n.age=0
@@ -54,13 +57,47 @@ export function decode(g,s){
   g.ripple=s.rip?{x:s.rip[0],y:s.rip[1],z:s.rip[2],time:s.rip[3],power:s.rip[4]}:null
   if(s.st)[g.stats,g.volleys,g.lobs,g.headers,g.bikes,g.saves]=s.st
 }
+// Guest: his own power meter runs on his own screen from the moment he presses, instead of a round trip
+// later. The charge he let go at travels with the release, and the host decides whether the kick is perfect.
+export function hold(g,a){
+  const n=g.net,p=g.user,b=g.b
+  if(!n?.bt||!p)return null
+  if(a==='shoot'||a==='lob'){
+    const has=g.owner===p,twice=n.clock-n.tackled<.42
+    if(a==='shoot'&&!has)n.tackled=n.clock
+    // The second press of a double press right after the tackle that won the ball is not a shot.
+    if(!has||p.slide||p.stun||a==='shoot'&&twice||g.phase!=='play'&&!(g.phase==='ready'&&g.kickoff===g.side))return null
+    n.hold={p,kind:a==='lob'?'lob':'shot',on:true,v:0,age:0}
+    if(a==='shoot')[g.ch[g.side].lo,g.ch[g.side].hi]=g.sweet(p)
+    meter(g)
+    return null
+  }
+  const h=n.hold
+  if(!h?.on||a!==(h.kind==='lob'?'lobRelease':'release'))return null
+  h.on=false;h.age=0;meter(g)
+  return r(h.v)
+}
+function meter(g){
+  const h=g.net.hold,c=g.ch[g.side]
+  if(h)Object.assign(c,h.on?{on:true,v:h.v,kind:h.kind}:{on:false,v:0})
+}
 // Countdowns that drive the animations. The guest runs them down between snapshots, so a dive or a
 // slide moves every frame and not only when a snapshot arrives.
 const timers=['kick','volley','scoop','roll','feint','lunging','stun','tap','dive','head','bike','grab','slide','set','block','beaten','call']
 export function tick(g,dt){
   const n=g.net
   if(!n?.bt)return
-  n.age+=dt
+  n.age+=dt;n.clock=(n.clock||0)+dt
+  const h=n.hold
+  if(h){
+    h.age+=dt
+    if(h.on)h.v=Math.min(1,h.v+dt*CHARGE)
+    // After the release the host's late reports of the held kick are ignored for a moment. A press the host
+    // did not take, or a ball lost on the way, ends the meter.
+    if(h.on?g.user!==h.p||g.owner!==h.p||h.age>.8&&!n.charging:h.age>.6)n.hold=null
+    if(h.on&&!n.hold)Object.assign(g.ch[g.side],{on:false,v:0})
+    meter(g)
+  }
   if(g.phase==='play'||g.phase==='goal')for(const p of g.players)for(const f of timers)if(p[f]>0)p[f]=Math.max(0,p[f]-dt)
   // A celebration counts up instead.
   for(const p of g.players)if(p.cel)p.celT+=dt
@@ -97,7 +134,7 @@ export function predict(g,dt,k){
   if(p.energy>.25)n.tired=false
   const moving=k.x||k.z,run=k.sprint&&!n.tired&&moving,own=g.owner===p
   const speed=(k.close?2.7:run?6.65:4.8)*(own?.94:1)*(g.ch[g.side].on?.73:1)
-  const f=1-Math.pow(1-(moving?10.5:14)/120,dt*120),grip=1-wet(n.px,n.pz,g.rural)*.105
+  const f=1-Math.pow(1-(moving?10.5:14)/120,dt*120),grip=1-wet(n.px,n.pz,g.venue)*.105
   n.pvx+=(k.x*speed-n.pvx)*f;n.pvz+=(k.z*speed-n.pvz)*f
   n.px=clamp(n.px+n.pvx*dt*grip,-X+.28,X-.28);n.pz=clamp(n.pz+n.pvz*dt*grip,-Z+.27,Z-.27)
   const v=Math.hypot(n.pvx,n.pvz)*grip
@@ -195,7 +232,7 @@ export class Link{
     const theirs=hello?+hello.score||0:this.score,mine=this.score
     this.role=mine>theirs?'host':mine<theirs?'guest':this.seat
     const c=this.seat==='host'||!hello?.cfg?this.cfg:hello.cfg
-    this.agreed=c&&{pitch:c.pitch?1:0,minutes:[1,3,5].includes(c.minutes)?c.minutes:3,size:c.size===5?5:3}
+    this.agreed=c&&{pitch:venue(c.pitch),minutes:[1,3,5].includes(c.minutes)?c.minutes:3}
     this.on('start',{role:this.role,cfg:this.agreed})
     if(hello)this.connect()
   }

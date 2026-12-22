@@ -89,6 +89,8 @@ export class AudioFX{
       const force=e==='shot'?1.8:e==='touch'?.43:1
       this.tone(174,49,.16,.9*force);this.hiss(.111,731,.46*force)
     }
+    // On top of the sound of the kick: a deep thump and a short bright ring.
+    if(e==='perfect'){this.tone(112,34,.3,2.1);this.hiss(.09,2300,.7);this.tone(988,1480,.24,.2,.03,'triangle')}
     if(e==='lunge'||e==='skill')this.hiss(.245,1754,.13)
     if(e==='slide')this.hiss(.5,900,.2)
     if(e==='ready'||e==='end'){
