@@ -5,6 +5,8 @@ services:
     name: goli-football-rooms
     runtime: node
     plan: free
+    # Closest Render region to Bangladesh and Australia. A region cannot be changed later: delete the service and create it again.
+    region: singapore
     buildCommand: node --version
     startCommand: node work/server.mjs
     healthCheckPath: /health
