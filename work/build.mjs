@@ -23,5 +23,12 @@ html=html.replace('/*CSS*/',()=>fonts+read('ui.css').replaceAll('COVER_ART','dat
 html=html.replace('/*JS*/',()=>outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
 html+='\n<!-- Third party notices\n'+licenses.replaceAll('--','—')+'\n-->'
 fs.mkdirSync('dist',{recursive:true})
-fs.writeFileSync(process.argv.includes('--test')?'test.html':'dist/Goli Football.html',html)
+if(process.argv.includes('--test')){
+  // The test page is opened straight from disk, where the home-screen icon and app details do not exist.
+  fs.writeFileSync('test.html',html.replace(/<link rel="(manifest|apple-touch-icon|icon)"[^>]*>\n/g,''))
+}else{
+  // dist/ is the whole site: the page plus the icon and app details a phone reads when the game is added to its home screen.
+  fs.writeFileSync('dist/Goli Football.html',html)
+  for(const f of fs.readdirSync('assets/app'))fs.copyFileSync('assets/app/'+f,'dist/'+f)
+}
 console.log('Built offline file',html.length)

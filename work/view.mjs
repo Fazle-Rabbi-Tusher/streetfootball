@@ -22,7 +22,23 @@ export class View{
     this.camera.updateProjectionMatrix()
   }
   load(game,rural){
-    if(this.scene&&rural===this.rural&&game.players.length===this.poses.length){this.game=game;this.reset();return}
+    const names=game.players.map(p=>p.name).join()
+    if(this.scene&&rural===this.rural&&game.players.length===this.poses.length){
+      // Same pitch and team size: keep the street. The names change every match, so the players
+      // are built again with the new name on each shirt.
+      if(names!==this.names){
+        for(const pose of this.poses){
+          this.scene.remove(pose.group)
+          pose.group.traverse(m=>{
+            if(m.material){m.material.userData?.grain?.dispose();m.material.map?.dispose();m.material.dispose();m.geometry.dispose()}
+            m.skeleton?.dispose()
+          })
+        }
+        this.poses=game.players.map(p=>player(this.scene,p));this.names=names
+      }
+      this.game=game;this.reset();return
+    }
+    this.names=names
     if(this.scene){
       this.land.mirror.material.uniforms.wetMap.value.dispose()
       this.land.mirror.dispose()

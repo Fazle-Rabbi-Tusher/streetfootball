@@ -1,0 +1,23 @@
+{
+ "name": "Goli Football",
+ "short_name": "Goli",
+ "description": "Street football in Bangladesh: 3 v 3 or 5 v 5, against the computer or a friend online.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "orientation": "landscape",
+ "background_color": "#081e1b",
+ "theme_color": "#081e1b",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

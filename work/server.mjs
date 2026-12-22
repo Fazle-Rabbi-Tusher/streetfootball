@@ -14,6 +14,8 @@ const here=f=>fileURLToPath(new URL(f,import.meta.url))
 const page=['dist/Goli Football.html','../outputs/Goli Football.html'].map(here).find(f=>fs.existsSync(f))
 const clients=new Set(),rooms=new Map()
 let waiting=null
+// The home-screen icon and app details that sit beside the page.
+const extras={'/icon-180.png':'image/png','/icon-192.png':'image/png','/icon-512.png':'image/png','/manifest.webmanifest':'application/manifest+json'}
 const server=http.createServer((req,res)=>{
   const cors={'Access-Control-Allow-Origin':'*','Cache-Control':'no-store'}
   if(req.url==='/health'){
@@ -22,6 +24,9 @@ const server=http.createServer((req,res)=>{
   }else if((req.url==='/'||req.url.startsWith('/?'))&&page){
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'})
     fs.createReadStream(page).pipe(res)
+  }else if(extras[req.url]&&fs.existsSync(here('assets/app'+req.url))){
+    res.writeHead(200,{'Content-Type':extras[req.url],'Cache-Control':'max-age=3600'})
+    fs.createReadStream(here('assets/app'+req.url)).pipe(res)
   }else{res.writeHead(404,cors);res.end('Not found')}
 })
 function frame(data,opcode=1){

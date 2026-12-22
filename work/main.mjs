@@ -118,6 +118,9 @@ function sync(){
 }
 sync();padHint(false,true)
 function press(){fx.init();voice.init();fx.play('tick')}
+// Phones allow sound only after a touch. The match buttons do not go through press(), so every
+// touch and key press also gives the voices and the sound effects their chance to start.
+for(const type of ['touchend','click','keydown'])addEventListener(type,()=>{if(prefs.sound){fx.init();voice.init()}},{capture:true,passive:true})
 // Online pause: either player can stop the match for both, for up to 30 seconds, twice a game.
 const PAUSE=30,halt={until:0,mine:false,left:2,theirs:2}
 const halted=()=>halt.until>performance.now()
@@ -480,10 +483,10 @@ async function start(mode='',cfg=null){
     const pitch=cfg?cfg.pitch:prefs.pitch,minutes=cfg?cfg.minutes:prefs.minutes,size=cfg?cfg.size:prefs.size
     Object.assign(halt,{until:0,mine:false,left:2,theirs:2});bubble.until=0
     game=null
-    const match=new Match(prefs.level,minutes*60,mode==='guest'?()=>{}:events,pitch,!!mode,size)
+    const match=new Match(prefs.level,minutes*60,mode==='guest'?()=>{}:events,pitch,!!mode,size,cfg?.names)
     if(mode==='guest'){match.side=1;match.mirror=true}
     game=match;net.ev=[];net.steps=0
-    if(mode==='host')net.send({t:'cfg',pitch,minutes,size})
+    if(mode==='host')net.send({t:'cfg',pitch,minutes,size,names:match.names})
     view.load(game,pitch);setScreen('game')
     $('prompt').innerHTML=mode==='guest'?icon('arrow')+' Attack left':'Attack right '+icon('arrow')
     $('prompt').classList.toggle('left',mode==='guest')

@@ -6,8 +6,14 @@ export const DIVE=.95
 // A slide tackle lasts SLIDE seconds: the player travels for the first SLIDE_RUN, then gets up.
 export const SLIDE=1.3,SLIDE_RUN=.62
 const dist=Math.hypot, gap=(a,b)=>dist(a.x-b.x,a.z-b.z)
-// Outfield squads for each team, then the two goalkeepers. A 3 v 3 match uses the first three of each.
-const squads=[['Tusher','Tazbi','Papon','Dip','Abdur'],['Rizvy','Farhan','Adnan','Ayon','Anik']],keepers=['Omar','Humayun']
+// The names are dealt out at random for every match: five outfield places for each team, then the
+// two goalkeepers. A 3 v 3 match uses the first three places of each team.
+const pool=['Tusher','Tazbi','Papon','Dip','Abdur','Omar','Rizvy','Farhan','Adnan','Ayon','Anik','Humayun']
+export function lineup(){
+  const list=[...pool]
+  for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}
+  return list
+}
 const shirts=[[10,7,4,8,6],[9,11,5,8,3]]
 // Kick-off shapes: x is the distance behind the centre line, z the width, for the side kicking off (a) and defending (d).
 const shapes={
@@ -19,7 +25,7 @@ function unit(x,z){
   return [x/m,z/m]
 }
 export class Match {
-  constructor(difficulty=1,seconds=180,event=()=>{},rural=false,versus=false,size=3){
+  constructor(difficulty=1,seconds=180,event=()=>{},rural=false,versus=false,size=3,names=null){
     const n=this.n=size===5?5:3
     setField(n===5?1.3:1)
     this.rural=!!rural;this.versus=!!versus;this.side=0
@@ -30,9 +36,12 @@ export class Match {
     // Six outfield players first, then one goalkeeper for each team.
     // The outfield players of both teams come first, then one goalkeeper for each team.
     // "look" picks one of the eight modelled kits and faces, so extra players reuse them.
+    // Online, the guest is given the host's list so both screens show the same names.
+    const ok=Array.isArray(names)&&names.length===pool.length&&names.every(v=>typeof v==='string'&&v.length>0&&v.length<=14)
+    this.names=ok?[...names]:lineup()
     this.players=Array.from({length:2*n+2},(_,i)=>{
       const gk=i>=2*n,team=gk?i-2*n:+(i>=n),slot=gk?n:i%n
-      return {i,name:gk?keepers[team]:squads[team][slot],num:gk?1:shirts[team][slot],team,dir:team?-1:1,role:slot,gk,
+      return {i,name:this.names[gk?10+team:team*5+slot],num:gk?1:shirts[team][slot],team,dir:team?-1:1,role:slot,gk,
         look:gk?6+team:team*3+[0,1,2,2,1][slot],phase:i,energy:1}
     })
     this.b={x:0,z:0,y:R}

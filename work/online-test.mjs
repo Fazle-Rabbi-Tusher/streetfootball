@@ -37,6 +37,9 @@ try{
   const host=await make(near),guest=await make(near)
   await meet(host,guest)
   assert.equal(await guest.evaluate(()=>checkGame.game.mirror&&checkGame.game.side),1)
+  // The names are dealt at random by the host, and the guest shows the same ones.
+  const called=p=>p.evaluate(()=>checkGame.game.players.map(q=>q.name).join())
+  assert.equal(await called(guest),await called(host),'both screens show the same names')
   // Equal devices: the player who made the room hosts. The two browsers then connect to each other.
   for(const p of [host,guest])await p.waitForFunction(()=>checkGame.net.direct,null,{timeout:10000})
   // The guest (red, attacking left) kicks off second, so the host starts. Host passes, guest runs.

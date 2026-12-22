@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "mkdir -p public && cp \"outputs/Goli Football.html\" public/index.html && cp \"outputs/Old Dhaka.jpg\" public/preview.jpg",
+  "buildCommand": "mkdir -p public && cp \"outputs/Goli Football.html\" public/index.html && cp \"outputs/Old Dhaka.jpg\" public/preview.jpg && cp work/assets/app/* public/",
   "outputDirectory": "public"
 }

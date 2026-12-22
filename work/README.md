@@ -6,7 +6,7 @@ A 3D street football game set in Bangladesh, for one player against the computer
 
 Open **Goli Football.html** in a WebGL 2 browser such as Chrome or Edge. The file includes all runtime code, art and fonts. You can play offline.
 
-You control Shobuj, the green team. Attack the goal on the right. Follow the yellow triangle and ring. The bar under the player's name shows remaining stamina. The ball rebounds from the edges. There are no throw-ins or offsides.
+You control Shobuj, the green team. The twelve player names are dealt out at random for every match. Attack the goal on the right. Follow the yellow triangle and ring. The bar under the player's name shows remaining stamina. The ball rebounds from the edges. There are no throw-ins or offsides.
 
 | Action | Keyboard | Standard controller |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ Hold the shot button, aim up or down, then release. Use short taps for quick fin
 
 **On a phone.** Hold the phone sideways. Put your left thumb anywhere on the left half of the screen and the stick appears under it. The right thumb has Shoot (hold for power), Pass, Lob and Run, with Feint, Flick and Roll in a row above them. Without the ball, Shoot becomes Tackle and Lob becomes Slide; tapping Tackle twice also slides.
 
-**Button layouts.** Open **Button layout** from the pause menu, the settings or the controls screen. A small picture shows where the buttons will sit. There are four layouts, of the kinds common in mobile football games: **Classic** (Shoot in the corner, Pass beside it, tricks in a row on top), **Arc** (the main buttons fan out around the thumb, Run at the top), **Diamond** (four buttons in a cross like a gamepad) and **Simple** (only Pass, Shoot, Run and Feint; swipe up on Feint to flick, sideways to roll). Buttons come in three sizes and can go on the left for left-handed play, which moves the stick to the right. The choice is saved on the device. The game goes full screen when a match starts, and the button at the top right switches it on and off. iPhones cannot go full screen from a web page: in Safari, use Share, then Add to Home Screen, and open the game from its icon. When a ball is in the air to you the buttons change to Volley, Header and Bicycle. Control passes to the team-mate nearest the ball when you lose it. Gamepad labels use the standard Xbox layout. In the main menu, A begins a match, Y displays controls and the directional pad changes pitch. Controller support depends on the browser and device.
+**Button layouts.** Open **Button layout** from the pause menu, the settings or the controls screen. A small picture shows where the buttons will sit. There are four layouts, of the kinds common in mobile football games: **Classic** (Shoot in the corner, Pass beside it, tricks in a row on top), **Arc** (the main buttons fan out around the thumb, Run at the top), **Diamond** (four buttons in a cross like a gamepad) and **Simple** (only Pass, Shoot, Run and Feint; swipe up on Feint to flick, sideways to roll). Buttons come in three sizes and can go on the left for left-handed play, which moves the stick to the right. The choice is saved on the device. The game goes full screen when a match starts, and the button at the top right switches it on and off. iPhones cannot go full screen from a web page: in Safari, use Share, then Add to Home Screen, and open the game from its icon. The icon carries the game's logo and name, and it opens the live page, so it always has the latest version; nothing needs reinstalling after an update. Android offers the same through Add to Home screen or Install app. (An icon added before the logo existed keeps its old picture: remove it and add it again.) When a ball is in the air to you the buttons change to Volley, Header and Bicycle. Control passes to the team-mate nearest the ball when you lose it. Gamepad labels use the standard Xbox layout. In the main menu, A begins a match, Y displays controls and the directional pad changes pitch. Controller support depends on the browser and device.
 
 ## Online play
 
@@ -65,6 +65,8 @@ This project's room server runs on Render at `wss://goli-football-rooms.onrender
 ## Bangla voices
 
 Team-mates shout in Bangla, with the words in a bubble over whoever says them. An open team-mate ahead of you calls "পাস দে!" (pass it), one beside you calls "এইদিকে!" (over here) when you are under pressure, and in range of goal you are told "শুট কর!" (shoot). A goal gets "গোওওল!" and a cheer, a save gets its own call, and a shot off the frame or the end wall gets a street jeer. **Bangla voices** in settings switches between Off, Clean (no swearing) and Street.
+
+**On a phone** the browser only lets a page speak after it has spoken once during a touch. The game does that silently on the first touch, and if the phone still refuses a shout it is said on the next button press, after which all shouts are heard. An iPhone has no Bangla voice, so it uses its Hindi one. Inside the Messenger or Facebook app on Android there is no speech voice at all: open the link in Chrome, or add recorded clips as described below. The phone's media volume must be up.
 
 The voice is the device's own speech voice: a Bangla one if the device has it, otherwise a Hindi voice reading the same words, otherwise the default voice. Most Android phones have a Bangla voice; many computers do not, and there the lines sound less natural. Recorded shouts sound best. Put clips in `assets/voice/` and rebuild, and each replaces the speech voice for its line: `pass`, `here`, `shoot`, `goal`, `cheer`, `conceded`, `miss`, `clean`, `saved` and `keeper`, as `.mp3`, `.ogg`, `.m4a` or `.wav`. Add a number for more than one take, as in `pass2.mp3`.
 
@@ -108,6 +110,8 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | art-direction.txt | Image generation prompts |
 | verify.mjs | Match simulation tests |
 | online-test.mjs and loadtest.mjs | Two-browser online match and server load check |
+| icon.mjs and assets/app/ | Draws the home-screen icon; the icons and app details served beside the page |
+| voice-test.mjs | Voices against stand-in phone speech engines, and the random names |
 | controls-test.mjs | Changing keys, the slide tackle in the browser, and every phone layout on three screen sizes |
 | slide-sheet.mjs | Renders the slide tackle frame by frame for checking the animation |
 

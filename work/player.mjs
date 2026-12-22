@@ -30,7 +30,9 @@ export function player(scene,initial){
     angles.add(part)
     r.set(mix(r.x,x,f),mix(r.y,y,f),mix(r.z,z,f),'YXZ')
   }
-  return function pose(game,t,p,dt){
+  pose.group=g
+  return pose
+  function pose(game,t,p,dt){
     const b=game.b,reset=game.phase==='ready'||!dt||hypot(p.x-g.position.x,p.z-g.position.z)>2
     if(reset){
       dir=p.angle;celebrate=twist=lean=speed=load=stance=carry=shuffle=0;advance=1;angles.clear();face=0
