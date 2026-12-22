@@ -59,6 +59,12 @@ Hold the shot button, aim up or down, then release. Use short taps for quick fin
 
 **Button layouts.** Open **Button layout** from the pause menu, the settings or the controls screen. A small picture shows where the buttons will sit. There are four layouts, of the kinds common in mobile football games: **Classic** (Shoot in the corner, Pass beside it, tricks in a row on top), **Arc** (the main buttons fan out around the thumb, Run at the top), **Diamond** (four buttons in a cross like a gamepad) and **Simple** (only Pass, Shoot, Run and Feint; swipe up on Feint to flick, sideways to roll). Buttons come in three sizes and can go on the left for left-handed play, which moves the stick to the right. The choice is saved on the device. The game goes full screen when a match starts, and the button at the top right switches it on and off. iPhones cannot go full screen from a web page: in Safari, use Share, then Add to Home Screen, and open the game from its icon. The icon carries the game's logo and name, and it opens the live page, so it always has the latest version; nothing needs reinstalling after an update. Android offers the same through Add to Home screen or Install app. (An icon added before the logo existed keeps its old picture: remove it and add it again.) When a ball is in the air to you the buttons change to Volley, Header and Bicycle. Control passes to the team-mate nearest the ball when you lose it. Gamepad labels use the standard Xbox layout. In the main menu, A begins a match, Y displays controls and the directional pad changes pitch. Controller support depends on the browser and device.
 
+## Language
+
+The game is in English and Bangla. The round button at the top of the title screen (**বাং** in English, **EN** in Bangla) changes the language of everything at once. So do **Language** in the match settings and the same round button in the pause menu, during a match. The choice is saved in the browser. On a first visit the game is in Bangla if the browser is set to Bangla, and in English otherwise. Add `?lang=bn` or `?lang=en` to the address to share the game in one language; that is not saved, and the button still changes it.
+
+All the texts are in `lang.mjs`: the code is written in English, and `t('Kick off')` looks up the Bangla. To change a translation, change it there. To add a text, write it in English inside `t()` and add its Bangla to the list. Numbers are shown in Bengali digits. Key names, room codes and the lettering on the shirts stay in Latin letters.
+
 ## Online play
 
 Run `node server.mjs` in this folder and open `http://localhost:8787` on two devices on the same network, or host the server and use its address. Choose **Online**, then **Quick match**, or **Create room** and give the four-letter code to your friend. The host plays green and the guest plays red, attacking left. The faster device hosts: a computer before a phone, and more processor cores on a tie. The pitch, team size and match length are those of the player who made the room.
@@ -114,6 +120,7 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | goals.mjs | Bamboo goal frames and animated netting |
 | ground.mjs | Surface wear, water reflections, dust, footprints and mud spray |
 | celebrate.mjs | The goal celebrations: their names and how long each lasts |
+| lang.mjs | English and Bangla: the word list, Bengali digits, player names in Bangla |
 | player.mjs | Gait, foot placement, body rotation and shot animation |
 | athlete.mjs | Skinned geometry, skeleton, face mapping, clothing and team colours |
 | streets.mjs | Shops, signs, trees, rickshaws, boats and goals |
@@ -129,6 +136,7 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | icon.mjs and assets/app/ | Draws the home-screen icon; the icons and app details served beside the page |
 | keeper-test.mjs | The player's goalkeeper: throw, put down and long kick on a computer and a phone |
 | celebrate-test.mjs | Celebration buttons on a computer, a controller and three phone screens, and the held lob. Build its page first: `node build.mjs --test --out=test-b.html` |
+| lang-test.mjs | The language switch, and every screen in Bangla on five screen sizes: no English left, nothing cut off. Build its page first: `node build.mjs --test --out=test-c.html` |
 | zoom-test.mjs | Phone: double taps never zoom the page, fast taps still press buttons, no overlapping title buttons |
 | live-test.mjs | Live player count: the server's tally, the title screen, the Online menu, a player leaving, a stopped server |
 | install-test.mjs | The Install button on Android, iPhone and in-app browsers, and the rotate hint |

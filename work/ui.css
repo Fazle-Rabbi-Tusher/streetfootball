@@ -335,3 +335,32 @@ body.live #tools{top:var(--live);right:max(3vw,calc(var(--sr) + 6px))}
 @media(max-height:540px) and (orientation:landscape) and (max-width:700px){
  .venue{bottom:auto;top:calc(var(--top) + 41px)}
 }
+
+/* Language: a round button names the other language. In Bangla (body.bn) every text is set in Hind,
+   without letter-spacing, which would pull joined letters apart, and with room for the signs above
+   and below the line. Latin key names fall through to the usual fonts. */
+#lang,#langHere{font:700 clamp(14px,1.25vw,24px) Hind,Condensed,sans-serif;letter-spacing:0}
+#lang[lang=en],#langHere[lang=en]{font-family:var(--latin)}
+[data-lang=bn]{font-family:Hind,sans-serif;letter-spacing:0;line-height:1.2}
+#langHere{position:absolute;right:64px;top:24px;width:34px;z-index:1;font-size:14px}
+:root{--latin:Condensed,Arial,sans-serif}
+body.bn{--font:Hind,Barlow,Arial,sans-serif;--tall:Hind,Condensed,Arial,sans-serif;font-family:var(--font);font-weight:500}
+.bn,.bn *{letter-spacing:0!important}
+.bn .join .field:not(:placeholder-shown){letter-spacing:.3em!important;font-family:var(--latin)}
+.bn button{line-height:1.3}
+.bn h2,.bn #loading,.bn #announce{font-family:Hind,Anton,sans-serif;font-weight:700;line-height:1.25}
+.bn h2{font-size:34px}
+.bn #score b{font-family:Hind,sans-serif;font-weight:700}
+.bn #dialog p,.bn #installPanel p,.bn #installPanel li,.bn .stat span{font-weight:500}
+/* The word for the bicycle kick is long, so on the three small buttons the letters follow the button size. */
+.bn #mobile button[data-key=skill],.bn #mobile button[data-key=flick],.bn #mobile button[data-key=roll]{font-size:max(10px,calc(var(--pad) * var(--k,1) * var(--s,1) * .255))}
+.bn kbd,.bn #dialog .key{font-family:Condensed,Hind,sans-serif}
+.bn .stat{padding:7px 0;line-height:1.25}
+.bn .stat span{text-align:center}
+.bn #turn span{text-wrap:balance}
+.bn #installPanel li:before{content:counter(step,bengali);font-family:Hind,sans-serif;line-height:1}
+/* A phone held upright: the hints stay above the round buttons in every layout and size. */
+@media(orientation:portrait){.bn.touch #airHint,.bn.touch #keeperHint,.bn.touch #prompt{bottom:max(27%,calc(5vh + clamp(41px,13.4vw,72px) * var(--k,1) * 3.8))}}
+@media(max-width:700px) and (orientation:landscape){.bn #airHint{font-size:13px;padding:4px 9px}.bn.touch.pad-l #airHint{left:45%}.bn.touch.pad-l.lefty #airHint{left:55%}}
+@media(max-height:540px) and (orientation:landscape){#langHere{top:12px}.bn .stat{padding:3px 0}.bn h2{font-size:27px}}
+@media(max-aspect-ratio:9/10) and (max-width:380px){.country{font-size:13px;letter-spacing:.04em;gap:.5em}}

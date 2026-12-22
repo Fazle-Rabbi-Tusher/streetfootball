@@ -2,8 +2,9 @@
 const CARD=4000
 const id=i=>document.getElementById(i)
 
-export function setupInstall({isLive=()=>document.body.classList.contains('live')}={}){
-  rotateHint(isLive);installButton(isLive)
+// `t` gives a text in the language of the game. Returns a function that writes the texts again after the language changes.
+export function setupInstall({isLive=()=>document.body.classList.contains('live'),t=text=>text}={}){
+  rotateHint(isLive);return installButton(isLive,t)||(()=>{})
 }
 
 // CSS decides when the hint shows. This only turns the large card into a small badge once it has been read.
@@ -36,20 +37,24 @@ const phone=()=>matchMedia('(pointer: coarse)').matches
 const installed=()=>navigator.standalone===true||matchMedia('(display-mode: standalone),(display-mode: minimal-ui)').matches||
   phone()&&matchMedia('(display-mode: fullscreen)').matches&&!document.fullscreenElement&&!document.webkitFullscreenElement
 
-function installButton(isLive){
+function installButton(isLive,t){
   const button=id('install'),sheet=id('installSheet'),panel=id('installPanel')
   if(!button||!sheet||!panel)return
   const home=installed()
-  let offer=null,done=false
+  let offer=null,done=false,note=['Copy link','Or paste the link into your browser.']
   // Which steps suit this browser, or none when the page can say nothing useful.
   const steps=inApp?'app':iOS?'ios':phone()?'other':''
   const refresh=()=>{button.hidden=home||done||!offer&&!steps}
 
+  function label(){
+    id('installTitle').textContent=t(steps==='app'?'Open in your browser':'Add to home screen')
+    const where=id('installWhere')
+    if(where)where.textContent=t(/CriOS|FxiOS|EdgiOS/.test(agent)?'in the browser bar':iPad?'at the top of Safari':'at the bottom of Safari')
+    id('installCopy').textContent=t(note[0]);id('installCopied').textContent=t(note[1])
+  }
   function open(){
     for(const el of sheet.querySelectorAll('[data-install]'))el.hidden=el.dataset.install!==steps
-    id('installTitle').textContent=steps==='app'?'Open in your browser':'Add to home screen'
-    const where=id('installWhere')
-    if(where)where.textContent=/CriOS|FxiOS|EdgiOS/.test(agent)?'in the browser bar':iPad?'at the top of Safari':'at the bottom of Safari'
+    label()
     id('installUrl').textContent=location.href
     sheet.hidden=false;panel.scrollTop=0;id('installClose').focus({preventScroll:true})
   }
@@ -88,10 +93,11 @@ function installButton(isLive){
   id('installCopy').addEventListener('click',async()=>{
     const url=id('installUrl'),ok=await copy(location.href)
     url.classList.toggle('whole',!ok)
-    id('installCopied').textContent=ok?'Link copied. Paste it into Safari or Chrome.':'Press and hold the link to copy it.'
-    if(ok)id('installCopy').textContent='Link copied'
+    note=[ok?'Link copied':note[0],ok?'Link copied. Paste it into Safari or Chrome.':'Press and hold the link to copy it.']
+    label()
   })
   refresh()
+  return label
 }
 
 async function copy(text){

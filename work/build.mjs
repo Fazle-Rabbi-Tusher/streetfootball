@@ -12,10 +12,10 @@ if(fs.existsSync('assets/voice'))for(const f of fs.readdirSync('assets/voice').s
 // The public room server address is baked in from package.json ("roomServer") or GOLI_SERVER.
 const {outputFiles}=await build({absWorkingDir:process.cwd(),entryPoints:['main.mjs'],bundle:true,loader:{'.jpg':'dataurl'},minify:true,write:false,legalComments:'inline',target:'es2020',define:{DIAGNOSTIC:String(process.argv.includes('--test')),VOICE_CLIPS:JSON.stringify(clips),DEFAULT_SERVER:JSON.stringify(process.env.GOLI_SERVER||JSON.parse(read('package.json')).roomServer||'')}})
 let fonts='',licenses=read('node_modules/three/LICENSE')
-for(const [family,pkg,weight,subset] of [['Anton','anton',400,'latin'],['Condensed','barlow-condensed',700,'latin'],['Barlow','barlow',600,'latin'],['Hind','hind-siliguri',700,'bengali']]){
+for(const [family,pkg,weight,subset] of [['Anton','anton',400,'latin'],['Condensed','barlow-condensed',700,'latin'],['Barlow','barlow',600,'latin'],['Hind','hind-siliguri',500,'bengali'],['Hind','hind-siliguri',700,'bengali']]){
   const root='node_modules/@fontsource/'+pkg+'/'
   fonts+='@font-face{font-family:'+family+';src:url(data:font/woff2;base64,'+base(root+'files/'+pkg+'-'+subset+'-'+weight+'-normal.woff2')+') format("woff2");font-weight:'+weight+';font-display:swap}'
-  licenses+='\n\n'+family+'\n'+read(root+'LICENSE')
+  if(!licenses.includes('\n\n'+family+'\n'))licenses+='\n\n'+family+'\n'+read(root+'LICENSE')
 }
 const icon=(_,id)=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
 let html=read('index.html').replace(/@([a-z]+)/g,icon)

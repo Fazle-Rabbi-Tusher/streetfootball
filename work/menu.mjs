@@ -1,4 +1,4 @@
-export function lettering(){
+export function lettering(bangla=false){
   const c=document.querySelector('#logo').getContext('2d')
   let seed=371
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
@@ -10,8 +10,22 @@ export function lettering(){
     c.translate(x,y);c.scale(w/b.width,h/b.actualBoundingBoxAscent)
     c.fillStyle=color;c.fillText(s,0,0);c.restore()
   }
-  word('GOLI',71,310,811,318,'#fff2d3')
-  word('FOOTBALL',78,640,1197,295,'#ffcb29')
+  // Bangla has marks above and below the line, so it is fitted by the whole height of its ink. The font
+  // is lighter than the English poster face; an outline in the same color brings it to the same weight.
+  function banglaWord(s,x,top,w,h,color){
+    c.save();c.font='700 300px Hind';c.lineJoin='round';c.lineWidth=13
+    const b=c.measureText(s),o=6.5,wide=b.actualBoundingBoxLeft+b.actualBoundingBoxRight+2*o,high=b.actualBoundingBoxAscent+b.actualBoundingBoxDescent+2*o
+    c.translate(x,top);c.scale(w/wide,h/high)
+    c.translate(b.actualBoundingBoxLeft+o,b.actualBoundingBoxAscent+o)
+    c.fillStyle=c.strokeStyle=color;c.fillText(s,0,0);c.strokeText(s,0,0);c.restore()
+  }
+  if(bangla){
+    banglaWord('গলি',71,-14,560,318,'#fff2d3')
+    banglaWord('ফুটবল',78,322,1150,330,'#ffcb29')
+  }else{
+    word('GOLI',71,310,811,318,'#fff2d3')
+    word('FOOTBALL',78,640,1197,295,'#ffcb29')
+  }
   c.globalCompositeOperation='destination-out'
   for(let i=0;i<18800;i++){
     const x=rand()*1250,y=rand()*660,r=rand()**4*3+.33
