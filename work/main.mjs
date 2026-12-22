@@ -2,7 +2,7 @@ import {photosReady} from './photos.mjs'
 import {View} from './view.mjs'
 import {Match,clamp} from './match.mjs'
 import {lettering,AudioFX} from './menu.mjs'
-import {Link,encode,decode,tick,pack} from './net.mjs'
+import {Link,encode,decode,tick,pack,predict,remember,settle} from './net.mjs'
 import {Voice} from './voice.mjs'
 const $=id=>document.getElementById(id), all=sel=>document.querySelectorAll(sel)
 const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
@@ -202,7 +202,7 @@ function open(id){
   if(id==='oops')content='<p>This game needs WebGL 2. Enable graphics acceleration in Chrome or Edge, then reopen the game.</p>'+btn('okay','Back',true)
   $('dialog').innerHTML='<button id="close" class="round" aria-label="Close">'+icon('close')+'</button><h2 id="heading">'+titles[id]+'</h2>'+content
   $('close').onclick=back
-  const hooks={okay:id==='gone'?goHome:back,instructions:()=>open('controls'),again:()=>start(net.role==='host'?'host':''),homeBtn:goHome,quick:()=>seek({t:'quick'}),makeRoom:()=>seek({t:'host'}),join:()=>seek({t:'join',code:$('code').value})}
+  const hooks={okay:id==='gone'?goHome:back,instructions:()=>open('controls'),again:()=>net.role==='host'?start('host',net.agreed):start(),homeBtn:goHome,quick:()=>seek({t:'quick'}),makeRoom:()=>seek({t:'host'}),join:()=>seek({t:'join',code:$('code').value})}
   for(const [name,fn] of Object.entries(hooks))if($(name))$(name).onclick=fn
   for(const el of all('[data-opt]'))el.onclick=()=>{
     prefs[el.dataset.opt]=+el.dataset.val;sync();press()
@@ -215,7 +215,12 @@ function goHome(){cancelAnimationFrame(anim);net.close();halt.until=0;voice.stop
 // ---- Online play
 // The room server comes from a ?server= link, or is the one built into this copy. Only a copy built
 // without one asks for an address.
-const linked=(new URLSearchParams(location.search).get('server')||'').trim(),askServer=!linked&&!DEFAULT_SERVER
+const query=new URLSearchParams(location.search)
+const linked=(query.get('server')||'').trim(),askServer=!linked&&!DEFAULT_SERVER
+// A link ending in ?direct=0 keeps all traffic on the room server, for networks where the direct link misbehaves.
+net.useDirect=query.get('direct')!=='0'
+// The match runs on the host's device, so a computer outranks a phone, and more processor cores win a tie.
+const power=()=>(matchMedia('(pointer: coarse)').matches?0:10)+Math.min(9,(navigator.hardwareConcurrency||4)/2)
 function wsUrl(typed=prefs.server){
   const v=linked||DEFAULT_SERVER||(typed||'').trim()
   if(v)return /^wss?:\/\//.test(v)?v:(/^https:/.test(v)?'wss://':'ws://')+v.replace(/^https?:\/\//,'')
@@ -227,6 +232,7 @@ async function seek(request){
   if($('server')){prefs.server=$('server').value.trim();sync()}
   if(request.t==='join'&&request.code.trim().length<4){status('Enter the four-letter room code.');return}
   status('Connecting…')
+  net.score=power();net.cfg={pitch:prefs.pitch,minutes:prefs.minutes,size:prefs.size}
   try{
     if(!net.live)await net.open(wsUrl())
     net.send(request)
@@ -237,14 +243,13 @@ function onNet(t,m){
   if(t==='wait')status('Looking for an opponent…')
   if(t==='error')status(m.msg+'. Check the code and try again.')
   if(t==='start'){
-    if(m.role==='host')start('host')
+    if(m.role==='host')start('host',m.cfg)
     else status('Connected. Waiting for kick-off…')
   }
   if(t==='cfg'&&net.role==='guest')start('guest',m)
-  if(t==='s'&&game?.mirror){
-    decode(game,m)
-    for(const [e,kind,v] of m.ev||[])events(e,kind==='b'?game.b:kind==='p'?game.players[v]:v)
-  }
+  if(t==='s'&&game?.mirror){decode(game,m);settle(game,m.a)}
+  // Match events arrive inside a snapshot through the server, or on their own over the direct link.
+  if((t==='s'||t==='e')&&game?.mirror)for(const [e,kind,v] of m.ev||[])events(e,kind==='b'?game.b:kind==='p'?game.players[v]:v)
   if(t==='pause'&&game&&halt.theirs>0){
     halt.theirs--
     if(!halted()){halt.mine=false;halt.until=performance.now()+PAUSE*1000;fromPause=false;dialog='';open('pause')}
@@ -424,6 +429,8 @@ function hud(){
   const {user,b,time,phase,owner,points,kickoff}=game
   const secs=Math.ceil(time)
   set('clock',Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'));set('our',points[0]);set('their',points[1])
+  if(net.role)set('ping',(net.direct?'Direct':'Via server')+(net.rtt?' · '+Math.round(net.rtt)+' ms':''))
+  $('ping').hidden=!net.role
   $('marker').hidden=phase==='goal'
   const talking=bubble.until>performance.now()&&phase==='play'
   $('shout').hidden=!talking
@@ -461,6 +468,7 @@ function hud(){
     if(el.dataset.key==='skill')el.classList.toggle('dim',!has&&!chance)
   }
 }
+const idleKeys={x:0,z:0}
 function frame(ts){
   if(!game)return
   const delta=(ts-old)/1000,dt=clamp(delta,0,.1);old=ts
@@ -476,13 +484,13 @@ function frame(ts){
     const k=input()
     if(game.mirror){
       // Guest: follow the host's match and send this player's controls 30 times a second.
-      if(!stop)tick(game,dt)
+      if(!stop){tick(game,dt);predict(game,dt,dialog?idleKeys:k)}
       acc=0;netClock+=dt
-      if(netClock>=1/30&&!stop){netClock=0;net.send({t:'i',k:[Math.round(k.x*100)/100,Math.round(k.z*100)/100,+!!k.sprint,+!!k.close]})}
+      if(netClock>=1/30&&!stop){netClock=0;remember(game,net.input(k))}
     }else if(stop)acc=0
     else while(acc>=1/120&&game&&(!dialog||net.role)){
       game.update(1/120,k,net.k2);acc-=1/120
-      if(net.role==='host'&&++net.steps%4===0){net.send(encode(game,net.ev));net.ev=[]}
+      if(net.role==='host'&&++net.steps%4===0){net.state(encode(game,[]),net.ev);net.ev=[]}
     }
     if(!game)return
     view.draw(dt,ts/1000,prefs.wide);hud()

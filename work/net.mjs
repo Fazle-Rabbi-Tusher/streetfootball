@@ -1,5 +1,9 @@
 // Online play. The host simulates the match and sends 30 snapshots a second.
-// The guest sends its controls and draws a smoothed copy of the host's state.
+// The guest sends its controls and draws a smoothed copy of the host's state, except for its own
+// player, which it moves at once and then corrects against the host.
+// The two browsers talk directly (WebRTC) when their networks allow it, and through the room server
+// otherwise. The faster device is made the host.
+import {X,Z,wet,clamp} from './physics.mjs'
 const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','volley','scoop','roll','rollSide','feint','lunging','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','head','bike','diveY','grab','hands']
 const kinds=['','shot','pass','lob','flick','volley','head','bicycle']
 const r=v=>Math.round((+v||0)*1000)/1000
@@ -30,11 +34,11 @@ export function decode(g,s){
   const [x,y,z,vx,vy,vz,spin,shot]=s.b
   Object.assign(g.b,{vx,vy,vz,spin,shot:!!shot})
   n.bt={x,y,z}
-  if(jump)Object.assign(g.b,n.bt)
+  if(jump){Object.assign(g.b,n.bt);n.be={...n.bt};n.me=-1}
   n.gap=Math.min(.2,Math.max(1/60,n.age));n.age=0
   for(const [i,row] of s.p.entries()){
     const p=g.players[i],old=n.pt[i]
-    const t={x:row[0],z:row[1],angle:row[4],phase:row[5]}
+    const t={x:row[0],z:row[1],vx:row[2],vz:row[3],angle:row[4],phase:row[5]}
     t.rate=old?Math.max(0,t.phase-old.phase)/n.gap:0
     n.pt[i]=t
     for(const [j,f] of PF.entries())if(j>1&&j!==4&&j!==5)p[f]=row[j]
@@ -55,16 +59,80 @@ export function tick(g,dt){
   for(const [i,p] of g.players.entries()){
     const t=n.pt[i]
     if(!t)continue
+    if(i===n.me&&n.free){
+      // The predicted player: keep the host's view of him too, to place the ball he carries.
+      n.sx+=(t.x+(live?t.vx*lead:0)-n.sx)*k;n.sz+=(t.z+(live?t.vz*lead:0)-n.sz)*k
+      continue
+    }
     p.x+=(t.x+(live?p.vx*lead:0)-p.x)*k;p.z+=(t.z+(live?p.vz*lead:0)-p.z)*k
     p.angle+=wrap(t.angle-p.angle)*k
     p.phase+=(t.phase+t.rate*lead-p.phase)*k
   }
-  const b=g.b,t=n.bt,air=t.y>.15
-  b.x+=(t.x+(live?b.vx*lead:0)-b.x)*k;b.z+=(t.z+(live?b.vz*lead:0)-b.z)*k
-  b.y+=(Math.max(.137,t.y+(live&&air?b.vy*lead-4.9*lead*lead:0))-b.y)*k
+  const b=g.b,t=n.bt,air=t.y>.15,e=n.be||(n.be={x:b.x,y:b.y,z:b.z})
+  e.x+=(t.x+(live?b.vx*lead:0)-e.x)*k;e.z+=(t.z+(live?b.vz*lead:0)-e.z)*k
+  e.y+=(Math.max(.137,t.y+(live&&air?b.vy*lead-4.9*lead*lead:0))-e.y)*k
+  b.x=e.x+(n.ox||0);b.z=e.z+(n.oz||0);b.y=e.y
 }
+// Guest: this player's own man answers the controls at once, with the host's movement rules.
+export function predict(g,dt,k){
+  const n=g.net,p=g.user,t=n?.pt[p?.i]
+  if(!n?.bt||!t)return
+  // The host moves him by itself while he strikes, tumbles or runs onto a pass, so follow the host then.
+  const free=g.phase==='play'&&!(p.stun||p.lunging||p.feint||p.roll||p.dive||p.kick||p.head||p.bike||p.volley||p.hands)&&g.pending?.p!==p&&g.receiver!==p
+  if(n.me!==p.i||!free||!n.free){
+    Object.assign(n,{me:p.i,free,px:p.x,pz:p.z,pvx:p.vx,pvz:p.vz,pa:p.angle,pp:p.phase,sx:p.x,sz:p.z,hist:[],carry:0})
+    n.ox=(n.ox||0)*Math.exp(-dt*12);n.oz=(n.oz||0)*Math.exp(-dt*12)
+    return
+  }
+  if(p.energy<.04)n.tired=true
+  if(p.energy>.25)n.tired=false
+  const moving=k.x||k.z,run=k.sprint&&!n.tired&&moving,own=g.owner===p
+  const speed=(k.close?2.7:run?6.65:4.8)*(own?.94:1)*(g.ch[g.side].on?.73:1)
+  const f=1-Math.pow(1-(moving?10.5:14)/120,dt*120),grip=1-wet(n.px,n.pz,g.rural)*.105
+  n.pvx+=(k.x*speed-n.pvx)*f;n.pvz+=(k.z*speed-n.pvz)*f
+  n.px=clamp(n.px+n.pvx*dt*grip,-X+.28,X-.28);n.pz=clamp(n.pz+n.pvz*dt*grip,-Z+.27,Z-.27)
+  const v=Math.hypot(n.pvx,n.pvz)*grip
+  // Facing and stride follow the controls; with none held they drift back to the host's.
+  if(Math.hypot(k.x*speed,k.z*speed)>.3)n.pa+=clamp(wrap(Math.atan2(k.x,k.z)-n.pa)*(1-Math.exp(-dt*15)),-10.5*dt,10.5*dt)
+  else n.pa+=wrap(t.angle-n.pa)*(1-Math.exp(-dt*10))
+  n.pp+=dt*v*2*Math.PI/clamp(.93+.345*v,1.12,3.39)+(t.phase-n.pp)*(1-Math.exp(-dt*1.5))
+  Object.assign(p,{x:n.px,z:n.pz,vx:n.pvx,vz:n.pvz,angle:n.pa,phase:n.pp})
+  // The ball he carries travels with him, so it does not trail behind by the length of the delay.
+  n.carry+=((own?1:0)-n.carry)*(1-Math.exp(-dt*12))
+  const ox=(n.px-n.sx)*n.carry,oz=(n.pz-n.sz)*n.carry,m=Math.max(1,Math.hypot(ox,oz)/2.5)
+  n.ox=ox/m;n.oz=oz/m
+}
+// Guest: remember where the estimate stood when input number q was sent.
+export function remember(g,q){
+  const n=g.net
+  if(!n?.hist||!n.free)return
+  n.hist.push({q,x:n.px,z:n.pz})
+  if(n.hist.length>150)n.hist.shift()
+}
+// Guest: a snapshot says the host had reached input number "ack". Pull the estimate toward where the
+// host put the player at that moment: gently for small errors, at once for a large one.
+export function settle(g,ack){
+  const n=g.net,t=n?.pt[n.me]
+  if(!t||!n.free||!n.hist?.length)return
+  while(n.hist.length>1&&n.hist[0].q<ack)n.hist.shift()
+  const h=n.hist[0]
+  if(h.q!==ack)return
+  const ex=t.x-h.x,ez=t.z-h.z,f=Math.hypot(ex,ez)>2?1:.2
+  n.px+=ex*f;n.pz+=ez*f
+  for(const r of n.hist){r.x+=ex*f;r.z+=ez*f}
+}
+const parse=text=>{try{return JSON.parse(text)}catch{return null}}
+const servers=[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]
+// One connection to the other player: the room server's WebSocket, plus a direct link when it opens.
 export class Link{
-  constructor(on){this.on=on;this.role=null;this.code='';this.k2={x:0,z:0};this.ev=[];this.steps=0}
+  constructor(on){
+    this.on=on;this.score=0;this.cfg=null;this.useDirect=true
+    this.reset()
+  }
+  reset(){
+    clearTimeout(this.wait);clearInterval(this.beat);this.drop()
+    Object.assign(this,{role:null,seat:null,agreed:null,k2:{x:0,z:0},ev:[],steps:0,seq:0,ack:0,seen:0,rtt:0,sent:new Map()})
+  }
   get live(){return this.ws?.readyState===1}
   open(url){
     this.close()
@@ -73,16 +141,114 @@ export class Link{
       try{ws=this.ws=new WebSocket(url)}catch(e){fail(e);return}
       ws.onopen=()=>ok()
       ws.onerror=()=>fail(Error('offline'))
-      ws.onclose=()=>{if(this.ws===ws){this.ws=null;const was=this.role;this.role=null;this.on('closed',was)}}
-      ws.onmessage=e=>{
-        let m
-        try{m=JSON.parse(e.data)}catch{return}
-        if(m.t==='start'){this.role=m.role;this.k2={x:0,z:0};this.ev=[]}
-        if(m.t==='i'&&this.role==='host'){const [x,z,sprint,close]=m.k;this.k2={x:+x||0,z:+z||0,sprint:!!sprint,close:!!close};return}
-        this.on(m.t,m)
-      }
+      ws.onclose=()=>{if(this.ws===ws){this.ws=null;const was=this.role||this.seat;this.reset();this.on('closed',was)}}
+      ws.onmessage=e=>this.take(parse(e.data))
     })
   }
-  send(m){if(this.live&&this.ws.bufferedAmount<200000)this.ws.send(JSON.stringify(m))}
-  close(){const ws=this.ws;this.ws=null;this.role=null;try{ws?.close()}catch{}}
+  take(m){
+    if(!m)return
+    if(m.t==='start'){
+      // The server has paired two players. They now agree between themselves who hosts.
+      this.reset();this.seat=m.role
+      this.relay({t:'hello',score:this.score,cfg:this.cfg})
+      // An opponent on an older copy of the game never answers: keep the server's choice.
+      this.wait=setTimeout(()=>this.agree(null),6000)
+      this.beat=setInterval(()=>this.relay({t:'k'}),10000)
+      return
+    }
+    if(m.t==='hello'){if(this.seat&&!this.role)this.agree(m);return}
+    if(m.t==='cfg'&&!this.role&&this.seat==='guest'){clearTimeout(this.wait);this.role='guest'}
+    if(m.t==='rtc'){this.signal(m);return}
+    if(m.t==='k')return
+    if(m.t==='i'){
+      if(this.role!=='host')return
+      const [x,z,sprint,close]=m.k
+      this.k2={x:+x||0,z:+z||0,sprint:!!sprint,close:!!close};this.ack=m.q|0;this.rtt=+m.r||0
+      return
+    }
+    if(m.t==='s'){
+      // Snapshots on the direct link can arrive late or out of order: only ever move forward.
+      if(m.n<=this.seen&&this.seen-m.n<300)return
+      this.seen=m.n
+      const at=this.sent.get(m.a)
+      if(at){
+        const ms=performance.now()-at
+        this.rtt=this.rtt?this.rtt+(ms-this.rtt)*.1:ms
+        for(const q of this.sent.keys()){if(q>m.a)break;this.sent.delete(q)}
+      }
+    }
+    this.on(m.t,m)
+  }
+  // The faster device hosts, because the host runs the match. A tie keeps the server's choice.
+  // The match settings are those of whoever the server seated as host: the player who made the room.
+  agree(hello){
+    clearTimeout(this.wait)
+    const theirs=hello?+hello.score||0:this.score,mine=this.score
+    this.role=mine>theirs?'host':mine<theirs?'guest':this.seat
+    const c=this.seat==='host'||!hello?.cfg?this.cfg:hello.cfg
+    this.agreed=c&&{pitch:c.pitch?1:0,minutes:[1,3,5].includes(c.minutes)?c.minutes:3,size:c.size===5?5:3}
+    this.on('start',{role:this.role,cfg:this.agreed})
+    if(hello)this.connect()
+  }
+  // Direct link. The host offers two channels: "fast" may lose messages and is used for snapshots and
+  // controls, where only the newest matters; "sure" carries everything that must arrive.
+  connect(){
+    if(!this.useDirect||!window.RTCPeerConnection||this.pc)return
+    let pc
+    try{pc=this.pc=new RTCPeerConnection({iceServers:servers})}catch{return}
+    this.ice=[]
+    const wire=ch=>{ch.onmessage=e=>this.take(parse(e.data));ch.onopen=ch.onclose=()=>this.check()}
+    pc.onicecandidate=e=>{if(e.candidate)this.relay({t:'rtc',ice:e.candidate})}
+    pc.onconnectionstatechange=()=>{if(this.pc!==pc)return;if(pc.connectionState==='failed')this.drop();this.check()}
+    if(this.role==='host'){
+      this.fast=pc.createDataChannel('fast',{ordered:false,maxRetransmits:0});this.sure=pc.createDataChannel('sure')
+      wire(this.fast);wire(this.sure)
+      pc.createOffer().then(o=>pc.setLocalDescription(o)).then(()=>this.relay({t:'rtc',sdp:pc.localDescription})).catch(()=>this.drop())
+    }else pc.ondatachannel=e=>{this[e.channel.label==='fast'?'fast':'sure']=e.channel;wire(e.channel);this.check()}
+  }
+  async signal(m){
+    if(!this.pc)this.connect()
+    const pc=this.pc
+    if(!pc)return
+    try{
+      if(m.sdp){
+        await pc.setRemoteDescription(m.sdp)
+        for(const c of this.ice.splice(0))await pc.addIceCandidate(c).catch(()=>{})
+        if(m.sdp.type==='offer'){await pc.setLocalDescription(await pc.createAnswer());this.relay({t:'rtc',sdp:pc.localDescription})}
+      }else if(m.ice){
+        if(pc.remoteDescription)await pc.addIceCandidate(m.ice);else this.ice.push(m.ice)
+      }
+    }catch{}
+  }
+  check(){
+    const was=this.direct
+    this.direct=this.pc?.connectionState==='connected'&&this.fast?.readyState==='open'&&this.sure?.readyState==='open'
+    if(was!==this.direct)this.on('link',{direct:this.direct})
+  }
+  drop(){
+    const pc=this.pc
+    this.pc=this.fast=this.sure=null;this.direct=false
+    try{pc?.close()}catch{}
+  }
+  relay(m){if(this.live&&this.ws.bufferedAmount<200000)this.ws.send(JSON.stringify(m))}
+  send(m){
+    const quick=m.t==='s'||m.t==='i',ch=this.direct?quick?this.fast:this.sure:null
+    if(ch?.readyState==='open'){if(!quick||ch.bufferedAmount<64000)ch.send(JSON.stringify(m))}
+    else this.relay(m)
+  }
+  // Host: send a snapshot. Events travel on the reliable channel when the snapshot itself may be lost.
+  state(s,ev){
+    s.n=this.steps;s.a=this.ack
+    if(this.direct){if(ev.length)this.send({t:'e',ev})}else s.ev=ev
+    this.send(s)
+  }
+  // Guest: send the controls, numbered so the host can say which ones a snapshot includes.
+  input(k){
+    const q=++this.seq
+    this.sent.set(q,performance.now())
+    if(this.sent.size>300)this.sent.delete(this.sent.keys().next().value)
+    this.send({t:'i',k:[Math.round(k.x*100)/100,Math.round(k.z*100)/100,+!!k.sprint,+!!k.close],q,r:Math.round(this.rtt)})
+    return q
+  }
+  close(){const ws=this.ws;this.ws=null;this.reset();try{ws?.close()}catch{}}
 }

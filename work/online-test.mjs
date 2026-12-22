@@ -1,41 +1,58 @@
-// Two browsers play each other through the room server (start it first: node server.mjs).
+// Two browsers play each other through the room server. The test starts its own servers:
+// a normal one, and one that delays every message to stand in for a distant server.
+// Set SERVER=default to use the address built into the game for the first match instead.
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {spawn} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 fs.mkdirSync('snapshots',{recursive:true})
+const LAG=150
+const servers=[[8797,0],[8798,LAG]].map(([port,lag])=>spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,LAG_MS:lag},stdio:'ignore'}))
+await new Promise(r=>setTimeout(r,1200))
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
+const sleep=ms=>new Promise(r=>setTimeout(r,ms))
+async function make(query,phone=false,before=null){
+  const context=await browser.newContext(phone?{viewport:{width:844,height:390},hasTouch:true,isMobile:true}:{viewport:{width:960,height:540}})
+  const page=await context.newPage()
+  page.on('pageerror',e=>console.error('PAGE ERROR',e.message))
+  await page.goto(new URL('test.html'+query,import.meta.url).href)
+  if(before)await before(page)
+  await page.click('#online')
+  assert.equal(await page.locator('#server').count(),0,'no server address field')
+  return page
+}
+// One player makes a room, the other joins it, and both wait for the match to load.
+async function meet(maker,joiner){
+  await maker.click('#makeRoom')
+  await maker.waitForFunction(()=>/Room code: [A-Z]{4}/.test(document.querySelector('#netStatus').textContent))
+  const code=(await maker.textContent('#netStatus')).match(/Room code: ([A-Z]{4})/)[1]
+  await joiner.fill('#code',code.toLowerCase());await joiner.click('#join')
+  for(const p of [maker,joiner])await p.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:40000})
+}
 try{
-  const make=async()=>{
-    const page=await browser.newPage({viewport:{width:960,height:540}})
-    page.on('pageerror',e=>console.error('PAGE ERROR',e.message))
-    // A ?server= link picks the room server. Set SERVER=default to test the address built into the game.
-    const server=process.env.SERVER==='default'?'':'?server='+(process.env.SERVER||'localhost:8787')
-    await page.goto(new URL('test.html'+server,import.meta.url).href)
-    await page.click('#online')
-    assert.equal(await page.locator('#server').count(),0,'no server address field')
-    return page
-  }
-  const host=await make(),guest=await make()
-  await host.click('#makeRoom')
-  await host.waitForFunction(()=>/Room code: [A-Z]{4}/.test(document.querySelector('#netStatus').textContent))
-  const code=(await host.textContent('#netStatus')).match(/Room code: ([A-Z]{4})/)[1]
-  await guest.fill('#code',code.toLowerCase());await guest.click('#join')
-  for(const p of [host,guest])await p.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:40000})
+  // ---- 1. A match on a nearby server: roles, direct link, sync, shared pause, disconnect.
+  const near=process.env.SERVER==='default'?'':'?server='+(process.env.SERVER||'localhost:8797')
+  const host=await make(near),guest=await make(near)
+  await meet(host,guest)
   assert.equal(await guest.evaluate(()=>checkGame.game.mirror&&checkGame.game.side),1)
+  // Equal devices: the player who made the room hosts. The two browsers then connect to each other.
+  for(const p of [host,guest])await p.waitForFunction(()=>checkGame.net.direct,null,{timeout:10000})
   // The guest (red, attacking left) kicks off second, so the host starts. Host passes, guest runs.
   await host.bringToFront()
   await host.keyboard.down('ArrowRight');await host.waitForTimeout(900);await host.keyboard.up('ArrowRight')
   await guest.bringToFront()
   const before=await guest.evaluate(()=>({x:checkGame.game.user.x,ball:checkGame.game.b.x,time:checkGame.game.time}))
   await guest.keyboard.down('ArrowLeft');await guest.waitForTimeout(1200);await guest.keyboard.up('ArrowLeft')
-  const after=await guest.evaluate(()=>({x:checkGame.game.user.x,ball:checkGame.game.b.x,time:checkGame.game.time,phase:checkGame.game.phase}))
+  await guest.waitForTimeout(300)
+  const after=await guest.evaluate(()=>({x:checkGame.game.user.x,ball:checkGame.game.b.x,time:checkGame.game.time,phase:checkGame.game.phase,ping:document.querySelector('#ping').textContent}))
   const onHost=await host.evaluate(()=>({x:checkGame.game.users[1].x,k2:checkGame.net.k2,time:checkGame.game.time}))
   console.log({before,after,onHost})
   assert.ok(after.time<before.time,'guest clock follows the host')
   assert.ok(after.x<before.x-1,'guest player moved left on the guest screen')
   assert.ok(Math.abs(onHost.x-after.x)<1.5,'host and guest agree on the position')
+  assert.match(after.ping,/^Direct/)
   await guest.keyboard.press('s')
   await guest.screenshot({path:'snapshots/online-guest.jpg',type:'jpeg',quality:80})
   await host.bringToFront();await host.screenshot({path:'snapshots/online-host.jpg',type:'jpeg',quality:80})
@@ -62,7 +79,45 @@ try{
   assert.match(third.note,/used both/);assert.equal((await state(guest)).dialog,'','a third pause does not stop the match')
   await host.keyboard.press('Escape')
   // Leaving ends the match for the other player too.
-  await guest.close()
+  await guest.context().close()
   await host.waitForFunction(()=>checkGame.dialog==='gone',null,{timeout:8000})
-  console.log('Online room, sync, guest control, shared pause and disconnect passed.')
-}finally{await browser.close()}
+  await host.context().close()
+  console.log('Online room, direct link, sync, guest control, shared pause and disconnect passed.')
+
+  // ---- 2. A distant server and no direct link: the guest's own player still answers at once.
+  const far='?server=localhost:8798&direct=0'
+  const h2=await make(far),g2=await make(far)
+  await meet(h2,g2)
+  await h2.bringToFront()
+  await h2.keyboard.down('ArrowRight');await h2.waitForTimeout(700);await h2.keyboard.up('ArrowRight')
+  await g2.bringToFront();await g2.waitForTimeout(600)
+  const where=()=>g2.evaluate(()=>({x:checkGame.game.user.x,i:checkGame.game.user.i,free:checkGame.game.net.free,phase:checkGame.game.phase}))
+  const start=await where()
+  await g2.keyboard.down('ArrowLeft');await g2.waitForTimeout(130)
+  const quick=await where()
+  await g2.waitForTimeout(1000);await g2.keyboard.up('ArrowLeft');await g2.waitForTimeout(900)
+  const rest=await where()
+  const seen=await h2.evaluate(i=>checkGame.game.players[i].x,rest.i)
+  const link=await g2.evaluate(()=>({direct:checkGame.net.direct,rtt:checkGame.net.rtt,ping:document.querySelector('#ping').textContent}))
+  console.log({start,quick,rest,seen,link})
+  assert.equal(link.direct,false);assert.match(link.ping,/^Via server/)
+  assert.ok(link.rtt>2*LAG-40,'the delay is measured: '+link.rtt)
+  // The round trip is 300 ms, so without prediction he could not have moved within 130 ms.
+  if(start.i===quick.i&&quick.free)assert.ok(quick.x<start.x-.12,'guest player answers at once: '+(start.x-quick.x))
+  assert.ok(Math.abs(seen-rest.x)<.6,'the estimate settles on the host position: '+(seen-rest.x))
+  await h2.context().close();await g2.context().close()
+  console.log('Guest prediction on a slow link passed.')
+
+  // ---- 3. A phone makes the room and a computer joins: the computer hosts, with the phone's settings.
+  const phone=await make('?server=localhost:8797',true,p=>p.tap('[data-size="5"]')),pc=await make('?server=localhost:8797')
+  await meet(phone,pc)
+  const roles=[await phone.evaluate(()=>({role:checkGame.net.role,mirror:!!checkGame.game.mirror,players:checkGame.game.players.length})),
+    await pc.evaluate(()=>({role:checkGame.net.role,mirror:!!checkGame.game.mirror,players:checkGame.game.players.length}))]
+  console.log(roles)
+  assert.deepEqual(roles,[{role:'guest',mirror:true,players:12},{role:'host',mirror:false,players:12}])
+  await phone.screenshot({path:'snapshots/online-phone.jpg',type:'jpeg',quality:80})
+  console.log('Faster device hosts with the room maker\'s settings passed.')
+}finally{
+  await browser.close()
+  for(const s of servers)s.kill()
+}

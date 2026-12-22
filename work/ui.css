@@ -212,3 +212,6 @@ body.live .round{width:clamp(32px,3vw,60px)}
 #mobile button[data-key=roll]{right:calc(3.5vw + var(--pad) * .1)}
 #mobile button[data-key=flick]{right:calc(3.5vw + var(--pad) * 1.08)}
 #mobile button[data-key=skill]{right:calc(3.5vw + var(--pad) * 2.06)}
+
+/* Online: how the two players are connected and the delay between them */
+#ping{position:absolute;left:3vw;top:3.6vh;font:700 clamp(11px,1vw,16px) var(--tall);letter-spacing:.08em;text-transform:uppercase;color:#fff4d9cc;background:#061e1b99;padding:3px 9px;border-radius:3px;pointer-events:none}

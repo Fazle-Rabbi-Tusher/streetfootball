@@ -3,12 +3,13 @@
 // The match itself runs in the host player's browser, so one small server carries many matches.
 //   node server.mjs            listens on http://localhost:8787 and serves the game page too
 //   PORT=3000 MAX_PLAYERS=400 node server.mjs
+//   LAG_MS=150 node server.mjs  delays every relayed message, to try the game against a distant server
 import http from 'node:http'
 import fs from 'node:fs'
 import crypto from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 const PORT=+process.env.PORT||8787,MAX=+process.env.MAX_PLAYERS||400
-const MAX_FRAME=32768,RATE=150,IDLE=45000
+const MAX_FRAME=32768,RATE=150,IDLE=45000,LAG=+process.env.LAG_MS||0
 const here=f=>fileURLToPath(new URL(f,import.meta.url))
 const page=['dist/Goli Football.html','../outputs/Goli Football.html'].map(here).find(f=>fs.existsSync(f))
 const clients=new Set(),rooms=new Map()
@@ -77,7 +78,8 @@ function message(c,opcode,body){
   if(++c.count>RATE)return
   if(c.peer){
     // Drop updates for an opponent whose connection has stalled instead of queueing them.
-    if(c.peer.socket.writableLength<1<<20)c.peer.socket.write(frame(body))
+    const to=c.peer,out=frame(body),go=()=>{if(to.socket.writable&&to.socket.writableLength<1<<20)to.socket.write(out)}
+    if(LAG)setTimeout(go,LAG);else go()
   }else lobby(c,body.toString())
 }
 server.on('upgrade',(req,socket)=>{
