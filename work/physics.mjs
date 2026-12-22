@@ -1,0 +1,94 @@
+// SI units. The same patch locations drive the surface painting, particles and contact model.
+export const X=13, Z=6.7, MOUTH=2.15, BAR=1.9, R=.137, POST=.066, G=9.81
+export const clamp=(v,m,M)=>Math.max(m,Math.min(M,v))
+const city=[[-10.55,-2.59,1.65,.79],[-7.22,4.83,2.21,.72],[-4.42,-3.4,1.74,.68],[-1.8,2.2,1.12,.53],[3.6,.45,1.45,.72],[5.24,-5.45,2.46,.92],[7.4,3.85,1.42,.62],[11.6,1.46,1.62,.87],[.52,6.36,2.75,.58],[-.5,-6.5,2.51,.62]]
+const shore=[[-11.67,1,1.53,.96],[-8.2,-5.629,3.2,.96],[-6.31,2.5,1.79,.81],[-1.56,-1.78,1.26,.54],[1.73,4.17,2.82,.87],[4.85,-3.7,1.86,1.2],[8.49,.081,1.8,.87],[10.8,5.56,2.09,.91],[.8,-6.7,3.11,1.32],[10.6,-6.28,2.8,1.07]]
+export function patches(rural){return rural?shore:city}
+export function wet(x,z,rural){
+  for(const a of patches(rural)){
+    if(Math.abs(x-a[0])>a[2]*1.14||Math.abs(z-a[1])>a[3]*1.14)continue
+    const d=((x-a[0])/a[2])**2+((z-a[1])/a[3])**2
+    if(d<1.15)return clamp((1.15-d)*1.5,0,1)
+  }
+  return 0
+}
+export function integrate(b,dt,rural,emit){
+  const ground=b.y<=R+.0001&&b.vy<=0
+  const v=Math.hypot(b.vx,b.vz)
+  const mud=ground?wet(b.x,b.z,rural):0
+  // Rolling resistance is speed dependent. Air drag is proportional to speed squared.
+  const loss=ground?1.22+.34*rural+.37*v+mud*(2.34+.43*v):.0108*v*v
+  const scale=v>0?Math.max(0,1-dt*loss/v):0
+  const curl=b.spin*dt*(ground?.007:.022)
+  const nx=b.vx-b.vz*curl,nz=b.vz+b.vx*curl
+  b.vx=nx*scale;b.vz=nz*scale
+  b.spin*=Math.exp(-(ground?2.37:.54)*dt)
+  b.x+=b.vx*dt;b.z+=b.vz*dt
+  if(!ground){
+    b.y+=dt*(b.vy-G*dt*.5)
+    b.vy-=G*dt
+    if(b.y<=R){
+      const w=wet(b.x,b.z,rural)
+      b.y=R
+      if(b.vy<-.94)emit('bounce',b)
+      b.vy=b.vy<-.94?-b.vy*(.56-.28*w-.064*rural):0
+      b.vx*=.926-.18*w;b.vz*=.926-.18*w
+      b.spin*=.61
+    }
+  }else{b.y=R;b.vy=0}
+}
+// A sphere against a vertical post or the horizontal crossbar, including the rounded joints.
+function strikePipe(b,x,y,z,emit){
+  const dx=b.x-x,dy=b.y-y,dz=b.z-z,d=Math.hypot(dx,dy,dz)
+  if(d>=R+POST)return false
+  const ux=d?dx/d:-Math.sign(x),uy=d?dy/d:0,uz=d?dz/d:0
+  b.x+=ux*(R+POST-d+.0005);b.y+=uy*(R+POST-d+.0005);b.z+=uz*(R+POST-d+.0005)
+  const normal=b.vx*ux+b.vy*uy+b.vz*uz
+  if(normal>=0)return false
+  const impulse=1.75*normal
+  b.vx=(b.vx-impulse*ux)*.95;b.vy=(b.vy-impulse*uy)*.95;b.vz=(b.vz-impulse*uz)*.95
+  b.spin+=uz*b.vx*.74-ux*b.vz*.74
+  if(normal<-.65)emit('post',b)
+  return true
+}
+export function boundaries(b,emit){
+  if(Math.abs(b.z)>Z-R){
+    const side=Math.sign(b.z)
+    b.z=side*(Z-R)
+    if(side*b.vz>0){
+      if(Math.abs(b.vz)>1.2)emit('wall',b)
+      b.vz*=-.68;b.vx*=.93;b.spin*=-.63
+    }
+  }
+  const s=Math.sign(b.x)
+  if(Math.abs(b.x)<X-R-POST-.005)return 0
+  const post=strikePipe(b,X*s,clamp(b.y,0,BAR),Math.sign(b.z||1)*MOUTH,emit)
+  const bar=strikePipe(b,X*s,BAR,clamp(b.z,-MOUTH,MOUTH),emit)
+  if(post||bar){b.shot=false;return -1}
+  if(Math.abs(b.z)<MOUTH&&b.y<BAR){
+    if(Math.abs(b.x)>X+R)return s>0?1:2
+  }else if(Math.abs(b.x)>X-R){
+    b.x=s*(X-R)
+    if(b.vx*s>0){
+      if(Math.abs(b.vx)>1.3)emit('wall',b)
+      b.vx*=-.67;b.vz*=.92;b.spin*=-.54
+      b.shot=false
+      return -1
+    }
+  }
+  return 0
+}
+export const netDepth=y=>1.32-.47*y/BAR
+export function netStep(b,dt,rural,emit){
+  integrate(b,dt,rural,emit)
+  const s=Math.sign(b.x),depth=netDepth(b.y)
+  if(b.y>BAR-R){b.y=BAR-R;b.vy=-Math.abs(b.vy)*.21}
+  if(Math.abs(b.z)>MOUTH-R){b.z=Math.sign(b.z)*(MOUTH-R);b.vz*=-.22}
+  if(Math.abs(b.x)>X+depth-R){
+    b.x=s*(X+depth-R)
+    if(b.vx*s>.45)emit('net',b)
+    b.vx=-s*Math.min(1.64,Math.abs(b.vx)*.14)
+    b.vy*=.38;b.vz*=.29
+  }
+  if(s*b.x<X+R){b.x=s*(X+R);b.vx*= -.26}
+}

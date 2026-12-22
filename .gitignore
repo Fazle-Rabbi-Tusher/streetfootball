@@ -1,0 +1,22 @@
+node_modules/
+.env
+.env.*
+*.log
+*.zip
+.DS_Store
+Thumbs.db
+
+# Local builds, screenshots, intermediate recordings and earlier prototypes
+/work/dist/
+/work/snapshots/
+/work/test.html
+/work/*.jpg
+/work/*.png
+/work/*.mp4
+/work/v[0-9]*/
+
+# Only the current offline release and its previews belong in Git.
+/outputs/*
+!/outputs/Goli Football.html
+!/outputs/Old Dhaka.jpg
+!/outputs/Footwork.mp4
