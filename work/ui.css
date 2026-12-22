@@ -378,6 +378,19 @@ body.bn{--font:Hind,Barlow,Arial,sans-serif;--tall:Hind,Condensed,Arial,sans-ser
 .night .dusk,.night #cover:before{opacity:1}
 .night #cover{filter:brightness(1.12) saturate(1.08)}
 .night #hud{box-shadow:inset 0 0 14vmin #0b083a6b}
+/* The Painted look has its own title pictures, rendered by: node look-sheet.mjs cover. By night they are tinted. */
+.painted #cover{background-image:var(--team),url(PAINTED_STREET);--team:url(PAINTED_TEAM)}.painted.river #cover{background-image:var(--team),url(PAINTED_RIVER)}.painted.field #cover{background-image:var(--team),url(PAINTED_FIELD)}
+.painted #home #cover:after{background:linear-gradient(90deg,#1c0a2466 0%,#1c0a2440 27%,#1c0a2414 46%,transparent 60%),linear-gradient(0deg,#1c0a2499,transparent 24%)}
+.painted #cover:before,.painted.field #cover:before,.painted .dusk,.painted.field .dusk{display:block}
+.painted .dusk{background:linear-gradient(200deg,#7c55d6 0%,#7a50b8 40%,#6a4590 100%)}
+.painted #cover:before{background:radial-gradient(34vw 46vh at 92% 18%,#ff9a3c70,transparent 72%),radial-gradient(22vw 34vh at 50% 20%,#ffae4a4a,transparent 72%)}
+@media(orientation:portrait){.painted #home #cover:after{background:linear-gradient(0deg,#1f0e28 1%,#1f0e28 24%,#1f0e28ba 32%,transparent 60%)}}
+/* Its words are lettered by hand: "Goal!" on a painted burst, "Perfect!" at a slant with a red shadow. */
+.painted #announce{background:none;box-shadow:none;color:#fff3cf;-webkit-text-stroke:.16em #2b1320;paint-order:stroke fill;filter:url(#hand);padding:.25em .9em}
+.painted #announce:before,.painted #announce:after{content:'';position:absolute;z-index:-1;inset:-.28em -.5em;background:#2b1320;clip-path:polygon(50% 0,57% 17%,69% 4%,71% 21%,87% 11%,83% 29%,99% 30%,88% 43%,100% 54%,86% 60%,95% 78%,79% 74%,79% 93%,66% 80%,58% 100%,50% 83%,41% 99%,35% 81%,21% 94%,21% 75%,4% 80%,14% 61%,0 53%,12% 42%,1% 28%,17% 29%,13% 9%,29% 21%,32% 3%,43% 17%)}
+.painted #announce:after{inset:-.17em -.37em;background:radial-gradient(closest-side,#ffc92e 0 58%,#ff7d2a 59% 78%,#e8322b 79%)}
+.painted #perfect{color:#ffd23e;rotate:-7deg;letter-spacing:.05em;filter:url(#hand) drop-shadow(.07em .09em 0 #e8322b)}
+.painted #perfect.foe{color:#ffb39a}
 /* Five round buttons beside the flag on a phone held upright. */
 @media(max-aspect-ratio:9/10) and (max-width:430px){#tools{gap:5px}#tools .round{width:33px;font-size:14px}.country{letter-spacing:.06em;gap:.5em}}
 @media(max-aspect-ratio:9/10) and (max-width:380px){.country{letter-spacing:.02em}}

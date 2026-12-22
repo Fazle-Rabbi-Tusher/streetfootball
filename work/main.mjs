@@ -7,6 +7,7 @@ import {Link,encode,decode,tick,pack,predict,remember,settle,hold} from './net.m
 import {Voice} from './voice.mjs'
 import {venue} from './physics.mjs'
 import {CELEBRATIONS} from './celebrate.mjs'
+import {DEFAULT_LOOK,look} from './look.mjs'
 import {t,num,who,lang,setLang,isLang,languages,dress} from './lang.mjs'
 const $=id=>document.getElementById(id), all=sel=>document.querySelectorAll(sel)
 const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
@@ -131,6 +132,8 @@ function isNight(){
   if(prefs.time===0||prefs.time===1)return prefs.time===1
   const h=new Date().getHours();return !navigator.webdriver&&(h>=18||h<5)
 }
+// Real or Painted, for this player's screen only. Automatic tests see Real unless they choose.
+const isPainted=()=>prefs.look===0||prefs.look===1?prefs.look===1:DEFAULT_LOOK===1&&!navigator.webdriver
 function sync(){
   // In English the pitch shows both of its names, in Bangla only the Bangla one.
   $('venueTitle').textContent=pitchName(prefs.pitch);$('bn').textContent=names[prefs.pitch][1]
@@ -146,7 +149,8 @@ function sync(){
   if(!fx.on)voice.stop()
   if(fx.master)fx.master.gain.value=fx.on?.21:0
   // Day or night. The button shows what it switches to.
-  const dark=isNight();cl.toggle('night',dark);cl.toggle('field',prefs.pitch===2);view?.setNight(dark)
+  const dark=isNight();cl.toggle('night',dark);cl.toggle('field',prefs.pitch===2);cl.toggle('river',prefs.pitch===1);view?.setNight(dark)
+  cl.toggle('painted',isPainted());if(view)view.painted=isPainted()
   $('time').innerHTML=icon(dark?'sun':'moon');$('time').title=t(dark?'Switch to day':'Switch to night');$('time').setAttribute('aria-label',$('time').title)
   $('sound').innerHTML=icon(fx.on?'vol':'mute')
   $('sound').title=t(fx.on?'Mute sound':'Enable sound')
@@ -250,6 +254,14 @@ function back(){
 }
 // 3 is the default for new players. A saved choice keeps its number, so nobody's camera changes by itself.
 const cameraChoice=()=>choice('Camera','wide',[[3,'Live'],[2,'Street'],[0,'Follow'],[1,'Wide']])
+const lookChoice=()=>choice('Look','look',[[0,'Real'],[1,'Painted']],+isPainted())
+// A change of look in the middle of a match: the street is built again behind the loading note.
+async function relook(){
+  if(!game||!view?.scene||!$('loading').hidden||look.painted===isPainted())return
+  $('loading').hidden=false
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+  try{while(game&&look.painted!==isPainted())await view.repaint(performance.now()/1000,prefs.wide)}finally{$('loading').hidden=true;old=performance.now()}
+}
 function open(id){
   if(id==='pause'&&(game?.phase==='end'||screen!=='game'))return
   if(id!=='online'&&dialog==='online'&&!game)net.close()
@@ -303,7 +315,7 @@ function open(id){
       choice('Button size','padSize',[[0,'Small'],[1,'Normal'],[2,'Large']])+choice('Buttons on the','hand',[[0,'Right'],[1,'Left']])+'</div></div>'+btn('okay',t('Done'),true)
   }
   if(id==='settings'){
-    content=choice('Match length','minutes',[1,3,5].map(n=>[n,'{n} min']))+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+cameraChoice()+choice('Time','time',[[0,'Day'],[1,'Night']],isNight()?1:0)+choice('Bangla voices','voice',[[0,'Off'],[1,'Clean'],[2,'Street#voice']])+langChoice()+btn('okay',t('Done'),true)+layoutBtn()
+    content=choice('Match length','minutes',[1,3,5].map(n=>[n,'{n} min']))+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+lookChoice()+cameraChoice()+choice('Time','time',[[0,'Day'],[1,'Night']],isNight()?1:0)+choice('Bangla voices','voice',[[0,'Off'],[1,'Clean'],[2,'Street#voice']])+langChoice()+btn('okay',t('Done'),true)+layoutBtn()
   }
   if(id==='online'){
     content='<p id="netStatus">'+t('Play a friend, each on your own device. One of you creates a room and shares the four-letter code.')+'</p>'+
@@ -314,9 +326,9 @@ function open(id){
   }
   if(id==='gone')content='<p>'+(fromPause?'':t('Your opponent left or the connection dropped.'))+'</p>'+btn('okay',t('Main menu'),true)
   if(id==='pause'&&net.role){
-    content='<div class="eyebrow">'+t('Online match')+' &nbsp; / &nbsp; '+$('clock').textContent+'</div><p id="haltNote">'+haltNote()+'</p>'+cameraChoice()+(halted()&&!halt.mine?'':btn('okay',icon('play')+' '+t(halted()?'Resume now':'Back to match'),true))+btn('instructions',icon('pad')+' '+t('Controls'))+layoutBtn()+btn('homeBtn',t('Leave match'))
+    content='<div class="eyebrow">'+t('Online match')+' &nbsp; / &nbsp; '+$('clock').textContent+'</div><p id="haltNote">'+haltNote()+'</p>'+cameraChoice()+lookChoice()+(halted()&&!halt.mine?'':btn('okay',icon('play')+' '+t(halted()?'Resume now':'Back to match'),true))+btn('instructions',icon('pad')+' '+t('Controls'))+layoutBtn()+btn('homeBtn',t('Leave match'))
   }else if(id==='pause'){
-    content='<div class="eyebrow">'+pitchName(prefs.pitch)+' &nbsp; / &nbsp; '+$('clock').textContent+'</div>'+cameraChoice()+btn('okay',icon('play')+' '+t('Resume'),true)+btn('instructions',icon('pad')+' '+t('Controls'))+layoutBtn()+btn('again',t('Restart match'))+btn('homeBtn',t('Main menu'))
+    content='<div class="eyebrow">'+pitchName(prefs.pitch)+' &nbsp; / &nbsp; '+$('clock').textContent+'</div>'+cameraChoice()+lookChoice()+btn('okay',icon('play')+' '+t('Resume'),true)+btn('instructions',icon('pad')+' '+t('Controls'))+layoutBtn()+btn('again',t('Restart match'))+btn('homeBtn',t('Main menu'))
   }
   if(id==='end'){
     const me=game.side,[a,b]=[game.points[me],game.points[1-me]],[m,n]=[game.stats[me],game.stats[1-me]]
@@ -337,6 +349,7 @@ function open(id){
   for(const [name,fn] of Object.entries(hooks))if($(name))$(name).onclick=fn
   for(const el of all('[data-opt]'))el.onclick=()=>{
     prefs[el.dataset.opt]=+el.dataset.val;sync();press()
+    if(el.dataset.opt==='look')relook()
     for(const b of el.parentElement.children)b.classList.toggle('on',b===el)
     if($('layNote'))$('layNote').textContent=t(layNotes[prefs.lay])
   }
@@ -650,7 +663,7 @@ async function start(mode='',cfg=null){
   await fonts;await photosReady;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
   try{
     if(!view)view=new View($('game'))
-    view.setNight(isNight())
+    view.setNight(isNight());view.painted=isPainted()
     const pitch=venue(cfg?cfg.pitch:prefs.pitch),minutes=cfg?cfg.minutes:prefs.minutes
     Object.assign(halt,{until:0,mine:false,left:2,theirs:2});bubble.until=ace.until=0
     game=null
@@ -679,8 +692,8 @@ function hud(){
   $('marker').hidden=phase==='goal'
   const talking=bubble.until>performance.now()&&phase==='play'
   $('shout').hidden=!talking
-  if(talking){const [sx,sy]=view.project(bubble.p.x,2.12,bubble.p.z);place('shout',sx,sy)}
-  const [x,y]=view.project(user.x,1.84,user.z)
+  if(talking){const [sx,sy]=view.project(bubble.p.x,2.12+view.tall,bubble.p.z);place('shout',sx,sy)}
+  const [x,y]=view.project(user.x,1.84+view.tall,user.z)
   place('marker',x,y);set('name',who(user.name));$('energy').style.width=(100*user.energy)+'%'
   $('power').hidden=!game.charging
   if(game.charging){
@@ -695,7 +708,7 @@ function hud(){
   $('perfect').hidden=!flash
   if(flash){
     set('perfect',t('Perfect!'))
-    const [px,py]=view.project(ace.p.x,2.1,ace.p.z),half=$('perfect').offsetWidth/2+8
+    const [px,py]=view.project(ace.p.x,2.1+view.tall,ace.p.z),half=$('perfect').offsetWidth/2+8
     place('perfect',clamp(px,half,innerWidth-half),clamp(py-(ace.p===user?$('marker').offsetHeight:0),innerHeight*.3,innerHeight-20))
   }
   $('announce').hidden=phase!=='goal'

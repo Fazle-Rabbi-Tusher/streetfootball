@@ -8,14 +8,18 @@ import {hang} from './life.mjs'
 import {PI,group,shape,box,tube,oval,line,canvas,batch,random,pick,pitch} from './art.mjs'
 import {K} from './physics.mjs'
 import {photograph,groundLight,night} from './sky.mjs'
+import {look,toon} from './look.mjs'
+import {mural,groundArt,soil,barkArt} from './murals.mjs'
 
 // Map the photographic elevations to a stepped facade with recessed entrances,
 // projecting balconies, parapets and iron grilles. The ground and goals are separate.
 function surface(scene,photo,exposure=1){
-  const map=new T.Texture(photos[photo])
+  const map=look.painted?mural(photo):new T.Texture(photos[photo])
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;map.needsUpdate=true
   const color=new T.Color().setScalar(exposure)
   const mat=new T.MeshBasicMaterial({map,color,side:T.DoubleSide})
+  // The painted riverbank has no sky of its own: the dome shows above the trees.
+  if(look.painted){color.setScalar(1);if(photo==='bank')mat.alphaTest=.5}
   photograph(mat,photo)
   function rect(parent,x,y,z,w,h,u=0,v=0,r=1,t=1){
     const geo=new T.PlaneGeometry(w,h)
@@ -123,7 +127,7 @@ function river(scene,g){
   const horizon=surface(scene,'bank',1.018)
   horizon(scene,0,2.71,-8.33,30.6,7.85,0,.048,1,1)
   // Rough bark, leaf scars and grass at each edge of the river path.
-  const bark=canvas(384,1024,(c,w,h)=>{
+  const art=look.painted,bark=art?barkArt():canvas(384,1024,(c,w,h)=>{
     c.fillStyle='#766653';c.fillRect(0,0,w,h)
     for(let j=0;j<5200;j++){
       c.fillStyle=pick(['#2b1c1382','#ddc28642','#2a1a1152','#ebd9b348','#2a281d30'])
@@ -137,7 +141,7 @@ function river(scene,g){
       }
     }
   })
-  const trunk=new T.MeshStandardMaterial({map:bark,bumpMap:bark,bumpScale:.054,roughness:1})
+  const trunk=art?toon({map:bark}):new T.MeshStandardMaterial({map:bark,bumpMap:bark,bumpScale:.054,roughness:1})
   for(const s of [-1,1]){
     const a=group(scene,s*15.238,0,.98)
     a.rotation.y=-s*PI/2
@@ -197,14 +201,17 @@ export function world(root,venue){
   const rural=venue===1
   // The ground, buildings and their fittings grow with the pitch. Goals, people and vehicles keep their size.
   const scene=group(root);scene.scale.setScalar(K)
-  const diffuse=pitch(rural),mask=weather(diffuse,rural),mirror=pools(scene,mask)
+  // Painted ground has painted puddles, so nothing has to be mirrored.
+  const art=look.painted,tile=art&&soil(venue)
+  const diffuse=art?groundArt(venue,tile):pitch(rural),mirror=art?null:pools(scene,weather(diffuse,rural))
   const road=shape(scene,new T.PlaneGeometry(32,1664/96),// Dry ground has no shine worth drawing, and the ground fills most of the screen, so it gets the cheaper material.
   groundLight(new T.MeshLambertMaterial({
-    map:diffuse,bumpMap:diffuse,bumpScale:.033}),rural),0,0,0)
+    map:diffuse,...(art?{}:{bumpMap:diffuse,bumpScale:.033})}),rural),0,0,0)
   road.rotation.x=-PI/2;road.castShadow=false
-  const outer=diffuse.clone()
-  outer.wrapS=outer.wrapT=T.MirroredRepeatWrapping
-  outer.repeat.set(3,3);outer.needsUpdate=true
+  const outer=art?new T.CanvasTexture(tile):diffuse.clone()
+  outer.wrapS=outer.wrapT=art?T.RepeatWrapping:T.MirroredRepeatWrapping
+  if(art){outer.colorSpace=T.SRGBColorSpace;outer.repeat.set(12,6.5);outer.offset.y=-.25}else outer.repeat.set(3,3)
+  outer.needsUpdate=true
   const base=shape(scene,new T.PlaneGeometry(96,52),new T.MeshLambertMaterial({map:outer}),0,-.015,0)
   base.rotation.x=-PI/2;base.castShadow=false
   const g=group(scene)
@@ -228,8 +235,8 @@ export function world(root,venue){
     }
   }
   batch(g,true)
-  soften(scene,rural)
-  mirror.material.uniforms.night=night
-  return {mirror,night(k){road.material.lightMapIntensity=k*(rural?7:9);for(const update of nets)update.night(k)},
-    animate(game,t){mirror.material.uniforms.clock.value=t;for(const update of nets)update(game,t);crowd(game,t)}}
+  if(!art)soften(scene,rural)
+  if(mirror)mirror.material.uniforms.night=night
+  return {mirror,night(k){if(art)base.material.color.setRGB(1-.48*k,1-.44*k,1-.16*k);road.material.lightMapIntensity=k*(rural?7:9);for(const update of nets)update.night(k)},
+    animate(game,t){if(mirror)mirror.material.uniforms.clock.value=t;for(const update of nets)update(game,t);crowd(game,t)}}
 }

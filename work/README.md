@@ -157,6 +157,23 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 
 The reference photos guided the settings. The game uses original movement code and procedurally built 3D models. It includes no player likenesses or animation files from commercial football games. The built-in image generation tool created the title art and five other photographic textures. The faces are fictional. The animation is procedural. Three.js and Fontsource-provided font licenses appear at the end of the built HTML.
 
+## Two looks: Real and Painted
+
+Settings and the pause menu have a **Look** row. **Real** is the photographic look the game started with. **Painted** comes from Bangladesh's rickshaw art and hand-painted cinema banners: flat saturated colour in two or three tones, dark warm outlines, peacocks, lotuses, sunbursts and borders. The choice is saved in the browser and applied at once, also in the middle of a match. It changes only what is seen on this screen. In an online match each player sees his own choice.
+
+- **What a new player gets** is `DEFAULT_LOOK` at the top of `look.mjs`: 0 is Real, 1 is Painted. Automated browsers always start in Real.
+- **How it works:** `view.mjs` sets `look.painted` before it builds a street, and everything that is built reads it. A change builds the street again around the same match and leaves the camera where it is.
+- **Players** keep every bone length and joint of the Real look, so all animations and every touch of the ball are the same. Only the body around the bones is different.
+- **New code for the Painted look** uses its own random numbers (`dice` in `look.mjs`) and never `random` of `art.mjs` while the Real look is being built. Otherwise the Real pictures change.
+
+| File | What it holds |
+| --- | --- |
+| look.mjs | The default, the state, the tones of light, the outlines and the colour mixing |
+| figures.mjs | Players (hair, faces, kits) and the crowd |
+| murals.mjs | The street, end walls and riverbank, the grounds, leaves, rickshaw plates and all ornaments, drawn in code |
+| assets/painted-*.webp | Title pictures: one of the players and one background for each pitch, drawn from the game by `node look-sheet.mjs cover` |
+| look-sheet.mjs | Saves Real and Painted side by side in `snapshots/look-*.jpg`. `perf` compares frame times, `switch` measures a change of look, `same --against=older-page.html` compares the Real look with an older build dot by dot. Build its page first: `node build.mjs --test --out=test-e.html` |
+
 ## Day and night
 
 The sun or moon button at the top right, on the title screen and in a match, fades between day and night in about a second. **Time** in Match settings does the same. The choice is saved in the browser. Until you make one, the game follows your clock: night from 18:00 to 05:00, otherwise day. It changes only what you see, so in an online match each player has their own. Automatic tests start by day.

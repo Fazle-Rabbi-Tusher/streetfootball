@@ -1,11 +1,12 @@
 // Things that move in the wind and people who watch. Each kind is merged into one mesh and moved by
 // its vertex shader, so a whole crowd costs one draw call and no work per frame.
 import * as T from 'three'
-import {bake,batchMat,shape,group} from './art.mjs'
+import {bake,batchMat,shape,group,brush} from './art.mjs'
+import {look,toon,outlined,areas} from './look.mjs'
 import {clock,cheer,ballAt} from './sky.mjs'
 
 // The same change is made to the material that is seen and to the one that draws the shadow.
-function moving(name,pars,body,normal='',of=batchMat){
+function moving(name,pars,body,normal='',of=batchMat,more){
   const patch=s=>{
     Object.assign(s.uniforms,{clock,cheer,ballAt})
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float clock,cheer;uniform vec3 ballAt;\n'+pars)
@@ -14,9 +15,11 @@ function moving(name,pars,body,normal='',of=batchMat){
   }
   const seen=of.clone(),dark=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
   for(const m of [seen,dark]){m.onBeforeCompile=patch;m.customProgramCacheKey=()=>name}
+  if(more){seen.onBeforeCompile=s=>{patch(s);more(s)};seen.customProgramCacheKey=()=>name+' painted'}
   return [seen,dark]
 }
-let windy,watching
+let windy,watching,windyArt,watchingArt
+const plain=()=>toon({vertexColors:true,map:brush()})
 function put(g,geo,[seen,dark]){
   const m=shape(g,geo,seen,0,0,0);m.customDepthMaterial=dark;m.frustumCulled=false;return m
 }
@@ -30,6 +33,7 @@ export function cloth(g){
     geom.setAttribute('sway',new T.BufferAttribute(a,1))
   },m=>m.userData.hang)
   if(!geo)return
+  if(look.painted)return put(g,geo,windyArt||=moving('windy','attribute float sway;',blow,'',plain(),s=>outlined(s)))
   windy||=moving('windy','attribute float sway;',blow)
   return put(g,geo,windy)
 }
@@ -77,6 +81,7 @@ void live(inout vec3 p,inout vec3 n){
   p.y+=cheer*(1.-runs)*abs(sin(clock*(5.2+keen*2.)+seed))*.32*keen*(1.-sits*.75);
   p.xz=turn(p.xz,root.w);n.xz=turn(n.xz,root.w);p+=root.xyz;
 }`
+const stir=['vec3 still=vec3(0.,1.,0.);live(transformed,still);','vec3 where=position;live(where,objectNormal);']
 export function people(scene,list){
   const g=group(scene),holder=group(g)
   for(const who of list){holder.add(who.g);who.g.traverse(m=>{m.userData.who=who})}
@@ -84,9 +89,14 @@ export function people(scene,list){
     const {x,y=0,z,turn,seed,keen,mood=0,g}=m.userData.who,n=geom.attributes.position.count,s=g.scale.x
     const root=new Float32Array(n*4),act=new Float32Array(n*4),feel=new Float32Array(n*2),[part=0,jx=0,jy=0]=m.userData.part||[]
     for(let i=0;i<n;i++){root.set([x,y,z,turn],i*4);act.set([part,jx*s,jy*s,seed],i*4);feel[i*2]=mood;feel[i*2+1]=keen}
+    if(look.painted&&m.userData.ink===0)geom.attributes.hull.array.fill(-1)
     geom.setAttribute('root',new T.BufferAttribute(root,4));geom.setAttribute('act',new T.BufferAttribute(act,4));geom.setAttribute('mood',new T.BufferAttribute(feel,2))
   })
   g.remove(holder)
-  watching||=moving('watching',live,'vec3 still=vec3(0.,1.,0.);live(transformed,still);','vec3 where=position;live(where,objectNormal);')
+  if(look.painted)return areas(put(g,geo,watchingArt||=moving('watching',live,...stir,plain(),s=>{
+    // The way a corner moves is worked out once, with its normal, and used again for its place.
+    s.vertexShader=s.vertexShader.replace(stir[0],'transformed=where;');outlined(s,{shine:.35})
+  })),geo.attributes.root,1.9)
+  watching||=moving('watching',live,...stir)
   return put(g,geo,watching)
 }

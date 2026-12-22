@@ -9,6 +9,8 @@ import {PI,group,shape,box,tube,oval,line,canvas,batch,random,pick} from './art.
 import {K,clamp} from './physics.mjs'
 import {groundLight,poolMap,TEA} from './sky.mjs'
 import {people,cloth,breezy,hang,MOOD} from './life.mjs'
+import {look,toon} from './look.mjs'
+import {soil,groundArt,leafArt,enrich,border,rose} from './murals.mjs'
 import {bamboo,person,wheel,rickshaw,stall,bicycle,bench,banana,crates,drums,bunting,lighting,traffic} from './scenery.mjs'
 const X=13,Z=6.7,TAU=PI*2
 const smooth=(a,b,v)=>{v=clamp((v-a)/(b-a),0,1);return v*v*(3-2*v)}
@@ -125,8 +127,8 @@ function surface(tile){
 }
 const flat=(scene,w,h,mat,x,y,z)=>{const m=shape(scene,new T.PlaneGeometry(w,h),mat,x,y,z);m.rotation.x=-PI/2;m.castShadow=false;return m}
 function land(scene){
-  const tile=turf(),dim=[]
-  const main=flat(scene,32,1664/96,groundLight(new T.MeshLambertMaterial({map:surface(tile)}),2),0,0,0)
+  const art=look.painted,tile=art?soil(2):turf(),dim=[]
+  const main=flat(scene,32,1664/96,groundLight(new T.MeshLambertMaterial({map:art?groundArt(2,tile,worn):surface(tile)}),2),0,0,0)
   // The grass all around, down to the horizon: the same tile in step with the pitch, tinted in broad drifts.
   const W=128,H=96,geo=new T.PlaneGeometry(W,H,64,48),at=geo.attributes.position,col=new Float32Array(at.count*3)
   for(let i=0;i<at.count;i++){
@@ -140,12 +142,12 @@ function land(scene){
   const grass=shape(scene,geo,lit({map,vertexColors:true}),0,-.012,0);grass.rotation.x=-PI/2;grass.castShadow=false
   grass.material.addEventListener('dispose',()=>pools.dispose())
   // The road behind the wall, with its own share of the lamplight.
-  const tar=new T.Texture(photos.tar);tar.colorSpace=T.SRGBColorSpace;tar.wrapS=tar.wrapT=T.RepeatWrapping;tar.repeat.set(13,1);tar.anisotropy=4;tar.needsUpdate=true
+  const tar=art?canvas(1024,640,(g,w,h)=>{g.fillStyle='#8d7f92';g.fillRect(0,0,w,h);g.fillStyle='#9b8d9e';for(let i=0;i<26;i++){g.beginPath();g.ellipse(80+(i*211)%860,40+(i*97)%560,70,9,0,0,TAU);g.fill()}g.fillStyle='#ffe9b0';for(const x of [90,600])g.fillRect(x,300,300,30)}):new T.Texture(photos.tar);tar.colorSpace=T.SRGBColorSpace;tar.wrapS=tar.wrapT=T.RepeatWrapping;tar.repeat.set(13,1);tar.anisotropy=4;tar.needsUpdate=true
   const share=pools.clone();share.repeat.set(96/W,4.6/H);share.offset.set((W-96)/2/W,.5-(-13.6+4.6/2)/H-4.6/H+.0);share.offset.y=.5+(13.6-2.3)/H;share.needsUpdate=true
   const road=flat(scene,96,4.6,lit({map:tar,lightMap:share,color:0xb9b2a6}),0,.004,-13.6)
   road.material.addEventListener('dispose',()=>share.dispose())
   const base=dim.map(m=>m.color.clone())
-  return k=>{main.material.lightMapIntensity=k*7;dim.forEach((m,i)=>{m.color.copy(base[i]).multiplyScalar(1-.42*k);m.lightMapIntensity=k*7})}
+  return k=>{main.material.lightMapIntensity=k*7;dim.forEach((m,i)=>{m.color.copy(base[i]).multiplyScalar(1-.42*k);if(art)m.color.setRGB(base[i].r*(1-.48*k),base[i].g*(1-.44*k),base[i].b*(1-.16*k));m.lightMapIntensity=k*7})}
 }
 
 // ---- Painted things: one picture for the wall, the signs and the houses, and one for what glows at night.
@@ -158,6 +160,7 @@ const letters=(g,text,x,y,size,color,wide=0,edge='')=>{
 }
 // Damp, dust and streaks of rain on whatever is already painted.
 function age(g,x,y,w,h,much=1){
+  if(look.painted)return
   g.save();g.beginPath();g.rect(x,y,w,h);g.clip()
   for(let i=0;i<w*h/2600*much;i++){
     const u=x+random()*w,v=y+random()*h,r=6+random()**3*46,q=g.createRadialGradient(u,v,0,u,v,r),c=random()<.6?'40,34,24':'240,232,205'
@@ -171,6 +174,12 @@ function wallRow(g,y,panels){
   for(const [w,back,draw] of panels){
     g.save();g.beginPath();g.rect(x,y,w,ROW);g.clip();g.fillStyle=back;g.fillRect(x,y,w,ROW)
     g.translate(x,y);draw?.(g,w);g.restore();x+=w
+  }
+  if(look.painted){
+    // Each wall has the borders of a rickshaw panel, and a rose where two pictures meet.
+    border(g,0,y,A,19,'#c9252b','#ffd23e');border(g,0,y+ROW-19,A,19,'#1f5fa8','#ffd23e',1)
+    for(const [w] of (x=0,panels)){if(x){g.fillStyle='#2b1320';g.fillRect(x-3,y+19,6,ROW-38);rose(g,x,y+ROW/2,19)}x+=w}
+    return
   }
   age(g,0,y,A,ROW,1.2)
   // Moss at the foot, plaster gone in places, green damp along the top.
@@ -210,6 +219,8 @@ function goods(g,kind,u,y,wide,row){
 // The front of a house, 8 units wide and 16 high, shops at the bottom. "e" paints what shines at night.
 function house(g,e,x,y,{wall,trim,shops,school}){
   const w=512,h=1024,F=165,ground=y+h-200
+  // The school is painted in stronger colours, because it stands behind the middle of the pitch.
+  const bold=look.painted&&school;if(bold){wall='#f0b552';trim='#c23a2c'}
   g.fillStyle=wall;g.fillRect(x,y,w,h)
   const glow=(u,v,a,b,c,k=1)=>{const q=e.createRadialGradient(u+a/2,v+b*.3,2,u+a/2,v+b/2,Math.max(a,b)*.8);q.addColorStop(0,c);q.addColorStop(1,'#1a0d04');e.globalAlpha=k;e.fillStyle=q;e.fillRect(u,v,a,b);e.globalAlpha=1}
   for(let f=0;f<5;f++){
@@ -217,7 +228,7 @@ function house(g,e,x,y,{wall,trim,shops,school}){
     g.fillStyle=trim;g.fillRect(x,top+F-9,w,9);g.fillStyle='#0003';g.fillRect(x,top+F,w,5)
     if(school){
       // An open veranda along every floor, with class rooms behind it.
-      g.fillStyle='#3a4038';g.fillRect(x+10,top+22,w-20,F-32);g.fillStyle='#7c8a78';g.fillRect(x+10,top+34,w-20,F-44)
+      g.fillStyle='#3a4038';g.fillRect(x+10,top+22,w-20,F-32);g.fillStyle=bold?'#3aa39c':'#7c8a78';g.fillRect(x+10,top+34,w-20,F-44)
       for(let i=0;i<4;i++){const u=x+30+i*122;g.fillStyle=i%2?'#28506b':'#5a3a26';g.fillRect(u,top+52,i%2?74:46,i%2?54:F-62);if(random()<.45)glow(u,top+52,i%2?74:46,i%2?54:F-62,'#ffd98a',.8)}
       g.fillStyle=trim;for(let i=0;i<6;i++)g.fillRect(x+4+i*98,top+14,15,F-16);g.fillRect(x,top+F-52,w,7)
       for(let i=0;i<56;i++)g.fillRect(x+i*9.2,top+F-48,3,42)
@@ -242,7 +253,7 @@ function house(g,e,x,y,{wall,trim,shops,school}){
       }
     }
   }
-  if(school){g.fillStyle='#8f9b86';g.fillRect(x,ground,w,200);g.fillStyle=trim;g.fillRect(x,ground+130,w,70);for(let i=0;i<4;i++){g.fillStyle='#3a5a48';g.fillRect(x+34+i*122,ground+50,58,i===1?150:74);if(i!==1)glow(x+34+i*122,ground+50,58,74,'#ffd98a',.7)}}
+  if(school){g.fillStyle=bold?'#f0b552':'#8f9b86';g.fillRect(x,ground,w,200);g.fillStyle=trim;g.fillRect(x,ground+130,w,70);for(let i=0;i<4;i++){g.fillStyle='#3a5a48';g.fillRect(x+34+i*122,ground+50,58,i===1?150:74);if(i!==1)glow(x+34+i*122,ground+50,58,74,'#ffd98a',.7)}}
   else for(let i=0;i<shops.length;i++){
     // Shops: a lit room full of goods, or a rolled-down shutter.
     const n=shops.length,u=x+8+i*(w-8)/n,wide=(w-8)/n-10,[text,back,front,open]=shops[i]
@@ -297,6 +308,7 @@ function paint(){
     house(g,e,512,1024,{wall:'#a9c0b2',trim:'#f0ead8',shops:[['তিন বন্ধু হোটেল','#b3261e','#ffe9a6',3],['আলোছায়া স্টুডিও','#25272c','#f3d04a',4]]})
     house(g,e,1024,1024,{wall:'#ddd2ae',trim:'#8c3f35',school:true})
     house(g,e,1536,1024,{wall:'#c98f86',trim:'#f3e6cf',shops:[['ঝালমুড়ি কর্নার','#e9b52d','#7a1a14',5],['বই ঘর','#0e6f6a','#fff3cf',6],['রঙিন ঘুড়ি','#6d3f8f','#ffe9a8',0]]})
+    if(look.painted)enrich(g.canvas)
   })
   // Half the size is plenty for light.
   const half=canvas(A/2,A/2,g=>{g.imageSmoothingQuality='high';g.drawImage(glowing,0,0,A/2,A/2)})
@@ -342,7 +354,8 @@ class Leaves{
       const cx=x+Math.cos(a)*q*rx*r,cy=y+(h<-.25?h*.45-.12:h)*ry*r,cz=z+Math.sin(a)*q*rz*r,s=size*(.75+random()*.5)
       M.makeRotationFromEuler(e.set((random()-.5)*1.1,(random()-.5)*2.2,random()*TAU)).setPosition(cx,cy,cz)
       n.set((cx-x)/rx,(cy-y)/ry+.45,(cz-z)/rz+.25).normalize()
-      const shade=tint*clamp(.5+.55*((cy-y)/ry*.5+.5)+.12*q,.42,1.12)*(.9+random()*.2)
+      let shade=tint*clamp(.5+.55*((cy-y)/ry*.5+.5)+.12*q,.42,1.12)*(.9+random()*.2)
+      if(look.painted)shade=shade>.98?1.12:shade>.76?.9:.66
       for(const [u,w] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
         v.set((u-.5)*s,(w-.5)*s,0).applyMatrix4(M);this.p.push(v.x,v.y,v.z);this.n.push(n.x,n.y,n.z)
         this.uv.push((u+(red?1:0))/2,w);this.c.push(shade,shade,shade*.96);this.s.push(.018+.012*random()+(w<.5?.02:0))
@@ -352,7 +365,7 @@ class Leaves{
   done(parent){
     const g=new T.BufferGeometry()
     for(const [k,a,n] of [['position',this.p,3],['normal',this.n,3],['uv',this.uv,2],['color',this.c,3],['sway',this.s,1]])g.setAttribute(k,new T.Float32BufferAttribute(a,n))
-    const mat=breezy(new T.MeshLambertMaterial({map:leafPicture(),alphaTest:.42,side:T.DoubleSide,vertexColors:true}),s=>{
+    const mat=breezy(look.painted?toon({map:leafArt(),alphaTest:.5,side:T.DoubleSide,vertexColors:true}):new T.MeshLambertMaterial({map:leafPicture(),alphaTest:.42,side:T.DoubleSide,vertexColors:true}),s=>{
       s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
     })
     const m=shape(parent,g,mat,0,0,0);m.castShadow=false;m.frustumCulled=false;return m
@@ -408,7 +421,7 @@ function tufts(scene){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),m=new T.InstancedMesh(g,mat,spots.length),o=new T.Object3D(),col=new T.Color()
   spots.forEach(([x,z,h],i)=>{
     o.position.set(x,0,z);o.rotation.y=random()*TAU;o.scale.set(h*1.5,h,h*1.5);o.updateMatrix();m.setMatrixAt(i,o.matrix)
-    m.setColorAt(i,col.set(pick([0x8b9c45,0x73893a,0xa8a655,0x5f7a31,0xb9ae62])))
+    m.setColorAt(i,col.set(pick(look.painted?[0x7fc23e,0x5aa83a,0x9ad455,0x3f9040,0xb8dc5a]:[0x8b9c45,0x73893a,0xa8a655,0x5f7a31,0xb9ae62])))
   })
   mat.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')}
   m.receiveShadow=true;m.frustumCulled=false;scene.add(m);return m
@@ -453,7 +466,7 @@ function club(g,paper){
 }
 function houses(g,paper){
   const front=(i,x,z,high,turn=0)=>{
-    const W=8,D=6,face=[i*512,1024+(16-high)*64,512,high*64],c=[0xc79a69,0x9db3a6,0xcfc4a2,0xba837a][i],q=group(g,x,0,z);q.rotation.y=turn
+    const W=8,D=6,face=[i*512,1024+(16-high)*64,512,high*64],c=(look.painted?[0xdf9a55,0x7fbfae,0xeeb556,0xd9746c]:[0xc79a69,0x9db3a6,0xcfc4a2,0xba837a])[i],q=group(g,x,0,z);q.rotation.y=turn
     box(q,c,0,high/2,-D/2-.02,W,high,D);box(q,[0xe6d9ba,0xe6e0cd,0x86403a,0xe9dcc5][i],0,high+.22,-.05,W+.12,.5,.14)
     box(q,0x77726a,0,.07,.42,W,.14,.9)
     const co=Math.cos(turn),si=Math.sin(turn),at=(u,y,v)=>[x+u*co+v*si,y,z-u*si+v*co]

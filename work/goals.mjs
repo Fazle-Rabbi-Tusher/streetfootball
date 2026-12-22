@@ -1,14 +1,15 @@
 import * as T from 'three'
 import {BAR,MOUTH,X,netDepth} from './physics.mjs'
 import {line,oval,group,PI} from './art.mjs'
+import {look} from './look.mjs'
 // A bamboo pole: tapering internodes in slightly different tones with a dark ring at every node.
 function bamboo(g,a,b,r=.066,n=10){
   const len=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]),k=Math.max(1,Math.round(len/.33))
   const at=t=>a.map((v,i)=>v+(b[i]-v)*t)
   for(let i=0;i<k;i++){
     const r0=r*(1-.12*i/k),r1=r*(1-.12*(i+1)/k)
-    line(g,[0xc9b566,0xd6c47a,0xbcab5c,0xcfbc6e][i%4],at(i/k),at((i+1)/k),r0,r1,n)
-    if(i)line(g,0x7a6833,at(i/k-.013/len),at(i/k+.013/len),r0*1.13,r0*1.13,n)
+    line(g,(look.painted?[0xffc83a,0xffd95c,0xf7b92e,0xffd24a]:[0xc9b566,0xd6c47a,0xbcab5c,0xcfbc6e])[i%4],at(i/k),at((i+1)/k),r0,r1,n)
+    if(i)line(g,look.painted?0xd8332b:0x7a6833,at(i/k-.013/len),at(i/k+.013/len),r0*1.13,r0*1.13,n)
   }
   for(const t of [0,1])line(g,0x8d7b45,at(t-.004/len),at(t+.004/len),r*.8,r*.8,n)
 }
@@ -59,6 +60,24 @@ export function goal(scene,props,sign,rural){
   net.position.x=X*sign;net.frustumCulled=false
   scene.add(net)
   const cord=net.material.color.clone()
+  // The painted net is made of flat cords as thick as string, turned to the camera in the shader.
+  let cords
+  if(look.painted){
+    net.visible=false
+    const g=new T.InstancedBufferGeometry(),data=new T.InstancedInterleavedBuffer(new Float32Array(index.length*3),6)
+    data.setUsage(T.DynamicDrawUsage);g.setAttribute('position',new T.Float32BufferAttribute([0,-1,0,0,1,0,1,1,0,1,-1,0],3));g.setIndex([0,2,1,0,3,2])
+    g.setAttribute('a',new T.InterleavedBufferAttribute(data,3,0));g.setAttribute('b',new T.InterleavedBufferAttribute(data,3,3));g.instanceCount=index.length/2
+    cords=new T.Mesh(g,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{color:net.material},
+      vertexShader:`attribute vec3 a,b;void main(){
+        vec4 p=modelViewMatrix*vec4(a,1.),q=modelViewMatrix*vec4(b,1.);
+        vec3 d=normalize(q.xyz-p.xyz+1e-5),o=normalize(cross(d,p.xyz));vec4 v=mix(p,q,position.x);
+        v.xyz+=o*position.y*max(.0075,-v.z*.00072)+d*(position.x-.5)*.012;gl_Position=projectionMatrix*v;}`,
+      fragmentShader:`uniform vec3 color;void main(){gl_FragColor=vec4(color,1.);
+        #include <colorspace_fragment>
+      }`}))
+    cords.material.uniforms.color={value:net.material.color};cord.set(0xfffaf0)
+    cords.position.x=X*sign;cords.frustumCulled=false;cords.data=data;scene.add(cords)
+  }
   function update(g,t){
     const hit=g.ripple,impact=hit&&hit.x*sign>0&&g.phase==='goal'
     const age=impact?hit.time-g.delay:0
@@ -73,7 +92,11 @@ export function goal(scene,props,sign,rural){
       }
       pos.setXYZ(i,x+sign*factor*flex,y-.052*factor*Math.cos(z*.73)+.009*Math.sin(4*z+y)*factor,z)
     }
-    pos.needsUpdate=true
+    if(cords){
+      const to=cords.data.array,from=pos.array
+      for(let i=0;i<index.length;i++){const k=index[i]*3;to[i*3]=from[k];to[i*3+1]=from[k+1];to[i*3+2]=from[k+2]}
+      cords.data.needsUpdate=true
+    }else pos.needsUpdate=true
   }
   update.night=k=>net.material.color.copy(cord).multiplyScalar(1-.42*k)
   return update

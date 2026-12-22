@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Reflector} from 'three/addons/objects/Reflector.js'
 import {patches,wet,clamp} from './physics.mjs'
+import {look} from './look.mjs'
 const pi=Math.PI
 // A seeded height field breaks up the margins of each patch into smaller pools.
 function noiseMap(){
@@ -123,6 +124,22 @@ export function pools(scene,mask){
   mirror.renderOrder=-1
   scene.add(mirror);return mirror
 }
+// Painted dust: a round puff with a dark edge, light above and shade below, that shrinks away. Grass is a bold
+// blade with an outline, mud and grit are flat drops.
+const painted=`
+          vec3 ink=vec3(.024,.006,.014),k;
+          if(code>3.5){
+            float t=part.w*37.;vec2 q=mat2(cos(t),-sin(t),sin(t),cos(t))*uv;float w=.2*(1.-4.*q.y*q.y)-abs(q.x);
+            if(w<0.)discard;k=w<.055?vec3(.02,.09,.03):part.w<.5?vec3(.15,.48,.06):vec3(.46,.78,.1);
+          }else if(code<.5){
+            float left=sqrt(part.y/.58),r=.36+.6*left,a=atan(uv.y,uv.x);r*=.86+.13*abs(sin(a*2.5+part.w*9.));
+            if(d>r)discard;
+            float inner=length(uv*2.+vec2(.13,.16)*r);
+            k=d>r-.1?vec3(.3,.13,.09):inner<r*.6?vec3(1.,.87,.62):vec3(.82,.55,.32);
+          }else k=d>.7?ink:code>2.5?vec3(1.,.72,.2):code>1.5?vec3(.2,.07,.035):vec3(.62,.3,.1);
+          gl_FragColor=vec4(k*glow,1.);
+          #include <colorspace_fragment>
+          return;`
 export class Dirt{
   // bare(x,z) says how far the grass of the field is worn down to the earth; the other pitches have none.
   constructor(scene,venue,bare){
@@ -132,6 +149,7 @@ export class Dirt{
     this.pos=new T.BufferAttribute(new Float32Array(this.entries.length*3),3)
     this.info=new T.BufferAttribute(new Float32Array(this.entries.length*4),4)
     geo.setAttribute('position',this.pos);geo.setAttribute('detail',this.info)
+    const art=this.art=look.painted
     const mat=new T.ShaderMaterial({
       transparent:true,depthWrite:false,uniforms:{screen:{value:800},glow:{value:new T.Color(1,1,1)}},
       vertexShader:`attribute vec4 detail;varying vec4 part;uniform float screen;
@@ -152,6 +170,7 @@ export class Dirt{
           float d=length(uv)*2.;
           if(part.y<.005||d>=1.)discard;
           float code=part.z;
+          PAINTED
           float a=part.y;
           vec3 c;
           if(code>3.5){
@@ -171,7 +190,7 @@ export class Dirt{
           }
           gl_FragColor=vec4(c*glow,a);
           #include <colorspace_fragment>
-        }`
+        }`.replace('PAINTED',art?painted:'')
     })
     this.clouds=new T.Points(geo,mat);this.clouds.frustumCulled=false;this.clouds.renderOrder=3;scene.add(this.clouds)
     const surf=document.createElement('canvas');surf.width=64;surf.height=96
@@ -214,6 +233,7 @@ export class Dirt{
       m.vy=cloud?.41+random()*.68:.54+random()*Math.min(4.15,1.35*strength)
       m.span=m.life=cloud?.54+random()*.38:.6+random()*.43
       m.size=cloud?.73+random()*.67+.22*strength:.017+random()*(mud?.057:.041)+(grass?.05:0)
+      if(this.art)m.size*=cloud?.5:1.6
       m.id=random()
     }
   }

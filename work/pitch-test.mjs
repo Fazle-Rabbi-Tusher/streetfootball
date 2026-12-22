@@ -1,5 +1,5 @@
 // The three pitches: choosing one with the arrows, saving it, playing on the neighbourhood field by day and
-// by night, moving between pitches, and the choice reaching an online guest.
+// by night, moving between pitches, and the choice reaching an online guest. Also the two looks, Real and Painted.
 // Build its page first: node build.mjs --test --out=test-e.html
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -57,6 +57,35 @@ try{
   }
   await p.context().close()
   console.log('Choosing, saving and playing on every pitch passed.')
+  // ---- The look: Real unless chosen, changed at once from the pause menu on every pitch by day and by night,
+  // without a new match, a jump of the camera or graphics memory that keeps growing. The choice is kept.
+  p=await make({prefs:{sound:0}})
+  const painted=()=>p.evaluate(()=>[document.body.classList.contains('painted'),!!checkGame.view?.painted,JSON.parse(localStorage['goli-prefs-1']).look])
+  const settled=want=>p.waitForFunction(want=>document.querySelector('#loading').hidden&&checkGame.view.poses.every(q=>{let n=0;q.group.traverse(m=>{if(m.isSkinnedMesh&&m.material.isMeshToonMaterial)n++});return !!n===want}),want,{timeout:60000})
+  assert.deepEqual(await painted(),[false,false,undefined],'Real is the default')
+  const real=await cover(p)
+  await p.click('#settings');await p.click('[data-opt=look][data-val="1"]');assert.match(await p.getAttribute('[data-opt=look][data-val="1"]','class'),/on/);await p.click('#close')
+  assert.notEqual(await cover(p),real,'the title picture is painted too');assert.equal((await painted())[2],1)
+  await p.reload();assert.equal((await painted())[0],true,'the look is saved')
+  await p.click('#settings');await p.click('[data-opt=look][data-val="0"]');await p.click('#close');assert.equal(await cover(p),real)
+  for(const want of [0,1,2]){
+    await p.click('#play');await ready(p);assert.equal(await p.evaluate(()=>checkGame.game.venue),want);await settled(false);await p.waitForTimeout(400)
+    const sizes=[]
+    for(const time of [0,1])for(const look of [1,0]){
+      await p.evaluate(()=>{checkGame.kept=checkGame.game});await p.keyboard.press('Escape')
+      const eye=await p.evaluate(()=>checkGame.view.camera.position.toArray())
+      await p.click('[data-opt=look][data-val="'+look+'"]');await settled(!!look)
+      const now=await p.evaluate(()=>checkGame.view.camera.position.toArray());assert.ok(eye.every((v,i)=>Math.abs(v-now[i])<.3),'the camera stays: '+eye+' / '+now)
+      assert.ok(await p.evaluate(()=>checkGame.kept===checkGame.game&&!document.querySelector('#overlay').hidden),'the same match, still paused')
+      if(!look)sizes.push(await p.evaluate(()=>checkGame.view.renderer.info.memory.textures))
+      await p.keyboard.press('Escape');await p.waitForTimeout(500);await p.keyboard.press('b');await p.waitForTimeout(200)
+      if(!look){await p.click('#time');await p.waitForTimeout(1300)}
+    }
+    assert.ok(sizes[1]<=sizes[0]+2,'textures after each change: '+sizes)
+    await p.keyboard.press('Escape');await p.click('#homeBtn');await p.click('#next')
+  }
+  assert.equal((await painted())[2],0);await p.context().close();assert.deepEqual(errors,[])
+  console.log('Real and Painted on every pitch, by day and by night, passed.')
   // ---- Online: the guest plays on the pitch of the player who made the room.
   const query='?lang=en&server=localhost:'+PORT,host=await make({query,prefs:{pitch:2,sound:0}}),guest=await make({query,prefs:{pitch:1,sound:0}})
   for(const q of [host,guest])await q.click('#online')

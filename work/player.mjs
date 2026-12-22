@@ -171,7 +171,7 @@ function limb(to,pole,a,b,face){
 export function player(scene,initial){
   const g=group(scene)
   g.rotation.order='YXZ'
-  const {mesh,root,spine,head,legs,arms,height}=athlete(g,initial)
+  const {mesh,root,spine,head,legs,arms,height,express}=athlete(g,initial)
   shadow(g,1.43,.59)
   const dark=legs.map(()=>shadow(g,.47,.58))
   const contacts=legs.map(()=>({x:0,z:0,held:false,dx:0,dz:0}))
@@ -481,6 +481,7 @@ export function player(scene,initial){
     else if(p.gk&&(p.dive||p.block||p.beaten))save(game,p)
     else{wide=diving=false;strikeBall(game,p,wind,struck,step)}
     steady(step);fresh=false
+    express?.(game,p,t)
   }
   // The goalkeeper's dive, spread block and the time he spends down after a goal, from the clocks in the match.
   function save(game,p){

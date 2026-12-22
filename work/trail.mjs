@@ -1,5 +1,6 @@
 // The mark of a perfect shot: a bright ribbon behind the ball and a flash of light where it was struck.
 import * as T from 'three'
+import {look} from './look.mjs'
 const N=22,LIFE=.3
 export class Trail{
   constructor(scene){
@@ -8,10 +9,17 @@ export class Trail{
     const geo=new T.BufferGeometry(),index=[]
     for(let i=0;i<N-1;i++){const a=i*2;index.push(a,a+1,a+2,a+1,a+3,a+2)}
     geo.setAttribute('position',this.pos);geo.setAttribute('info',this.info);geo.setIndex(index)
+    // The painted ones are flat: a dark edge, orange, yellow and white, and a burst with a jagged rim.
+    const art=look.painted;this.wide=art?.2:.13
     this.ribbon=new T.Mesh(geo,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
       vertexShader:'attribute vec2 info;varying vec2 v;void main(){v=info;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       // Pale in the middle, gold at the edges, fading out along its length.
-      fragmentShader:`varying vec2 v;void main(){
+      fragmentShader:art?`varying vec2 v;void main(){
+        float d=abs(v.y)/max(.05,smoothstep(0.,.3,v.x)),t=v.x;if(d>1.)discard;
+        vec3 c=d>.8?vec3(.024,.006,.014):d>.5?vec3(1.,.16,.02):d>.22*t+.05?vec3(1.,.57,.02):vec3(1.,.95,.72);
+        gl_FragColor=vec4(c,1.);
+        #include <colorspace_fragment>
+      }`:`varying vec2 v;void main(){
         float e=1.-v.y*v.y;
         gl_FragColor=vec4(mix(vec3(1.,.5,.04),vec3(1.,.93,.62),e*v.x),v.x*(.25+.75*e)*.92);
         #include <colorspace_fragment>
@@ -19,7 +27,13 @@ export class Trail{
     this.star=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{age:{value:1}},
       vertexShader:'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       // Eight rays that run outward and thin away.
-      fragmentShader:`varying vec2 v;uniform float age;void main(){
+      fragmentShader:art?`varying vec2 v;uniform float age;void main(){
+        float a=atan(v.y,v.x)*11./6.28318,k=abs(fract(a+.13)-.5)*2.,d=length(v)/(.52+.4*k),hole=max(0.,age*2.-.45);
+        if(d>1.||d<hole)discard;
+        vec3 c=d>.87?vec3(.024,.006,.014):d>.6?vec3(1.,.16,.02):d>.34?vec3(1.,.57,.02):vec3(1.,.95,.72);
+        gl_FragColor=vec4(c,1.);
+        #include <colorspace_fragment>
+      }`:`varying vec2 v;uniform float age;void main(){
         float d=length(v),a=atan(v.y,v.x),ray=pow(abs(cos(a*4.)),9.);
         float glow=smoothstep(.5,0.,d)*(1.-age),spike=ray*smoothstep(1.,.35,d)*smoothstep(age*.9-.1,age*.9+.12,d);
         float m=clamp(glow+spike,0.,1.)*(1.-age*age);
@@ -51,7 +65,7 @@ export class Trail{
       const o=n.t<LIFE?n:p
       d.set(q.x-o.x,q.y-o.y,q.z-o.z);eye.set(camera.position.x-p.x,camera.position.y-p.y,camera.position.z-p.z)
       side.crossVectors(d,eye).normalize()
-      const fresh=Math.max(0,1-p.t/LIFE),w=.13*(.25+.75*fresh)
+      const fresh=Math.max(0,1-p.t/LIFE),w=this.wide*(.25+.75*fresh)
       pos.setXYZ(i*2,p.x+side.x*w,p.y+side.y*w,p.z+side.z*w);pos.setXYZ(i*2+1,p.x-side.x*w,p.y-side.y*w,p.z-side.z*w)
       info.setXY(i*2,fresh,1);info.setXY(i*2+1,fresh,-1)
     }

@@ -117,6 +117,7 @@ try{
   await p.click('#lang');await p.waitForTimeout(100);assert.ok(await words(p)===english,'English comes back exactly');assert.ok(differ(await logo(p),drawn)<1,'and the English logo')
   // In the settings menu, while it is open.
   await p.click('#settings');await p.click('[data-lang=bn]');assert.equal(await p.innerText('#heading'),'ম্যাচ সেটিংস')
+  assert.deepEqual(await p.evaluate(()=>['0','1'].map(v=>document.querySelector('[data-opt=look][data-val="'+v+'"]').textContent.trim())),['বাস্তব','আঁকা'],'the look, Real or Painted');assert.match(await p.innerText('#dialog'),/চেহারা/)
   await p.click('[data-lang=en]');assert.match(await p.innerText('#heading'),/match settings/i);await p.click('#close')
   // In a running match, from the pause menu.
   await p.click('#play');await ready(p);await p.keyboard.press('Escape');await p.click('#langHere')

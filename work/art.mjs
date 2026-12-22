@@ -2,6 +2,7 @@ import * as T from 'three'
 import {photos} from './photos.mjs'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {R} from './match.mjs'
+import {look,vivid,inkMat,hulled,dice,thrifty,areas,packed} from './look.mjs'
 const X=13,Z=6.7
 export const PI=Math.PI
 let seed=3983
@@ -57,25 +58,51 @@ const grit=canvas(256,256,(c,w,h)=>{
 })
 grit.wrapS=grit.wrapT=T.RepeatWrapping
 export const batchMat=new T.MeshLambertMaterial({vertexColors:true,map:grit})
+// The Painted look has strokes of a broad brush instead of grit, flat tones of light and outlines.
+let strokes,inkBatch
+export function brush(){
+  if(strokes)return strokes
+  const rnd=dice(77)
+  strokes=canvas(256,256,(c,w,h)=>{
+    c.fillStyle='#f6f3f2';c.fillRect(0,0,w,h);c.lineCap='round'
+    for(let i=0;i<150;i++){
+      const x=rnd()*w,y=rnd()*h,l=30+rnd()*70,k=rnd()*18-9
+      c.strokeStyle=['#ffffff','#efeaea','#f6f3f2','#e9e2e4'][i%4]+'a0';c.lineWidth=3+rnd()*10
+      for(const u of [-w,0,w])for(const v of [-h,0,h]){c.beginPath();c.moveTo(x+u,y+v);c.quadraticCurveTo(x+u+l/2,y+v+k,x+u+l,y+v+k*.4);c.stroke()}
+    }
+  })
+  strokes.wrapS=strokes.wrapT=T.RepeatWrapping;return strokes
+}
+const inked=()=>inkBatch||=inkMat({vertexColors:true,map:brush()})
 export function batch(g,deep=false){
   const baked=bake(g,deep)
+  if(look.painted){const m=baked&&shape(g,baked,inked(),0,0,0);return m&&(baked.index.count>45e3?areas(m):thrifty(m))}
   return baked&&shape(g,baked,batchMat,0,0,0)
 }
+const tint=new T.Color()
 // Merges the meshes of a group into one geometry and removes them. "each" can add more attributes.
 export function bake(g,deep=false,each,only){
-  const geos=[],meshes=[]
+  const geos=[],meshes=[],same=[];let count=0
   g.updateWorldMatrix(true,true)
   const inverse=g.matrixWorld.clone().invert()
   function collect(m){
     if(!m.isMesh||m.material.map||m.material.transparent||m.material===batchMat||!m.material.isMeshLambertMaterial||only&&!only(m))return
     let geom=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()
-    geom.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,m.matrixWorld))
-    for(const a of Object.keys(geom.attributes))if(a!=='position'&&a!=='normal')geom.deleteAttribute(a)
+    const place=new T.Matrix4().multiplyMatrices(inverse,m.matrixWorld)
+    if(look.painted){
+      // Round things are shaded as round, whatever they are built of.
+      if(m.geometry.type==='DodecahedronGeometry'){geom.setAttribute('normal',geom.attributes.position.clone());geom.normalizeNormals()}
+      const flat=geom.clone();geom.applyMatrix4(place);geom=hulled(geom,m.geometry,flat,place,m.userData.ink??1);tint.copy(m.material.color);if(!m.userData.raw)vivid(tint)
+    }else{
+      geom.applyMatrix4(place)
+      for(const a of Object.keys(geom.attributes))if(a!=='position'&&a!=='normal')geom.deleteAttribute(a)
+    }
+    const paint=look.painted?tint:m.material.color
     const size=geom.attributes.position.count*3,colors=new Float32Array(size)
     const uv=new Float32Array(size/3*2),loc=geom.attributes.position
     for(let j=0;j<loc.count;j++){
       const x=loc.getX(j),y=loc.getY(j),z=loc.getZ(j)
-      m.material.color.toArray(colors,j*3)
+      paint.toArray(colors,j*3)
       const shade=.74+.37*Math.min(1,Math.max(y*5.1,0))
       for(let k=0;k<3;k++)colors[j*3+k]*=shade
       uv[2*j]=(x+.62*z)*.73;uv[2*j+1]=(y-.46*x+.63*z)*.73
@@ -83,11 +110,13 @@ export function bake(g,deep=false,each,only){
     geom.setAttribute('uv',new T.BufferAttribute(uv,2))
     geom.setAttribute('color',new T.BufferAttribute(colors,3))
     each?.(geom,m)
+    if(look.painted){same.push([geom.userData.same,count]);count+=loc.count;geom.userData={}}
     geos.push(geom);meshes.push(m)
   }
   if(deep)g.traverse(collect);else g.children.forEach(collect)
   if(!geos.length)return
   const baked=mergeGeometries(geos)
+  if(look.painted){const index=new Uint32Array(count);for(const [list,at] of same)for(let i=0;i<list.length;i++)index[at+i]=at+list[i];packed(baked,index)}
   for(const m of meshes)m.removeFromParent()
   for(const v of geos)v.dispose()
   return baked
@@ -102,13 +131,14 @@ export function decal(g,map,x,y,z,w,h,lit=true){
   const m=shape(g,geo('plane',()=>new T.PlaneGeometry()),lit?new T.MeshLambertMaterial(params):new T.MeshBasicMaterial(params),x,y,z)
   m.castShadow=false;m.scale.set(w,h,1);return m
 }
-let contact
+let contact,contactArt
 export function shadow(g,size,opacity){
   if(!contact)contact=canvas(64,64,c=>{
     const gr=c.createRadialGradient(32,32,1,32,32,32);gr.addColorStop(0,'#180d12');gr.addColorStop(.6,'#1e0c1055');gr.addColorStop(1,'#11051100')
     c.fillStyle=gr;c.fillRect(0,0,64,64)
   })
-  const m=decal(g,contact,0,.019,0,size,size,false)
+  if(look.painted&&!contactArt)contactArt=canvas(64,64,c=>{for(const [r,a] of [[30,.3],[21,.45]]){c.fillStyle='rgba(43,19,32,'+a+')';c.beginPath();c.arc(32,32,r,0,PI*2);c.fill()}})
+  const m=decal(g,look.painted?contactArt:contact,0,.019,0,size,size,false)
   Object.assign(m.material,{depthWrite:false,transparent:true,opacity,alphaTest:.001})
   m.rotation.x=-PI/2;return m
 }
@@ -155,6 +185,8 @@ export function pitch(rural){
   })
 }
 export function football(parent){
+  // The painted ball has bigger black panels, clean white between them and an outline, so it reads from afar.
+  const art=look.painted,deep=art?.41:1/3
   const g=group(parent)
   // Truncate an icosahedron to put the twelve black panels on the ball.
   const phi=(1+Math.sqrt(5))/2,vs=[]
@@ -170,12 +202,12 @@ export function football(parent){
       tri.push(...v.clone().multiplyScalar(R*1.02).toArray());color.push(...rgb.toArray())
     }
   }
-  const cut=(a,b)=>a.clone().lerp(b,1/3).normalize()
+  const cut=(a,b)=>a.clone().lerp(b,deep).normalize()
   for(const a of vs){
     const near=vs.filter(b=>b!==a&&a.distanceTo(b)<1.1)
-    polygon(near.map(b=>cut(a,b)),0x222328)
+    polygon(near.map(b=>cut(a,b)),art?0x2b1320:0x222328)
     for(const b of near)for(const c of near)if(vs.indexOf(a)<vs.indexOf(b)&&vs.indexOf(b)<vs.indexOf(c)&&c.distanceTo(b)<1.1)
-      polygon([cut(a,b),cut(a,c),cut(b,a),cut(b,c),cut(c,a),cut(c,b)],0xfffbea)
+      polygon([cut(a,b),cut(a,c),cut(b,a),cut(b,c),cut(c,a),cut(c,b)],art?0xfffdf4:0xfffbea)
   }
   const geom=new T.BufferGeometry()
   geom.setAttribute('position',new T.Float32BufferAttribute(tri,3));geom.setAttribute('color',new T.Float32BufferAttribute(color,3));geom.computeVertexNormals()
@@ -183,10 +215,15 @@ export function football(parent){
   for(let k=0;k<normal.count;k++){
     const v=new T.Vector3().fromBufferAttribute(normal,k).normalize()
     normal.setXYZ(k,...v.toArray())
-    const colors=geom.attributes.color,f=k%3===0?1:.76+random()*.13
+    const colors=geom.attributes.color,f=art||k%3===0?1:.76+random()*.13
     colors.setXYZ(k,colors.getX(k)*f,colors.getY(k)*f,colors.getZ(k)*f)
   }
   geom.setAttribute('normal',normal)
+  if(art){
+    const all=hulled(geom,geom,geom.clone(),new T.Matrix4()),c=all.attributes.hull.count,cols=new Float32Array(c*3)
+    cols.set(color);all.setAttribute('color',new T.BufferAttribute(cols,3))
+    shape(g,all,inkMat({vertexColors:true},{shine:.5,width:1.15}),0,0,0).scale.setScalar(1.06);return g
+  }
   shape(g,geom,new T.MeshStandardMaterial({vertexColors:true,roughness:.65}),0,0,0)
   return g
 }

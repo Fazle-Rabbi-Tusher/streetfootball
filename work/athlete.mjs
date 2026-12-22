@@ -2,6 +2,8 @@ import * as T from 'three'
 import {photos} from './photos.mjs'
 import {canvas} from './art.mjs'
 import {clamp} from './physics.mjs'
+import {look} from './look.mjs'
+import {figure} from './figures.mjs'
 export const upper=.43,lower=.423,pelvis=.925
 const tau=Math.PI*2, cos=Math.cos,sin=Math.sin
 const shirtColours=['#026045','#10614c','#22594a','#b53329','#ab332f','#9e3028','#d9a21b','#2c3140']
@@ -61,6 +63,7 @@ function textile(p,seed){
 // Build anatomical sections in a common bind pose. Adjacent ring weights overlap
 // across each articulation, so bends do not expose gaps at knees or elbows.
 export function athlete(parent,p){
+  if(look.painted)return figure(parent,p,{upper,lower,pelvis})
   let seed=8943+p.i*811
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const bones=[],indices=[],positions=[],colours=[],joints=[],weights=[],coords=[]

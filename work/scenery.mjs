@@ -4,6 +4,9 @@ import * as T from 'three'
 import {PI,group,box,tube,oval,line,batch,canvas,random,pick} from './art.mjs'
 import {lamps,wires,along,night} from './sky.mjs'
 import {people,cloth as inWind,hang,MOOD} from './life.mjs'
+import {look} from './look.mjs'
+import {spectator} from './figures.mjs'
+import {plate} from './murals.mjs'
 const shirts=[0xc8412f,0x2f6f8f,0xe0b23a,0x3d7d4c,0xe9e2cf,0x7a3f8a,0xd9772b,0x2b3f6b,0xb7c4c9,0x8c2f3a]
 const cloth=[0x4a5d7a,0x6b4a3a,0x2f4d3f,0x7d6b4f,0x39424e,0x8a3b3b]
 const skins=[0x9a5a3c,0x8a4e33,0xa9684a,0x7c4429]
@@ -15,6 +18,7 @@ export function bamboo(g,a,b,r=.035){
 // A simple person about 1.65 m tall, facing +Z in its own space. The head and the arms are marked so that
 // life.mjs can move them; folded arms stay with the body.
 export function person(parent,x,z,turn,{scale=1,sit=false,floor=false,run=false,arms=0}={}){
+  if(look.painted)return spectator(parent,x,z,turn,{scale,sit,floor,run,arms})
   const g=parent?group(parent,x,0,z):new T.Group()
   g.rotation.y=turn;g.scale.setScalar(scale)
   const shirt=pick(shirts),legs=pick(cloth),skin=pick(skins),lungi=random()<.4
@@ -77,6 +81,7 @@ export function rickshaw(g,x,z){
     }
   }
   for(const s of [-1,1])line(c,0x1c1c1c,[-.84,.72,s*.4],[-.86+Math.cos(1.5)*.7,.72+.78,s*.4],.014)
+  if(look.painted)plate(c)
   return c
 }
 function awning(g,x,w,color,stripe){

@@ -7,6 +7,7 @@ import {Dirt} from './ground.mjs'
 import {Sky} from './sky.mjs'
 import {LiveCamera} from './camera.mjs'
 import {Trail} from './trail.mjs'
+import {look} from './look.mjs'
 export class View{
   constructor(canvas){
     this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
@@ -26,9 +27,9 @@ export class View{
     this.camera.aspect=w/h
     this.camera.updateProjectionMatrix()
   }
-  load(game,venue){
+  load(game,venue,keep=false){
     const names=game.players.map(p=>p.name).join()
-    if(this.scene&&venue===this.venue&&game.players.length===this.poses.length){
+    if(this.scene&&venue===this.venue&&!!this.painted===look.painted&&game.players.length===this.poses.length){
       // Same pitch and team size: keep the street. The names change every match, so the players
       // are built again with the new name on each shirt.
       if(names!==this.names){
@@ -54,6 +55,10 @@ export class View{
       })
     }
     this.game=game;this.venue=venue
+    // Everything built from here on reads this.
+    const art=look.painted=!!this.painted
+    // The painted heads are bigger, so what floats above a player floats a little higher.
+    this.tall=art?.15:0
     const scene=this.scene=new T.Scene()
     scene.fog=new T.FogExp2(0xffffff,[.007,.013,.0105][venue])
     // Colours, strengths, the direction of the light and the area of the shadow picture are set in sky.mjs.
@@ -72,12 +77,25 @@ export class View{
       const m=shape(sel,new T.RingGeometry(inner,outer,56),new T.MeshBasicMaterial({color,side:T.DoubleSide}),0,y,0)
       m.rotation.x=-PI/2;m.castShadow=false
     }
-    ring(0x42443e,.453,.504,.018)
-    ring(0xffdf84,.46,.496,.024)
+    if(art){ring(0x2b1320,.42,.58,.018);ring(0xffd21f,.45,.55,.024)}
+    else{ring(0x42443e,.453,.504,.018);ring(0xffdf84,.46,.496,.024)}
     this.target=group(scene)
-    const marker=shape(this.target,new T.RingGeometry(.363,.418,42,1,0,Math.PI*1.71),new T.MeshBasicMaterial({color:0xffe95d,side:T.DoubleSide}),0,.032,0)
+    const marker=shape(this.target,new T.RingGeometry(art?.33:.363,art?.45:.418,42,1,0,Math.PI*1.71),new T.MeshBasicMaterial({color:0xffe95d,side:T.DoubleSide}),0,.032,0)
     marker.rotation.x=-PI/2;marker.castShadow=false
-    this.reset()
+    if(!keep)this.reset()
+  }
+  // Builds the street of a running match again in the other look. The match and the camera stay as they are.
+  async repaint(t,wide){
+    if(!this.scene||!!this.painted===look.painted)return
+    const from=performance.now()
+    this.load(this.game,this.venue,true)
+    // The graphics card prepares all its programs side by side; nothing is drawn until they are ready.
+    const scene=this.busy=this.scene
+    try{await this.renderer.compileAsync(scene,this.camera)}finally{if(this.busy===scene)this.busy=null}
+    if(this.scene!==scene)return
+    // The new figures are brought into the stride of the old ones, for a match that is paused.
+    for(let i=0;i<30;i++)for(const [k,pose] of this.poses.entries())pose(this.game,t,this.game.players[k],1/60)
+    this.draw(.001,t,wide);this.built=performance.now()-from
   }
   reset(){
     this.cx=0;this.cz=0;this.bx=0;this.bz=0;this.zoom=1;this.pan=0;this.focusGoal=0;this.street=0;this.lift=0;this.star=null;this.cut=true
@@ -100,6 +118,7 @@ export class View{
     return [(1+p.x)*innerWidth/2,(1-p.y)*innerHeight/2]
   }
   draw(dt,t,wide){
+    if(this.busy===this.scene)return
     const {game,ball,shade,sel,camera}=this,{b,user}=game
     for(const [i,pose] of this.poses.entries()){
       const p=game.players[i]

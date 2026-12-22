@@ -4,6 +4,7 @@
 import * as T from 'three'
 import {K,Z,clamp} from './physics.mjs'
 import {canvas} from './art.mjs'
+import {look as style} from './look.mjs'
 export const night={value:0},clock={value:0},cheer={value:0},ballAt={value:new T.Vector3()}
 const PI=Math.PI
 let seed=5021
@@ -75,6 +76,46 @@ vec4 moon(vec2 q){float d=length(q);
   float a=smoothstep(1.,.93,d);return vec4(mix(vec3(.5,.42,.5)*exp(-d*.62),vec3(1.,.95,.8)*sea,a),a);}
 `
 
+// ---- The sky of the Painted look: flat bands of colour, a sun or a moon with rays, clouds cut out like
+// paper with a dark rim, and stars drawn as small four-pointed sparkles.
+const flatSky=`
+float puffs(vec2 p){
+  // Heaps of round forms on a flat foot, a few to a cell.
+  float best=-1.;
+  for(int i=0;i<2;i++){
+    vec2 g=vec2(p.x+float(i)*.5,p.y+float(i)*.37),c=floor(g),f=g-c;float s=h1(c+float(i)*17.);
+    if(s<.34)continue;
+    vec2 q=f-vec2(.5,.34);q.x/=.62+s*.4;float d=-1.;
+    d=max(d,.15-length(q-vec2(-.17,.0)));d=max(d,.2-length(q-vec2(.02,.06)));d=max(d,.14-length(q-vec2(.2,.0)));d=max(d,.1-length(q-vec2(.33,-.03)));
+    best=max(best,min(d,q.y+.07));
+  }
+  return best;
+}
+vec3 flatDay(float h,vec2 a,vec2 s,vec3 low,vec3 high){
+  float r=length(s),t=atan(s.y,s.x);
+  float band=floor((h*3.2+.06*sin(a.x*7.)+.03*sin(a.x*17.))*4.)/4.;
+  vec3 k=mix(low,high,clamp(band,0.,1.));
+  k=mix(k,k*vec3(1.05,1.03,.9)+.07,step(0.,sin(t*15.+.4))*(1.-smoothstep(6.,17.,r)));
+  k=r<1.?vec3(1.,.27,.05):r<1.12?vec3(.09,.016,.03):r<1.5?vec3(1.,.72,.12):r<1.6?vec3(.09,.016,.03):k;
+  return k;
+}
+vec3 flatNight(float h,vec2 a,vec2 s,float t){
+  float band=floor((h*3.4+.07*sin(a.x*6.)+.03*sin(a.x*15.))*4.)/4.;
+  vec3 k=mix(${c(0xff9a4a)},${c(0xc2427a)},smoothstep(0.,.3,band));k=mix(k,${c(0x6b2f9a)},smoothstep(.2,.6,band));k=mix(k,${c(0x2c1f6e)},smoothstep(.5,1.1,band));
+  vec2 g=a*vec2(9.,11.),i=floor(g),f=fract(g)-.5;float n=h1(i);f-=(vec2(h1(i+3.),h1(i+7.))-.5)*.6;f=abs(f);
+  float size=(.1+.16*h1(i+11.))*(.75+.25*sin(t*2.+n*40.));
+  k=mix(k,vec3(1.,.9,.55),step(.5,n)*step(sqrt(f.x)+sqrt(f.y),sqrt(size)*1.05)*step(.24,h));
+  float r=length(s),w=atan(s.y,s.x);
+  k+=step(r,3.1+.25*step(0.,sin(w*12.)))*vec3(.12,.05,.1);
+  float sea=step(length(s-vec2(-.3,.25)),.24)+step(length(s-vec2(.32,-.2)),.17)+step(length(s-vec2(.05,.5)),.11);
+  return r<1.?mix(vec3(1.,.86,.5),vec3(.95,.62,.26),min(1.,sea)+step(.93,length(s-vec2(-.17,.17)))):r<1.13?vec3(.05,.012,.07):k;
+}
+vec3 clouds(vec3 k,vec2 a,float t,vec3 lit,vec3 shade){
+  vec2 p=a*vec2(1.9,3.3)+vec2(t*.006,.1);float d=puffs(p);
+  if(d>0.)k=d<.022?mix(vec3(.12,.03,.09),shade,.25):puffs(p+vec2(.05,-.075))>.012?lit:shade;
+  return k;
+}
+`
 // ---- Windows, shops and lamplight on the photographs. Red lights the picture itself, green fills
 // dark rooms with light, blue turns that light from a warm bulb to a white tube.
 const painted={}
@@ -114,6 +155,42 @@ function glowMap(kind){
   return painted[kind]=map
 }
 export function photograph(mat,kind){
+  if(style.painted){
+    // By night a painted wall turns to violet in flat tones, the lamps lay rings of amber on it, and every
+    // window is filled with one warm or one cool colour.
+    mat.customProgramCacheKey=()=>'mural-'+kind
+    mat.onBeforeCompile=s=>{
+      Object.assign(s.uniforms,{night,clock,glowMap:{value:glowMap(kind)},big:{value:K}})
+      s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 at;uniform float big;')
+        .replace('#include <project_vertex>','#include <project_vertex>\nat=(modelMatrix*vec4(transformed,1.)).xyz/big;')
+      s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 at;uniform float night,clock;uniform sampler2D glowMap;'+noise)
+        .replace('#include <map_fragment>',`#include <map_fragment>
+        vec3 tex=diffuseColor.rgb;float lum=dot(tex,vec3(.2126,.7152,.0722));
+        `+(kind==='bank'?`
+        vec2 u=vMapUv;float river=step(u.y,.588)*step(.27,u.y)*step(tex.r+.04,tex.b);
+        // Strokes of light that wander over the water.
+        float wave=step(.63,n2(vec2(at.x*1.3+sin(clock*.4+at.y*5.)*.4,at.y*15.+clock*.5)));
+        vec3 day=tex+river*wave*vec3(.16,.2,.17);`:`
+        // Late sun on the upper floors, with a hard edge.
+        float sun=smoothstep(-.03,.03,at.y-3.55-.075*at.x-.34*sin(at.x*.55)-.3*sin(at.x*1.7));
+        vec3 day=mix(tex*mix(vec3(.86,.82,.95),vec3(1.08,1.04,.96),sun),vec3(.86,.62,.42),.1);`)+`
+        if(night>0.){
+          vec3 g=texture2D(glowMap,vMapUv).rgb;
+          float ring=smoothstep(.1,.115,g.r)*.3+smoothstep(.3,.315,g.r)*.33+smoothstep(.55,.565,g.r)*.37;
+          vec3 lit=(tex*.72+lum*.28)*vec3(.27,.17,.6)+vec3(.012,.004,.03);
+          lit=mix(lit,tex*vec3(1.2,.86,.5)+vec3(.05,.016,0.),ring);
+          float room=smoothstep(.2,.22,g.g)*(1.-smoothstep(.1,.13,lum));
+          lit=mix(lit,mix(vec3(1.,.55,.1),vec3(.5,.85,1.),step(.3,g.b))*(.62+.38*step(.42,g.g)),room*.92);
+          `+(kind==='bank'?`
+          lit=mix(lit,mix(vec3(.13,.05,.33),vec3(.4,.1,.33),smoothstep(.36,.58,u.y))+tex*.1,river*.8);
+          float path=step(abs(at.x-1.7+.25*sin(at.y*21.+clock)),.35+(.6-u.y)*2.2)*step(.5,fract(at.y*5.3+.25*sin(at.x*3.+clock*.8)));
+          lit+=river*(wave*vec3(.2,.08,.26)+path*vec3(.75,.42,.14));`:'')+`
+          day=mix(day,lit,night);
+        }
+        diffuseColor.rgb=day;`)
+    }
+    return
+  }
   mat.customProgramCacheKey=()=>'photo-'+kind
   mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{night,clock,glowMap:{value:glowMap(kind)},big:{value:K}})
@@ -159,6 +236,11 @@ export function poolMap(venue,w,h,wide){
     g.fillStyle='#000';g.fillRect(0,0,w,h);g.translate(w/2,h/2);g.scale(s,s);g.globalCompositeOperation='lighter'
     const pool=(x,z,r,col,a)=>{
       const q=g.createRadialGradient(x,z,0,x,z,r),k=v=>'rgba('+col+','+v*a+')'
+      if(style.painted){
+        // Three flat rings instead of a soft pool.
+        for(const [f,v] of [[.92,.2],[.66,.24],[.36,.3]]){g.fillStyle=k(v);g.beginPath();g.arc(x,z,r*f,0,2*PI);g.fill()}
+        return
+      }
       q.addColorStop(0,k(1));q.addColorStop(.3,k(.62));q.addColorStop(.65,k(.18));q.addColorStop(1,k(0));g.fillStyle=q;g.fillRect(x-r,z-r,2*r,2*r)
     }
     for(const l of lamps(venue)){
@@ -199,7 +281,7 @@ export function groundLight(mat,rural){
       .replace('#include <opaque_fragment>',`
       vec2 wind=vec2(sin(clock*.9+vMapUv.y*9.)+.5*sin(clock*2.1+vMapUv.x*24.),sin(clock*.7+vMapUv.x*11.)*.8);
       float leaf=min(1.,texture2D(leaves,vMapUv+wind*.006).r+texture2D(leaves,vMapUv+.003-wind.yx*.005).g);
-      outgoingLight*=mix(vec3(1.),vec3(.36,.4,.53),leaf*(1.-night*.8))*(1.-.42*night);
+      `+(style.painted?'leaf=smoothstep(.4,.52,leaf);outgoingLight*=mix(vec3(1.),vec3(.56,.5,.72),leaf*(1.-night))*mix(vec3(1.),vec3(.52,.56,.84),night);':'outgoingLight*=mix(vec3(1.),vec3(.36,.4,.53),leaf*(1.-night*.8))*(1.-.42*night);')+`
       #include <opaque_fragment>`)
   }
   mat.addEventListener('dispose',()=>{pools.dispose();leaves.dispose()})
@@ -300,7 +382,7 @@ function flyers(venue){
       if(kind<2.5){
         // A bright core along the tube or bulb, and a halo that dies away.
         float d=length(vec2(max(abs(m.x)-form.y,0.),m.y)),core=smoothstep(kind<.5?(form.y>0.?.1:.17):.42,.03,d);
-        float halo=pow(max(0.,1.-d),2.6);a=halo*(kind>1.5?.3:.42)+core;k=mix(k,vec3(1.,.97,.9),core*.75);
+        LAMP
       }else if(kind<3.5)a=pow(max(0.,1.-length(m)),1.4);
       else if(kind<4.5){
         // Two wings that beat, and a body.
@@ -324,7 +406,12 @@ function flyers(venue){
       gl_FragColor=vec4(k,1.);
       #include <colorspace_fragment>
       gl_FragColor=vec4(gl_FragColor.rgb*a,a*solid);
-    }`})
+    }`.replace('LAMP',style.painted?`
+        // Drawn light: a white heart, a gold disc and a ring of short rays.
+        if(form.y>0.){d*=2.1;}
+        float w=atan(m.y,m.x),ray=step(form.y,.0)*step(.0,sin(w*10.))*step(.4,d)*step(d,kind<.5?.68:.0);
+        core=1.-smoothstep(.14,.17,d);a=max(core,max((1.-smoothstep(.29,.32,d))*.62,ray*.3));if(kind>.5)a=1.-smoothstep(.42,.5,d);k=mix(k,vec3(1.,.98,.88),core);`:`
+        float halo=pow(max(0.,1.-d),2.6);a=halo*(kind>1.5?.3:.42)+core;k=mix(k,vec3(1.,.97,.9),core*.75);`)})
   const mesh=new T.Mesh(g,mat);mesh.frustumCulled=false;mesh.renderOrder=4;return mesh
 }
 
@@ -336,7 +423,7 @@ function contacts(count){
   const mesh=new T.Mesh(g,new T.ShaderMaterial({transparent:true,depthWrite:false,
     vertexShader:`attribute vec4 spot;varying vec3 q;void main(){q=vec3(position.xy,spot.w);
       gl_Position=projectionMatrix*viewMatrix*vec4(spot.x+position.x*spot.z,.022,spot.y-position.y*spot.z,1.);}`,
-    fragmentShader:`varying vec3 q;void main(){float d=1.-dot(q.xy,q.xy);if(d<=0.)discard;gl_FragColor=vec4(.035,.02,.045,d*d*q.z);}`}))
+    fragmentShader:'varying vec3 q;void main(){float d=1.-dot(q.xy,q.xy);if(d<=0.)discard;gl_FragColor='+(style.painted?'vec4(.05,.012,.06,(.45*smoothstep(.3,.36,d)+.4*smoothstep(.62,.68,d))*q.z)':'vec4(.035,.02,.045,d*d*q.z)')+';}'}))
   mesh.frustumCulled=false;mesh.renderOrder=1;mesh.userData.spot=spot;return mesh
 }
 
@@ -371,12 +458,22 @@ function petals(){
   mesh.frustumCulled=false;mesh.visible=false;return mesh
 }
 
+// The angle round the pitch and the height are the canvas; the sun and the moon stand where the cameras look.
+const paintedDome=(venue,low,high)=>`
+      vec3 o=normalize(d);vec2 a=vec2(atan(o.x,-o.z),o.y);float up=max(0.,o.y);
+      vec2 s=(a-vec2(${['-.1,.4','.1,.33','.06,.36'][venue]}))/.062;
+      vec3 k=clouds(flatDay(up,a,s,${c(low)},${c(high)}),a,clock,vec3(1.,.97,.88),${c(0xf3b7a2)});
+      if(night>0.)k=mix(k,clouds(flatNight(up,a,s,clock),a,clock,${c(0xb45aa6)},${c(0x6a3392)}),night);
+      gl_FragColor=vec4(k,1.);
+      #include <colorspace_fragment>
+    `
 function dome(venue){
-  const rural=venue===1,[low,high]=[[0xf6e2bd,0x9fc0d8],[0xdfbcae,0xd2b3ac],[0xffe3b0,0x86b9dd]][venue]
+  const rural=venue===1,art=style.painted,[low,high]=art?[[0xffd98a,0x4fb4d8],[0xffc27a,0x58bcd0],[0xffdf8f,0x3fa9dc]][venue]:[[0xf6e2bd,0x9fc0d8],[0xdfbcae,0xd2b3ac],[0xffe3b0,0x86b9dd]][venue]
   const mesh=new T.Mesh(new T.SphereGeometry(1,20,12),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,depthTest:true,uniforms:{night,clock},
     vertexShader:`varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`,
-    fragmentShader:`varying vec3 d;uniform float night,clock;${noise}
+    fragmentShader:`varying vec3 d;uniform float night,clock;${noise}${art?flatSky:''}
     void main(){
+      ${art?paintedDome(venue,low,high)+'}void real(){':''}
       vec3 q=normalize(d);float h=max(0.,q.y);vec2 p=q.xz/(h+.28);
       vec3 day=mix(${c(low)},${c(high)},smoothstep(0.,.5,h));
       day=mix(day,${c(0xfff6e4)},smoothstep(.48,.78,cloud(p*1.4+clock*.01))*${rural?.2:.7});
@@ -402,13 +499,21 @@ const looks=[
     night:{sky:0x6a7cf4,earth:0x4a3040,amb:1.05,sun:0xffd09a,power:2.9,dir:[-5.5,11.5,7],fog:0x4a3560,rim:0x9db0ff,back:.85,shade:.6}},
   {day:{sky:0xdfeaff,earth:0xb7ad72,amb:1.5,sun:0xffcf8c,power:3.7,dir:[-17,10.4,6],fog:0xe9d2a6,rim:0xffe6c4,back:.25,shade:.88},
     night:{sky:0x6a7ef0,earth:0x3c4048,amb:1.05,sun:0xffd6a0,power:3,dir:[-5,11.5,8],fog:0x33295c,rim:0x93a4ff,back:.9,shade:.62}}]
+// The same for the Painted look: strong light over a violet shade, so that each form falls into clear tones.
+const flats=[
+  {day:{sky:0xe9ddff,earth:0xe6b99a,amb:1.72,sun:0xffe3b0,power:2.35,dir:[-15,13.2,7.5],fog:0xf6d6a4,rim:0xffe0a0,back:.35,shade:.8},
+    night:{sky:0x8a68ff,earth:0x6e3568,amb:1.3,sun:0xffbf74,power:2.15,dir:[-5,11.5,8],fog:0x4a2a80,rim:0xa77dff,back:1.1,shade:.62}},
+  {day:{sky:0xf3e2ff,earth:0xf0b98a,amb:1.72,sun:0xffe0a6,power:2.3,dir:[-18.5,13,6],fog:0xffd79a,rim:0xffe0a0,back:.35,shade:.8},
+    night:{sky:0x8a6cff,earth:0x6e3568,amb:1.3,sun:0xffbf74,power:2.1,dir:[-5.5,11.5,7],fog:0x6a3488,rim:0xa990ff,back:1.1,shade:.6}},
+  {day:{sky:0xe6e2ff,earth:0xd2c98a,amb:1.72,sun:0xffe3a8,power:2.4,dir:[-17,11.4,6],fog:0xffdf9e,rim:0xffe0a0,back:.35,shade:.8},
+    night:{sky:0x866cff,earth:0x553f70,amb:1.3,sun:0xffc67e,power:2.15,dir:[-5,11.5,8],fog:0x4c2c86,rim:0xa384ff,back:1.1,shade:.62}}]
 // How far the change has come. It is kept when another pitch is loaded.
 let level=0
 export class Sky{
   constructor(scene,venue,{hemi,sun,land,dirt}){
     Object.assign(this,{hemi,sun,land,dirt,scene,fog:scene.fog})
     scene.background=null
-    const look=looks[venue]
+    const look=(style.painted?flats:looks)[venue]
     this.a=look.day;this.b=look.night
     this.tint=[look.day,look.night].map(l=>[l.sky,l.earth,l.sun,l.fog,l.rim].map(v=>new T.Color(v)))
     this.back=new T.DirectionalLight(0xffffff,0);this.back.position.set(3,6,-10);scene.add(this.back)
