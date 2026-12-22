@@ -6,7 +6,7 @@ function advance(g,n,k=neutral){for(let i=0;i<n;i++)g.update(1/120,k)}
 const g=new Match(1,60)
 assert.equal(g.phase,'ready');assert.equal(g.owner,g.user)
 g.action('pass',{x:0,z:1})
-advance(g,63,right)
+advance(g,100,right)
 assert.equal(g.user.i,1);assert.equal(g.owner,g.user)
 assert.equal(g.stats[0].passes,1)
 g.action('skill',right)
@@ -75,9 +75,15 @@ const sprint=isolation(),close=isolation()
 advance(sprint,136,{x:1,z:0,sprint:true})
 advance(close,136,{x:1,z:0,close:true})
 assert.ok(sprint.b.x-sprint.user.x>close.b.x-close.user.x+.4)
-const start=sprint.b.x
-advance(sprint,32)
-assert.ok(sprint.b.x>start+.7);assert.notEqual(sprint.owner,sprint.user)
+// Stopping, cutting back and turning must never shake the ball loose.
+for(const k of [neutral,{x:-1,z:0,sprint:true},{x:0,z:1},neutral,{x:.7,z:-.7,sprint:true}]){
+  for(let i=0;i<70;i++){
+    sprint.update(1/120,k)
+    assert.equal(sprint.owner,sprint.user);assert.ok(Math.hypot(sprint.b.x-sprint.user.x,sprint.b.z-sprint.user.z)<1.25)
+  }
+}
+advance(sprint,90)
+assert.ok(Math.hypot(sprint.b.x-sprint.user.x,sprint.b.z-sprint.user.z)<.8&&Math.hypot(sprint.b.vx,sprint.b.vz)<.3)
 const roll=isolation()
 roll.action('roll',neutral)
 advance(roll,23)
@@ -109,4 +115,4 @@ flick.action('flick',neutral);flick.action('shoot',neutral)
 advance(flick,75)
 assert.ok(flick.b.y>1.4&&flick.b.x-flick.user.x>.375)
 advance(flick,58);assert.equal(flick.volleys[0],1)
-console.log('Post and bar on both ends, net, misses, mud drag, free roll, ball roll, lob, flick and volleys passed.')
+console.log('Post and bar on both ends, net, misses, mud drag, carried turns, ball roll, lob, flick and volleys passed.')

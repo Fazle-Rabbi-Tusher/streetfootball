@@ -25,7 +25,7 @@ export class Match {
       const attack=p.team===side
       Object.assign(p,{x:p.dir*(attack?[-.55,-3.9,-8.7]:[-4.65,-6.1,-10.75])[p.role],z:(attack?[0,3.6,-1.6]:[-.6,3.3,0])[p.role]*p.dir,
         vx:0,vz:0,fx:p.dir,fz:0,dx:0,dz:0,angle:p.dir*Math.PI/2,kick:0,lunging:0,stun:0,
-        feint:0,skillWait:0,wait:0,tap:0,touchWait:0,foot:1,strikeFoot:1,contact:.48,kind:'',phase:p.i*.79,volley:0,scoop:0,roll:0,rollSide:1,safe:0,held:0,rethink:0,energy:Math.min(1,p.energy+.32)})
+        feint:0,skillWait:0,wait:0,tap:0,touchWait:0,stepSide:0,foot:1,strikeFoot:1,contact:.48,kind:'',phase:p.i*.79,volley:0,scoop:0,roll:0,rollSide:1,safe:0,held:0,rethink:0,energy:Math.min(1,p.energy+.32)})
     }
     this.owner=this.players[side*3];this.owner.safe=.65
     Object.assign(this.b,{x:0,z:0,y:R,vx:0,vz:0,vy:0,last:this.owner,shot:false,spin:0,free:0})
@@ -40,14 +40,17 @@ export class Match {
   }
   gain(p){
     const b=this.b
-    if(p===this.receiver){p.fx=p.dir;p.fz=0}
-    this.owner=p;p.held=0;p.safe=p.team?.31:.38;p.rethink=.26;this.receiver=null
+    const k=this.input
+    // First touch: take the ball where the stick points, otherwise open up toward goal.
+    if(p===this.user&&k&&(k.x||k.z))[p.fx,p.fz]=unit(k.x,k.z)
+    else if(p===this.receiver){p.fx=p.dir;p.fz=0}
+    this.owner=p;p.held=0;p.safe=p.team?.31:.45;p.rethink=.26;this.receiver=null
     this.air=null;this.volley=null;this.pending=null
     b.shot=false;b.free=0;b.last=p;b.spin*=.19
     // Cushion the incoming ball on first contact without changing its position.
-    b.vx=b.vx*.12+p.vx*.39;b.vz=b.vz*.12+p.vz*.39
+    b.vx=b.vx*.1+p.vx*.8;b.vz=b.vz*.1+p.vz*.8
     if(b.y>R)b.vy=Math.min(0,b.vy*.24)
-    p.touchWait=.042;p.tap=.16
+    p.touchWait=.03;p.tap=.16;p.stepSide=0
     if(!p.team)this.control(p)
     else {this.charging=false;this.charge=0}
   }
@@ -89,7 +92,8 @@ export class Match {
         if(score>best){best=score;chosen=m}
       }
     }
-    const b=this.b,d=gap(b,chosen),lead=Math.min(high?.61:.36,d/16)
+    const b=this.b,d=gap(b,chosen),weight=clamp(6.4+d*.62,7.6,15)
+    const lead=high?Math.min(.61,d/16):Math.min(.55,d/(weight*.85))
     const tx=clamp(chosen.x+chosen.vx*lead+(high?p.dir*.7:0),-X+.65,X-.65)
     const tz=clamp(chosen.z+chosen.vz*lead,-Z+.65,Z-.65)
     const dx=tx-b.x,dz=tz-b.z
@@ -98,7 +102,7 @@ export class Match {
       const speed=(Math.exp(.0108*dist(dx,dz))-1)/(.0108*flight)
       this.launch(p,dx,dz,speed,G*flight*.5,'lob',chosen)
       this.air={type:'lob',tx,tz,flight}
-    }else this.launch(p,dx,dz,11.6+d*.41,.63,'pass',chosen)
+    }else this.launch(p,dx,dz,weight,.4,'pass',chosen)
   }
   flick(p,k){
     const b=this.b,[x,z]=unit(k.x||(!k.z?p.fx:0),k.z||(!k.x?p.fz:0))
@@ -262,10 +266,12 @@ export class Match {
       const [x,z]=unit(targetX-p.x,tz-p.z)
       const pace=Math.min(5.65,dist(targetX-p.x,tz-p.z)/left*1.86)
       p.dx=x*pace;p.dz=z*pace
-    }else if(p===this.receiver&&this.b.free<.86){
+    }else if(p===this.receiver){
       const b=this.b,t=clamp(((p.x-b.x)*b.vx+(p.z-b.z)*b.vz)/(b.vx*b.vx+b.vz*b.vz||1),0,.72)
-      p.dx=clamp((b.x+b.vx*t-p.x)*7,-4.5,4.5)
-      p.dz=clamp((b.z+b.vz*t-p.z)*7,-4.5,4.5)
+      let mx=(b.x+b.vx*t-p.x)*7,mz=(b.z+b.vz*t-p.z)*7
+      const m=dist(mx,mz)
+      if(m>5.2){mx*=5.2/m;mz*=5.2/m}
+      p.dx=mx;p.dz=mz
     }else if(p===this.user){
       if(p.energy<.04)p.tired=true
       if(p.energy>.25)p.tired=false
@@ -317,6 +323,7 @@ export class Match {
   }
   update(dt,k){
     if(this.phase==='end')return
+    this.input=k
     if(this.phase==='goal'){
       this.delay-=dt
       for(const p of this.players){
@@ -374,61 +381,61 @@ export class Match {
       }
     }
     if(this.air&&b.free>this.air.flight+.2){this.air=null;this.receiver=null}
-    if(!this.air&&b.free>1.1)this.receiver=null
+    if(!this.air&&(b.free>2.2||b.free>.45&&dist(b.vx,b.vz)<1.2))this.receiver=null
     if(this.volley){
       const {p,z}=this.volley
       if(!p.stun&&gap(p,b)<1.28&&b.y>.4&&b.y<1.094&&b.vy<.08){
         this.shoot(p,.82,z?z*1.84:clamp(-b.z*.42,-1.34,1.34),true);return
       }
     }
-    if(this.owner&&b.y<R+.14&&Math.abs(b.z)>=Z-R-.012&&Math.sign(b.z)===Math.sign(this.owner.vz)&&Math.abs(this.owner.vz)>1){
-      this.owner.touchWait=Math.max(this.owner.touchWait,.18)
-    }
-    if(this.owner)this.dribble(k)
+    if(this.owner)this.dribble(k,dt)
     else this.freeBall()
     this.tryKick()
   }
-  dribble(k){
+  dribble(k,dt){
     const b=this.b,o=this.owner,d=gap(o,b)
     if(o.safe<=0||d>.98)for(const p of this.team(1-o.team)){
       if(p.stun>0||p.wait>0&&!p.lunging)continue
-      const reach=p.lunging?1.03:p===this.user?.65:.51
-      if(gap(p,b)<reach&&b.y<.88){
+      const reach=p.lunging?(p===this.user?1.03:.92):p===this.user?.65:.51
+      // The carrier's body shields the ball: from behind it takes a committed lunge to win it.
+      const front=(p.x-o.x)*Math.sin(o.angle)+(p.z-o.z)*Math.cos(o.angle)>-.12
+      if(gap(p,b)<reach&&b.y<.88&&(front||p.lunging||gap(o,b)>1.05)){
         o.stun=.29;o.wait=.43;p.lunging=0;p.wait=.16;this.gain(p);this.event('take',p);return
       }
     }
     const speed=dist(o.vx,o.vz),close=o===this.user&&k.close
-    if(d>.67&&d<1.05&&o!==this.user&&dist(b.vx,b.vz)<.56){
-      const [x,z]=unit(b.x-o.x,b.z-o.z);o.vx+=.27*x;o.vz+=.27*z
-    }
-    const ahead=(b.x-o.x)*o.fx+(b.z-o.z)*o.fz
-    // Possession is a label for input and tactics. A missed touch frees the ball.
-    if(d>1.72||d>.97&&ahead<-.15||d>1.03&&speed<1.05){
+    // The carrier only loses the ball to a tackle or a heavy deflection, never to a turn or a stop.
+    if(d>1.9){
       this.owner=null;this.lock=.037;this.charging=false;this.charge=0;this.pending=null;return
     }
     if(b.y>R+.115||o.touchWait>0||o.stun>0||o.roll||this.pending?.p===o)return
-    const reach=close?.54:.66
-    if(d>reach&&!(d<.86&&ahead<.34))return
-    if(speed<.34||(!o.dx&&!o.dz&&!o.feint)){
-      // A standing player can trap a slow return only on actual contact.
-      if(d<.43&&dist(b.vx,b.vz)>.55&&b.vx*(b.x-o.x)+b.vz*(b.z-o.z)<0){
-        b.vx*=.12;b.vz*=.12;o.touchWait=.13
-      }
-      return
+    const moving=speed>.3||o.dx||o.dz
+    if(!moving&&d<.78){
+      // Standing on the ball: kill the roll under the sole.
+      const f=Math.exp(-dt*12);b.vx*=f;b.vz*=f;return
     }
-    const sprint=speed>5.38,side=(b.x-o.x)*o.fz-(b.z-o.z)*o.fx
-    // Let the swinging foot come forward. Urgent traps and cuts can interrupt a stride.
-    const target=dist(o.dx,o.dz)
-    const step=Math.cos(o.phase+.31)
-    if(speed>1.55&&ahead>.405&&Math.abs(side)<.28&&Math.abs(step)<.686)return
-    const power=close?Math.min(3.12,speed+.49):sprint?speed+2.09:Math.min(Math.max(speed+1.46,target*.79),Math.max(1.2,target+1.06))
-    const cross=clamp(-side*3.52+o.foot*.34,-2.26,2.26)
-    // Discrete left and right touches, with no corrections during the roll.
-    b.vx=power*o.fx+cross*o.fz;b.vz=power*o.fz-cross*o.fx
-    b.vy=sprint?.65:.27;b.spin=-cross*1.7
-    o.foot=step>0?1:-1;o.tap=.16;o.touchWait=close?.191:sprint?.242:.204
-    o.touchZ=clamp(ahead,.21,.68);o.touchX=clamp(side,-.235,.235)
-    this.event('tap',o)
+    const sprint=speed>5.38
+    // The ball is carried on the body heading, so it swings round with the hips on a turn.
+    const hx=Math.sin(o.angle),hz=Math.cos(o.angle)
+    const lead=close?.38+.02*speed:.4+.075*speed
+    let tx=o.x+hx*lead,tz=clamp(o.z+hz*lead,-Z+R+.03,Z-R-.03)
+    if(Math.abs(tz)>MOUTH-R-.05)tx=clamp(tx,-X+R+.03,X-R-.03)
+    let ex=(tx-b.x)*(close?15:sprint?8:11),ez=(tz-b.z)*(close?15:sprint?8:11)
+    const pull=dist(ex,ez)
+    if(pull>9){ex*=9/pull;ez*=9/pull}
+    const f=1-Math.exp(-dt*(close?26:sprint?16:20))
+    b.vx+=(o.vx+ex-b.vx)*f;b.vz+=(o.vz+ez-b.vz)*f
+    // Alternate feet in time with the stride. Each touch nudges the ball ahead a little.
+    const step=Math.cos(o.phase+.31),side=Math.abs(step)>.686?Math.sign(step):0
+    if(side&&side!==o.stepSide&&speed>1.1&&d<lead+.4){
+      o.stepSide=side
+      const ahead=(b.x-o.x)*hx+(b.z-o.z)*hz,across=(b.x-o.x)*hz-(b.z-o.z)*hx
+      const push=close?.45:sprint?1.7:1
+      b.vx+=hx*push;b.vz+=hz*push;b.vy=sprint?.6:.25;b.spin=-across*4
+      o.foot=side;o.tap=.16
+      o.touchZ=clamp(ahead,.21,.68);o.touchX=clamp(across,-.235,.235)
+      this.event('tap',o)
+    }
   }
   freeBall(){
     const b=this.b

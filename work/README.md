@@ -29,7 +29,7 @@ Hold the shot button, aim up or down, then release. Use short taps for quick fin
 
 **Try a volley at kickoff.** Press I to flick up the ball and tap K while it is airborne. Your player will try to hit it as it drops. For a teammate's volley, aim at the teammate and press U to lob the ball. Tap K before it comes down and aim up or down to pick a side of the goal. The broken yellow ring predicts the landing spot.
 
-**Beat a defender.** Hold Shift for a longer touch into space, or C for short touches. The ball keeps moving after you slow down. Use O to roll it sideways, or L to feint and burst past a challenge. In wet patches the ball loses speed and bounce. A glancing shot can hit a post or the crossbar and come back into play. The whole ball must cross the line for a goal.
+**Beat a defender.** Hold Shift for a longer touch into space, or C for short touches. The ball stays with you when you stop or turn, and your body shields it from a defender behind you. Use O to roll it sideways, or L to feint and burst past a challenge. In wet patches the ball loses speed and bounce. A glancing shot can hit a post or the crossbar and come back into play. The whole ball must cross the line for a goal.
 
 On a touchscreen, use the left stick and the right-side buttons. Tap Flick or Lob followed by Shoot for a volley. Landscape orientation shows more of the pitch. Gamepad labels use the standard Xbox layout. In the main menu, A begins a match, Y displays controls and the directional pad changes pitch. Controller support depends on the browser and device.
 
@@ -37,7 +37,7 @@ On a touchscreen, use the left stick and the right-side buttons. Tap Flick or Lo
 
 Each player has a weighted 3D mesh with a skeleton, clothing, a face texture and separate joints for the feet and hands. Running uses distance travelled to advance the stride. Foot placement uses leg length and the knee angle to keep the support foot stable through a step. Shoulder rotation, head movement and weight shifts blend into the turn and kick. A shot has a short wind-up, a strike and a follow-through. Players step behind a falling ball to make room for a volley.
 
-The simulation advances at 120 fixed steps per second. Dribbling uses separate touches. The ball can roll beyond a player's reach, and a defender can interrupt the approach to a shot. The visible wet patches align with the areas that slow the ball. Static photographic materials show spectators, buildings, boats and trees. The players, ball, shadows, nets, puddles, dust and mud are rendered during play.
+The simulation advances at 120 fixed steps per second. Dribbling uses separate touches that carry the ball on the player's heading. A defender in front can take it or interrupt the approach to a shot. The visible wet patches align with the areas that slow the ball. Static photographic materials show spectators, buildings, boats and trees. The players, ball, shadows, nets, puddles, dust and mud are rendered during play.
 
 ## Edit and rebuild
 
