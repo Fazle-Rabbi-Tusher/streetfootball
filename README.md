@@ -10,9 +10,9 @@ Play street football in Bangladesh: three or five outfield players and a goalkee
 
 Open the downloaded HTML file in Chrome or Edge with WebGL 2 enabled. Everything needed to play is in that one file. Choose a pitch with the arrows on the title screen and select **Kick off**.
 
-Attack to the right. Move with **WASD** or the arrow keys. Hold **Shift** for a longer sprint touch or **C** to keep the ball close. Use **J** to pass or switch players and **K** to shoot or tackle. Hold **K** to build power and release to strike.
+Attack to the right. Move with the **arrow keys**. Hold **Shift** for a longer sprint touch or **C** to keep the ball close. Use **A** to pass or switch players and **S** to shoot or tackle. Hold **S** to build power and release to strike.
 
-Try **I** followed by **K** for a flick and volley. While a lob or flick is in the air, **K** volleys, **U** heads and **L** attempts a bicycle kick. Press **B** to cycle through the three camera angles. Touch and standard gamepad controls are also supported.
+Try **W** followed by **S** for a flick and volley. While a lob or flick is in the air, **S** volleys, **Q** heads and **D** attempts a bicycle kick. Press **B** to cycle through the three camera angles. Touch and standard gamepad controls are also supported.
 
 ## Play online
 

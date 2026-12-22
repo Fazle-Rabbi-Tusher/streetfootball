@@ -10,18 +10,18 @@ You control Shobuj, the green team. Attack the goal on the right. Follow the yel
 
 | Action | Keyboard | Standard controller |
 | --- | --- | --- |
-| Move and aim | WASD or arrow keys | Left stick |
+| Move and aim | Arrow keys | Left stick |
 | Sprint | Shift | RT |
 | Keep the ball close | C | LT |
-| Pass or switch defender | J | A |
-| Shoot or tackle | K or Space | B |
-| Feint | L | X |
-| Lob pass | U | Y |
-| Flick up | I | RB |
-| Volley during a lob or flick | K or V | B |
-| Header during a lob or flick | U | Y |
-| Bicycle kick during a lob or flick | L | X |
-| Ball roll | O | LB |
+| Pass or switch defender | A | A |
+| Shoot or tackle | S or Space | B |
+| Feint | D | X |
+| Lob pass | Q | Y |
+| Flick up | W | RB |
+| Volley during a lob or flick | S or V | B |
+| Header during a lob or flick | Q | Y |
+| Bicycle kick during a lob or flick | D | X |
+| Ball roll | E | LB |
 | Change camera | B | Pause menu |
 | Pause | Esc or P | Start |
 
@@ -29,9 +29,9 @@ You control Shobuj, the green team. Attack the goal on the right. Follow the yel
 
 Hold the shot button, aim up or down, then release. Use short taps for quick finishes. Aim toward a teammate and press pass to switch to the receiver. Use a feint just before a defender reaches the ball. When defending, switch to a player ahead of the attacker and time a tackle as the ball comes within reach.
 
-**Try a volley at kickoff.** Press I to flick up the ball and tap K while it is airborne. Your player will try to hit it as it drops. For a teammate's volley, aim at the teammate and press U to lob the ball. Tap K before it comes down and aim up or down to pick a side of the goal. The broken yellow ring predicts the landing spot.
+**Try a volley at kickoff.** Press W to flick up the ball and tap S while it is airborne. Your player will try to hit it as it drops. For a teammate's volley, aim at the teammate and press Q to lob the ball. Tap S before it comes down and aim up or down to pick a side of the goal. The broken yellow ring predicts the landing spot.
 
-**Beat a defender.** Hold Shift for a longer touch into space, or C for short touches. The ball stays with you when you stop or turn, and your body shields it from a defender behind you. Use O to roll it sideways, or L to feint and burst past a challenge. In wet patches the ball loses speed and bounce. A glancing shot can hit a post or the crossbar and come back into play. The whole ball must cross the line for a goal.
+**Beat a defender.** Hold Shift for a longer touch into space, or C for short touches. The ball stays with you when you stop or turn, and your body shields it from a defender behind you. Use E to roll it sideways, or D to feint and burst past a challenge. In wet patches the ball loses speed and bounce. A glancing shot can hit a post or the crossbar and come back into play. The whole ball must cross the line for a goal.
 
 **Goalkeepers and shooting.** Each team has a goalkeeper the computer controls. He narrows the angle, dives, holds soft shots, parries hard ones and passes out to start an attack. With no aim held, a shot goes to the side the goalkeeper has left open. Aim up or down to pick a corner yourself; the ball curls toward it. Harder shots are less accurate.
 

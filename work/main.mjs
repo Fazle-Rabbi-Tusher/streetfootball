@@ -10,13 +10,14 @@ try{Object.assign(prefs,JSON.parse(localStorage.getItem('goli-prefs-1')||'{}'))}
 let view,game,screen='home',dialog='',fromPause=false,old=0,anim=0,acc=0,slow=0,netClock=0
 const net=new Link(onNet)
 const keys=new Set(),touchKeys=new Set(),stick={x:0,z:0,id:null,cx:0,cy:0}
-const binding={KeyJ:'pass',KeyK:'shoot',KeyL:'skill',Space:'shoot',KeyX:'pass',KeyU:'lob',KeyI:'flick',KeyV:'volley',KeyO:'roll'}
-const arrows=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyC']
+// Arrow keys move the player. The left hand plays the ball: A S D on the home row, Q W E above it.
+const binding={KeyA:'pass',KeyS:'shoot',KeyD:'skill',Space:'shoot',KeyX:'pass',KeyQ:'lob',KeyW:'flick',KeyV:'volley',KeyE:'roll'}
+const arrows=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyC']
 const pad={x:0,z:0,buttons:[],active:false}
 function padHint(active){
   if(pad.active===active)return
   pad.active=active
-  const labels=active?['Stick','RT','A','B','X','Y','RB','LB']:['WASD','Shift','J','K','L','U','I','O']
+  const labels=active?['Stick','RT','A','B','X','Y','RB','LB']:['↑ ← ↓ →','Shift','A','S','D','Q','W','E']
   all('#help kbd').forEach((el,i)=>el.textContent=labels[i])
 }
 function readPad(){
@@ -131,12 +132,12 @@ function open(id){
   if(id==='controls'){
     const touch=document.body.classList.contains('touch')
     content='<p>You play in <strong>green</strong>. Attack the goal on the right. The yellow marker shows who you control.</p>'
-    const list=[['Move & aim','WASD','Left thumb','Left stick'],['Sprint','Shift','Run','RT'],['Close control','C','','LT'],['Pass / Switch player','J','Pass','A'],['Shoot / Tackle','K','Shoot','B'],['Body feint','L','Tap Skill','X'],['Lob pass','U','Lob','Y'],['Flick up','I','Swipe Skill up','RB'],['Ball roll','O','Swipe Skill sideways','LB'],['Volley (ball in the air)','K or V','Shoot','B'],['Header (ball in the air)','U','Lob','Y'],['Bicycle kick (ball in the air)','L','Skill','X'],['Camera','B','Pause menu','Pause menu'],['Pause','Esc','Ⅱ','Start']]
+    const list=[['Move & aim','↑ ← ↓ →','Left thumb','Left stick'],['Sprint','Shift','Run','RT'],['Close control','C','','LT'],['Pass / Switch player','A','Pass','A'],['Shoot / Tackle','S','Shoot','B'],['Body feint','D','Tap Skill','X'],['Lob pass','Q','Lob','Y'],['Flick up','W','Swipe Skill up','RB'],['Ball roll','E','Swipe Skill sideways','LB'],['Volley (ball in the air)','S or V','Shoot','B'],['Header (ball in the air)','Q','Lob','Y'],['Bicycle kick (ball in the air)','D','Skill','X'],['Camera','B','Pause menu','Pause menu'],['Pause','Esc','Ⅱ','Start']]
     for(const [a,b,d,p] of list){
       if(touch&&!d)continue
-      content+='<div class="control">'+a+'<div>'+(b==='WASD'&&!touch&&!pad.active?'<kbd>↑ ← ↓ →</kbd> or ':'')+'<kbd>'+(touch?d:pad.active?p:b)+'</kbd></div></div>'
+      content+='<div class="control">'+a+'<div><kbd>'+(touch?d:pad.active?p:b)+'</kbd></div></div>'
     }
-    content+='<p>Hold <strong>'+(touch?'Shoot':pad.active?'B':'K or Space')+'</strong> to build power. Aim up or down and release to shoot. <strong>In the air</strong>, flick up or lob to a teammate, then tap Shoot for a volley, Lob for a header or '+(touch?'Skill':'Feint')+' for a bicycle kick. The yellow circle marks the landing spot.</p>'+btn('okay','Got it',true)
+    content+='<p>Hold <strong>'+(touch?'Shoot':pad.active?'B':'S or Space')+'</strong> to build power. Aim up or down and release to shoot. <strong>In the air</strong>, flick up or lob to a teammate, then tap Shoot for a volley, Lob for a header or '+(touch?'Skill':'Feint')+' for a bicycle kick. The yellow circle marks the landing spot.</p>'+btn('okay','Got it',true)
   }
   if(id==='settings'){
     content=choice('Match length','minutes',[[1,'1 min'],[3,'3 min'],[5,'5 min']])+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+cameraChoice()+btn('okay','Done',true)
@@ -222,7 +223,7 @@ function clearKeys(){
 }
 function input(){
   const down=(...m)=>+m.some(k=>keys.has(k))
-  let x=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+stick.x+pad.x,z=down('KeyS','ArrowDown')-down('KeyW','ArrowUp')+stick.z+pad.z
+  let x=down('ArrowRight')-down('ArrowLeft')+stick.x+pad.x,z=down('ArrowDown')-down('ArrowUp')+stick.z+pad.z
   const d=Math.max(1,Math.hypot(x,z))
   return {x:x/d,z:z/d,sprint:down('ShiftLeft','ShiftRight')||touchKeys.has('sprint')||pad.buttons[7],close:keys.has('KeyC')||pad.buttons[6]}
 }
@@ -381,7 +382,7 @@ function hud(){
   const doing=user.volley>.05?'Volley!':user.head>.05?'Header!':user.bike>.05?'Bicycle kick!':''
   assist.hidden=!(game.air&&game.receiver===user)&&!doing
   if(!assist.hidden){
-    const keysHint=touch?'Shoot  Volley  •  Lob  Header  •  Skill  Bicycle':pad.active?'B  Volley  •  Y  Header  •  X  Bicycle':'K  Volley  •  U  Header  •  L  Bicycle'
+    const keysHint=touch?'Shoot  Volley  •  Lob  Header  •  Skill  Bicycle':pad.active?'B  Volley  •  Y  Header  •  X  Bicycle':'S  Volley  •  Q  Header  •  D  Bicycle'
     const ready={volley:'Volley ready',head:'Header ready',bicycle:'Bicycle kick ready'}[game.volley?.p===user&&(game.volley.kind||'volley')]
     set('airHint',doing||ready||keysHint)
   }
