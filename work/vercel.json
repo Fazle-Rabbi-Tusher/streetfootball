@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "mkdir -p public && (node build.mjs && cp \"dist/Goli Football.html\" public/index.html || cp \"../outputs/Goli Football.html\" public/index.html)",
+  "outputDirectory": "public"
+}

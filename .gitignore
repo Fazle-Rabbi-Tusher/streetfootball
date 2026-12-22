@@ -20,3 +20,8 @@ Thumbs.db
 !/outputs/Goli Football.html
 !/outputs/Old Dhaka.jpg
 !/outputs/Footwork.mp4
+
+# Made on Vercel by vercel.json
+/public/
+/work/public/
+.vercel/

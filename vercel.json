@@ -1,7 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "",
   "buildCommand": "mkdir -p public && cp \"outputs/Goli Football.html\" public/index.html && cp \"outputs/Old Dhaka.jpg\" public/preview.jpg",
   "outputDirectory": "public"
 }
