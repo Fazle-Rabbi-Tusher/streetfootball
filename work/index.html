@@ -38,7 +38,7 @@
   <h1 aria-label="Goli Football"><canvas id="logo" width="1260" height="885">Goli Football</canvas></h1>
   <div class="meta"><span>@time <b id="length">3 MIN</b></span><i></i><span>@chip CPU or online</span><i id="liveGap" hidden></i><span id="live" hidden title="Players with the game open right now"><em></em><b id="liveCount"></b></span></div>
   <div class="sizes" role="group" aria-label="Team size">@users<button data-size="3">3 v 3</button><button data-size="5">5 v 5</button><small>+ goalkeepers</small></div>
-  <div class="row"><button id="play" class="big primary">@play Kick off</button><button id="online" class="outline">@users Online</button><button id="how" class="outline">@pad Controls</button></div>
+  <div class="row"><button id="play" class="big primary">@play Kick off</button><button id="online" class="outline">@users Online</button><button id="how" class="outline">@pad Controls</button><!--INSTALL_BUTTON--></div>
  </div>
  <div class="venue">
   <button id="prev" class="small" aria-label="Previous pitch">@right</button>
@@ -61,6 +61,7 @@
  <div id="airHint" hidden></div>
  <div id="keeperHint" hidden></div>
  <div id="announce" hidden></div>
+ <div id="celebrate" role="group" aria-label="Celebrate" hidden></div>
  <div id="prompt" hidden>Attack right @arrow</div>
  <div id="help"><span>Move <kbd>↑ ← ↓ →</kbd></span> <span><kbd>Shift</kbd> Sprint</span><span><kbd>A</kbd> <span id="passLabel">Pass</span></span><span><kbd>S</kbd> <span id="kickLabel">Shoot</span></span><span><kbd>D</kbd> <span id="skillLabel">Feint</span></span><span><kbd>Q</kbd> <span id="lobLabel">Lob</span></span><span><kbd>W</kbd> Flick</span><span><kbd>E</kbd> Roll</span></div>
  <div id="mobile">
@@ -72,5 +73,6 @@
  <div id="rotate">Turn your phone sideways for the best view</div>
 </div>
 <div id="overlay" hidden><section id="dialog" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
+<!--INSTALL_BODY-->
 <div id="loading" hidden><div>Taking the pitch<span>...</span></div></div>
 <script>/*JS*/</script></body></html>

@@ -10,6 +10,7 @@ Thumbs.db
 /work/dist/
 /work/snapshots/
 /work/test.html
+/work/test-*.html
 /work/*.jpg
 /work/*.png
 /work/*.mp4

@@ -1,5 +1,5 @@
 // SI units. The same patch locations drive the surface painting, particles and contact model.
-export const MOUTH=2.15, BAR=1.9, R=.137, POST=.066, G=9.81
+export const MOUTH=1.9, BAR=1.9, R=.137, POST=.066, G=9.81
 // Half length and half width of the pitch. A 5 v 5 match plays on a pitch K times the 3 v 3 one.
 export let X=13, Z=6.7, K=1
 export function setField(k=1){K=k;X=13*k;Z=6.7*k}

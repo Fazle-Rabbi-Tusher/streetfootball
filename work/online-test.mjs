@@ -66,6 +66,22 @@ try{
   await host.waitForFunction(()=>checkGame.game.users[1].slide>0,null,{timeout:3000})
   await guest.waitForFunction(()=>checkGame.game.user.slide>0,null,{timeout:3000})
   await guest.waitForFunction(()=>checkGame.game.user.slide===0,null,{timeout:4000})
+  // The guest scores and picks a celebration: both screens show it, and only the guest is offered the buttons.
+  const party=p=>p.waitForFunction(()=>checkGame.game.players[checkGame.game.n].cel==='knee',null,{timeout:3000})
+  await host.evaluate(()=>{const g=checkGame.game,p=g.players[g.n],goal=Math.abs(g.keeper(0).x)+.75;g.restart(0);g.phase='play';g.owner=null;Object.assign(g.keeper(0),{z:4,stun:9});Object.assign(p,{x:-8,z:2});g.hit=p;Object.assign(g.b,{x:1-goal,z:0,y:.137,vx:-16,vy:0,vz:0,last:p,shot:true})})
+  await guest.waitForSelector('#celebrate',{state:'visible',timeout:3000})
+  assert.ok(await host.isHidden('#celebrate'),'the other side has no buttons')
+  await guest.keyboard.press('2')
+  await Promise.all([party(host),party(guest)])
+  assert.ok(await guest.isHidden('#celebrate'))
+  await guest.waitForTimeout(500);await guest.screenshot({path:'snapshots/online-celebrate.jpg',type:'jpeg',quality:80})
+  await host.waitForFunction(()=>checkGame.game.phase!=='goal',null,{timeout:6000})
+  await guest.waitForFunction(()=>checkGame.game.phase!=='goal'&&checkGame.game.players.every(p=>!p.cel),null,{timeout:3000})
+  // The guest's held lob: the charge shows on the guest and the release reaches the host.
+  await host.evaluate(()=>{const g=checkGame.game;g.restart(1);for(const p of g.team(0))p.stun=20})
+  await guest.waitForFunction(()=>checkGame.game.owner===checkGame.game.user,null,{timeout:3000})
+  await guest.keyboard.down('q');await guest.waitForFunction(()=>checkGame.game.charging&&checkGame.game.ch[1].kind==='lob'&&checkGame.game.charge>.2,null,{timeout:3000});await guest.keyboard.up('q')
+  await host.waitForFunction(()=>checkGame.game.lobs[1]===1,null,{timeout:3000})
   // A pause by one player stops the match for both; only that player can resume early, and only twice.
   const state=p=>p.evaluate(()=>({dialog:checkGame.dialog,time:checkGame.game.time,left:checkGame.halt.left,note:document.querySelector('#haltNote')?.textContent||''}))
   for(const round of [1,2]){

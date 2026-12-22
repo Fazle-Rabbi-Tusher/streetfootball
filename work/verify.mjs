@@ -25,7 +25,9 @@ for(const t of [0,1]){
   advance(g,1);assert.equal(g.phase,'play');assert.ok(g.b.vx*s<0)
   Object.assign(g.b,{x:(X-.051)*s,z:0,y:R,vx:s*18})
   advance(g,1);assert.equal(g.phase,'play');advance(g,1);assert.equal(g.phase,'goal');assert.equal(g.points[t],1)
-  advance(g,260);assert.equal(g.owner.team,1-t);assert.equal(g.phase,'ready')
+  // The computer sometimes celebrates, and then the kick-off waits for it.
+  for(let i=0;i<600&&g.phase==='goal';i++)advance(g,1)
+  assert.equal(g.owner.team,1-t);assert.equal(g.phase,'ready')
 }
 g.restart(1);g.phase='play'
 g.user.x=.01;g.user.z=-.63;g.owner.safe=0
@@ -90,7 +92,8 @@ advance(roll,23)
 assert.ok(Math.abs(roll.b.z)>.55)
 for(const aerial of ['lob','flick']){
   const m=new Match(1,60)
-  m.action(aerial,neutral);m.action('shoot',neutral)
+  m.action(aerial,neutral);if(aerial==='lob')m.action('lobRelease',neutral)
+  m.action('shoot',neutral)
   let top=0,impact=0
   for(let i=0;i<200;i++){
     m.update(1/120,neutral);top=Math.max(top,m.b.y)
@@ -119,7 +122,7 @@ console.log('Post and bar on both ends, net, misses, mud drag, carried turns, ba
 // Aerial finishes: after a lob, Shoot volleys, Lob heads and Feint tries a bicycle kick.
 for(const [press,stat] of [['lob','headers'],['skill','bikes']]){
   const m=new Match(1,60)
-  m.action('lob',neutral);m.action(press,neutral)
+  m.action('lob',neutral);m.action('lobRelease',neutral);m.action(press,neutral)
   for(let i=0;i<260&&!m[stat][0];i++)m.update(1/120,neutral)
   assert.equal(m[stat][0],1);assert.ok(m.b.shot&&m.b.vx>0)
 }
@@ -154,8 +157,8 @@ console.log('Headers, bicycle kicks, goalkeeper saves and two-player control pas
 {
   const m=new Match(2,60,()=>{},true,true,5)
   assert.equal(m.players.length,12);assert.equal(m.team(1).length,5);assert.equal(m.users[1],m.players[5])
-  // The 5 v 5 pitch is 30% longer and wider, and the keepers stand on its goal lines.
-  assert.ok(Math.abs(X-16.9)<1e-9&&Math.abs(Z-8.71)<1e-9);assert.ok(Math.abs(m.keeper(1).x)>15.5)
+  // The 5 v 5 pitch is 45% longer and wider than the original street pitch, and the keepers stand on its goal lines.
+  assert.ok(Math.abs(X-18.85)<1e-9&&Math.abs(Z-9.715)<1e-9);assert.ok(Math.abs(m.keeper(1).x)>17.5)
   assert.ok(m.keeper(0).gk&&m.keeper(1).gk&&m.keeper(1).team===1)
   for(let i=0;i<20000&&m.phase!=='end';i++){
     const k={x:Math.cos(i*.013),z:Math.sin(i*.013),sprint:i%400<150},k2={x:-Math.cos(i*.009),z:Math.sin(i*.011)}
@@ -163,14 +166,15 @@ console.log('Headers, bicycle kicks, goalkeeper saves and two-player control pas
     if(i%173===0)m.action('shoot',k2,1)
     if(i%173===60)m.action('release',k2,1)
     if(i%211===0)m.action('lob',k)
+    if(i%211===60)m.action('lobRelease',k)
     m.update(1/120,k,k2)
     for(const p of m.players)assert.ok(Math.abs(p.x)<X&&Math.abs(p.z)<Z)
     assert.ok(Number.isFinite(m.b.x+m.b.z+m.b.y))
   }
   assert.equal(m.phase,'end')
-  // A 3 v 3 match afterwards is back on the small pitch, with a goalkeeper each.
+  // A 3 v 3 match afterwards is back on the small pitch (12% bigger than the original), with a goalkeeper each.
   const small=new Match(1,60)
-  assert.equal(X,13);assert.equal(Z,6.7);assert.equal(small.players.filter(p=>p.gk).length,2)
+  assert.ok(Math.abs(X-14.56)<1e-9&&Math.abs(Z-7.504)<1e-9);assert.equal(small.players.filter(p=>p.gk).length,2)
 }
 console.log('5 v 5 squads, bigger pitch and a full two-player match passed.')
 {
@@ -348,3 +352,160 @@ console.log('Slide tackle: double press, winning the ball, a miss, the walls and
   }
 }
 console.log('Goalkeeper under the player\'s control: hold, throw, put down, long kick and pressure passed.')
+{
+  // Lob by power and direction. The user has the ball at the centre; two team-mates stand ahead of
+  // him, one near and one far, and everyone else is out of the way.
+  const scene=(near={x:4,z:.4},far={x:11,z:-.6})=>{
+    const seen=[],m=new Match(1,60,e=>seen.push(e)),[u,a,b]=m.team(0)
+    m.phase='play'
+    for(const p of m.team(1))Object.assign(p,{x:-12,z:p.role*2-2,stun:60})
+    Object.assign(a,near);Object.assign(b,far)
+    return {seen,m,u,a,b}
+  }
+  const hold=(m,n,k)=>{m.action('lob',k);advance(m,n,neutral);m.action('lobRelease',k)}
+  for(const k of [right,neutral])for(const [frames,who] of [[0,'a'],[12,'a'],[100,'b']]){
+    // With no stick the way he faces counts, and he faces the far goal at kick-off.
+    const s=scene(),{m}=s
+    hold(m,frames,k)
+    assert.equal(m.pending?.a,'lob');assert.equal(m.pending.chosen,s[who],frames+' frames of power reach the '+(who==='a'?'near':'far')+' one')
+    advance(m,20);assert.ok(s.seen.includes('lob')&&m.receiver===s[who]&&m.air&&!m.ch[0].on)
+    // The ball drops on him.
+    for(let i=0;i<260&&m.owner!==s[who];i++)m.update(1/120,neutral)
+    assert.equal(m.owner,s[who],'he receives it')
+  }
+  {
+    // The direction comes first: a team-mate to the side is not chosen for his distance, and nobody
+    // behind the aim is chosen while there is someone in front of it.
+    for(const frames of [0,100]){
+      let s=scene({x:.3,z:5},{x:7,z:0});hold(s.m,frames,{x:0,z:1});assert.equal(s.m.pending.chosen,s.a)
+      s=scene({x:.3,z:5},{x:7,z:0});hold(s.m,frames,right);assert.equal(s.m.pending.chosen,s.b)
+      s=scene({x:-4,z:0},{x:3,z:5.5});hold(s.m,frames,right);assert.equal(s.m.pending.chosen,s.b)
+    }
+    const s=scene({x:-4,z:0},{x:-9,z:1});hold(s.m,0,right);assert.equal(s.m.pending.chosen,s.a,'with nobody in front the lob still goes')
+  }
+  {
+    // Each button lets go of its own kick only.
+    const {m}=scene()
+    m.action('lob',right);advance(m,30)
+    assert.ok(m.ch[0].on&&m.ch[0].kind==='lob'&&m.charge>.3,'holding Lob charges')
+    m.action('release',right);assert.ok(m.ch[0].on&&!m.pending,'the Shoot release does not fire a lob')
+    m.action('lobRelease',right);assert.equal(m.pending.a,'lob')
+    const s=scene().m
+    s.action('shoot',right);advance(s,30)
+    s.action('lobRelease',right);assert.ok(s.ch[0].on&&s.ch[0].kind==='shot'&&!s.pending,'the Lob release does not fire a shot')
+    s.action('release',right);assert.equal(s.pending.a,'shot')
+    // Without the ball the release does nothing, and in the air Lob is still a header.
+    const f=scene().m
+    f.owner=null;f.action('lobRelease',right);assert.ok(!f.pending)
+    const h=scene().m
+    h.action('flick',neutral);advance(h,40);h.action('lob',neutral)
+    assert.equal(h.volley?.kind,'head');assert.ok(!h.ch[0].on);h.action('lobRelease',neutral);assert.equal(h.volley?.kind,'head')
+  }
+}
+{
+  // Shot aim. Where shots cross the goal line, with the keepers and everyone else out of the way.
+  const at=(z,power,runs=60)=>{
+    const out=[]
+    for(let i=0;i<runs;i++){
+      const m=new Match(1,60),u=m.user
+      m.phase='play'
+      for(const p of m.players)if(p!==u)Object.assign(p,{x:-12,z:p.i-3,stun:60})
+      Object.assign(u,{x:X-6,z:0});Object.assign(m.b,{x:X-5.6,z:0,y:R,vx:0,vy:0,vz:0})
+      m.shoot(u,power,m.aim(u,z,power))
+      let z0=0
+      for(let j=0;j<200&&m.b.x<X-.25&&m.b.vx>0;j++){m.update(1/120,neutral);z0=m.b.z}
+      out.push(z0)
+    }
+    return out
+  }
+  const mean=a=>a.reduce((s,v)=>s+v,0)/a.length
+  const m=new Match(1,60),u=m.user
+  assert.ok(Math.abs(m.aim(u,1,1)-(MOUTH+.05))<1e-9&&Math.abs(m.aim(u,-1,1)+MOUTH+.05)<1e-9)
+  assert.ok(Math.abs(m.aim(u,.5,.4))<Math.abs(m.aim(u,1,.4)),'the aim follows the stick')
+  for(const p of [.2,.6,1])assert.ok(Math.abs(m.aim(u,0,p))<=.8+1e-9,'no aim: only a little to one side')
+  m.keeper(1).z=.5;assert.ok(m.aim(u,0,.5)<0);m.keeper(1).z=-.5;assert.ok(m.aim(u,0,.5)>0,'to the open side')
+  const hard=at(1,1),half=at(.5,.6),up=at(-1,1),none=at(0,.6)
+  assert.ok(mean(hard)>mean(half)+.4&&mean(half)>.4&&mean(up)<-1.2,'hard '+mean(hard)+' half '+mean(half)+' up '+mean(up))
+  assert.ok(hard.some(z=>z>MOUTH-.2),'hard over at full power reaches the post');assert.ok(hard.some(z=>z<MOUTH-.2),'and still scores')
+  assert.ok(Math.abs(mean(none))<1.1,'no aim stays central: '+mean(none))
+}
+console.log('Lob by power and direction, separate releases and shot aim passed.')
+{
+  // Celebrations.
+  const {CELEBRATIONS}=await import('./celebrate.mjs')
+  const goal=(team=0,at={x:6,z:1},versus=false,size=3)=>{
+    const seen=[],m=new Match(1,60,(e,v)=>seen.push(e)&&(seen.last={...seen.last,[e]:v}),false,versus,size)
+    const s=team?-1:1,p=m.players[team*m.n]
+    m.phase='play';m.owner=null;p.x=at.x*s;p.z=at.z
+    Object.assign(m.b,{x:(X+.05)*s,z:0,y:R,vx:s*14,vy:0,vz:0,last:p,shot:true})
+    for(let i=0;i<20&&m.phase!=='goal';i++)advance(m,1)
+    assert.equal(m.phase,'goal');assert.equal(m.goalTeam,team)
+    return {m,p,seen}
+  }
+  const inPitch=p=>Math.abs(p.x)<=X-.28+1e-9&&Math.abs(p.z)<=Z-.27+1e-9
+  {
+    // Not before a goal, only the scoring side, only a known one, only once.
+    const early=new Match(1,60);assert.ok(!early.celebrate('siu',0));early.phase='play';assert.ok(!early.celebrate('siu',0))
+    const {m,p,seen}=goal()
+    assert.ok(!m.celebrate('siu',1)&&!m.celebrate('toString',0)&&!m.celebrate('',0));assert.ok(m.players.every(q=>!q.cel))
+    assert.ok(m.celebrate('siu',0));assert.equal(p.cel,'siu');assert.equal(p.celT,0);assert.equal(seen.last.celebrate,p)
+    assert.ok(!m.celebrate('knee',0));assert.equal(p.cel,'siu')
+  }
+  for(const [kind,{time}] of Object.entries(CELEBRATIONS))for(const at of [{x:2,z:0},{x:13.9,z:.5},{x:8,z:-7},{x:13.9,z:7}]){
+    const {m,p}=goal(0,at)
+    advance(m,150)
+    assert.ok(m.celebrate(kind,0))
+    const x=p.x,z=p.z
+    let t=0,far=0
+    while(p.cel){
+      assert.equal(m.phase,'goal','the goal phase lasts as long as the celebration')
+      const px=p.x,pz=p.z;advance(m,1);t++
+      far=Math.max(far,Math.hypot(p.x-px,p.z-pz)*120);assert.ok(m.players.every(inPitch))
+      if(p.cel)assert.ok(Math.abs(p.celT-t/120)<1e-6)
+    }
+    assert.ok(Math.abs(t/120-time)<.03,kind+' lasts '+t/120)
+    const d=Math.hypot(p.x-x,p.z-z),want={knee:[2.9,3.5],siu:[.85,1.15],twerk:[0,.001]}[kind]
+    assert.ok(d>=want[0]&&d<=want[1],kind+' moved '+d);assert.ok(far<6,'no jump: '+far)
+    if(kind==='knee'&&at.x>13)assert.ok(p.x<x-1,'away from the goal')
+    let wait=0
+    while(m.phase==='goal'){advance(m,1);assert.ok(++wait<60)}
+    assert.equal(m.phase,'ready');assert.ok(m.players.every(q=>q.cel===''&&q.celT===0))
+  }
+  {
+    // The kick-off clears a celebration that is still going.
+    const {m,p}=goal();m.celebrate('twerk',0);advance(m,30);m.restart(1);assert.ok(!p.cel&&!p.celT)
+    // Who celebrates: the shooter when it goes in off the keeper, the human after an own goal.
+    const own=goal(0).m;own.phase='play';own.owner=null;own.hit=own.players[4]
+    Object.assign(own.b,{x:X+.05,z:0,y:R,vx:14,vy:0,vz:0,last:own.players[4]})
+    for(let i=0;i<20&&own.phase!=='goal';i++)advance(own,1)
+    own.celebrate('siu',0);assert.equal(own.user.cel,'siu')
+    const off=new Match(1,60),mate=off.players[1];off.phase='play';off.owner=null;off.hit=mate
+    Object.assign(off.b,{x:X+.05,z:0,y:R,vx:14,vy:0,vz:0,last:off.keeper(1)})
+    for(let i=0;i<20&&off.phase!=='goal';i++)advance(off,1)
+    off.celebrate('knee',0);assert.equal(mate.cel,'knee')
+  }
+  {
+    // A computer side celebrates by itself about two times in five; a side with a human never does.
+    let n=0
+    for(let i=0;i<150;i++){const {m}=goal(1);advance(m,58);assert.ok(!m.party);advance(m,6);if(m.party)n++}
+    assert.ok(n>30&&n<92,'celebrated '+n+' of 150')
+    for(let i=0;i<20;i++){
+      const a=goal(0).m,b=goal(1,{x:6,z:1},true).m
+      advance(a,120);advance(b,120);assert.ok(!a.party&&!b.party)
+      assert.ok(!b.celebrate('siu',0)&&b.celebrate('siu',1));assert.equal(b.players[3].cel,'siu')
+    }
+  }
+  {
+    // The guest of an online match sees it: the snapshot carries which one and how far along it is.
+    const {encode,decode,tick}=await import('./net.mjs')
+    const {m,p}=goal(1,{x:6,z:1},true),guest=new Match(1,60,()=>{},false,true)
+    guest.side=1
+    m.celebrate('knee',1);advance(m,60)
+    decode(guest,JSON.parse(JSON.stringify(encode(m,[]))))
+    const q=guest.players[p.i];assert.equal(q.cel,'knee');assert.ok(Math.abs(q.celT-.5)<.01)
+    tick(guest,.05);assert.ok(Math.abs(q.celT-.55)<.01)
+    m.restart(0);m.phase='play';m.action('lob',right);decode(guest,JSON.parse(JSON.stringify(encode(m,[]))))
+    assert.ok(guest.ch[0].on&&guest.ch[0].kind==='lob'&&guest.players.every(q=>!q.cel))
+  }
+}
+console.log('Celebrations: who, when, how long, how far, the walls, computer sides and the online copy passed.')

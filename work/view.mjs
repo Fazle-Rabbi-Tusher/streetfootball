@@ -77,7 +77,7 @@ export class View{
     this.reset()
   }
   reset(){
-    this.cx=0;this.cz=0;this.bx=0;this.bz=0;this.zoom=1;this.pan=0;this.focusGoal=0;this.street=0;this.lift=0
+    this.cx=0;this.cz=0;this.bx=0;this.bz=0;this.zoom=1;this.pan=0;this.focusGoal=0;this.street=0;this.lift=0;this.star=null
     this.dirt?.reset()
   }
   flash(e,p){
@@ -136,8 +136,10 @@ export class View{
     const maxX=Math.max(2.1,X+1.5-Math.min(12.25,4.56*ratio*zoom))
     const lead=clamp(b.vx*(fast?.131:.148),-3.6,3.6)
     const targetX=game.air?(b.x*.67+game.air.tx*.33):b.x+lead
-    const aimX=scored?Math.sign(b.x)*(X-1.14):clamp(targetX,-maxX,maxX)
-    const aimZ=scored?b.z*.58:clamp(b.z*(.68+.147*this.street),-5.49*K,5.6*K)
+    // After a goal the camera goes to the goal, then to whoever celebrates, and stays with him.
+    const star=this.star=scored?game.players.find(p=>p.cel)||this.star:null
+    const aimX=star?star.x:scored?Math.sign(b.x)*(X-1.14):clamp(targetX,-maxX,maxX)
+    const aimZ=star?star.z:scored?b.z*.58:clamp(b.z*(.68+.147*this.street),-5.49*K,5.6*K)
     const follow=1-Math.exp(-dt*(scored?6.6:fast||portrait?9.5:5.1))
     this.cx+=(aimX-this.cx)*follow;this.cz+=(aimZ-this.cz)*follow
     this.pan+=((scored?Math.sign(b.x)*.68:clamp(this.cx*.019,-.155,.155))-this.pan)*smooth

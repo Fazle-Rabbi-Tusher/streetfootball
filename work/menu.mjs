@@ -81,6 +81,8 @@ export class AudioFX{
       this.tone(2020,1713,.39,.19);this.tone(2170,1855,.34,.134)
       if(e==='end')this.tone(2245,1610,.62,.18,.44)
     }
+    // A short whistle and a cheer from the street.
+    if(e==='celebrate'){this.tone(1500,2350,.22,.12);this.tone(2350,1700,.3,.12,.24);this.hiss(1.5,1050,.5)}
     if(e==='goal'){
       this.hiss(2.22,666,.85);this.hiss(1.8,1423,.43)
       for(let i=0;i<3;i++)this.tone([294,370,440][i],[296,372,443][i],.63,.29,i*.105,'triangle')

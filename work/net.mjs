@@ -4,19 +4,22 @@
 // The two browsers talk directly (WebRTC) when their networks allow it, and through the room server
 // otherwise. The faster device is made the host.
 import {X,Z,wet,clamp} from './physics.mjs'
+import {CELEBRATIONS} from './celebrate.mjs'
 const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','volley','scoop','roll','rollSide','feint','lunging','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','head','bike','diveY','grab','hands','slide']
 const kinds=['','shot','pass','lob','flick','volley','head','bicycle']
+const parties=['',...Object.keys(CELEBRATIONS)]
 const r=v=>Math.round((+v||0)*1000)/1000
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 export function pack(g,arg){
   return arg===g.b?['b']:arg&&typeof arg==='object'?['p',arg.i]:['n',arg??0]
 }
 export function encode(g,ev){
-  const idx=p=>p?p.i:-1,b=g.b,c=g.ch
+  // A held kick is sent as 1 for a shot and 2 for a lob.
+  const idx=p=>p?p.i:-1,b=g.b,c=g.ch,held=h=>h.on?h.kind==='lob'?2:1:0
   return {t:'s',
-    g:[g.phase,r(g.time),g.delay===Infinity?99:r(g.delay),g.kickoff,g.goalTeam??-1,g.points[0],g.points[1],idx(g.owner),idx(g.receiver),idx(g.users[0]),idx(g.users[1]),+c[0].on,r(c[0].v),+c[1].on,r(c[1].v),r(g.elapsed)],
+    g:[g.phase,r(g.time),g.delay===Infinity?99:r(g.delay),g.kickoff,g.goalTeam??-1,g.points[0],g.points[1],idx(g.owner),idx(g.receiver),idx(g.users[0]),idx(g.users[1]),held(c[0]),r(c[0].v),held(c[1]),r(c[1].v),r(g.elapsed)],
     b:[b.x,b.y,b.z,b.vx,b.vy,b.vz,b.spin].map(r).concat(+!!b.shot),
-    p:g.players.map(p=>PF.map(f=>r(p[f])).concat(kinds.indexOf(p.kind))),
+    p:g.players.map(p=>PF.map(f=>r(p[f])).concat(kinds.indexOf(p.kind),Math.max(0,parties.indexOf(p.cel)),r(p.celT))),
     air:g.air?[g.air.type,r(g.air.tx),r(g.air.tz)]:0,
     pend:g.pending?[g.pending.p.i,r(g.pending.prep),g.pending.a]:0,
     vol:g.volley?[g.volley.p.i,g.volley.kind||'volley']:0,
@@ -30,7 +33,7 @@ export function decode(g,s){
   const P=i=>i<0?null:g.players[i],n=g.net||(g.net={age:0,gap:1/30,pt:g.players.map(()=>null),bt:null})
   const jump=phase==='ready'&&g.phase!=='ready'||!n.bt
   Object.assign(g,{phase,time,delay,kickoff,goalTeam,elapsed,owner:P(owner),receiver:P(receiver),users:[P(u0),P(u1)]})
-  g.points=[p0,p1];g.ch[0].on=!!c0;g.ch[0].v=v0;g.ch[1].on=!!c1;g.ch[1].v=v1
+  g.points=[p0,p1];for(const [i,on,v] of [[0,c0,v0],[1,c1,v1]])Object.assign(g.ch[i],{on:!!on,v,kind:on===2?'lob':'shot'})
   const [x,y,z,vx,vy,vz,spin,shot]=s.b
   Object.assign(g.b,{vx,vy,vz,spin,shot:!!shot})
   n.bt={x,y,z}
@@ -42,7 +45,7 @@ export function decode(g,s){
     t.rate=old?Math.max(0,t.phase-old.phase)/n.gap:0
     n.pt[i]=t
     for(const [j,f] of PF.entries())if(j>1&&j!==4&&j!==5)p[f]=row[j]
-    p.kind=kinds[row[PF.length]]||''
+    p.kind=kinds[row[PF.length]]||'';p.cel=parties[row[PF.length+1]]||'';p.celT=row[PF.length+2]||0
     if(jump||Math.hypot(t.x-p.x,t.z-p.z)>2.5)Object.assign(p,{x:t.x,z:t.z,angle:t.angle,phase:t.phase})
   }
   g.air=s.air?{type:s.air[0],tx:s.air[1],tz:s.air[2]}:null
@@ -59,6 +62,8 @@ export function tick(g,dt){
   if(!n?.bt)return
   n.age+=dt
   if(g.phase==='play'||g.phase==='goal')for(const p of g.players)for(const f of timers)if(p[f]>0)p[f]=Math.max(0,p[f]-dt)
+  // A celebration counts up instead.
+  for(const p of g.players)if(p.cel)p.celT+=dt
   const lead=Math.min(n.age,.12),k=1-Math.exp(-dt*22),live=g.phase==='play'||g.phase==='goal'
   for(const [i,p] of g.players.entries()){
     const t=n.pt[i]

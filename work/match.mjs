@@ -1,8 +1,9 @@
 // The ground plane uses metres. Green attacks along +X, the near touchline is +Z.
 import {X,Z,K,BAR,MOUTH,R,G,clamp,integrate,boundaries,netStep,wet,setField} from './physics.mjs'
+import {CELEBRATIONS} from './celebrate.mjs'
 export {X,Z,K,BAR,MOUTH,R,clamp}
 // A goalkeeper's dive: 0.4 s at full stretch, then down on the ground and back to the feet.
-export const DIVE=.95
+export const DIVE=1.2
 // A slide tackle lasts SLIDE seconds: the player travels for the first SLIDE_RUN, then gets up.
 export const SLIDE=1.3,SLIDE_RUN=.62
 const dist=Math.hypot, gap=(a,b)=>dist(a.x-b.x,a.z-b.z)
@@ -27,9 +28,10 @@ function unit(x,z){
 export class Match {
   constructor(difficulty=1,seconds=180,event=()=>{},rural=false,versus=false,size=3,names=null){
     const n=this.n=size===5?5:3
-    setField(n===5?1.3:1)
+    setField(n===5?1.45:1.12)
     this.rural=!!rural;this.versus=!!versus;this.side=0
-    this.ch=[{on:false,v:0},{on:false,v:0}];this.inputs=[idle,idle]
+    // A held kick for each side: "kind" says whether Shoot or Lob is being held.
+    this.ch=[{on:false,v:0,kind:'shot'},{on:false,v:0,kind:'shot'}];this.inputs=[idle,idle]
     this.pending=null;this.volleys=[0,0];this.lobs=[0,0];this.headers=[0,0];this.bikes=[0,0];this.saves=[0,0]
     this.event=event; this.level=difficulty; this.time=seconds; this.elapsed=0; this.points=[0,0]
     this.stats=[{shots:0,passes:0,hold:0},{shots:0,passes:0,hold:0}]
@@ -61,15 +63,16 @@ export class Match {
     this.phase='ready';this.delay=side?1.35:this.elapsed===0&&!this.versus?Infinity:3.4;this.kickoff=side
     for(const c of this.ch){c.on=false;c.v=0}
     this.pending=null;this.air=null;this.volley=null;this.ripple=null; this.receiver=null; this.lock=0
+    this.scorer=null;this.party='';this.since=0;this.joy=0
     this.users=[this.players[0],this.versus?this.players[this.n]:null]
     const f=shapes[this.n];this.switchWait=[1,1];this.callWait=[2.5,2.5]
     for(const p of this.players){
       const attack=p.team===side
       Object.assign(p,{x:p.dir*(p.gk?.75-X:(attack?f.ax:f.dx)[p.role]*(p.role?K:1)),z:p.gk?0:(attack?f.az:f.dz)[p.role]*p.dir*K,
         vx:0,vz:0,fx:p.dir,fz:0,dx:0,dz:0,angle:p.dir*Math.PI/2,kick:0,lunging:0,stun:0,
-        feint:0,skillWait:0,wait:0,tap:0,touchWait:0,stepSide:0,foot:1,strikeFoot:1,contact:.48,kind:'',phase:p.i*.79,volley:0,scoop:0,roll:0,rollSide:1,safe:0,held:0,rethink:0,dive:0,diveZ:0,diveV:0,diveY:0,grab:0,hands:0,slide:0,slideWait:0,slideV:0,sx:0,sz:0,swept:0,again:0,head:0,bike:0,hold:0,energy:Math.min(1,p.energy+.32)})
+        feint:0,skillWait:0,wait:0,tap:0,touchWait:0,stepSide:0,foot:1,strikeFoot:1,contact:.48,kind:'',phase:p.i*.79,volley:0,scoop:0,roll:0,rollSide:1,safe:0,held:0,rethink:0,dive:0,diveZ:0,diveV:0,diveY:0,diveLeft:0,grab:0,hands:0,slide:0,slideWait:0,slideV:0,sx:0,sz:0,swept:0,again:0,head:0,bike:0,hold:0,cel:'',celT:0,energy:Math.min(1,p.energy+.32)})
     }
-    this.owner=this.players[side*this.n];this.owner.safe=.65
+    this.owner=this.hit=this.players[side*this.n];this.owner.safe=.65
     Object.assign(this.b,{x:0,z:0,y:R,vx:0,vz:0,vy:0,last:this.owner,shot:false,spin:0,free:0})
     this.event('ready',side)
   }
@@ -89,7 +92,7 @@ export class Match {
     // First touch: take the ball where the stick points, otherwise open up toward goal.
     if(this.users[p.team]&&!p.gk&&(k.x||k.z))[p.fx,p.fz]=unit(k.x,k.z)
     else if(p===this.receiver||p.gk){p.fx=p.dir;p.fz=0}
-    this.owner=p;p.held=0;p.safe=p.gk?1.6:this.users[p.team]?.45:.31;p.rethink=.26;this.receiver=null
+    this.owner=this.hit=p;p.held=0;p.safe=p.gk?1.6:this.users[p.team]?.45:.31;p.rethink=.26;this.receiver=null
     // The computer's goalkeeper lets go after about a second. A player's goalkeeper holds on for
     // four, waiting for the player to choose (see release).
     if(p.gk){p.hold=this.users[p.team]?4:.9+Math.random()*.5;p.hands=1;p.dropped=0;p.safe=2.8;b.vx*=.2;b.vz*=.2}
@@ -106,7 +109,7 @@ export class Match {
     const [x,z]=unit(dx,dz),b=this.b,shot=strikes.includes(type)
     // Only an impulse is applied here. Even a shot starts at the current ball position.
     Object.assign(b,{vx:x*v,vz:z*v,vy:up,last:p,shot,free:0,spin:shot?-z*6:0})
-    this.owner=null;this.receiver=target;this.lock=.2;p.wait=.26;p.kick=.31
+    this.owner=null;this.hit=p;this.receiver=target;this.lock=.2;p.wait=.26;p.kick=.31
     p.fx=x;p.fz=z
     p.kind=type;p.contact=clamp(gap(p,b),.27,.79)
     if(type==='volley')p.strikeFoot=1
@@ -123,11 +126,12 @@ export class Match {
     this.ch[p.team].on=false;this.ch[p.team].v=0
     this.event(type,p)
   }
-  // Pick a corner: follow the stick, or go to the side the goalkeeper has left open.
+  // The stick decides where the shot goes: held right over with enough power it is at the post, or
+  // just wide. With no aim the shot only leans to the side the goalkeeper has left open.
   aim(p,z,power=.5){
-    if(z)return z*(1.5+.4*power)
+    if(z)return z*(MOUTH-.45+.5*power)
     const k=this.keeper(1-p.team)
-    return (k.z>p.z*.15?-1:1)*(1.25+.3*power)
+    return (k.z>p.z*.15?-1:1)*(.55+.25*power)
   }
   shoot(p,power,zAim,aerial=false){
     const kind=aerial===true?'volley':aerial||'shot'
@@ -135,7 +139,7 @@ export class Match {
     const pressure=this.team(1-p.team).some(m=>gap(p,m)<1.25)
     const wild={shot:1,volley:1,head:1.25,bicycle:1.7}[kind]
     const drift=wild*(Math.random()+Math.random()-1)*(.1+.085*Math.max(0,d-5)+.14*power+(pressure?.36:0)+.28*Math.max(0,Math.abs(b.z)-3))
-    const target=clamp(zAim,-MOUTH+.23,MOUTH-.23)+drift
+    const target=clamp(zAim,-MOUTH+.12,MOUTH-.12)+drift
     const v={shot:13.2+power*11.6,volley:17+power*10.9,head:11.5+power*5.5,bicycle:16+power*9}[kind]
     const t=dist(d,target-b.z)/v
     const elevation={shot:clamp(.17+power*1.44,.15,1.7),volley:.85,head:.5,bicycle:1.15}[kind]
@@ -168,9 +172,22 @@ export class Match {
       // A team-mate the computer controls will try to finish a cross on its own.
       if(this.users[chosen.team]!==chosen&&chosen.dir*tx>X-8.5){
         const r=Math.random()
-        this.volley={p:chosen,z:Math.random()<.5?-1:1,kind:r<.45?'head':r<.8?'volley':'bicycle',ttl:flight+.11}
+        this.volley={p:chosen,z:Math.random()<.5?-.9:.9,kind:r<.45?'head':r<.8?'volley':'bicycle',ttl:flight+.11}
       }
     }else this.launch(p,dx,dz,weight,.4,'pass',chosen)
+  }
+  // Who a held lob goes to. The stick (or the way he faces) picks the direction, and the power picks
+  // the distance: a tap finds the nearest team-mate that way, a full hold the furthest.
+  lobTarget(p,k,power){
+    const [ux,uz]=k.x||k.z?unit(k.x,k.z):unit(p.fx,p.fz),want=4+power*1.7*X
+    const list=this.team(p.team).filter(m=>m!==p).map(m=>{const d=gap(p,m)||1;return {m,d,dot:(ux*(m.x-p.x)+uz*(m.z-p.z))/d}})
+    const ahead=list.filter(o=>o.dot>0)
+    let best=null,top=-Infinity
+    for(const o of ahead.length?ahead:list){
+      const score=o.dot*6-Math.abs(o.d-want)*.25+this.lane(p,o.m)*.08
+      if(score>top){top=score;best=o.m}
+    }
+    return best
   }
   flick(p,k){
     const b=this.b,[x,z]=unit(k.x||(!k.z?p.fx:0),k.z||(!k.x?p.fz:0))
@@ -269,7 +286,7 @@ export class Match {
       const side=Math.sign((o.x-p.x)*p.sz-(o.z-p.z)*p.sx)||1
       o.stun=.85;o.wait=1;o.vx=p.sx*1.6+p.sz*side*4.6;o.vz=p.sz*1.6-p.sx*side*4.6
     }
-    this.owner=null;this.receiver=null;this.air=null;this.pending=null;this.volley=null;this.idle()
+    this.owner=null;this.hit=p;this.receiver=null;this.air=null;this.pending=null;this.volley=null;this.idle()
     b.vx=p.vx;b.vz=p.vz;b.vy=Math.min(b.vy,.6)
     b.shot=false;b.last=p;b.spin=0;b.free=0;this.lock=.3;p.swept=2
     this.event('take',p)
@@ -289,15 +306,24 @@ export class Match {
     if(this.pending?.p===p&&finish&&['lob','flick'].includes(this.pending.a)){
       this.pending.queued={z:k.z,kind:finish};return
     }
-    if(a==='release'){
-      if(ch.on&&has)this.request(p,'shot',k,.24+.76*ch.v)
+    // Letting go of Shoot or Lob ends only its own charge.
+    if(a==='release'||a==='lobRelease'){
+      const kind=a==='release'?'shot':'lob'
+      if(ch.on&&ch.kind!==kind)return
+      if(ch.on&&has){
+        if(kind==='shot')this.request(p,'shot',k,.24+.76*ch.v)
+        // A quick tap lasts about a tenth of a second and still counts as no power at all.
+        else this.request(p,'lob',{x:k.x,z:k.z,chosen:this.lobTarget(p,k,clamp((ch.v-.18)/.77,0,1))})
+      }
       ch.on=false;ch.v=0;return
     }
     if(finish&&!has&&(this.air&&this.receiver===p||this.b.y>R+.16&&gap(this.b,p)<2.1)){
       this.volley={p,z:k.z,kind:finish,ttl:this.air?this.air.flight+.08:.36}
       return
     }
-    if(has&&(a==='lob'||a==='flick')){this.request(p,a,k);return}
+    if(has&&a==='flick'){this.request(p,a,k);return}
+    // Holding one kick and pressing the other changes to the new one.
+    if(has&&a==='lob'){if(p.stun<=0){ch.on=true;ch.v=0;ch.kind='lob'}return}
     if(a==='pass'){
       if(has)this.request(p,'pass',k)
       else {
@@ -308,7 +334,7 @@ export class Match {
     if(a==='shoot'){
       // The second press of a double press, after the first one already won the ball, is not a shot.
       if(has&&p.again>0)p.again=0
-      else if(has){this.chooseFoot(p);ch.on=true;ch.v=0}
+      else if(has){this.chooseFoot(p);ch.on=true;ch.v=0;ch.kind='shot'}
       // The first press is a standing tackle. A second press straight after it goes to ground.
       else if(p.again>0)this.slide(p,k)
       else {p.again=.42;this.tackle(p)}
@@ -331,6 +357,51 @@ export class Match {
       this.event('skill',p)
     }
   }
+  // ---- Goal celebrations
+  // Who celebrates: the last player of the scoring side to play the ball, also when it went in off a
+  // block or the goalkeeper. After an own goal it is that side's human player, or its nearest one.
+  author(){
+    const side=this.goalTeam,b=this.b
+    if(b.last?.team===side)return b.last
+    if(this.hit?.team===side)return this.hit
+    return this.users[side]||this.closest(this.team(side),b)
+  }
+  // The scoring side picks one celebration per goal. The kick-off waits until it is over.
+  celebrate(kind,side=0){
+    if(this.phase!=='goal'||this.goalTeam!==side||this.party||!Object.hasOwn(CELEBRATIONS,kind))return false
+    const p=this.scorer=this.scorer||this.author()
+    this.party=kind
+    for(const key of ['kick','volley','scoop','feint','tap','roll','lunging','stun','dive','head','bike','grab','slide','hands'])p[key]=0
+    // Near the goal, or with a wall in the way of a knee slide, he turns to the middle of the pitch.
+    const ex=p.x+p.fx*3.9,ez=p.z+p.fz*3.9
+    if(p.x*p.dir>X-4||Math.abs(ex)>X-.7||Math.abs(ez)>Z-.7)[p.fx,p.fz]=unit(-p.x,-p.z)
+    Object.assign(p,{cel:kind,celT:0,vx:0,vz:0})
+    // The net is still shaking from the ball: its clock is the same countdown, so it moves along.
+    const more=Math.max(0,CELEBRATIONS[kind].time+.25-this.delay)
+    this.delay+=more
+    if(this.ripple)this.ripple.time+=more
+    this.event('celebrate',p)
+    return true
+  }
+  // Moves the celebrating player: a knee slide of about 3.2 m, a short run-up for the jump, or on the spot.
+  revel(p,dt){
+    const t=p.celT+=dt
+    if(t>=CELEBRATIONS[p.cel].time){p.cel='';p.celT=0;p.vx=p.vz=0;return}
+    const v=p.cel==='knee'?5.5*Math.pow(Math.max(0,1-t/1.6),1.75):p.cel==='siu'&&t<.45?Math.PI/.9*Math.sin(Math.PI*t/.45):0
+    p.vx=p.fx*v;p.vz=p.fz*v
+    const wx=Math.max(X-.7,Math.abs(p.x)),wz=Math.max(Z-.7,Math.abs(p.z))
+    p.x=clamp(p.x+p.vx*dt,-wx,wx);p.z=clamp(p.z+p.vz*dt,-wz,wz)
+    const a=Math.atan2(p.fx,p.fz)-p.angle
+    p.angle+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-dt*18))
+    // Nobody stands in his way.
+    for(const q of this.players)if(q!==p){
+      const d=gap(q,p)
+      if(d<.95){
+        const [x,z]=unit(q.x-p.x||.001,q.z-p.z)
+        q.x=clamp(p.x+x*.95,-X+.28,X-.28);q.z=clamp(p.z+z*.95,-Z+.27,Z-.27)
+      }
+    }
+  }
   aimAI(p,dt){
     const dir=p.dir,b=this.b,d=gap(p,b),mates=this.team(p.team),pos=this.owner||this.receiver
     const factor=p.team&&!this.users[1]?[.78,.93,1.09][this.level]:.98
@@ -345,8 +416,9 @@ export class Match {
       if(p.rethink<=0&&p.held>.38&&d<.89&&!this.pending){
         p.rethink=.24+Math.random()*.14
         if((distance<4.8||distance<7.4&&open>.91||p.held>3.4&&distance<9)&&Math.abs(p.z)<4.9){
+          // The computer aims just inside the post at most; only a player's stick reaches the post itself.
           const aim=this.keeper(1-p.team).z>0?-1:1
-          this.request(p,'shot',{x:p.dir,z:aim*(.28+.54*Math.random()+this.level*.082)},.34+.4*Math.random()+this.level*.1);return
+          this.request(p,'shot',{x:p.dir,z:aim*Math.min(.9,.95*(.28+.54*Math.random()+this.level*.082))},.34+.4*Math.random()+this.level*.1);return
         }
         const opts=mates.filter(m=>m!==p&&this.lane(p,m)>.86).sort((u,v)=>(v.x-u.x)*dir)
         if(opts.length&&(pressure<1.9||p.held>1.8||p.role===this.n-1&&distance>15*K)&&
@@ -450,7 +522,10 @@ export class Match {
     if(p.dive){
       // A full-length dive: fast off the line, then down and sliding to a stop before getting up.
       const T=DIVE-p.dive,go=T<.4?1:Math.max(0,1-(T-.4)/.22)
-      p.vx*=Math.exp(-dt*6);p.vz=p.diveZ*p.diveV*go
+      // He slows into the spot he was diving for and never slides past it.
+      const v=p.diveLeft>0?Math.min(p.diveV*go,Math.max(.5,p.diveLeft*9),p.diveLeft/dt):0
+      p.diveLeft-=v*dt
+      p.vx*=Math.exp(-dt*6);p.vz=p.diveZ*v
       ;[p.fx,p.fz]=[p.dir,0]
     }else if(p.slide){
       // On the ground: carried by his momentum, slowing all the way, then still while he gets up.
@@ -498,12 +573,17 @@ export class Match {
     if(this.phase==='end')return
     this.inputs=[k||idle,this.users[1]&&k2||idle]
     if(this.phase==='goal'){
-      this.delay-=dt
+      this.delay-=dt;this.since+=dt
+      if(this.joy&&this.since>=this.joy){
+        this.joy=0;const all=Object.keys(CELEBRATIONS)
+        this.celebrate(all[Math.floor(Math.random()*all.length)],this.goalTeam)
+      }
       for(const p of this.players){
+        if(p.cel){this.revel(p,dt);continue}
         for(const key of ['kick','volley','scoop','feint','tap','roll','lunging','stun','dive','head','bike','grab','slide'])p[key]=Math.max(0,p[key]-dt)
         p.vx*=Math.exp(-14*dt);p.vz*=Math.exp(-14*dt)
       }
-      netStep(this.b,dt*(this.delay>1.55?.38:1),this.rural,(e,b)=>{
+      netStep(this.b,dt*(this.since<.6?.38:1),this.rural,(e,b)=>{
         if(e==='net')this.ripple={x:b.x,y:b.y,z:b.z,time:this.delay,power:Math.min(1,Math.abs(b.vx)/15)}
         this.event(e,b)
       })
@@ -549,6 +629,8 @@ export class Match {
       if(result>0){
         this.goalTeam=result-1;this.points[this.goalTeam]++
         this.phase='goal';this.delay=2.15;this.owner=null;this.idle()
+        // A side without a human player celebrates about two goals in five, half a second after the ball goes in.
+        this.since=0;this.scorer=this.author();this.party='';this.joy=!this.users[this.goalTeam]&&Math.random()<.4?.5:0
         this.air=null;this.pending=null;this.volley=null;this.event('goal',this.goalTeam);return
       }
       if(result<0){
@@ -631,9 +713,13 @@ export class Match {
       if(b.free>[.22,.16,.11][lvl]){
         tx=p.x;tz=clamp(pz,-MOUTH-.3,MOUTH+.3);pace=4.6*skill
         const need=tz-p.z
-        if(!p.dive&&p.wait<=0&&Math.abs(need)>.55&&t<.5&&Math.abs(pz)<MOUTH+.45&&py<BAR+.35){
+        if(!p.dive&&p.wait<=0&&Math.abs(need)>.8&&t<.5&&Math.abs(pz)<MOUTH+.2&&py<BAR+.35){
+          // He goes only as far as he must. At full stretch his hands are about 0.9 m beyond his hips,
+          // so his body travels that much less than the ball is away, and it stays between the posts.
           // No keeper covers more than about six metres a second, so the far corner can be out of reach.
-          p.dive=DIVE;p.diveZ=Math.sign(need);p.diveY=clamp(py,.2,BAR);p.diveV=clamp(Math.abs(need)/Math.max(.2,t),2.4,6.3*skill);p.wait=1.5
+          const s=Math.sign(need),end=clamp(tz-s*.9,-MOUTH+.95,MOUTH-.95),go=Math.max(.12,(end-p.z)*s)
+          p.dive=DIVE;p.diveZ=s;p.diveY=clamp(py,.2,BAR);p.diveLeft=go
+          p.diveV=clamp(go/Math.max(.22,Math.min(t,.42)),1.2,6.3*skill);p.wait=1.6
           this.event('dive',p)
         }
       }
@@ -703,7 +789,7 @@ export class Match {
   }
   // A goalkeeper reaches further and higher than an outfield player, and more so in a dive.
   stop(p){
-    const b=this.b,d=gap(p,b),reach=p.dive?(DIVE-p.dive<.62?1.35:.75):.8
+    const b=this.b,d=gap(p,b),reach=p.dive?(DIVE-p.dive<.66?1.35:.75):.8
     if(d>=reach||b.y>(p.dive?2.1:2.02)||b.beat===p||this.air&&b.vy>0)return false
     const speed=Math.hypot(b.vx,b.vy,b.vz),shot=b.shot&&b.last.team!==p.team
     // Standing saves: the hands go to the height of the ball.

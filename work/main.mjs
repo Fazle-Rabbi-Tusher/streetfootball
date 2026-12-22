@@ -1,9 +1,11 @@
+import {setupInstall} from './install.mjs'
 import {photosReady} from './photos.mjs'
 import {View} from './view.mjs'
 import {Match,clamp} from './match.mjs'
 import {lettering,AudioFX} from './menu.mjs'
 import {Link,encode,decode,tick,pack,predict,remember,settle} from './net.mjs'
 import {Voice} from './voice.mjs'
+import {CELEBRATIONS} from './celebrate.mjs'
 const $=id=>document.getElementById(id), all=sel=>document.querySelectorAll(sel)
 const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
 const fx=new AudioFX(),voice=new Voice(VOICE_CLIPS),prefs={pitch:0,level:1,minutes:3,wide:2,sound:1,server:'',size:3,voice:2,lay:0,hand:0,padSize:1,keys:{}}
@@ -80,11 +82,13 @@ function readPad(){
     return
   }
   if(pressed(9)){open('pause');return}
+  if(picking())for(const [i,n] of [2,3,1].entries())if(pressed(n)){celebrate(i);return}
   if(pressed(0))action('pass')
   if(pressed(1))action('shoot')
   if(!pad.buttons[1]&&before[1])action('release')
   if(pressed(2))action('skill')
   if(pressed(3))action('lob')
+  if(!pad.buttons[3]&&before[3])action('lobRelease')
   if(pressed(5))action('flick')
   if(pressed(4))action('roll')
 }
@@ -227,7 +231,7 @@ function open(id){
       }
     }
     const [shootKey,lobKey,feintKey]=touch?['Shoot','Lob','Feint']:pad.active?['B','Y','X']:[keyOf('shoot',true),keyOf('lob'),keyOf('skill')]
-    content+='<p>Hold <strong>'+shootKey+'</strong> to build power. Aim up or down and release to shoot. Without the ball the same '+(touch?'button':'key')+' tackles: press it <strong>twice</strong> for a slide tackle'+(typing?', or use the slide key':'')+'. <strong>In the air</strong>, flick up or lob to a teammate, then press <strong>'+shootKey+'</strong> for a volley, <strong>'+lobKey+'</strong> for a header or <strong>'+feintKey+'</strong> for a bicycle kick. The yellow circle marks the landing spot. <strong>When your goalkeeper holds the ball</strong>, <strong>'+(touch?'Pass':pad.active?'A':keyOf('pass'))+'</strong> throws it to a teammate, <strong>'+shootKey+'</strong> puts it down at his feet and <strong>'+lobKey+'</strong> kicks it long.'+(typing?' <strong>Esc</strong> pauses.':'')+'</p>'+
+    content+='<p>Hold <strong>'+shootKey+'</strong> to build power. Aim up or down and release to shoot: the ball goes where you point, and hard over at full power it can hit the post. Hold <strong>'+lobKey+'</strong> the same way to lob: a tap finds the nearest teammate in that direction, a full hold the furthest. Without the ball the same '+(touch?'button':'key')+' tackles: press it <strong>twice</strong> for a slide tackle'+(typing?', or use the slide key':'')+'. <strong>In the air</strong>, flick up or lob to a teammate, then press <strong>'+shootKey+'</strong> for a volley, <strong>'+lobKey+'</strong> for a header or <strong>'+feintKey+'</strong> for a bicycle kick. The yellow circle marks the landing spot. <strong>When your goalkeeper holds the ball</strong>, <strong>'+(touch?'Pass':pad.active?'A':keyOf('pass'))+'</strong> throws it to a teammate, <strong>'+shootKey+'</strong> puts it down at his feet and <strong>'+lobKey+'</strong> kicks it long. <strong>After a goal</strong> choose a celebration'+(touch?'':' with <strong>'+(pad.active?'X, Y or B':'1, 2 or 3')+'</strong>')+'.'+(typing?' <strong>Esc</strong> pauses.':'')+'</p>'+
       btn('okay','Got it',true)+(typing?btn('resetKeys','Default keys'):'')+(touch?btn('layout','Button layout'):'')
   }
   if(id==='touch'){
@@ -352,9 +356,10 @@ function onNet(t,m){
     if(!halted()){halt.mine=false;halt.until=performance.now()+PAUSE*1000;fromPause=false;dialog='';open('pause')}
   }
   if(t==='resume'&&game)resume(false)
-  if(t==='a'&&net.role==='host'&&game&&!halted()&&['pass','shoot','release','skill','lob','flick','volley','roll','slide'].includes(m.a)){
+  if(t==='a'&&net.role==='host'&&game&&!halted()&&['pass','shoot','release','skill','lob','lobRelease','flick','volley','roll','slide'].includes(m.a)){
     game.action(m.a,{x:+m.k?.x||0,z:+m.k?.z||0},1)
   }
+  if(t==='a'&&m.a==='celebrate'&&net.role==='host'&&game&&!halted())game.celebrate(String(m.c),1)
   if(t==='left'||t==='closed'&&m){
     if(game){fromPause=false;halt.until=0;cancelAnimationFrame(anim);net.close();clearKeys();setScreen('home');game=null;open('gone')}
     else if(dialog==='online')status(t==='left'?'Your opponent left. Try again.':'Connection closed.')
@@ -379,6 +384,23 @@ function action(a){
   const k=input()
   if(game.mirror)net.send({t:'a',a,k:{x:k.x,z:k.z}})
   else game.action(a,k)
+}
+// ---- Goal celebrations. The side that scored gets a button for each one, a moment after the goal, so
+// a thumb still tapping Shoot does not pick one by accident. They go away once one is chosen.
+const parties=Object.keys(CELEBRATIONS),party={open:0,done:false}
+$('celebrate').innerHTML=parties.map(k=>'<button data-party="'+k+'"><kbd></kbd>'+CELEBRATIONS[k].label+'</button>').join('')
+function picking(){return !!game&&game.phase==='goal'&&game.goalTeam===game.side&&!party.done&&party.open>0&&performance.now()>party.open}
+function celebrate(i){
+  if(dialog||!picking()||halted())return
+  party.done=true
+  if(game.mirror)net.send({t:'a',a:'celebrate',c:parties[i]})
+  else game.celebrate(parties[i],game.side)
+  hud()
+}
+for(const [i,el] of [...all('[data-party]')].entries()){
+  el.onpointerdown=e=>{e.preventDefault();celebrate(i)}
+  el.onclick=()=>celebrate(i)
+  el.oncontextmenu=e=>e.preventDefault()
 }
 function handleKey(e){
   const k=e.code
@@ -416,6 +438,9 @@ function handleKey(e){
     if(k==='Enter'&&document.activeElement===document.body)start()
     return
   }
+  // While the celebrations are on offer, 1, 2 and 3 choose one whatever else they are set to.
+  const pick=/^(?:Digit|Numpad)([1-9])$/.exec(k)
+  if(pick&&picking()&&parties[pick[1]-1]){e.preventDefault();if(!e.repeat)celebrate(pick[1]-1);return}
   const a=bound.get(k)
   if(!a)return
   e.preventDefault();if(e.repeat)return
@@ -426,7 +451,9 @@ function handleKey(e){
 addEventListener('keydown',handleKey)
 addEventListener('keyup',e=>{
   keys.delete(e.code)
-  if(bound.get(e.code)==='shoot')action('release')
+  const a=bound.get(e.code)
+  if(a==='shoot')action('release')
+  if(a==='lob')action('lobRelease')
 })
 function autoPause(){if(game&&!dialog&&!net.role&&$('loading').hidden)open('pause');clearKeys()}
 addEventListener('blur',autoPause)
@@ -498,6 +525,7 @@ for(const el of all('[data-key]')){
     if(!touchKeys.delete(a))return
     el.classList.remove('down')
     if(a==='shoot')action('release')
+    if(a==='lob')action('lobRelease')
     if(a==='skill'&&e.type==='pointerup'){
       const [x,y]=swipes.get(e.pointerId)||[e.clientX,e.clientY],dx=e.clientX-x,dy=e.clientY-y
       action(Math.hypot(dx,dy)<24?'skill':dy<0&&-dy>Math.abs(dx)?'flick':'roll')
@@ -580,6 +608,16 @@ function hud(){
   $('announce').hidden=phase!=='goal'
   $('help').hidden=phase==='goal'
   $('mobile').hidden=phase==='goal'
+  // Celebrations: open shortly after our goal, close when one is chosen or play goes on.
+  if(phase!=='goal'){party.open=0;party.done=false}
+  else if(!party.open)party.open=performance.now()+350
+  if(game.players.some(p=>p.cel))party.done=true
+  const offer=picking()
+  $('celebrate').hidden=!offer
+  if(offer)for(const [i,el] of [...all('#celebrate kbd')].entries()){
+    const text=pad.active?['X','Y','B'][i]:String(i+1)
+    if(el.textContent!==text)el.textContent=text
+  }
   $('prompt').hidden=phase!=='ready'||kickoff!==game.side
   const has=owner===user
   const chance=!has&&(game.air&&game.receiver===user||b.y>.45&&Math.hypot(b.x-user.x,b.z-user.z)<2.1)
@@ -606,7 +644,7 @@ function hud(){
   for(const el of all('[data-key]')){
     const text=el.dataset.key==='lob'&&!has&&!chance&&!keeper?'Slide':labels[el.dataset.key]
     if(text&&el.textContent!==text)el.textContent=text
-    if(el.dataset.key==='shoot')el.style.setProperty('--p',game.charging?game.charge:0)
+    if(el.dataset.key==='shoot'||el.dataset.key==='lob')el.style.setProperty('--p',game.charging&&(game.ch[game.side].kind==='lob')===(el.dataset.key==='lob')?game.charge:0)
     if(el.dataset.key==='lob')el.classList.toggle('dim',sliding)
     if(el.dataset.key==='flick'||el.dataset.key==='roll')el.classList.toggle('dim',!has)
     if(el.dataset.key==='skill')el.classList.toggle('dim',!has&&!chance)
@@ -641,4 +679,5 @@ function frame(ts){
   }
   anim=requestAnimationFrame(frame)
 }
+setupInstall({isLive:()=>screen==='game'})
 if(DIAGNOSTIC)window.checkGame={pingLive,get live(){return live},get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},net,halt,voice}

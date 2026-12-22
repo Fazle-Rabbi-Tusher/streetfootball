@@ -1,6 +1,8 @@
+import {Quaternion,Vector3,Matrix4,Euler} from 'three'
 import {group,shadow} from './art.mjs'
 import {athlete,upper,lower,pelvis} from './athlete.mjs'
 import {clamp,DIVE,BAR,SLIDE,SLIDE_RUN} from './match.mjs'
+import {CELEBRATIONS} from './celebrate.mjs'
 const pi=Math.PI,tau=pi*2,{sin,cos,hypot}=Math
 const mix=(a,b,t)=>a+(b-a)*t
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)}
@@ -15,6 +17,95 @@ function spline(data,t){
 const pathZ=[.31,.112,-.088,-.286,-.485,-.61,-.618,-.495,-.255,.009,.244,.375]
 const pathH=[.098,.079,.078,.087,.158,.322,.491,.487,.367,.282,.196,.142]
 const pitch=[-.115,-.022,.022,.133,.536,.968,1.123,.846,.454,.235,.056,-.126]
+// Goal celebrations. Each channel is a list of time, value, time, value... in seconds, joined by a
+// smooth curve that never overshoots a key. Lengths are in the figure's own units (about metres).
+//   y, z, x      height of the hips, and how far they are ahead of and beside his position
+//   air, yaw     height of the jump, and the turn of the whole figure
+//   hips, chest, look, turn   pitch of the pelvis, chest and head from upright, and the turn of the head
+//   lz lx lh lt  left ankle: ahead, outward, height, pitch of the foot (r.. is the right one)
+//   toe          how far the knees and toes point outward
+//   ax ay az     hands from the shoulders: outward, up, ahead
+//   grip         how far the hands are on the knees instead
+const rest={y:.875,z:0,x:0,air:0,yaw:0,hips:.017,chest:.15,look:.05,turn:0,lz:.08,lx:.13,lh:.077,lt:0,rz:-.08,rx:.13,rh:.077,rt:0,toe:.12,ax:.1,ay:-.53,az:.06,grip:0}
+const moves={
+  knee:{
+    y:[0,.86,.1,.76,.25,.492,1.6,.485,2,.465,2.26,.49,2.36,.52,2.58,.63,2.8,.875],
+    z:[0,0,.25,0,1.6,-.03,2,-.07,2.36,0,2.58,.04,2.8,0],
+    hips:[0,.1,.25,-.02,1,-.08,1.6,-.1,2,-.24,2.36,0,2.55,.2,2.8,.017],
+    chest:[0,.25,.12,.2,.3,-.12,1,-.2,1.6,-.24,2,-.52,2.3,-.12,2.52,.38,2.8,.15],
+    look:[0,.1,.3,-.12,1.6,-.2,2,-.42,2.4,.1,2.8,.05],
+    lz:[0,.08,.25,-.4,2.28,-.4,2.36,-.28,2.45,-.06,2.56,.2,2.66,.2,2.8,.08],lh:[0,.077,.12,.13,.27,.056,2.28,.056,2.36,.07,2.45,.15,2.56,.077],
+    lt:[0,0,.25,2.75,2.28,2.75,2.36,2.5,2.46,.7,2.56,0],lx:[0,.13,.25,.15,2.3,.15,2.54,.13],
+    rz:[0,-.08,.25,-.4,2.26,-.4,2.38,-.42,2.62,-.35,2.8,-.08],rh:[0,.077,.12,.13,.27,.056,2.3,.056,2.5,.15,2.65,.15,2.8,.077],
+    rt:[0,.3,.25,2.75,2.3,2.75,2.48,1.2,2.62,.9,2.8,0],rx:[0,.13,.25,.15,2.3,.15,2.8,.13],
+    toe:[0,.12,.25,.15,2.3,.15,2.8,.12],
+    ax:[0,.16,.3,.53,1.6,.53,1.95,.44,2.25,.46,2.55,.24,2.8,.1],
+    ay:[0,-.42,.3,.1,1.6,.16,1.95,.22,2.25,.16,2.55,-.42,2.8,-.53],
+    az:[0,.14,.3,.05,1.6,-.02,1.95,.05,2.25,.05,2.55,.16,2.8,.06]
+  },
+  siu:{
+    y:[0,.86,.12,.83,.24,.84,.37,.61,.48,.925,.75,.87,.97,.85,1.1,.72,1.32,.8,2.2,.79,2.5,.875],
+    z:[0,0,.38,-.08,.5,0],
+    yaw:[0,0,.42,0,.96,pi],
+    hips:[0,.1,.25,.12,.38,.4,.52,.02,1,.02,1.12,.06,1.35,-.04,2.2,-.04,2.5,.017],
+    chest:[0,.22,.25,.25,.38,.68,.54,.05,.85,.08,1.02,.12,1.14,.14,1.36,-.33,2.2,-.29,2.5,.15],
+    look:[0,.05,.38,.2,.55,-.15,.9,.05,1.1,.05,1.34,-.28,2.2,-.24,2.5,.05],
+    lz:[0,.08,.1,.3,.24,-.3,.36,.06,.5,-.03,.8,-.02,1,.02,2.2,.02,2.5,.08],lh:[0,.077,.12,.077,.2,.16,.29,.22,.37,.077,.47,.09,.6,.17,.78,.2,.99,.077],
+    lt:[0,0,.14,0,.24,.7,.36,0,.46,.35,.6,.75,.8,.5,1,0],lx:[0,.13,.45,.15,.65,.17,1,.43,2.2,.43,2.5,.13],
+    rz:[0,-.08,.12,-.3,.26,.3,.37,.02,.5,-.03,.8,-.02,1,.02,2.2,.02,2.5,-.08],rh:[0,.077,.12,.24,.26,.085,.37,.077,.47,.09,.6,.17,.78,.2,.99,.077],
+    rt:[0,.2,.12,.8,.26,-.1,.37,0,.46,.35,.6,.75,.8,.5,1,0],rx:[0,.13,.45,.15,.65,.17,1,.43,2.2,.43,2.5,.13],
+    toe:[0,.12,.6,.12,1,.5,2.2,.5,2.5,.12],
+    ax:[0,.14,.22,.16,.38,.18,.5,.12,.62,-.02,.78,-.17,.83,-.13,.96,.34,1.08,.38,1.3,.36,2.2,.34,2.5,.1],
+    ay:[0,-.42,.22,-.44,.38,-.38,.5,-.4,.62,-.08,.78,-.06,.83,-.05,.96,-.16,1.08,-.38,1.3,-.39,2.2,-.41,2.5,-.53],
+    az:[0,.12,.22,-.1,.38,-.38,.5,.05,.62,.34,.78,.24,.83,.26,.96,.16,1.08,-.16,1.3,-.2,2.2,-.17,2.5,.06]
+  },
+  twerk:{
+    y:[0,.875,.3,.665,2.8,.665,3.1,.875],z:[0,0,.3,-.2,2.8,-.2,3.1,0],
+    hips:[0,.017,.3,.72,2.8,.72,3.1,.017],chest:[0,.15,.3,1.02,2.8,1.02,3.1,.15],
+    look:[0,.05,.3,.3,.75,.3,1,.12,1.45,.12,1.7,.3,1.95,.12,2.45,.12,2.7,.3,3.1,.05],
+    turn:[0,0,.72,0,1,1.5,1.45,1.5,1.72,0,2,-1.5,2.45,-1.5,2.75,0],
+    lz:[0,.08,.25,.02,2.85,.02,3.15,.08],rz:[0,-.08,.25,.02,2.85,.02,3.15,-.08],
+    lx:[0,.13,.25,.27,2.85,.27,3.15,.13],rx:[0,.13,.25,.27,2.85,.27,3.15,.13],
+    lh:[0,.077,.12,.12,.25,.077,2.85,.077,3,.11,3.15,.077],
+    toe:[0,.12,.25,.42,2.85,.42,3.15,.12],grip:[0,0,.06,0,.3,1,2.8,1,3.05,0]
+  }
+}
+// Value of one channel at time t: a cubic through the keys with slopes limited to stay between them.
+function curve(k,t){
+  const n=k.length-2
+  if(t<=k[0])return k[1]
+  if(t>=k[n])return k[n+1]
+  let i=0
+  while(t>k[i+2])i+=2
+  const rise=j=>j<0||j>=n?0:(k[j+3]-k[j+1])/(k[j+2]-k[j])
+  const slope=(a,b)=>a*b>0?2*a*b/(a+b):0
+  const h=k[i+2]-k[i],u=(t-k[i])/h,d=rise(i),a=slope(rise(i-2),d)*h,b=slope(d,rise(i+2))*h
+  return k[i+1]+u*(a+u*(3*d*h-2*a-b+u*(a+b-2*d*h)))
+}
+function celebration(name,t){
+  const c={roll:0},m=moves[name]
+  for(const k in rest)c[k]=m[k]?curve(m[k],t):rest[k]
+  if(name==='siu')c.air=.55*Math.max(0,1-((t-.735)/.265)**2)
+  if(name==='twerk'){
+    // Five beats a second: the hips drop and tuck, then pop up and back, while the chest stays still.
+    const on=smooth(.25,.5,t)*(1-smooth(2.55,2.85,t)),beat=(t-.3)*tau*5
+    c.y+=.04*on*sin(beat);c.hips+=.3*on*sin(beat-.5);c.z-=.022*on*sin(beat-.5)
+    c.roll=.13*on*sin(beat/2);c.x=.05*on*sin(t*tau*.8);c.chest+=.035*on*sin(beat+2.4)
+  }
+  return c
+}
+const V=()=>new Vector3(),Q=()=>new Quaternion(),turnBy=(x,y,z)=>Q().setFromEuler(new Euler(x,y,z,'YXZ'))
+// Two-bone limb from its joint to a target, with the knee or elbow toward "pole". The bones hang
+// down their own -y axis; "face" is 1 for a knee (bends backward) and -1 for an elbow.
+function limb(to,pole,a,b,face){
+  const d=clamp(to.length(),.2,a+b-.002),dir=to.clone().normalize()
+  const side=pole.clone().addScaledVector(dir,-pole.dot(dir)).normalize()
+  const c=clamp((a*a+d*d-b*b)/(2*a*d),-1,1),sn=Math.sqrt(1-c*c)
+  const y=dir.clone().multiplyScalar(-c).addScaledVector(side,-sn)
+  const z=side.multiplyScalar(c).addScaledVector(dir,-sn).multiplyScalar(face)
+  const q=Q().setFromRotationMatrix(new Matrix4().makeBasis(V().crossVectors(y,z),y,z))
+  return {q,flex:face*(pi-Math.acos(clamp((a*a+b*b-d*d)/(2*a*b),-1,1)))}
+}
 export function player(scene,initial){
   const g=group(scene)
   g.rotation.order='YXZ'
@@ -78,8 +169,11 @@ export function player(scene,initial){
     const nod=p.head?smooth(0,.1,headT)*(1-smooth(.22,.42,headT)):0
     // Goalkeeper dive: off the feet at full stretch toward the ball, down on the side, then back up.
     const diveT=DIVE-p.dive
-    const lay=p.dive?smooth(0,.2,diveT)*(1-smooth(.68,DIVE,diveT)):0
-    const flight=p.dive?sin(pi*clamp(diveT/.46,0,1))*clamp((p.diveY||.4)-.3,.06,1.15):0
+    // He pushes off and turns side-on around his hips, not his feet; his hips rise or drop to the
+    // height of the ball, he lands on his side, lies a moment, then gets up through a crouch.
+    const launch=p.dive?smooth(0,.2,diveT):0,landed=p.dive?smooth(.36,.62,diveT):0,rise=p.dive?smooth(.8,DIVE-.04,diveT):0
+    const lay=launch*(1-rise)
+    const flight=0
     // Standing save: both hands go to the ball, with a jump for a high one.
     const grabT=.4-p.grab
     const grab=p.grab&&!p.dive?smooth(0,.09,grabT)*(1-smooth(.27,.4,grabT)):0
@@ -92,9 +186,9 @@ export function player(scene,initial){
     // "floor" is how far he is on the ground and "crouch" is the push back up to his feet.
     const slideT=SLIDE-p.slide,upT=p.slide?clamp((slideT-SLIDE_RUN+.06)/(SLIDE-SLIDE_RUN+.06),0,1):0
     const floor=p.slide?smooth(0,.19,slideT)*(1-smooth(.02,.62,upT)):0
-    const crouch=p.slide?sin(pi*upT)**1.3:0
+    const crouch=p.slide?sin(pi*upT)**1.3:p.dive?sin(pi*smooth(.74,DIVE,DIVE-p.dive))*.85:0
     const tap=p.tap/.16,ready=game.phase==='ready'
-    celebrate+=((win?1:0)-celebrate)*(1-Math.exp(-step*9))
+    celebrate+=((win&&!p.cel?1:0)-celebrate)*(1-Math.exp(-step*9))
     const hop=celebrate*Math.abs(sin(clock*5.1+p.i))*.177+aerial*.164+leap*.36+flip*.5+flight+grab*clamp((p.diveY||0)-1.75,0,.35)
     const stride=run*(1-Math.max(load*.63,strike*.83,aerial*.93,slide*.7,leap,lay,floor,crouch*.8))
     const sidestep=Math.abs(shuffle)
@@ -102,7 +196,15 @@ export function player(scene,initial){
     const compression=stride*(.032+.016*fast)*cos(phase*2-1.12)
     const upright=pelvis-.045+sin(clock*2.6+p.i)*.005-.006*run-compression+hop-.072*slide-.035*load-.018*strike-.1*stance*(1-lay)
     const y=mix(upright,.205,floor)-.2*crouch*(1-floor)
-    g.position.set(p.x,0,p.z);g.rotation.set(-1.32*flip,dir,-diveSide*lay*1.45+.3*floor)
+    // "tilt" is how far he has turned onto his side. The whole figure is moved so that the turn is
+    // about the hips, which stay over his position on the pitch.
+    // For a low ball he goes flat along the ground. For a high one he leans over and reaches up, so
+    // his hips hardly leave standing height, and he only goes flat as he lands.
+    const lean2=mix(1.5,1.05,clamp(((p.diveY||.4)-.55)/1.1,0,1))
+    const tilt=-diveSide*lay*mix(lean2,1.5,landed)
+    const hips=mix(mix(mix(y,clamp((p.diveY||.4)-1.15*cos(lean2),.34,1.35),launch),.27,landed),y,rise)
+    g.position.set(p.x+y*sin(tilt)*cos(dir),p.dive?hips-y*cos(tilt):0,p.z-y*sin(tilt)*sin(dir))
+    g.rotation.set(-1.32*flip,dir,tilt+.3*floor)
     root.position.set(.023*stride*cos(phase-.51)-side*load*.051,y,.008)
     ease(root,.017,-stride*.143*cos(phase)-twist*.62,-lean*.39+stride*.035*sin(phase),26,step)
     ease(spine,.154+.2*stance*(1-lay)-.1*carry+stride*(.121+fast*.075)*(1-sidestep*.7)+load*.118-swing*.157-aerial*.4+.13*slide+p.stun*.84-.3*leap+.78*nod+.25*flip-.78*floor+.62*crouch*(1-floor*.6),
@@ -162,6 +264,11 @@ export function player(scene,initial){
       }
       if(s===p.rollSide){reach=mix(reach,.354,roll);up+=roll*.192;out-=roll*s*.254}
       out+=s*feint*.175
+      // In a dive the upper leg drives up with a bent knee and the lower one trails, pushed off the ground.
+      if(lay>.01){
+        if(s===-diveSide){reach=mix(reach,.26,lay);up=mix(up,.4,lay);out+=s*.3*lay;angle=mix(angle,.5,lay)}
+        else{reach=mix(reach,-.12,lay);up=mix(up,.05,lay);angle=mix(angle,.6,lay)}
+      }
       if(celebrate>.03)up+=hop
       // Hold a stance foot in world space until toe-off. Blend it out on a cut
       // or a touch so the planted leg can release before the body turns.
@@ -206,6 +313,51 @@ export function player(scene,initial){
         s*(spread+celebrate*(1.91+.22*sin(clock*6+s)))+lean*.44,31,step)
       ease(elbow,mix(-.51-stride*(.89+.176*fast-.24*drive)-.23*load-.173*celebrate-.5*stance,carry>grab?-1.5:-.22,Math.max(hands,lay,prop)),-s*.176,0,27,step)
       ease(hand,-.075+.154*drive*stride,s*(.16+.31*stride),s*(.114+.16*stride),22,step)
+    }
+    if(moves[p.cel])perform(p,p.cel,p.celT||0)
+  }
+  // A celebration replaces the whole pose, and fades in from it and back out to it.
+  function perform(p,name,t){
+    const end=CELEBRATIONS[name].time,w=smooth(0,.14,t)*(1-smooth(end-.16,end,t)),c=celebration(name,t)
+    const set=(bone,q)=>{bone.quaternion.slerp(q,w)}
+    g.position.lerp(V().set(p.x,0,p.z),w)
+    g.rotation.set(g.rotation.x*(1-w),dir+c.yaw,g.rotation.z*(1-w))
+    const hips=V().set(c.x,c.y+c.air,c.z)
+    root.position.lerp(hips,w)
+    const pelvisQ=turnBy(c.hips,0,c.roll),chestQ=turnBy(c.chest,0,-c.roll*.25)
+    set(root,pelvisQ);set(spine,pelvisQ.clone().invert().multiply(chestQ))
+    // The neck gives most of the turn to look back, the eyes and chest the rest.
+    set(head,chestQ.clone().invert().multiply(turnBy(c.look,c.turn,0)))
+    const knees=[]
+    for(let i=0;i<legs.length;i++){
+      const {hip,knee,foot,s}=legs[i],k=s===1?'l':'r'
+      const ahead=c[k+'z'],across=s*c[k+'x'],tip=c[k+'t']
+      // A pointed foot stands on its toes, so the ankle is never lower than they allow.
+      const up=tip>0?Math.max(c[k+'h'],.074*cos(tip)+.195*sin(tip),.036*cos(tip)+.207*sin(tip)):c[k+'h']
+      const joint=V().set(.09*s,0,0).applyQuaternion(pelvisQ).add(hips)
+      const {q,flex}=limb(V().set(across,up+c.air,ahead).sub(joint),V().set(sin(c.toe)*s,.12,cos(c.toe)),upper,lower,1)
+      const shin=q.clone().multiply(turnBy(flex,0,0))
+      set(hip,pelvisQ.clone().invert().multiply(q));set(knee,turnBy(flex,0,0))
+      set(foot,shin.invert().multiply(turnBy(tip,s*c.toe,0)))
+      knees[i]=V().set(0,-upper,0).applyQuaternion(q).add(joint)
+      dark[i].position.set(mix(dark[i].position.x,across*height,w),.024,mix(dark[i].position.z,(ahead+.052)*height,w))
+      dark[i].material.opacity=mix(dark[i].material.opacity,.6*clamp(1-(up+c.air-.075)*3.8,0,1),w)
+    }
+    for(const {shoulder,elbow,hand,s} of arms){
+      const joint=V().set(.191*s,.401,0).applyQuaternion(chestQ)
+        .add(V().set(0,.08,0).applyQuaternion(pelvisQ)).add(hips)
+      // Crossed arms pass one over the other.
+      const over=s*.055*smooth(.1,-.15,c.ax)
+      const to=V().set(c.ax*s,c.ay+over,c.az+over).applyQuaternion(chestQ)
+      const pole=V().set(.35*s,-.25,-1).applyQuaternion(chestQ)
+      if(c.grip){
+        const k=knees[s===legs[0].s?0:1]
+        to.lerp(k.clone().add(V().set(.02*s,.12,.02)).sub(joint),c.grip)
+        pole.lerp(V().set(s,.15,-.5),c.grip)
+      }
+      const {q,flex}=limb(to,pole,.309,.259,-1)
+      set(shoulder,chestQ.clone().invert().multiply(q));set(elbow,turnBy(flex,0,0))
+      set(hand,turnBy(-.1-.25*c.grip,0,s*.1))
     }
   }
 }

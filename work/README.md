@@ -1,6 +1,6 @@
 # Goli Football
 
-A 3D street football game set in Bangladesh, for one player against the computer or two players online. Each side has three or five outfield players and a goalkeeper. Choose Old Dhaka (পুরান ঢাকা) or the riverbank (নদীর পাড়) with the arrows at the bottom of the title screen. Choose 3 v 3 or 5 v 5 with the buttons above Kick off. Both have a goalkeeper on each side, and 5 v 5 is played on a pitch 30% longer and wider. The gear opens match length, difficulty and camera settings. A match lasts 1, 3 or 5 minutes of active play. Goal celebrations and restarts pause the clock.
+A 3D street football game set in Bangladesh, for one player against the computer or two players online. Each side has three or five outfield players and a goalkeeper. Choose Old Dhaka (পুরান ঢাকা) or the riverbank (নদীর পাড়) with the arrows at the bottom of the title screen. Choose 3 v 3 or 5 v 5 with the buttons above Kick off. Both have a goalkeeper on each side. The 3 v 3 pitch is 29.1 by 15 metres and the 5 v 5 pitch is 37.7 by 19.4 metres. The gear opens match length, difficulty and camera settings. A match lasts 1, 3 or 5 minutes of active play. Goal celebrations and restarts pause the clock.
 
 ## Play
 
@@ -17,12 +17,13 @@ You control Shobuj, the green team. The twelve player names are dealt out at ran
 | Shoot or tackle | S or Space | B |
 | Slide tackle | S twice, or F | B twice |
 | Feint | D | X |
-| Lob pass | Q | Y |
+| Lob pass (hold for distance) | Q | Y |
 | Flick up | W | RB |
 | Volley during a lob or flick | S or Space | B |
 | Header during a lob or flick | Q | Y |
 | Bicycle kick during a lob or flick | D | X |
 | Ball roll | E | LB |
+| Celebrate after your goal: twerk, knee slide, Siuu | 1, 2, 3 | X, Y, B |
 | Change camera | B | Pause menu |
 | Pause | Esc or P | Start |
 
@@ -30,21 +31,27 @@ You control Shobuj, the green team. The twelve player names are dealt out at ran
 
 **Camera.** Street follows the ball at a low angle and pulls back on aerial passes. Follow gives you a higher view. Wide shows more teammates. Change views in settings or the pause menu, or press B during a match. Your browser may remember your choice.
 
-Hold the shot button, aim up or down, then release. Use short taps for quick finishes. Aim toward a teammate and press pass to switch to the receiver. Use a feint just before a defender reaches the ball. When defending, switch to a player ahead of the attacker and time a tackle as the ball comes within reach.
+Hold the shot button, aim up or down, then release. Use short taps for quick finishes. Hold the lob button in the same way: the direction picks who gets the ball and the power picks how far, so a tap goes to the nearest teammate in that direction and a full hold to the furthest. With no aim held, the lob goes the way your player faces. Aim toward a teammate and press pass to switch to the receiver. Use a feint just before a defender reaches the ball. When defending, switch to a player ahead of the attacker and time a tackle as the ball comes within reach.
 
 **Slide tackle.** Press the tackle key twice, or the slide key. The player goes to ground and slides about two metres in the direction you hold, turning toward the ball when it is close and ahead. The slide reaches further than a standing tackle and takes the ball from any side: the carrier is knocked off his stride, the ball stays at the slider's foot and he gets up with it. He needs more than a second to slide and stand up, and can do nothing else in that time, so a miss leaves a gap. He cannot slide again straight away. If the first press of a double press already wins the ball, the second press is ignored rather than starting a shot.
 
-**Try a volley at kickoff.** Press W to flick up the ball and tap S while it is airborne. Your player will try to hit it as it drops. For a teammate's volley, aim at the teammate and press Q to lob the ball. Tap S before it comes down and aim up or down to pick a side of the goal. The broken yellow ring predicts the landing spot.
+**Try a volley at kickoff.** Press W to flick up the ball and tap S while it is airborne. Your player will try to hit it as it drops. For a teammate's volley, aim at the teammate and hold and release Q to lob the ball. Tap S before it comes down and aim up or down to pick a side of the goal. The broken yellow ring predicts the landing spot.
 
 **Beat a defender.** Hold Shift for a longer touch into space, or C for short touches. The ball stays with you when you stop or turn, and your body shields it from a defender behind you. Use E to roll it sideways, or D to feint and burst past a challenge. In wet patches the ball loses speed and bounce. A glancing shot can hit a post or the crossbar and come back into play. The whole ball must cross the line for a goal.
 
 **Goalkeepers and shooting.** Each team has a goalkeeper the computer controls. He stands on the line between the ball and the middle of the goal, side-steps to stay there, comes out to narrow the angle and sets himself when the ball is close. He dives at full stretch and takes a moment to get back up, so the far corner can be out of his reach. He holds soft shots at the chest and parries hard ones.
 
-**Your goalkeeper with the ball.** When your goalkeeper catches the ball, he holds it and waits for you; a line on screen and the button labels show the choices. **Pass** throws it to the team-mate you aim at, or to the most open one if you aim nowhere. **Lob** is a long kick out of his hands. **Shoot** puts the ball down at his feet, where Pass plays it short and Shoot or Lob kicks it long. If you do nothing he plays it out himself after four seconds, and a ball he has put down goes at once if an opponent closes in. The computer's goalkeeper puts the ball down and passes out after about a second. With no aim held, a shot goes to the side the goalkeeper has left open. Aim up or down to pick a corner yourself; the ball curls toward it. Harder shots are less accurate.
+**Your goalkeeper with the ball.** When your goalkeeper catches the ball, he holds it and waits for you; a line on screen and the button labels show the choices. **Pass** throws it to the team-mate you aim at, or to the most open one if you aim nowhere. **Lob** is a long kick out of his hands. **Shoot** puts the ball down at his feet, where Pass plays it short and Shoot or Lob kicks it long. If you do nothing he plays it out himself after four seconds, and a ball he has put down goes at once if an opponent closes in. The computer's goalkeeper puts the ball down and passes out after about a second. A shot goes where you aim: the further you push up or down, the closer to the post it goes, and pushed all the way it can hit the post or go wide, more so with full power. With no aim held, the shot stays fairly central and leans a little to the side the goalkeeper has left open. Harder shots are less accurate.
 
-**On a phone.** Hold the phone sideways. Put your left thumb anywhere on the left half of the screen and the stick appears under it. The right thumb has Shoot (hold for power), Pass, Lob and Run, with Feint, Flick and Roll in a row above them. Without the ball, Shoot becomes Tackle and Lob becomes Slide; tapping Tackle twice also slides.
+**Goal celebrations.** When you score, three buttons appear: **Twerk**, **Knee slide** and **Siuu**. Press one (keys 1, 2 and 3, or X, Y and B on a controller) and the scorer does it, with the camera on him; the kick-off waits until he is done. You can pick one per goal, until play restarts. Near the goal he turns to the pitch first, so there is room to slide. Computer sides celebrate about two goals in five. Online, both players see it.
+
+**On a phone.** Hold the phone sideways. Put your left thumb anywhere on the left half of the screen and the stick appears under it. The right thumb has Shoot and Lob (hold either for power), Pass and Run, with Feint, Flick and Roll in a row above them. Without the ball, Shoot becomes Tackle and Lob becomes Slide; tapping Tackle twice also slides.
 
 **Live player count.** The title screen and the Online menu show how many players have the game open right now, and how many of them are in a match. Every open game tells the room server "here" every 15 seconds (`/here?id=...`) with a random id made up for that visit; an id that stops answering is dropped after 40 seconds. Nothing about the player is kept. The number is hidden when the server cannot be reached. `/health` on the room server shows the same figures: `online` (games open), `playing` (in a match, alone or online), `players` and `matches` (online play only).
+
+**Install button.** On a phone the title screen has an **Install** button that puts the game on the home screen. On Android (and in Chrome or Edge on a computer) it opens the browser's own install prompt. On an iPhone, where a page cannot open that prompt, it shows three drawn steps: Share, Add to Home Screen, Add. Inside the Facebook, Messenger, Instagram or TikTok browser it explains that the game must first be opened in Safari or Chrome, with a Copy link button. The button is hidden once the game runs from the home screen. The code is in `install.mjs`, `install.css` and `install.html`, which the build joins into the page.
+
+**Rotate hint.** Held upright, a phone shows an animated icon and "Rotate your phone for the best experience": a small chip on the title screen, and in a match a card for four seconds that then shrinks to a badge until the phone is turned.
 
 **iPhone status bar.** A game saved to the home screen is drawn under the iPhone's status bar, and iOS blurs whatever sits there. The top row of buttons, the score and the menus stay below the status bar, and clear of the notch and the home bar when the phone is sideways.
 
@@ -106,6 +113,7 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | physics.mjs | Pitch dimensions, rolling resistance, gravity and collisions |
 | goals.mjs | Bamboo goal frames and animated netting |
 | ground.mjs | Surface wear, water reflections, dust, footprints and mud spray |
+| celebrate.mjs | The goal celebrations: their names and how long each lasts |
 | player.mjs | Gait, foot placement, body rotation and shot animation |
 | athlete.mjs | Skinned geometry, skeleton, face mapping, clothing and team colours |
 | streets.mjs | Shops, signs, trees, rickshaws, boats and goals |
@@ -120,8 +128,10 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | online-test.mjs and loadtest.mjs | Two-browser online match and server load check |
 | icon.mjs and assets/app/ | Draws the home-screen icon; the icons and app details served beside the page |
 | keeper-test.mjs | The player's goalkeeper: throw, put down and long kick on a computer and a phone |
+| celebrate-test.mjs | Celebration buttons on a computer, a controller and three phone screens, and the held lob. Build its page first: `node build.mjs --test --out=test-b.html` |
 | zoom-test.mjs | Phone: double taps never zoom the page, fast taps still press buttons, no overlapping title buttons |
 | live-test.mjs | Live player count: the server's tally, the title screen, the Online menu, a player leaving, a stopped server |
+| install-test.mjs | The Install button on Android, iPhone and in-app browsers, and the rotate hint |
 | voice-test.mjs | Voices against stand-in phone speech engines, and the random names |
 | controls-test.mjs | Changing keys, the slide tackle in the browser, and every phone layout on three screen sizes |
 | slide-sheet.mjs | Renders the slide tackle frame by frame for checking the animation |

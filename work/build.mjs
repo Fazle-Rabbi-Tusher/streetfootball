@@ -19,13 +19,16 @@ for(const [family,pkg,weight,subset] of [['Anton','anton',400,'latin'],['Condens
 }
 const icon=(_,id)=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
 let html=read('index.html').replace(/@([a-z]+)/g,icon)
-html=html.replace('/*CSS*/',()=>fonts+read('ui.css').replaceAll('COVER_ART','data:image/jpeg;base64,'+base('assets/keyart.jpg')))
+// The Install button, its sheet and the rotate-your-phone hint live in install.html, install.css and install.mjs.
+const [,button,body]=read('install.html').split(/<!-- PART \d[^>]*-->/)
+html=html.replace('<!--INSTALL_BUTTON-->',()=>button.trim()).replace('<!--INSTALL_BODY-->',()=>body.trim())
+html=html.replace('/*CSS*/',()=>fonts+(read('ui.css')+read('install.css')).replaceAll('COVER_ART','data:image/jpeg;base64,'+base('assets/keyart.jpg')))
 html=html.replace('/*JS*/',()=>outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
 html+='\n<!-- Third party notices\n'+licenses.replaceAll('--','—')+'\n-->'
 fs.mkdirSync('dist',{recursive:true})
 if(process.argv.includes('--test')){
   // The test page is opened straight from disk, where the home-screen icon and app details do not exist.
-  fs.writeFileSync('test.html',html.replace(/<link rel="(manifest|apple-touch-icon|icon)"[^>]*>\n/g,''))
+  fs.writeFileSync(process.argv.find(v=>/^--out=[\w-]+\.html$/.test(v))?.slice(6)||'test.html',html.replace(/<link rel="(manifest|apple-touch-icon|icon)"[^>]*>\n/g,''))
 }else{
   // dist/ is the whole site: the page plus the icon and app details a phone reads when the game is added to its home screen.
   fs.writeFileSync('dist/Goli Football.html',html)

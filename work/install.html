@@ -1,0 +1,46 @@
+<!-- PART 1: goes inside .row on the title screen, after the Controls button -->
+<button id="install" class="outline" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m-4.5-4.5L12 14l4.5-4.5M4 15v5h16v-5"/></svg>Install</button>
+<!-- PART 2: goes in the body, after the overlay element -->
+<div id="turn"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="turnArrow" d="M29.2 4.7A20 20 0 0 1 43.6 19.8M38.9 16.6l4.7 3.6 3.1-5M18.8 43.3A20 20 0 0 1 4.4 28.2M9.1 31.4l-4.7-3.6-3.1 5"/><g class="turnPhone"><rect x="15.5" y="10" width="17" height="28" rx="3"/><path d="M22.3 34.4h3.4"/></g></svg><span>Rotate your phone for the best experience</span></div>
+<div id="installSheet" hidden>
+ <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="ins-share" viewBox="0 0 96 64"><path opacity=".4" d="M2 14h92M9 33l-5 5 5 5M20 33l5 5-5 5M71 33c-2-1.5-4.5-1.5-7-1v12c2.5-.5 5-.5 7 1 2-1.5 4.5-1.5 7-1V32c-2.5-.5-5-.5-7 1zm0 0v12M83 35h7v8h-7zM86 35v-3h7v8h-3"/><circle style="fill:var(--yellow);stroke:none" cx="45" cy="38" r="14"/><path style="stroke:var(--ink)" d="M41 35h-3v12h14V35h-3M45 42V28m-4 4 4-4 4 4"/></symbol>
+  <symbol id="ins-add" viewBox="0 0 96 64"><path opacity=".4" d="M10 10h40M78 7h7v7h-7zM10 54h34M78 50h7v7h-7z"/><rect style="fill:var(--yellow);stroke:none" x="3" y="19" width="90" height="26" rx="4"/><path style="stroke:var(--ink)" d="M11 29h42M11 35h26M72 25h14v14H72zM79 28.5v7M75.5 32h7"/></symbol>
+  <symbol id="ins-done" viewBox="0 0 96 64"><path opacity=".4" d="M8 14h18M2 27h92M38 42h44M38 51h28"/><rect style="fill:var(--yellow);stroke:none" x="58" y="3" width="34" height="19" rx="9.5"/><text x="75" y="17.5" style="fill:var(--ink);stroke:none;font:700 14px var(--tall);text-anchor:middle">Add</text><rect x="9" y="35" width="21" height="21" rx="5"/><circle cx="19.5" cy="45.5" r="5.5"/><path d="m19.5 42.5 2.8 2-1 3.3h-3.6l-1-3.3z"/></symbol>
+  <symbol id="ins-menu" viewBox="0 0 96 64"><rect opacity=".4" x="3" y="7" width="58" height="22" rx="11"/><path opacity=".4" d="M14 18h32M3 41h90M3 52h60"/><circle style="fill:var(--yellow);stroke:none" cx="79" cy="18" r="14"/><path style="stroke:var(--ink);stroke-width:4.5" d="M72 18h.01M79 18h.01M86 18h.01"/></symbol>
+  <symbol id="ins-open" viewBox="0 0 96 64"><path opacity=".4" d="M10 10h40M10 54h34"/><rect style="fill:var(--yellow);stroke:none" x="3" y="19" width="90" height="26" rx="4"/><path style="stroke:var(--ink)" d="M11 29h42M11 35h26M78 26h-6v13h13v-6M78 33l8-8m-5 0h5v5"/></symbol>
+  <symbol id="ins-again" viewBox="0 0 96 64"><path opacity=".4" d="M8 10h30M8 54h46"/><rect style="fill:var(--yellow);stroke:none" x="8" y="18" width="80" height="27" rx="4"/><path style="stroke:var(--ink)" d="M24 24v10m-4-4 4 4 4-4M17 34v5h14v-5M40 31.5h38"/></symbol>
+ </svg>
+ <section id="installPanel" role="dialog" aria-modal="true" aria-labelledby="installTitle">
+  <button id="installClose" class="round" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <h2 id="installTitle">Add to home screen</h2>
+  <div data-install="ios">
+   <p>Open the game like an app, with the whole screen for the pitch.</p>
+   <ol>
+    <li><svg aria-hidden="true"><use href="#ins-share"/></svg><span>Tap <b>Share</b> <span id="installWhere">at the bottom of Safari</span></span></li>
+    <li><svg aria-hidden="true"><use href="#ins-add"/></svg><span>Scroll down and choose <b>Add to Home Screen</b></span></li>
+    <li><svg aria-hidden="true"><use href="#ins-done"/></svg><span>Tap <b>Add</b></span></li>
+   </ol>
+   <p class="small-print">No Share button? Tap the ••• button first.</p>
+  </div>
+  <div data-install="app">
+   <p>This app cannot add the game. Open it in <b>Safari</b> or <b>Chrome</b> first.</p>
+   <ol>
+    <li><svg aria-hidden="true"><use href="#ins-menu"/></svg><span>Tap the <b>menu</b> in the corner</span></li>
+    <li><svg aria-hidden="true"><use href="#ins-open"/></svg><span>Choose <b>Open in browser</b></span></li>
+    <li><svg aria-hidden="true"><use href="#ins-again"/></svg><span>Tap <b>Install</b> there</span></li>
+   </ol>
+   <div class="installLink"><span id="installUrl"></span><button id="installCopy" class="dialogBtn primary">Copy link</button></div>
+   <p id="installCopied" class="small-print" role="status">Or paste the link into your browser.</p>
+  </div>
+  <div data-install="other">
+   <p>Open the game like an app, with the whole screen for the pitch.</p>
+   <ol>
+    <li><svg aria-hidden="true"><use href="#ins-menu"/></svg><span>Open the browser <b>menu</b></span></li>
+    <li><svg aria-hidden="true"><use href="#ins-add"/></svg><span>Choose <b>Add to Home screen</b></span></li>
+    <li><svg aria-hidden="true"><use href="#ins-done"/></svg><span>Tap <b>Add</b></span></li>
+   </ol>
+   <p class="small-print">Some browsers call it Install.</p>
+  </div>
+ </section>
+</div>
