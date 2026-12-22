@@ -1,6 +1,6 @@
 import {group,shadow} from './art.mjs'
 import {athlete,upper,lower,pelvis} from './athlete.mjs'
-import {clamp} from './match.mjs'
+import {clamp,DIVE,BAR} from './match.mjs'
 const pi=Math.PI,tau=pi*2,{sin,cos,hypot}=Math
 const mix=(a,b,t)=>a+(b-a)*t
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)}
@@ -22,7 +22,7 @@ export function player(scene,initial){
   shadow(g,1.43,.59)
   const dark=legs.map(()=>shadow(g,.47,.58))
   const contacts=legs.map(()=>({x:0,z:0,held:false}))
-  let speed=0,dir=initial.angle,lean=0,twist=0,load=0,celebrate=0,clock=0,face=0
+  let speed=0,dir=initial.angle,lean=0,twist=0,load=0,celebrate=0,clock=0,face=0,stance=0,carry=0,shuffle=0,advance=1
   const angles=new Set()
   function ease(part,x,y,z,rate,step){
     const r=part.rotation
@@ -33,7 +33,7 @@ export function player(scene,initial){
   return function pose(game,t,p,dt){
     const b=game.b,reset=game.phase==='ready'||!dt||hypot(p.x-g.position.x,p.z-g.position.z)>2
     if(reset){
-      dir=p.angle;celebrate=twist=lean=speed=load=0;angles.clear();face=0
+      dir=p.angle;celebrate=twist=lean=speed=load=stance=carry=shuffle=0;advance=1;angles.clear();face=0
       for(const foot of contacts)foot.held=false
     }
     const step=clamp(dt,0,.06)
@@ -47,7 +47,14 @@ export function player(scene,initial){
     const turn=wrap(p.angle-dir)
     dir+=turn*(1-Math.exp(-(p.kick?27:21)*step))
     lean+=(clamp(vx*.058+turn*.13,-.34,.34)-lean)*(1-Math.exp(-step*8.7))
-    const ground=game.owner===p
+    const ground=game.owner===p&&!p.hands
+    // Goalkeepers face the ball, so they side-step and back-pedal instead of running across the goal.
+    const keeper=p.gk&&live&&!p.dive
+    const side2=keeper&&v>.25?clamp(vx/v,-1,1):0,ahead=keeper&&v>.25?clamp((p.vx*sin(dir)+p.vz*cos(dir))/v,-1,1):1
+    shuffle+=(side2-shuffle)*damp;advance+=(ahead-advance)*damp
+    // Set position: knees bent, weight forward and hands ready while the ball is within range.
+    stance+=((keeper&&game.owner!==p&&hypot(b.x-p.x,b.z-p.z)<12?1:0)-stance)*(1-Math.exp(-step*6))
+    carry+=((p.hands?1:0)-carry)*(1-Math.exp(-step*14))
     const wind=game.pending?.p===p?game.pending:null
     const charging=game.charging&&game.user===p&&ground
     const charge=charging?(.26+.74*game.charge)*(1-.57*smooth(1.6,4.4,speed)):0
@@ -67,24 +74,30 @@ export function player(scene,initial){
     const headT=.42-p.head
     const leap=p.head?sin(pi*clamp((headT+.12)/.54,0,1)):plan==='head'?smooth(2.75,2.05,b.y)*.75:0
     const nod=p.head?smooth(0,.1,headT)*(1-smooth(.22,.42,headT)):0
-    // Goalkeeper dive: full stretch to one side, then down.
-    const diveT=.62-p.dive
-    const lay=p.dive?smooth(0,.16,diveT)*(1-smooth(.5,.62,diveT)):0
+    // Goalkeeper dive: off the feet at full stretch toward the ball, down on the side, then back up.
+    const diveT=DIVE-p.dive
+    const lay=p.dive?smooth(0,.2,diveT)*(1-smooth(.68,DIVE,diveT)):0
+    const flight=p.dive?sin(pi*clamp(diveT/.46,0,1))*clamp((p.diveY||.4)-.3,.06,1.15):0
+    // Standing save: both hands go to the ball, with a jump for a high one.
+    const grabT=.4-p.grab
+    const grab=p.grab&&!p.dive?smooth(0,.09,grabT)*(1-smooth(.27,.4,grabT)):0
+    const raise=Math.acos(clamp((1.38-(p.diveY||1))/.62,-1,1))
     const diveSide=Math.sign(-sin(dir)*p.diveZ)||1
     const aerial=Math.max(p.volley?1-smooth(.082,.43,.49-p.volley):anticipation,flip)
     const volleySwing=p.volley?smooth(0,.119,.49-p.volley):p.bike?smooth(0,.12,bikeT):0
     const roll=sin(p.roll/.34*pi),feint=sin(p.feint/.32*pi),slide=sin(p.lunging/.21*pi)
     const tap=p.tap/.16,ready=game.phase==='ready'
     celebrate+=((win?1:0)-celebrate)*(1-Math.exp(-step*9))
-    const hop=celebrate*Math.abs(sin(clock*5.1+p.i))*.177+aerial*.164+leap*.36+flip*.5+lay*.34
+    const hop=celebrate*Math.abs(sin(clock*5.1+p.i))*.177+aerial*.164+leap*.36+flip*.5+flight+grab*clamp((p.diveY||0)-1.75,0,.35)
     const stride=run*(1-Math.max(load*.63,strike*.83,aerial*.93,slide*.7,leap,lay))
+    const sidestep=Math.abs(shuffle)
     twist+=((swing*.53-load*.46)*side+roll*p.rollSide*.36-twist)*damp
     const compression=stride*(.032+.016*fast)*cos(phase*2-1.12)
-    const y=pelvis-.045+sin(clock*2.6+p.i)*.005-.006*run-compression+hop-.072*slide-.035*load-.018*strike
-    g.position.set(p.x,0,p.z);g.rotation.set(-1.32*flip,dir,-diveSide*lay*1.2)
+    const y=pelvis-.045+sin(clock*2.6+p.i)*.005-.006*run-compression+hop-.072*slide-.035*load-.018*strike-.1*stance*(1-lay)
+    g.position.set(p.x,0,p.z);g.rotation.set(-1.32*flip,dir,-diveSide*lay*1.45)
     root.position.set(.023*stride*cos(phase-.51)-side*load*.051,y,.008)
     ease(root,.017,-stride*.143*cos(phase)-twist*.62,-lean*.39+stride*.035*sin(phase),26,step)
-    ease(spine,.154+stride*(.121+fast*.075)+load*.118-swing*.157-aerial*.4+.13*slide+p.stun*.84-.3*leap+.78*nod+.25*flip,
+    ease(spine,.154+.2*stance*(1-lay)-.1*carry+stride*(.121+fast*.075)*(1-sidestep*.7)+load*.118-swing*.157-aerial*.4+.13*slide+p.stun*.84-.3*leap+.78*nod+.25*flip,
       .31*stride*cos(phase-.135)+twist+.32*aerial,
       -lean*.76-.038*stride*sin(phase)-.17*load*side-.29*aerial+.28*roll*p.rollSide+.23*feint*cos(p.feint*18),23,step)
     const ballAngle=wrap(Math.atan2(b.x-p.x,b.z-p.z)-dir)
@@ -94,9 +107,11 @@ export function player(scene,initial){
       const {hip,knee,foot,s}=legs[i],a=phase+(s===1?0:pi),phase12=(a/tau%1+1)%1*12
       const uz=spline(pathZ,phase12),lift=spline(pathH,phase12),tip=spline(pitch,phase12)
       const length=Math.min(1.21,(.93+.345*speed)/2.4)
-      let reach=mix(s*(ready?.147:.096),uz*length,stride)
-      let up=mix(.078,.078+(lift-.078)*(.5+.58*fast),stride)
-      let angle=mix(0,tip*(.56+.49*fast),stride),out=s*(.069-.043*stride)
+      let reach=mix(s*(ready?.147:.096),uz*length*advance*(1-sidestep*.5),stride)
+      let up=mix(.078,.078+(lift-.078)*(.5+.58*fast)*(1-sidestep*.55),stride)
+      let angle=mix(0,tip*(.56+.49*fast)*(1-sidestep),stride),out=s*(.069-.043*stride)
+      // Side-steps: the feet open and close across the body and never cross.
+      out+=s*(.07*stance+.1*sidestep*stride)+shuffle*.12*cos(a)*stride
       if(live&&ground&&p.foot===s&&tap>0){
         const contact=smooth(.1,.84,tap)
         reach=mix(reach,clamp((p.touchZ??.55)-.24,.128,.446),contact)
@@ -166,11 +181,12 @@ export function player(scene,initial){
     for(const {shoulder,elbow,hand,s} of arms){
       const drive=cos(phase-.15)*s
       const base=.095+stride*.113,backswing=drive*(.58+.22*fast)*stride
-      const spread=.208+.092*stride+.69*load+.607*swing+.61*aerial+.19*feint+.12*roll+.5*leap+2.1*lay
-      const reach=base+backswing+side*s*(load*.47-swing*.63)
+      const hands=Math.max(grab,carry)
+      const spread=(.208+.092*stride+.69*load+.607*swing+.61*aerial+.19*feint+.12*roll+.5*leap+.32*stance)*(1-hands)*(1-lay)+2.75*lay+.1*hands
+      const reach=mix(base+backswing+side*s*(load*.47-swing*.63)-.42*stance*(1-lay),carry>grab?-.78:-raise,hands)
       ease(shoulder,reach-.05,-s*.116,
         s*(spread+celebrate*(1.91+.22*sin(clock*6+s)))+lean*.44,31,step)
-      ease(elbow,-.51-stride*(.89+.176*fast-.24*drive)-.23*load-.173*celebrate,-s*.176,0,27,step)
+      ease(elbow,mix(-.51-stride*(.89+.176*fast-.24*drive)-.23*load-.173*celebrate-.5*stance,carry>grab?-1.5:-.22,Math.max(hands,lay)),-s*.176,0,27,step)
       ease(hand,-.075+.154*drive*stride,s*(.16+.31*stride),s*(.114+.16*stride),22,step)
     }
   }

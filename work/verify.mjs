@@ -173,3 +173,27 @@ console.log('Headers, bicycle kicks, goalkeeper saves and two-player control pas
   assert.equal(X,13);assert.equal(Z,6.7);assert.equal(small.players.filter(p=>p.gk).length,2)
 }
 console.log('5 v 5 squads, bigger pitch and a full two-player match passed.')
+{
+  // Team-mates tell a carrier in range to shoot, and a shot against the end wall is reported as a miss.
+  const seen=[],m=new Match(1,60,e=>seen.push(e)),u=m.user,k=m.keeper(1)
+  m.phase='play';m.owner=u;m.callWait=[0,0];u.held=1
+  Object.assign(u,{x:8,z:0});Object.assign(m.b,{x:8.4,z:0,y:R,vx:0,vy:0,vz:0})
+  advance(m,20)
+  assert.ok(seen.includes('callShoot'))
+  m.owner=null
+  Object.assign(m.b,{x:10,z:4.5,y:.3,vx:14,vz:0,vy:0,shot:true,last:u,free:.3})
+  advance(m,60)
+  assert.ok(seen.includes('miss'))
+  // A goalkeeper holds the ball at the chest, then puts it down before playing it out.
+  m.gain(k);advance(m,40)
+  assert.ok(k.hands&&m.b.y>.8&&m.owner===k)
+  advance(m,260)
+  assert.ok(!k.hands)
+  // He stands on the line between the ball and the middle of the goal instead of following it sideways.
+  const far=new Match(1,60),kp=far.keeper(1)
+  far.phase='play';far.owner=null;Object.assign(far.b,{x:0,z:6,y:R,vx:0,vy:0,vz:0,free:9})
+  for(const p of far.players)if(!p.gk)Object.assign(p,{x:-9,z:-5})
+  for(let i=0;i<240;i++){Object.assign(far.b,{x:0,z:6,vx:0,vz:0});far.update(1/120,neutral)}
+  assert.ok(kp.z>.2&&kp.z<1.2,'keeper z '+kp.z)
+}
+console.log('Shouts, misses, ball in the keeper\'s hands and keeper positioning passed.')

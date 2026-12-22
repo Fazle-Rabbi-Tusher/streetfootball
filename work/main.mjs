@@ -3,9 +3,10 @@ import {View} from './view.mjs'
 import {Match,clamp} from './match.mjs'
 import {lettering,AudioFX} from './menu.mjs'
 import {Link,encode,decode,tick,pack} from './net.mjs'
+import {Voice} from './voice.mjs'
 const $=id=>document.getElementById(id), all=sel=>document.querySelectorAll(sel)
 const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
-const fx=new AudioFX(),prefs={pitch:0,level:1,minutes:3,wide:2,sound:1,server:'',size:3}
+const fx=new AudioFX(),voice=new Voice(VOICE_CLIPS),prefs={pitch:0,level:1,minutes:3,wide:2,sound:1,server:'',size:3,voice:2}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('goli-prefs-1')||'{}'))}catch{}
 let view,game,screen='home',dialog='',fromPause=false,old=0,anim=0,acc=0,slow=0,netClock=0
 const net=new Link(onNet)
@@ -73,13 +74,29 @@ function sync(){
   $('length').textContent=prefs.minutes+' MIN'
   for(const b of all('[data-size]')){const on=+b.dataset.size===prefs.size;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
   fx.on=!!prefs.sound
+  voice.on=fx.on;voice.mode=prefs.voice
+  if(!fx.on)voice.stop()
   if(fx.master)fx.master.gain.value=fx.on?.21:0
   $('sound').innerHTML=icon(fx.on?'vol':'mute')
   $('sound').title=fx.on?'Mute sound':'Enable sound'
   try{localStorage.setItem('goli-prefs-1',JSON.stringify(prefs))}catch{}
 }
 sync()
-function press(){fx.init();fx.play('tick')}
+function press(){fx.init();voice.init();fx.play('tick')}
+// Online pause: either player can stop the match for both, for up to 30 seconds, twice a game.
+const PAUSE=30,halt={until:0,mine:false,left:2,theirs:2}
+const halted=()=>halt.until>performance.now()
+function haltNote(){
+  const secs=Math.max(0,Math.ceil((halt.until-performance.now())/1000))
+  if(!halted())return halt.left?'The match keeps running while this menu is open.':'You have used both of your pauses. The match keeps running while this menu is open.'
+  return (halt.mine?'You paused the match for both players.':'Your opponent paused the match.')+' It resumes in <b>'+secs+'</b> s.'+(halt.mine?' Pauses you have left: <b>'+halt.left+'</b>.':'')
+}
+function resume(tell){
+  if(!halt.until)return
+  halt.until=0
+  if(tell)net.send({t:'resume'})
+  if(dialog==='pause'){fromPause=false;close()}
+}
 function swap(){press();prefs.pitch=1-prefs.pitch;sync()}
 for(const id of ['pitch','prev','next'])$(id).onclick=swap
 // Team size is chosen on the title screen.
@@ -114,6 +131,8 @@ function choice(name,key,opts){
   return '<label>'+name+'</label><div class="choice">'+opts.map(([v,l])=>'<button data-opt="'+key+'" data-val="'+v+'" class="'+(prefs[key]===v?'on':'')+'">'+l+'</button>').join('')+'</div>'
 }
 function back(){
+  // While the match is paused for both players, only the one who paused it can resume early.
+  if(dialog==='pause'&&halted()){if(halt.mine){press();resume(true)}return}
   press()
   if(dialog==='online')net.close()
   if(dialog==='end')goHome()
@@ -124,10 +143,13 @@ const cameraChoice=()=>choice('Camera','wide',[[2,'Street'],[0,'Follow'],[1,'Wid
 function open(id){
   if(id==='pause'&&(game?.phase==='end'||screen!=='game'))return
   if(id!=='online'&&dialog==='online'&&!game)net.close()
+  if(id==='pause'&&net.role&&game&&!dialog&&!halted()&&halt.left>0){
+    halt.left--;halt.mine=true;halt.until=performance.now()+PAUSE*1000;net.send({t:'pause'})
+  }
   if(id==='pause')fromPause=true
   clearKeys();dialog=id
   $('overlay').hidden=false
-  const titles={controls:'Controls',settings:'Match settings',pause:net.role?'Match menu':'Paused',end:'Full time',oops:'3D unavailable',online:'Play online',gone:'Match ended'}
+  const titles={controls:'Controls',settings:'Match settings',pause:net.role&&!halted()?'Match menu':'Paused',end:'Full time',oops:'3D unavailable',online:'Play online',gone:'Match ended'}
   let content=''
   if(id==='controls'){
     const touch=document.body.classList.contains('touch')
@@ -140,7 +162,7 @@ function open(id){
     content+='<p>Hold <strong>'+(touch?'Shoot':pad.active?'B':'S or Space')+'</strong> to build power. Aim up or down and release to shoot. <strong>In the air</strong>, flick up or lob to a teammate, then tap Shoot for a volley, Lob for a header or '+(touch?'Skill':'Feint')+' for a bicycle kick. The yellow circle marks the landing spot.</p>'+btn('okay','Got it',true)
   }
   if(id==='settings'){
-    content=choice('Match length','minutes',[[1,'1 min'],[3,'3 min'],[5,'5 min']])+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+cameraChoice()+btn('okay','Done',true)
+    content=choice('Match length','minutes',[[1,'1 min'],[3,'3 min'],[5,'5 min']])+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+cameraChoice()+choice('Bangla voices','voice',[[0,'Off'],[1,'Clean'],[2,'Street']])+btn('okay','Done',true)
   }
   if(id==='online'){
     content='<p id="netStatus">Play a friend, each on your own device. One of you creates a room and shares the four-letter code.</p>'+
@@ -150,7 +172,7 @@ function open(id){
   }
   if(id==='gone')content='<p>'+(fromPause?'':'Your opponent left or the connection dropped.')+'</p>'+btn('okay','Main menu',true)
   if(id==='pause'&&net.role){
-    content='<div class="eyebrow">Online match &nbsp; / &nbsp; '+$('clock').textContent+'</div><p>The match keeps running while this menu is open.</p>'+cameraChoice()+btn('okay',icon('play')+' Back to match',true)+btn('instructions',icon('pad')+' Controls')+btn('homeBtn','Leave match')
+    content='<div class="eyebrow">Online match &nbsp; / &nbsp; '+$('clock').textContent+'</div><p id="haltNote">'+haltNote()+'</p>'+cameraChoice()+(halted()&&!halt.mine?'':btn('okay',icon('play')+(halted()?' Resume now':' Back to match'),true))+btn('instructions',icon('pad')+' Controls')+btn('homeBtn','Leave match')
   }else if(id==='pause'){
     content='<div class="eyebrow">'+names[prefs.pitch][0]+' &nbsp; / &nbsp; '+$('clock').textContent+'</div>'+cameraChoice()+btn('okay',icon('play')+' Resume',true)+btn('instructions',icon('pad')+' Controls')+btn('again','Restart match')+btn('homeBtn','Main menu')
   }
@@ -170,10 +192,10 @@ function open(id){
     prefs[el.dataset.opt]=+el.dataset.val;sync();press()
     for(const b of el.parentElement.children)b.classList.toggle('on',b===el)
   }
-  ;($('okay')||$('again')||$('quick')||$('close')).focus({preventScroll:true})
+  ;($('okay')||$('again')||$('quick')||$('instructions')||$('close')).focus({preventScroll:true})
 }
 $('overlay').onclick=e=>{if(e.target===$('overlay'))back()}
-function goHome(){cancelAnimationFrame(anim);net.close();close();clearKeys();setScreen('home');game=null}
+function goHome(){cancelAnimationFrame(anim);net.close();halt.until=0;voice.stop();close();clearKeys();setScreen('home');game=null}
 // ---- Online play
 function wsUrl(v=prefs.server){
   // Order: the address typed in the dialog, a ?server= link, the address built into this copy, then this page's own host.
@@ -205,11 +227,16 @@ function onNet(t,m){
     decode(game,m)
     for(const [e,kind,v] of m.ev||[])events(e,kind==='b'?game.b:kind==='p'?game.players[v]:v)
   }
-  if(t==='a'&&net.role==='host'&&game&&['pass','shoot','release','skill','lob','flick','volley','roll'].includes(m.a)){
+  if(t==='pause'&&game&&halt.theirs>0){
+    halt.theirs--
+    if(!halted()){halt.mine=false;halt.until=performance.now()+PAUSE*1000;fromPause=false;dialog='';open('pause')}
+  }
+  if(t==='resume'&&game)resume(false)
+  if(t==='a'&&net.role==='host'&&game&&!halted()&&['pass','shoot','release','skill','lob','flick','volley','roll'].includes(m.a)){
     game.action(m.a,{x:+m.k?.x||0,z:+m.k?.z||0},1)
   }
   if(t==='left'||t==='closed'&&m){
-    if(game){fromPause=false;cancelAnimationFrame(anim);net.close();clearKeys();setScreen('home');game=null;open('gone')}
+    if(game){fromPause=false;halt.until=0;cancelAnimationFrame(anim);net.close();clearKeys();setScreen('home');game=null;open('gone')}
     else if(dialog==='online')status(t==='left'?'Your opponent left. Try again.':'Connection closed.')
   }
 }
@@ -320,9 +347,25 @@ for(const el of all('[data-key]')){
   }
   el.oncontextmenu=e=>e.preventDefault()
 }
+// Bangla shouts for the side this player is on, with a bubble over whoever says it.
+const calls={callPass:'pass',callHere:'here',callShoot:'shoot'},bubble={p:null,until:0}
+function shout(key,p,urgent=false){
+  const text=voice.say(key,urgent,p?.i||0)
+  if(!text||!p)return
+  Object.assign(bubble,{p,until:performance.now()+1500})
+  $('shout').textContent=text;$('shout').classList.toggle('jeer',key==='miss')
+}
 function events(e,p){
   if(net.role==='host'&&game)net.ev.push([e,...pack(game,p)])
   fx.play(e)
+  const me=game?.side||0
+  if(game&&calls[e]){if(p.team===me)shout(calls[e],p)}
+  else if(game&&e==='miss'){if(p.team===me)shout('miss',p,true)}
+  else if(game&&e==='save')shout(p.team===me?'keeper':'saved',p,true)
+  else if(game&&e==='goal'){
+    shout(p===me?'goal':'conceded',null,true)
+    if(p===me)setTimeout(()=>{if(game?.phase==='goal')shout('cheer',null,true)},1100)
+  }
   view?.flash(e,p)
   if(e==='end')open('end')
   if(e==='goal')$('announce').textContent=p===(game?.side||0)?'Goal!':(p?'Lal':'Shobuj')+' scores!'
@@ -342,6 +385,7 @@ async function start(mode='',cfg=null){
   try{
     if(!view)view=new View($('game'))
     const pitch=cfg?cfg.pitch:prefs.pitch,minutes=cfg?cfg.minutes:prefs.minutes,size=cfg?cfg.size:prefs.size
+    Object.assign(halt,{until:0,mine:false,left:2,theirs:2});bubble.until=0
     game=null
     const match=new Match(prefs.level,minutes*60,mode==='guest'?()=>{}:events,pitch,!!mode,size)
     if(mode==='guest'){match.side=1;match.mirror=true}
@@ -364,6 +408,9 @@ function hud(){
   const secs=Math.ceil(time)
   set('clock',Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'));set('our',points[0]);set('their',points[1])
   $('marker').hidden=phase==='goal'
+  const talking=bubble.until>performance.now()&&phase==='play'
+  $('shout').hidden=!talking
+  if(talking){const [sx,sy]=view.project(bubble.p.x,2.12,bubble.p.z);place('shout',sx,sy)}
   const [x,y]=view.project(user.x,1.84,user.z)
   place('marker',x,y);set('name',user.name);$('energy').style.width=(100*user.energy)+'%'
   $('power').hidden=!game.charging
@@ -398,6 +445,10 @@ function hud(){
 function frame(ts){
   if(!game)return
   const delta=(ts-old)/1000,dt=clamp(delta,0,.1);old=ts
+  // A shared online pause ends by itself; the host tells the guest so both restart together.
+  const stop=halted()
+  if(halt.until&&!stop)resume(net.role==='host')
+  if(stop&&$('haltNote')&&$('haltNote').innerHTML!==haltNote())$('haltNote').innerHTML=haltNote()
   if(!dialog||net.role){
     if(delta>.037)slow++;else slow=Math.max(0,slow-1)
     if(slow>30&&view.quality>.7){view.quality=view.quality>.87?.84:.69;view.resize();slow=0}
@@ -406,9 +457,11 @@ function frame(ts){
     const k=input()
     if(game.mirror){
       // Guest: follow the host's match and send this player's controls 30 times a second.
-      tick(game,dt);acc=0;netClock+=dt
-      if(netClock>=1/30){netClock=0;net.send({t:'i',k:[Math.round(k.x*100)/100,Math.round(k.z*100)/100,+!!k.sprint,+!!k.close]})}
-    }else while(acc>=1/120&&game&&(!dialog||net.role)){
+      if(!stop)tick(game,dt)
+      acc=0;netClock+=dt
+      if(netClock>=1/30&&!stop){netClock=0;net.send({t:'i',k:[Math.round(k.x*100)/100,Math.round(k.z*100)/100,+!!k.sprint,+!!k.close]})}
+    }else if(stop)acc=0
+    else while(acc>=1/120&&game&&(!dialog||net.role)){
       game.update(1/120,k,net.k2);acc-=1/120
       if(net.role==='host'&&++net.steps%4===0){net.send(encode(game,net.ev));net.ev=[]}
     }
@@ -417,4 +470,4 @@ function frame(ts){
   }
   anim=requestAnimationFrame(frame)
 }
-if(DIAGNOSTIC)window.checkGame={get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},net}
+if(DIAGNOSTIC)window.checkGame={get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},net,halt,voice}

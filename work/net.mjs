@@ -1,6 +1,6 @@
 // Online play. The host simulates the match and sends 30 snapshots a second.
 // The guest sends its controls and draws a smoothed copy of the host's state.
-const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','volley','scoop','roll','rollSide','feint','lunging','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','head','bike']
+const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','volley','scoop','roll','rollSide','feint','lunging','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','head','bike','diveY','grab','hands']
 const kinds=['','shot','pass','lob','flick','volley','head','bicycle']
 const r=v=>Math.round((+v||0)*1000)/1000
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))

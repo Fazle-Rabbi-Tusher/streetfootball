@@ -33,7 +33,7 @@ Hold the shot button, aim up or down, then release. Use short taps for quick fin
 
 **Beat a defender.** Hold Shift for a longer touch into space, or C for short touches. The ball stays with you when you stop or turn, and your body shields it from a defender behind you. Use E to roll it sideways, or D to feint and burst past a challenge. In wet patches the ball loses speed and bounce. A glancing shot can hit a post or the crossbar and come back into play. The whole ball must cross the line for a goal.
 
-**Goalkeepers and shooting.** Each team has a goalkeeper the computer controls. He narrows the angle, dives, holds soft shots, parries hard ones and passes out to start an attack. With no aim held, a shot goes to the side the goalkeeper has left open. Aim up or down to pick a corner yourself; the ball curls toward it. Harder shots are less accurate.
+**Goalkeepers and shooting.** Each team has a goalkeeper the computer controls. He stands on the line between the ball and the middle of the goal, side-steps to stay there, comes out to narrow the angle and sets himself when the ball is close. He dives at full stretch and takes a moment to get back up, so the far corner can be out of his reach. He holds soft shots at the chest, parries hard ones, then puts the ball down and passes out to start an attack. With no aim held, a shot goes to the side the goalkeeper has left open. Aim up or down to pick a corner yourself; the ball curls toward it. Harder shots are less accurate.
 
 **On a phone.** Hold the phone sideways. Put your left thumb anywhere on the left half of the screen and the stick appears under it. The right thumb has Shoot (hold for power), Pass, Lob, Run and Skill. Tap Skill for a feint, swipe it up to flick the ball or sideways to roll it. When a ball is in the air to you the buttons change to Volley, Header and Bicycle. Control passes to the team-mate nearest the ball when you lose it. Gamepad labels use the standard Xbox layout. In the main menu, A begins a match, Y displays controls and the directional pad changes pitch. Controller support depends on the browser and device.
 
@@ -45,11 +45,19 @@ The match runs in the host's browser, which sends 30 updates a second. The guest
 
 The server pairs players and relays messages. It needs Node.js 18 or later and no packages. `PORT` sets the port (default 8787) and `MAX_PLAYERS` the connection limit (default 400). `/health` reports current players and matches. A page served over HTTPS needs a `wss://` address, so put the server behind HTTPS when you host it. `node loadtest.mjs 100` checks a running server with 100 simulated players; `node online-test.mjs` plays a short match between two browsers.
 
+**Pausing online.** Either player can pause an online match. The match stops for both players for up to 30 seconds, and only the player who paused can resume early. Each player has two pauses a game.
+
 ### Hosting
 
 The game page is a static file, so GitHub Pages or Vercel can serve it (`vercel.json` at the repository root copies the release into place). Neither can run the room server: Vercel runs short-lived functions and does not keep WebSocket connections open, so `server.mjs` fails there. Host the room server on a service that runs a long-lived Node process, such as Render, Railway or Fly.io. `render.yaml` at the repository root describes it for Render.
 
 This project's room server runs on Render at `wss://goli-football-rooms.onrender.com`, and that address is set in `package.json`. On Render's free plan the server sleeps when idle, so the first connection after a quiet spell can take up to a minute. To use another server, put its address in `"roomServer"` in `package.json` (for example `wss://your-app.onrender.com`) and rebuild. The **Online** dialog then uses it by default. A link ending in `?server=wss://your-app.onrender.com` does the same without a rebuild.
+
+## Bangla voices
+
+Team-mates shout in Bangla, with the words in a bubble over whoever says them. An open team-mate ahead of you calls "পাস দে!" (pass it), one beside you calls "এইদিকে!" (over here) when you are under pressure, and in range of goal you are told "শুট কর!" (shoot). A goal gets "গোওওল!" and a cheer, a save gets its own call, and a shot off the frame or the end wall gets a street jeer. **Bangla voices** in settings switches between Off, Clean (no swearing) and Street.
+
+The voice is the device's own speech voice: a Bangla one if the device has it, otherwise a Hindi voice reading the same words, otherwise the default voice. Most Android phones have a Bangla voice; many computers do not, and there the lines sound less natural. Recorded shouts sound best. Put clips in `assets/voice/` and rebuild, and each replaces the speech voice for its line: `pass`, `here`, `shoot`, `goal`, `cheer`, `conceded`, `miss`, `clean`, `saved` and `keeper`, as `.mp3`, `.ogg`, `.m4a` or `.wav`. Add a number for more than one take, as in `pass2.mp3`.
 
 ## Movement and scenery
 
@@ -73,6 +81,7 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | --- | --- |
 | match.mjs | Team names, movement, touches, shooting, goalkeepers, lob passes, volleys, headers, bicycle kicks and AI |
 | net.mjs | Online snapshots, guest smoothing and the connection |
+| voice.mjs | Bangla shouts: the lines, the speech voice and optional recorded clips |
 | server.mjs | Room server for online matches |
 | scenery.mjs | Onlookers, stalls, rickshaw, boats, palms and other solid scenery |
 | physics.mjs | Pitch dimensions, rolling resistance, gravity and collisions |

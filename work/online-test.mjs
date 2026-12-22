@@ -38,8 +38,30 @@ try{
   await guest.keyboard.press('s')
   await guest.screenshot({path:'snapshots/online-guest.jpg',type:'jpeg',quality:80})
   await host.bringToFront();await host.screenshot({path:'snapshots/online-host.jpg',type:'jpeg',quality:80})
+  // A pause by one player stops the match for both; only that player can resume early, and only twice.
+  const state=p=>p.evaluate(()=>({dialog:checkGame.dialog,time:checkGame.game.time,left:checkGame.halt.left,note:document.querySelector('#haltNote')?.textContent||''}))
+  for(const round of [1,2]){
+    await host.keyboard.press('Escape')
+    await guest.waitForFunction(()=>checkGame.dialog==='pause')
+    const [h0,g0]=[await state(host),await state(guest)]
+    await host.waitForTimeout(700)
+    const [h1,g1]=[await state(host),await state(guest)]
+    assert.equal(h1.time,h0.time,'host clock stopped');assert.equal(g1.time,g0.time,'guest clock stopped')
+    assert.equal(h1.left,2-round);assert.match(h1.note,/You paused/);assert.match(g1.note,/opponent paused/)
+    await guest.bringToFront();await guest.keyboard.press('Escape');await guest.waitForTimeout(150)
+    assert.equal((await state(guest)).dialog,'pause','the other player cannot resume')
+    if(round===1)await guest.screenshot({path:'snapshots/online-paused.jpg',type:'jpeg',quality:80})
+    await host.bringToFront();await host.click('#okay')
+    await guest.waitForFunction(()=>checkGame.dialog==='')
+    // The clock itself can be stopped by a goal restart, so check the pause has lifted on both sides.
+    for(const p of [host,guest])assert.equal(await p.evaluate(()=>checkGame.halt.until),0,'match running again')
+  }
+  await host.keyboard.press('Escape');await host.waitForTimeout(500)
+  const third=await state(host)
+  assert.match(third.note,/used both/);assert.equal((await state(guest)).dialog,'','a third pause does not stop the match')
+  await host.keyboard.press('Escape')
   // Leaving ends the match for the other player too.
   await guest.close()
   await host.waitForFunction(()=>checkGame.dialog==='gone',null,{timeout:8000})
-  console.log('Online room, sync, guest control and disconnect passed.')
+  console.log('Online room, sync, guest control, shared pause and disconnect passed.')
 }finally{await browser.close()}

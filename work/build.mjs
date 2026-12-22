@@ -3,8 +3,14 @@ import {build} from 'esbuild'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const read=f=>fs.readFileSync(f,'utf8'),base=f=>fs.readFileSync(f).toString('base64')
+// Recorded shouts in assets/voice/ are built in and replace the speech voice (see voice.mjs).
+const clips={},types={mp3:'audio/mpeg',ogg:'audio/ogg',m4a:'audio/mp4',wav:'audio/wav'}
+if(fs.existsSync('assets/voice'))for(const f of fs.readdirSync('assets/voice').sort()){
+  const m=f.toLowerCase().match(/^([a-z]+)\d*\.(mp3|ogg|m4a|wav)$/)
+  if(m)(clips[m[1]]||=[]).push('data:'+types[m[2]]+';base64,'+base('assets/voice/'+f))
+}
 // The public room server address is baked in from package.json ("roomServer") or GOLI_SERVER.
-const {outputFiles}=await build({absWorkingDir:process.cwd(),entryPoints:['main.mjs'],bundle:true,loader:{'.jpg':'dataurl'},minify:true,write:false,legalComments:'inline',target:'es2020',define:{DIAGNOSTIC:String(process.argv.includes('--test')),DEFAULT_SERVER:JSON.stringify(process.env.GOLI_SERVER||JSON.parse(read('package.json')).roomServer||'')}})
+const {outputFiles}=await build({absWorkingDir:process.cwd(),entryPoints:['main.mjs'],bundle:true,loader:{'.jpg':'dataurl'},minify:true,write:false,legalComments:'inline',target:'es2020',define:{DIAGNOSTIC:String(process.argv.includes('--test')),VOICE_CLIPS:JSON.stringify(clips),DEFAULT_SERVER:JSON.stringify(process.env.GOLI_SERVER||JSON.parse(read('package.json')).roomServer||'')}})
 let fonts='',licenses=read('node_modules/three/LICENSE')
 for(const [family,pkg,weight,subset] of [['Anton','anton',400,'latin'],['Condensed','barlow-condensed',700,'latin'],['Barlow','barlow',600,'latin'],['Hind','hind-siliguri',700,'bengali']]){
   const root='node_modules/@fontsource/'+pkg+'/'
