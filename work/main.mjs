@@ -241,6 +241,7 @@ function open(id){
   }
   if(id==='online'){
     content='<p id="netStatus">Play a friend, each on your own device. One of you creates a room and shares the four-letter code.</p>'+
+      '<p id="liveNote"'+(live?'':' hidden')+'><em></em><span id="liveLine">'+liveText()+'</span></p>'+
       (askServer?'<label for="server">Server address</label><input id="server" class="field" spellcheck="false" autocomplete="off" placeholder="'+wsUrl('')+'" value="'+(prefs.server||'').replace(/"/g,'')+'">':'')+
       btn('quick','Quick match',true)+btn('makeRoom','Create room')+
       '<div class="join"><input id="code" class="field" maxlength="4" autocomplete="off" spellcheck="false" placeholder="CODE" aria-label="Room code"><button id="join" class="dialogBtn">Join room</button></div>'
@@ -290,6 +291,39 @@ function wsUrl(typed=prefs.server){
   return location.protocol==='https:'?'wss://'+location.host:location.protocol==='http:'?'ws://'+location.host:'ws://localhost:8787'
 }
 function status(text){if($('netStatus'))$('netStatus').textContent=text}
+// ---- Live player count
+// While the game is open it tells the room server "here" every 15 seconds, with an id made up for
+// this visit only, and the server answers with how many games are open. Copies run by a test do not count.
+const liveBase=linked||(!DIAGNOSTIC&&!navigator.webdriver&&(DEFAULT_SERVER||location.protocol!=='file:'))?wsUrl().replace(/^ws/,'http'):''
+const visit=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>(b%36).toString(36)).join('')
+let live=null,liveFails=0,liveTimer=0,liveBusy=false
+const people=n=>n+(n===1?' player':' players')
+const liveText=()=>!live?'':live.online<2?'You are the only player online right now.':people(live.online)+' online now'+(live.playing?', '+live.playing+' in a match':'')+'.'
+function showLive(){
+  $('live').hidden=$('liveGap').hidden=!live
+  if(live)set('liveCount',people(live.online)+' online')
+  if($('liveNote')){$('liveNote').hidden=!live;set('liveLine',liveText())}
+}
+async function pingLive(){
+  if(!liveBase||liveBusy||document.hidden)return
+  clearTimeout(liveTimer);liveBusy=true
+  const stop=new AbortController(),limit=setTimeout(()=>stop.abort(),8000)
+  try{
+    const r=await fetch(liveBase+'/here?id='+visit+'&s='+(game?1:0),{signal:stop.signal,cache:'no-store'})
+    const d=await r.json()
+    if(!r.ok||!(d.online>=1))throw Error('no count')
+    live=d;liveFails=0
+  }catch{
+    // A sleeping server takes a while to answer the first time. Two misses in a row hide the number.
+    if(++liveFails>1)live=null
+  }
+  clearTimeout(limit);liveBusy=false;showLive()
+  liveTimer=setTimeout(pingLive,liveFails?5000:15000)
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pingLive()})
+addEventListener('pagehide',()=>{if(liveBase)navigator.sendBeacon?.(liveBase+'/bye?id='+visit)})
+addEventListener('pageshow',e=>{if(e.persisted)pingLive()})
+pingLive()
 async function seek(request){
   press()
   if($('server')){prefs.server=$('server').value.trim();sync()}
@@ -607,4 +641,4 @@ function frame(ts){
   }
   anim=requestAnimationFrame(frame)
 }
-if(DIAGNOSTIC)window.checkGame={get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},net,halt,voice}
+if(DIAGNOSTIC)window.checkGame={pingLive,get live(){return live},get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},net,halt,voice}

@@ -295,3 +295,9 @@ html,body,button,canvas,#hud,#home,#overlay{touch-action:none;-webkit-user-selec
 @media(max-height:540px) and (orientation:landscape) and (max-width:700px){
  .venue{bottom:auto;top:54px}
 }
+/* Live player count: a green dot that pulses, on the title screen and in the Online menu */
+#live em,#liveNote em{display:inline-block;flex:none;width:.62em;height:.62em;border-radius:50%;background:#3fe07f;animation:live 2s ease-out infinite}
+#liveNote em{margin-right:.55em}
+#liveNote{color:#bff5d3;margin-top:-4px}
+@keyframes live{0%{box-shadow:0 0 0 0 #3fe07fb0}70%,100%{box-shadow:0 0 0 .55em #3fe07f00}}
+.meta{flex-wrap:wrap;row-gap:.35em}

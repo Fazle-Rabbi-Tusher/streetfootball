@@ -13,14 +13,42 @@ const MAX_FRAME=32768,RATE=150,IDLE=45000,LAG=+process.env.LAG_MS||0
 const here=f=>fileURLToPath(new URL(f,import.meta.url))
 const page=['dist/Goli Football.html','../outputs/Goli Football.html'].map(here).find(f=>fs.existsSync(f))
 const clients=new Set(),rooms=new Map()
+// Everyone who has the game open: in a menu, against the computer or online. Each open page says
+// "here" every 15 seconds with a random id it made up for that visit, and an id not heard from for
+// 40 seconds is gone. Nothing about the player is kept: no name, no address.
+const present=new Map(),STALE=+process.env.STALE_MS||40000,MAX_PRESENT=20000
+let tally=null,tallied=0
+function count(){
+  const now=Date.now()
+  if(!tally||now-tallied>1000){
+    let playing=0
+    for(const [id,p] of present){
+      if(now-p.t>STALE)present.delete(id)
+      else if(p.s)playing++
+    }
+    tally={online:Math.max(present.size,clients.size),playing,players:clients.size,matches:[...clients].filter(c=>c.peer).length/2,rooms:rooms.size,max:MAX}
+    tallied=now
+  }
+  return tally
+}
 let waiting=null
 // The home-screen icon and app details that sit beside the page.
 const extras={'/icon-180.png':'image/png','/icon-192.png':'image/png','/icon-512.png':'image/png','/manifest.webmanifest':'application/manifest+json'}
 const server=http.createServer((req,res)=>{
   const cors={'Access-Control-Allow-Origin':'*','Cache-Control':'no-store'}
-  if(req.url==='/health'){
+  const [path,search='']=req.url.split('?')
+  if(path==='/here'||path==='/bye'){
+    const q=new URLSearchParams(search),id=q.get('id')||''
+    if(/^[a-z0-9]{8,20}$/.test(id)){
+      if(path==='/bye')present.delete(id)
+      else if(present.has(id)||present.size<MAX_PRESENT)present.set(id,{t:Date.now(),s:q.get('s')==='1'?1:0})
+      tally=null
+    }
     res.writeHead(200,{...cors,'Content-Type':'application/json'})
-    res.end(JSON.stringify({players:clients.size,matches:[...clients].filter(c=>c.peer).length/2,rooms:rooms.size,max:MAX}))
+    res.end(JSON.stringify(count()))
+  }else if(req.url==='/health'){
+    res.writeHead(200,{...cors,'Content-Type':'application/json'})
+    res.end(JSON.stringify(count()))
   }else if((req.url==='/'||req.url.startsWith('/?'))&&page){
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'})
     fs.createReadStream(page).pipe(res)
