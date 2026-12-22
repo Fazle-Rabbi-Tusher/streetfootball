@@ -3,7 +3,8 @@ import {build} from 'esbuild'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const read=f=>fs.readFileSync(f,'utf8'),base=f=>fs.readFileSync(f).toString('base64')
-const {outputFiles}=await build({absWorkingDir:process.cwd(),entryPoints:['main.mjs'],bundle:true,loader:{'.jpg':'dataurl'},minify:true,write:false,legalComments:'inline',target:'es2020',define:{DIAGNOSTIC:String(process.argv.includes('--test'))}})
+// The public room server address is baked in from package.json ("roomServer") or GOLI_SERVER.
+const {outputFiles}=await build({absWorkingDir:process.cwd(),entryPoints:['main.mjs'],bundle:true,loader:{'.jpg':'dataurl'},minify:true,write:false,legalComments:'inline',target:'es2020',define:{DIAGNOSTIC:String(process.argv.includes('--test')),DEFAULT_SERVER:JSON.stringify(process.env.GOLI_SERVER||JSON.parse(read('package.json')).roomServer||'')}})
 let fonts='',licenses=read('node_modules/three/LICENSE')
 for(const [family,pkg,weight,subset] of [['Anton','anton',400,'latin'],['Condensed','barlow-condensed',700,'latin'],['Barlow','barlow',600,'latin'],['Hind','hind-siliguri',700,'bengali']]){
   const root='node_modules/@fontsource/'+pkg+'/'

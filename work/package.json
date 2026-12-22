@@ -2,6 +2,7 @@
   "name": "goli-football",
   "version": "1.0.0",
   "private": true,
+  "roomServer": "",
   "scripts": {
     "build": "node build.mjs",
     "test": "node verify.mjs",

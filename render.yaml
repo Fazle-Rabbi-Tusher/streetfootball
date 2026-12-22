@@ -1,0 +1,13 @@
+# Room server for online matches. Vercel and GitHub Pages only serve the game page;
+# this small Node process pairs two players and relays their messages over WebSockets.
+services:
+  - type: web
+    name: goli-football-rooms
+    runtime: node
+    plan: free
+    buildCommand: node --version
+    startCommand: node work/server.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: MAX_PLAYERS
+        value: "400"

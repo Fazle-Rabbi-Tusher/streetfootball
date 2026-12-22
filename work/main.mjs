@@ -170,7 +170,8 @@ $('overlay').onclick=e=>{if(e.target===$('overlay'))back()}
 function goHome(){cancelAnimationFrame(anim);net.close();close();clearKeys();setScreen('home');game=null}
 // ---- Online play
 function wsUrl(v=prefs.server){
-  v=(v||'').trim()
+  // Order: the address typed in the dialog, a ?server= link, the address built into this copy, then this page's own host.
+  v=(v||'').trim()||(new URLSearchParams(location.search).get('server')||'').trim()||DEFAULT_SERVER
   if(v)return /^wss?:\/\//.test(v)?v:(/^https:/.test(v)?'wss://':'ws://')+v.replace(/^https?:\/\//,'')
   return location.protocol==='https:'?'wss://'+location.host:location.protocol==='http:'?'ws://'+location.host:'ws://localhost:8787'
 }
