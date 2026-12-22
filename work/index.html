@@ -28,11 +28,13 @@
  <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 6v12M16 6v12"/></symbol>
  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0m-1-15a3.5 3.5 0 0 1 0 6.5m2 2a6 6 0 0 1 5 6.5"/></symbol>
  <symbol id="i-time" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8.3"/><path d="M12 13.5V9m-2-7h4m4.2 5.7 2-2"/></symbol>
+ <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 2.2v2.6m0 14.4v2.6M2.2 12h2.6m14.4 0h2.6M5.1 5.1l1.8 1.8m10.2 10.2 1.8 1.8m0-13.8-1.8 1.8M6.9 17.1l-1.8 1.8"/></symbol>
+ <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.2 14.6A8.8 8.8 0 1 1 9.4 3.8a7 7 0 0 0 10.8 10.8z"/></symbol>
  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M10 10h4v4h-4z"/></symbol>
 </svg>
 <canvas id="game" hidden></canvas>
 <main id="home">
- <div id="cover"></div>
+ <div id="cover"><div class="dusk"></div></div>
  <div class="country"><svg viewBox="0 0 64 40" class="flag" aria-hidden="true"><path fill="#00825f" stroke="none" d="M2 3 11 2 7 1 64 0 62 2 64 3 61 9 64 8 61 16 63 16 61 19 63 20 60 24 64 25 62 30 60 31 63 32 61 35 58 36 61 38 35 37 33 39 2 40 5 37 0 37 3 31 1 31 4 27 1 27 4 20 0 21 2 14 4 13 1 13 4 7 1 7z"/><circle cx="29" cy="20" r="12.5" fill="#f83042" stroke="none"/></svg> Bangladesh</div>
  <div class="front">
   <h1 aria-label="Goli Football"><canvas id="logo" width="1260" height="885">Goli Football</canvas></h1>
@@ -48,6 +50,7 @@
 </main>
 <header id="tools">
  <button id="lang" class="round" lang="bn" title="বাংলায় দেখো" aria-label="বাংলায় দেখো">বাং</button>
+ <button id="time" class="round" title="Switch to night" aria-label="Switch to night">@moon</button>
  <button id="sound" class="round" title="Sound" aria-label="Toggle sound">@vol</button>
  <button id="settings" class="round" title="Match settings" aria-label="Match settings">@gear</button>
  <button id="full" class="round" title="Fullscreen" aria-label="Toggle fullscreen">@expand</button>

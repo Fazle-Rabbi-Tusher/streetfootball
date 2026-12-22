@@ -11,7 +11,7 @@ try{
 const page=await browser.newPage({offline:true,viewport:{width:960,height:540}})
 page.on('pageerror',e=>console.error(e))
 await page.goto(new URL('test-a.html',import.meta.url).href)
-await page.click('#play');await page.waitForSelector('#game')
+await page.$eval('#play',b=>b.click());await page.waitForSelector('#game')
 await page.keyboard.press('Escape')
 const {images,log}=await page.evaluate(()=>{
  const g=checkGame.game,v=checkGame.view,p=g.players[0],pose=v.poses[0]
@@ -72,7 +72,8 @@ const {images,log}=await page.evaluate(()=>{
          old[i]={down:down[i],s:s[i]};maxLift=Math.max(maxLift,feet[i].getWorldPosition(new V()).y)
        }
        const y=bones[0].getWorldPosition(new V()).y;lo=Math.min(lo,y);hi=Math.max(hi,y)
-       knee[0]=Math.max(knee[0],bones[4].rotation.x);knee[1]=Math.min(knee[1],bones[4].rotation.x)
+       const bend=2*Math.atan2(bones[4].quaternion.x,bones[4].quaternion.w)
+       knee[0]=Math.max(knee[0],bend);knee[1]=Math.min(knee[1],bend)
        if(skin)low=Math.min(low,lowest())
        const now=bones.map(b=>b.quaternion.clone())
        if(last)now.forEach((q,i)=>{const d=q.angleTo(last[i]);per[names[i]]=Math.max(per[names[i]]||0,d);if(d>jump){jump=d;where=names[i]+' at frame '+n}})

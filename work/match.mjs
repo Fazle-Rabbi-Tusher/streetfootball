@@ -2,8 +2,11 @@
 import {X,Z,K,BAR,MOUTH,R,G,clamp,integrate,boundaries,netStep,wet,setField} from './physics.mjs'
 import {CELEBRATIONS} from './celebrate.mjs'
 export {X,Z,K,BAR,MOUTH,R,clamp}
-// A goalkeeper's dive: 0.4 s at full stretch, then down on the ground and back to the feet.
-export const DIVE=1.2
+// A goalkeeper's dive: 0.4 s at full stretch, then down on the ground, up onto a knee and to his feet.
+export const DIVE=1.3
+// His other moves, in seconds: the little hop onto both feet as a shot is struck, the wide crouch that
+// blocks a shot from close range, and how long he stays down after a goal. CALL is an arm raised for a pass.
+export const SET=.36,BLOCK=.85,BEATEN=1.9,CALL=1
 // A slide tackle lasts SLIDE seconds: the player travels for the first SLIDE_RUN, then gets up.
 export const SLIDE=1.3,SLIDE_RUN=.62
 const dist=Math.hypot, gap=(a,b)=>dist(a.x-b.x,a.z-b.z)
@@ -21,6 +24,12 @@ const shapes={
   3:{ax:[-.55,-3.9,-8.2],az:[0,3.6,-1.6],dx:[-4.65,-6.1,-9.4],dz:[-.6,3.3,0]},
   5:{ax:[-.55,-2.4,-4.4,-5.6,-8.8],az:[0,-3.4,3.9,-1.2,1.3],dx:[-4.65,-5.3,-5.6,-8.2,-9.8],dz:[-.6,-3.6,3.5,1.6,-1.5]}}
 const idle={x:0,z:0}, strikes=['shot','volley','head','bicycle']
+const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)}
+// Metres covered in one stride at speed v. "aside" is 1 for side-steps and back-pedalling, which are much shorter.
+export function stride(v,aside=0){
+  const n=clamp(.93+.345*v,1.12,3.39)
+  return n+(.42+.22*v-n)*aside
+}
 function unit(x,z){
   const m=dist(x,z)||1
   return [x/m,z/m]
@@ -70,7 +79,7 @@ export class Match {
       const attack=p.team===side
       Object.assign(p,{x:p.dir*(p.gk?.75-X:(attack?f.ax:f.dx)[p.role]*(p.role?K:1)),z:p.gk?0:(attack?f.az:f.dz)[p.role]*p.dir*K,
         vx:0,vz:0,fx:p.dir,fz:0,dx:0,dz:0,angle:p.dir*Math.PI/2,kick:0,lunging:0,stun:0,
-        feint:0,skillWait:0,wait:0,tap:0,touchWait:0,stepSide:0,foot:1,strikeFoot:1,contact:.48,kind:'',phase:p.i*.79,volley:0,scoop:0,roll:0,rollSide:1,safe:0,held:0,rethink:0,dive:0,diveZ:0,diveV:0,diveY:0,diveLeft:0,grab:0,hands:0,slide:0,slideWait:0,slideV:0,sx:0,sz:0,swept:0,again:0,head:0,bike:0,hold:0,cel:'',celT:0,energy:Math.min(1,p.energy+.32)})
+        feint:0,skillWait:0,wait:0,tap:0,touchWait:0,stepSide:0,foot:1,strikeFoot:1,contact:.48,kind:'',phase:p.i*.79,volley:0,scoop:0,roll:0,rollSide:1,safe:0,held:0,rethink:0,dive:0,diveZ:0,diveV:0,diveY:0,diveLeft:0,grab:0,hands:0,slide:0,slideWait:0,slideV:0,sx:0,sz:0,swept:0,again:0,head:0,bike:0,hold:0,cel:'',celT:0,set:0,block:0,beaten:0,call:0,aside:0,square:0,step:0,asked:null,rt:0,rx:0,rz:0,energy:Math.min(1,p.energy+.32)})
     }
     this.owner=this.hit=this.players[side*this.n];this.owner.safe=.65
     Object.assign(this.b,{x:0,z:0,y:R,vx:0,vz:0,vy:0,last:this.owner,shot:false,spin:0,free:0})
@@ -95,7 +104,10 @@ export class Match {
     this.owner=this.hit=p;p.held=0;p.safe=p.gk?1.6:this.users[p.team]?.45:.31;p.rethink=.26;this.receiver=null
     // The computer's goalkeeper lets go after about a second. A player's goalkeeper holds on for
     // four, waiting for the player to choose (see release).
-    if(p.gk){p.hold=this.users[p.team]?4:.9+Math.random()*.5;p.hands=1;p.dropped=0;p.safe=2.8;b.vx*=.2;b.vz*=.2}
+    if(p.gk){p.hold=this.users[p.team]?4:.9+Math.random()*.5;p.hands=1;p.dropped=0;p.safe=2.8;p.asked=null;b.vx*=.2;b.vz*=.2
+      // He gathers it on the ground first, and only plays it when he is up.
+      if(p.dive)p.hold=Math.max(p.hold,p.dive+.35)
+    }
     this.air=null;this.volley=null;this.pending=null
     b.shot=false;b.free=0;b.last=p;b.spin*=.19
     // Cushion the incoming ball on first contact without changing its position.
@@ -114,7 +126,11 @@ export class Match {
     p.kind=type;p.contact=clamp(gap(p,b),.27,.79)
     if(type==='volley')p.strikeFoot=1
     this.pending=null;this.air=null;this.volley=null
-    if(shot)this.stats[p.team].shots++
+    if(shot){
+      this.stats[p.team].shots++
+      const k=this.keeper(1-p.team);b.from=gap(b,k)
+      if(!k.dive&&!k.block&&this.owner!==k)k.set=SET
+    }
     if(type==='pass'||type==='lob')this.stats[p.team].passes++
     if(type==='lob')this.lobs[p.team]++
     if(type==='volley'){p.volley=.49;this.volleys[p.team]++}
@@ -212,7 +228,7 @@ export class Match {
     if(p!==this.owner||p.stun)return
     if(this.pending?.p===p)return
     if(a!=='shot'||!this.ch[p.team].on)this.chooseFoot(p)
-    const span=a==='shot'?.135-.069*power:a==='flick'?.072:.089
+    const span=a==='shot'?this.human(p)?.13-.02*power:.2:a==='flick'?.072:.1
     this.pending={p,a,x:k.x,z:k.z,power,ttl:.72,remaining:span,span,chosen:k.chosen,prep:0}
   }
   tryKick(){
@@ -245,6 +261,8 @@ export class Match {
   // Shoot puts the ball down at his feet; pressed again, it is a long kick from the ground.
   release(p,a,k){
     if(this.pending?.p===p||p.stun>0)return
+    // Still on the ground after a dive: he does it as soon as he is up.
+    if(p.dive>.25){p.asked={a,k:{x:k?.x||0,z:k?.z||0}};return}
     if(a==='shoot'&&p.hands){p.hands=0;p.hold=0;p.dropped=1;this.event('drop',p);return}
     const high=a!=='pass',aimed=k&&(k.x||k.z)
     let chosen=null
@@ -371,7 +389,7 @@ export class Match {
     if(this.phase!=='goal'||this.goalTeam!==side||this.party||!Object.hasOwn(CELEBRATIONS,kind))return false
     const p=this.scorer=this.scorer||this.author()
     this.party=kind
-    for(const key of ['kick','volley','scoop','feint','tap','roll','lunging','stun','dive','head','bike','grab','slide','hands'])p[key]=0
+    for(const key of ['kick','volley','scoop','feint','tap','roll','lunging','stun','dive','head','bike','grab','slide','hands','set','block','beaten','call'])p[key]=0
     // Near the goal, or with a wall in the way of a knee slide, he turns to the middle of the pitch.
     const ex=p.x+p.fx*3.9,ez=p.z+p.fz*3.9
     if(p.x*p.dir>X-4||Math.abs(ex)>X-.7||Math.abs(ez)>Z-.7)[p.fx,p.fz]=unit(-p.x,-p.z)
@@ -405,7 +423,8 @@ export class Match {
   aimAI(p,dt){
     const dir=p.dir,b=this.b,d=gap(p,b),mates=this.team(p.team),pos=this.owner||this.receiver
     const factor=p.team&&!this.users[1]?[.78,.93,1.09][this.level]:.98
-    let tx=b.x,tz=b.z,pace=4.65*factor
+    let tx=b.x,tz=b.z,pace=4.65*factor,drift=0,across=.75
+    p.rt-=dt
     if(this.owner===p){
       const enemy=this.team(1-p.team),near=this.closest(enemy,p),pressure=gap(near,p)
       const distance=X-p.x*dir, open=this.lane(p,{x:dir*X,z:0})
@@ -433,6 +452,7 @@ export class Match {
       const cover=mates.filter(q=>q!==pos).sort((a,b)=>b.role-a.role)[0]
       if(p===cover){
         tx=dir*clamp(b.x*dir-6*K,-10*K,-4.4*K);tz=clamp(b.z*.44,-2,2)
+        this.roam(p,pos,tx,tz,1.5);tx+=p.rx;tz+=p.rz;pace=3.7*factor
       }else{
         // Support runs: far-side wing first, then an overlap on the ball side and a central run ahead.
         const wing=pos.z>.3?-1:pos.z<-.3?1:p.team?-1:1
@@ -441,6 +461,7 @@ export class Match {
         else if(k>=2){tx=dir*clamp(b.x*dir+6.6,-K,X-2.3);tz=wing*.9}
         else{tx=dir*clamp(b.x*dir+3.8*K,-3.5*K,X-2.85);tz=wing*3.5*K}
         if(Math.abs(b.x)>X-4)tz*=.75
+        this.roam(p,pos,tx,tz,2.6);tx+=p.rx;tz+=p.rz
       }
     }else{
       const candidates=mates.filter(q=>!this.human(q)&&q.stun<=0),human=this.users[p.team]
@@ -458,23 +479,70 @@ export class Match {
           if(Math.random()<(.39+this.level*.14))this.tackle(p)
         }
       }else if(p===deepest){
+        // The last man holds the middle of the goal, and leans toward the attacker who has got furthest.
         tx=-dir*(b.x*dir<6-X?X-2.7:X-4.1);tz=clamp(b.z*.5,-1.58,1.58)
-        pace=4.1*factor
+        const man=this.forward(1-p.team,0)
+        if(man&&Math.abs(man.x-tx)<4)tz+=clamp((man.z-tz)*.08,-.2,.2)
+        pace=4.1*factor;drift=1;across=.12
       }else{
         // One defender screens the middle. Any others pick up the opponents nearest their goal.
         const j=candidates.filter(q=>q!==chase&&q!==deepest).indexOf(p)
-        const threat=j>0&&this.team(1-p.team).filter(q=>q!==this.owner).sort((u,v)=>(u.x-v.x)*dir)[j-1]
-        if(threat){tx=threat.x-dir*1.3;tz=threat.z*.9}
-        else{tx=dir*clamp(b.x*dir-3.8*K,3.4-X,4*K);tz=clamp(-b.z*.48,-2.45*K,2.45*K)}
+        // They stay goal-side of their man and run with him.
+        const threat=j>0&&this.forward(1-p.team,j-1),man=this.forward(1-p.team,j)
+        if(threat){tx=threat.x+threat.vx*.25-dir*1.2;tz=threat.z*.93+threat.vz*.25}
+        else{
+          tx=dir*clamp(b.x*dir-3.8*K,3.4-X,4*K);tz=clamp(-b.z*.48,-2.45*K,2.45*K)
+          if(man){tx+=(man.x+man.vx*.25-dir*1.2-tx)*.3;tz+=(man.z*.93+man.vz*.25-tz)*.3}
+        }
+        drift=.7
       }
     }
+    // Nobody waits like a statue: with nothing better to do he keeps shifting around his place.
+    if(drift&&!b.shot){tx+=drift*.6*Math.sin(this.elapsed*1.5+p.i*1.9);tz+=drift*across*Math.sin(this.elapsed*1.17+p.i*2.7)}
     const dx=clamp(tx,-X+.36,X-.36)-p.x,dz=clamp(tz,-Z+.35,Z-.35)-p.z
     const speed=Math.min(pace,dist(dx,dz)*(b.shot?11:4))
     const [x,z]=unit(dx,dz)
     p.dx=x*speed;p.dz=z*speed
   }
+  // The opponent without the ball who is number j closest to the goal that the other side defends.
+  forward(side,j){
+    const dir=side?-1:1
+    let best=null,limit=Infinity
+    for(let i=0;i<=j;i++){
+      best=null
+      for(const q of this.team(side))if(q!==this.owner&&q.x*dir<limit&&(!best||q.x*dir>best.x*dir))best=q
+      if(!best)return null
+      limit=best.x*dir
+    }
+    return best
+  }
+  // A supporting run: every second or two he picks a new spot around his place in the shape, the one
+  // with the clearest line to the ball and the most room, and runs there. When he arrives he goes again.
+  roam(p,pos,tx,tz,size){
+    if(p.rt>0&&dist(tx+p.rx-p.x,tz+p.rz-p.z)<.55)p.rt=Math.min(p.rt,.12)
+    if(p.rt>0)return
+    p.rt=1+Math.random()*1.1
+    let top=-Infinity
+    const spin=Math.random()*6.28,spot=this.spot||(this.spot={x:0,z:0,i:-1}),foes=this.team(1-p.team)
+    for(let i=0;i<5;i++){
+      const a=spin+i*1.257,x=Math.cos(a)*size,z=Math.sin(a)*size*.8
+      spot.x=tx+x;spot.z=tz+z
+      if(Math.abs(spot.x)>X-1||Math.abs(spot.z)>Z-.7)continue
+      const room=Math.min(3,gap(this.closest(foes,spot),spot)),go=gap(spot,p)
+      const score=this.lane(pos,spot)*.6+room*.5+x*p.dir*.12-(go<1.2?1.5:0)
+      if(score>top){top=score;p.rx=x*.7;p.rz=z*.7}
+    }
+  }
+  // The part of a dive that carries him along the goal: fast off the line, then sliding to a stop on his side.
+  glide(p,dt){
+    const T=DIVE-p.dive,go=T<.4?1:Math.max(0,1-(T-.4)/.22)
+    // He slows into the spot he was diving for and never slides past it.
+    const v=p.diveLeft>0?Math.min(p.diveV*go,Math.max(.5,p.diveLeft*9),p.diveLeft/dt):0
+    p.diveLeft-=v*dt
+    p.vx*=Math.exp(-dt*6);p.vz=p.diveZ*v
+  }
   move(p,dt,k){
-    for(const key of ['kick','safe','wait','feint','skillWait','stun','lunging','rethink','touchWait','tap','volley','scoop','roll','dive','head','bike','grab','slide','slideWait','again'])p[key]=Math.max(0,p[key]-dt)
+    for(const key of ['kick','safe','wait','feint','skillWait','stun','lunging','rethink','touchWait','tap','volley','scoop','roll','dive','head','bike','grab','slide','slideWait','again','set','block','beaten','call'])p[key]=Math.max(0,p[key]-dt)
     p.held+=dt
     const seat=this.users.indexOf(p)
     if(seat>=0)k=this.inputs[seat]
@@ -520,12 +588,7 @@ export class Match {
       }
     }
     if(p.dive){
-      // A full-length dive: fast off the line, then down and sliding to a stop before getting up.
-      const T=DIVE-p.dive,go=T<.4?1:Math.max(0,1-(T-.4)/.22)
-      // He slows into the spot he was diving for and never slides past it.
-      const v=p.diveLeft>0?Math.min(p.diveV*go,Math.max(.5,p.diveLeft*9),p.diveLeft/dt):0
-      p.diveLeft-=v*dt
-      p.vx*=Math.exp(-dt*6);p.vz=p.diveZ*v
+      this.glide(p,dt)
       ;[p.fx,p.fz]=[p.dir,0]
     }else if(p.slide){
       // On the ground: carried by his momentum, slowing all the way, then still while he gets up.
@@ -551,6 +614,7 @@ export class Match {
           const back=this.volley?.p===p&&this.volley.kind==='bicycle'?-1:1
           ;[p.fx,p.fz]=unit(back*(p.dir*X-p.x),-back*p.z)
         }else if(p.gk&&p!==this.owner)[p.fx,p.fz]=unit(this.b.x-p.x,this.b.z-p.z)
+        else if(this.watching(p))[p.fx,p.fz]=unit(this.b.x-p.x,this.b.z-p.z)
         else if(dist(p.dx,p.dz)>.3)[p.fx,p.fz]=unit(p.dx,p.dz)
         else if(p!==this.owner)[p.fx,p.fz]=unit(this.b.x-p.x,this.b.z-p.z)
       }
@@ -566,8 +630,20 @@ export class Match {
     const grip=1-wet(p.x,p.z,this.rural)*.105
     p.x+=p.vx*dt*grip;p.z+=p.vz*dt*grip
     const speed=dist(p.vx,p.vz)*grip
-    const length=clamp(.93+.345*speed,1.12,3.39)
-    p.phase+=dt*speed*2*Math.PI/length
+    // Moving sideways or backwards takes short, quick steps.
+    if(speed>.15)p.aside+=((p.dive||p.feint||p.roll||p.stun||p.slide||p===this.owner?0:smooth(.85,.35,(p.vx*Math.sin(p.angle)+p.vz*Math.cos(p.angle))/speed))-p.aside)*(1-Math.exp(-dt*14))
+    p.phase+=dt*speed*2*Math.PI/stride(speed,p.aside)
+  }
+  // Who faces the ball instead of the way he moves: the man about to receive a pass, and a computer
+  // player who is only shifting about.
+  watching(p){
+    if(p===this.owner||this.air||this.pending?.p===p)return false
+    const v=dist(p.dx,p.dz)
+    if(p===this.receiver)return v<3||gap(p,this.b)<3
+    if(this.human(p))return false
+    if(v<1.5)p.square=1
+    else if(v>2.4)p.square=0
+    return p.square===1
   }
   update(dt,k,k2){
     if(this.phase==='end')return
@@ -580,8 +656,18 @@ export class Match {
       }
       for(const p of this.players){
         if(p.cel){this.revel(p,dt);continue}
-        for(const key of ['kick','volley','scoop','feint','tap','roll','lunging','stun','dive','head','bike','grab','slide'])p[key]=Math.max(0,p[key]-dt)
-        p.vx*=Math.exp(-14*dt);p.vz*=Math.exp(-14*dt)
+        for(const key of ['kick','volley','scoop','feint','tap','roll','lunging','stun','dive','head','bike','grab','slide','set','block','beaten','call'])p[key]=Math.max(0,p[key]-dt)
+        // Nobody stops dead: a dive is finished, and a run slows down over a few steps.
+        if(p.dive)this.glide(p,dt)
+        else{p.vx*=Math.exp(-4.5*dt);p.vz*=Math.exp(-4.5*dt)}
+        p.x=clamp(p.x+p.vx*dt,-X+.28,X-.28);p.z=clamp(p.z+p.vz*dt,-Z+.27,Z-.27)
+        const v=dist(p.vx,p.vz)
+        p.phase+=dt*v*2*Math.PI/stride(v,p.aside)
+        // The beaten goalkeeper gets up and turns to look at the ball in the net.
+        if(p.beaten&&p.beaten<BEATEN-1.3){
+          const a=Math.atan2(this.b.x-p.x,this.b.z-p.z)-p.angle
+          p.angle+=clamp(Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-dt*9)),-5.5*dt,5.5*dt)
+        }
       }
       netStep(this.b,dt*(this.since<.6?.38:1),this.rural,(e,b)=>{
         if(e==='net')this.ripple={x:b.x,y:b.y,z:b.z,time:this.delay,power:Math.min(1,Math.abs(b.vx)/15)}
@@ -629,6 +715,7 @@ export class Match {
       if(result>0){
         this.goalTeam=result-1;this.points[this.goalTeam]++
         this.phase='goal';this.delay=2.15;this.owner=null;this.idle()
+        this.keeper(1-this.goalTeam).beaten=BEATEN
         // A side without a human player celebrates about two goals in five, half a second after the ball goes in.
         this.since=0;this.scorer=this.author();this.party='';this.joy=!this.users[this.goalTeam]&&Math.random()<.4?.5:0
         this.air=null;this.pending=null;this.volley=null;this.event('goal',this.goalTeam);return
@@ -672,16 +759,19 @@ export class Match {
   // Team-mates of a human player call for the ball, or tell the carrier to shoot. The page voices these.
   shout(dt){
     for(const s of [0,1]){
-      const u=this.users[s]
+      // A computer side only raises an arm: "say" is false and the page hears nothing.
+      const say=!!this.users[s],u=this.users[s]||(this.owner?.team===s&&!this.owner.gk?this.owner:null)
       if(!u||(this.callWait[s]-=dt)>0||this.owner!==u||this.pending||u.held<.5)continue
       const mates=this.team(s).filter(m=>m!==u),rivals=this.team(1-s),near=o=>gap(this.closest(rivals,o),o)
       if(dist(u.dir*X-u.x,u.z)<7.2&&Math.abs(u.z)<MOUTH+2.2){
-        this.callWait[s]=5+Math.random()*3;this.event('callShoot',this.closest(mates,u));continue
+        const m=this.closest(mates,u)
+        this.callWait[s]=5+Math.random()*3;m.call=CALL;if(say)this.event('callShoot',m)
+        continue
       }
       const open=mates.filter(m=>near(m)>2.6&&this.lane(u,m)>1.1).sort((a,b)=>(b.x-a.x)*u.dir)[0]
       const ahead=open&&(open.x-u.x)*u.dir>1.5
       if(open&&(ahead||near(u)<2.4)){
-        this.callWait[s]=4.5+Math.random()*3.5;this.event(ahead?'callPass':'callHere',open)
+        this.callWait[s]=4.5+Math.random()*3.5;open.call=CALL;if(say)this.event(ahead?'callPass':'callHere',open)
       }else this.callWait[s]=.5
     }
   }
@@ -692,6 +782,7 @@ export class Match {
     const away=dist(b.x-gx,b.z)||1
     if(this.owner===p){
       p.hold-=dt;p.dx=p.dz=0
+      if(p.asked&&p.dive<=.25){const q=p.asked;p.asked=null;this.release(p,q.a,q.k);return}
       if(p.hold<=0)p.hands=0
       // A ball the player had him put down stays at his feet for three seconds, unless an opponent
       // closes in. Then, or if the player never chose, he plays it out by himself.
@@ -705,11 +796,18 @@ export class Match {
       return
     }
     p.hands=0
+    if(p.block){p.dx=p.dz=0;return}
     const threat=this.owner&&this.owner.team!==p.team
     const out=away>X?2.3:threat&&away<7.5?.8+clamp((7.5-away)*.34,0,1.8):clamp(.6+away*.055,.8,1.35)
-    let tx=gx+dir*Math.max(.5,dir*(b.x-gx)/away*out),tz=clamp(b.z/away*out,-MOUTH+.35,MOUTH-.35),pace=3.3
+    let tx=gx+dir*Math.max(.5,dir*(b.x-gx)/away*out),tz=clamp(b.z/away*out,-MOUTH+.35,MOUTH-.35),pace=3.3,shot=false
     if(b.shot&&b.vx*dir<-1.5&&b.last?.team!==p.team){
       const t=clamp((p.x-b.x)/b.vx,0,1.4),pz=b.z+b.vz*t,py=Math.max(R,b.y+b.vy*t-G*t*t*.5)
+      shot=true
+      // A shot from close range near his body: no time to dive, so he throws himself wide and low.
+      if(b.from<3.5&&b.free>.05&&!p.dive&&p.wait<=0&&t<.3&&py<1.35&&Math.abs(pz-p.z)<.85&&Math.abs(pz)<MOUTH+.2){
+        p.block=BLOCK;p.diveZ=Math.sign(pz-p.z)||1;p.diveY=clamp(py,.2,BAR);p.wait=1;p.set=0;p.dx=p.dz=0
+        this.event('spread',p);return
+      }
       if(b.free>[.22,.16,.11][lvl]){
         tx=p.x;tz=clamp(pz,-MOUTH-.3,MOUTH+.3);pace=4.6*skill
         const need=tz-p.z
@@ -719,15 +817,20 @@ export class Match {
           // No keeper covers more than about six metres a second, so the far corner can be out of reach.
           const s=Math.sign(need),end=clamp(tz-s*.9,-MOUTH+.95,MOUTH-.95),go=Math.max(.12,(end-p.z)*s)
           p.dive=DIVE;p.diveZ=s;p.diveY=clamp(py,.2,BAR);p.diveLeft=go
-          p.diveV=clamp(go/Math.max(.22,Math.min(t,.42)),1.2,6.3*skill);p.wait=1.6
+          p.diveV=clamp(go/Math.max(.22,Math.min(t,.42)),1.2,6.3*skill);p.wait=1.65;p.set=0
           this.event('dive',p)
         }
       }
     }else if(!this.owner&&!this.air&&away<4.4&&b.y<1&&dist(b.vx,b.vz)<6&&this.closest(this.players,b)===p){
       tx=b.x;tz=b.z;pace=5.2
     }
-    // Small corrections are ignored, so he stands still rather than twitching with every touch of the ball.
-    const dx=clamp(tx,-X+.3,X-.3)-p.x,dz=tz-p.z,d=dist(dx,dz),speed=d<.1?0:Math.min(pace,d*5),[x,z]=unit(dx,dz)
+    // He is never quite still, and corrects his place with quick little side-steps: off when he is a
+    // hand's width out, and on until he is there. While he is hopping to set himself he only drifts.
+    if(!shot&&pace<4)tz+=(away<5?.1:.2)*Math.sin(this.elapsed*2.5+p.i)
+    const dx=clamp(tx,-X+.3,X-.3)-p.x,dz=tz-p.z,d=dist(dx,dz),[x,z]=unit(dx,dz)
+    if(d>.08)p.step=1
+    else if(d<.02)p.step=0
+    const speed=shot?d<.1?0:Math.min(pace,d*5):p.step?Math.min(pace,Math.max(.95,d*5),d/dt):0
     p.dx=x*speed;p.dz=z*speed
   }
   dribble(dt){
@@ -735,7 +838,10 @@ export class Match {
     if(o.hands){
       // A goalkeeper holds the ball at the chest, where nobody can tackle it.
       const f=1-Math.exp(-dt*18),hx=Math.sin(o.angle),hz=Math.cos(o.angle)
-      b.x+=(o.x+hx*.3-b.x)*f;b.z+=(o.z+hz*.3-b.z)*f;b.y+=(1.02-b.y)*f
+      // After a dive he hugs it to his chest on the ground, and it comes up with him.
+      const T=o.dive?DIVE-o.dive:DIVE,low=1-smooth(.74,1.02,T),up=smooth(1.02,DIVE,T)
+      const ahead=.3+.04*low,y=.27*low+(1-low)*(.66+.36*up)
+      b.x+=(o.x+hx*ahead-b.x)*f;b.z+=(o.z+hz*ahead+(o.diveZ||0)*.42*low-b.z)*f;b.y+=(y-b.y)*f
       b.vx=o.vx;b.vz=o.vz;b.vy=0;b.spin=0;return
     }
     if(o.safe<=0||d>.98&&!o.gk)for(const p of this.squad(1-o.team)){
@@ -789,17 +895,19 @@ export class Match {
   }
   // A goalkeeper reaches further and higher than an outfield player, and more so in a dive.
   stop(p){
-    const b=this.b,d=gap(p,b),reach=p.dive?(DIVE-p.dive<.66?1.35:.75):.8
+    const b=this.b,d=gap(p,b),reach=p.dive?(DIVE-p.dive<.66?1.35:.75):p.block?1.05:.8
+    // At full stretch only the hands and the body behind them can touch it, not the air in front of him.
+    if(p.dive&&Math.abs(b.x-p.x)>.6)return false
     if(d>=reach||b.y>(p.dive?2.1:2.02)||b.beat===p||this.air&&b.vy>0)return false
     const speed=Math.hypot(b.vx,b.vy,b.vz),shot=b.shot&&b.last.team!==p.team
     // Standing saves: the hands go to the height of the ball.
-    if(!p.dive){p.grab=.4;p.diveY=clamp(b.y,.2,2.1)}
+    if(!p.dive&&!p.block){p.grab=.4;p.diveY=clamp(b.y,.2,2.1)}
     if(shot&&speed>8){
       const lvl=this.users[p.team]?1:this.level
       // Hard, well placed shots can beat the hands.
-      if(Math.random()>[.7,.82,.9][lvl]-(speed>20?.12:0)-(d/reach>.7?.1:0)){b.beat=p;return false}
+      if(Math.random()>[.7,.82,.9][lvl]+(p.block?.12:0)-(speed>20?.12:0)-(d/reach>.7?.1:0)){b.beat=p;return false}
       this.saves[p.team]++
-      if(speed>15||d/reach>.55){
+      if(speed>15||(p.dive?Math.random()<.5:d/reach>.55)){
         b.vx=p.dir*(2.5+Math.random()*3.5);b.vz=(Math.sign(b.z-p.z)||1)*(2.5+Math.random()*3.5);b.vy=2+Math.random()*2.5
         b.shot=false;b.last=p;b.spin=0;this.lock=.3;this.air=null;this.receiver=null;this.event('save',p);return true
       }

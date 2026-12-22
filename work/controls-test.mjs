@@ -55,6 +55,18 @@ try{
   const x0=await page.evaluate(()=>checkGame.game.user.x)
   await page.keyboard.down('d');await page.waitForTimeout(500);await page.keyboard.up('d')
   assert.ok(await page.evaluate(()=>checkGame.game.user.x)>x0+1,'D moves right')
+  // ---- The camera: Live for a new player and, once, for a player from before Live existed. B goes through all four, and a choice made since is left alone.
+  const camera=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('goli-prefs-1')).wide)
+  assert.equal(await camera(),3,'a new player starts with Live')
+  for(const want of [2,0,1,3]){await page.keyboard.press('b');assert.equal(await camera(),want)}
+  for(const old of [0,1,2])for(const since of [0,1]){
+    const c=await browser.newContext(),p=await c.newPage();watch(p)
+    await p.addInitScript(v=>localStorage.setItem('goli-prefs-1',JSON.stringify(v)),since?{wide:old,cam:1,lang:'en'}:{wide:old,lang:'en'})
+    await p.goto(url);await p.click('#settings')
+    assert.equal(await p.textContent('[data-opt="wide"].on'),since?['Follow','Wide','Street'][old]:'Live',since?'a camera chosen since Live exists is kept':'a camera saved before Live existed moves to Live once')
+    assert.deepEqual(await p.$$eval('[data-opt="wide"]',l=>l.map(b=>b.textContent)),['Live','Street','Follow','Wide'])
+    await c.close()
+  }
   // ---- Slide tackle: the tackle key twice.
   await scene(page,-6.6)
   await page.keyboard.down('d');await page.waitForTimeout(350)

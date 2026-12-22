@@ -9,8 +9,10 @@ import {CELEBRATIONS} from './celebrate.mjs'
 import {t,num,who,lang,setLang,isLang,languages,dress} from './lang.mjs'
 const $=id=>document.getElementById(id), all=sel=>document.querySelectorAll(sel)
 const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
-const fx=new AudioFX(),voice=new Voice(VOICE_CLIPS),prefs={pitch:0,level:1,minutes:3,wide:2,sound:1,server:'',size:3,voice:2,lay:0,hand:0,padSize:1,keys:{}}
+const fx=new AudioFX(),voice=new Voice(VOICE_CLIPS),prefs={pitch:0,level:1,minutes:3,wide:3,sound:1,server:'',size:3,voice:2,lay:0,hand:0,padSize:1,keys:{}}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('goli-prefs-1')||'{}'))}catch{}
+// The Live camera came later than the others: a player who chose before it existed starts on it once. A choice made since is kept.
+if(!prefs.cam){prefs.cam=1;prefs.wide=3}
 // Language: ?lang=bn or ?lang=en in the address comes first, then the player's saved choice, then the browser's own.
 const asked=new URLSearchParams(location.search).get('lang')
 function useLang(l){
@@ -119,6 +121,12 @@ const fonts=Promise.all([document.fonts.load('400 120px Anton'),document.fonts.l
 const drawLogo=()=>lettering(lang()==='bn')
 fonts.then(drawLogo)
 const pitchName=i=>names[i][lang()==='bn'?1:0]
+// Until a player chooses, the game follows his clock: night from six in the evening to five in the morning.
+// Only this player sees the choice, online too. Automatic tests start by day.
+function isNight(){
+  if(prefs.time===0||prefs.time===1)return prefs.time===1
+  const h=new Date().getHours();return !navigator.webdriver&&(h>=18||h<5)
+}
 function sync(){
   // In English the pitch shows both of its names, in Bangla only the Bangla one.
   $('venueTitle').textContent=pitchName(prefs.pitch);$('bn').textContent=names[prefs.pitch][1]
@@ -134,6 +142,9 @@ function sync(){
   voice.on=fx.on;voice.mode=prefs.voice
   if(!fx.on)voice.stop()
   if(fx.master)fx.master.gain.value=fx.on?.21:0
+  // Day or night. The button shows what it switches to.
+  const dark=isNight();cl.toggle('night',dark);view?.setNight(dark)
+  $('time').innerHTML=icon(dark?'sun':'moon');$('time').title=t(dark?'Switch to day':'Switch to night');$('time').setAttribute('aria-label',$('time').title)
   $('sound').innerHTML=icon(fx.on?'vol':'mute')
   $('sound').title=t(fx.on?'Mute sound':'Enable sound')
   try{localStorage.setItem('goli-prefs-1',JSON.stringify(prefs))}catch{}
@@ -162,6 +173,7 @@ for(const id of ['pitch','prev','next'])$(id).onclick=swap
 // Team size is chosen on the title screen.
 function resize(n){press();prefs.size=n||(prefs.size===3?5:3);sync()}
 for(const b of all('[data-size]'))b.onclick=()=>resize(+b.dataset.size)
+$('time').onclick=()=>{prefs.time=isNight()?0:1;sync();press()}
 $('sound').onclick=()=>{prefs.sound=1-prefs.sound;sync();press()}
 // Full screen. iPhones and in-app browsers cannot do it from a page, so there the button explains how.
 const root=document.documentElement,canFull=!!(root.requestFullscreen||root.webkitRequestFullscreen)
@@ -206,8 +218,8 @@ function close(){
 const layoutBtn=()=>document.body.classList.contains('touch')?btn('layout',t('Button layout')):''
 const layNotes=['Shoot in the corner, Pass beside it and the three tricks in a row on top.','The main buttons fan out around your thumb, with Run at the top of the arc.','Four buttons in a cross like a gamepad: Pass below, Shoot right, Feint left, Lob above.','Only Pass, Shoot, Run and Feint. Swipe up on Feint to flick the ball, or sideways to roll it.']
 function btn(id,text,primary=false){return '<button id="'+id+'" class="dialogBtn '+(primary?'primary':'')+'">'+text+'</button>'}
-function choice(name,key,opts){
-  return '<label>'+t(name)+'</label><div class="choice">'+opts.map(([v,l])=>'<button data-opt="'+key+'" data-val="'+v+'" class="'+(prefs[key]===v?'on':'')+'">'+t(l,{n:v})+'</button>').join('')+'</div>'
+function choice(name,key,opts,now=prefs[key]){
+  return '<label>'+t(name)+'</label><div class="choice">'+opts.map(([v,l])=>'<button data-opt="'+key+'" data-val="'+v+'" class="'+(now===v?'on':'')+'">'+t(l,{n:v})+'</button>').join('')+'</div>'
 }
 const langChoice=()=>'<label>'+t('Language')+'</label><div class="choice">'+languages.map(([v,l])=>'<button data-lang="'+v+'" lang="'+v+'" class="'+(lang()===v?'on':'')+'">'+l+'</button>').join('')+'</div>'
 // Changes the language of everything on screen at once: the page, the logo, an open menu and a running match.
@@ -236,7 +248,8 @@ function back(){
   else if(fromPause&&dialog!=='pause')open('pause')
   else close()
 }
-const cameraChoice=()=>choice('Camera','wide',[[2,'Street'],[0,'Follow'],[1,'Wide']])
+// 3 is the default for new players. A saved choice keeps its number, so nobody's camera changes by itself.
+const cameraChoice=()=>choice('Camera','wide',[[3,'Live'],[2,'Street'],[0,'Follow'],[1,'Wide']])
 function open(id){
   if(id==='pause'&&(game?.phase==='end'||screen!=='game'))return
   if(id!=='online'&&dialog==='online'&&!game)net.close()
@@ -289,7 +302,7 @@ function open(id){
       choice('Button size','padSize',[[0,'Small'],[1,'Normal'],[2,'Large']])+choice('Buttons on the','hand',[[0,'Right'],[1,'Left']])+'</div></div>'+btn('okay',t('Done'),true)
   }
   if(id==='settings'){
-    content=choice('Match length','minutes',[1,3,5].map(n=>[n,'{n} min']))+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+cameraChoice()+choice('Bangla voices','voice',[[0,'Off'],[1,'Clean'],[2,'Street#voice']])+langChoice()+btn('okay',t('Done'),true)+layoutBtn()
+    content=choice('Match length','minutes',[1,3,5].map(n=>[n,'{n} min']))+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+cameraChoice()+choice('Time','time',[[0,'Day'],[1,'Night']],isNight()?1:0)+choice('Bangla voices','voice',[[0,'Off'],[1,'Clean'],[2,'Street#voice']])+langChoice()+btn('okay',t('Done'),true)+layoutBtn()
   }
   if(id==='online'){
     content='<p id="netStatus">'+t('Play a friend, each on your own device. One of you creates a room and shares the four-letter code.')+'</p>'+
@@ -501,7 +514,7 @@ function handleKey(e){
   const a=bound.get(k)
   if(!a)return
   e.preventDefault();if(e.repeat)return
-  if(a==='camera'){prefs.wide=(prefs.wide+1)%3;sync();return}
+  if(a==='camera'){prefs.wide=({3:2,2:0,0:1})[prefs.wide]??3;sync();return}
   keys.add(k)
   if(!holds.includes(a))action(a)
 }
@@ -630,6 +643,7 @@ async function start(mode='',cfg=null){
   await fonts;await photosReady;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
   try{
     if(!view)view=new View($('game'))
+    view.setNight(isNight())
     const pitch=cfg?cfg.pitch:prefs.pitch,minutes=cfg?cfg.minutes:prefs.minutes,size=cfg?cfg.size:prefs.size
     Object.assign(halt,{until:0,mine:false,left:2,theirs:2});bubble.until=0
     game=null

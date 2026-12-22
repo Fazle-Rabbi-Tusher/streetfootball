@@ -25,10 +25,12 @@ try{
   await page.keyboard.press('a');await page.waitForTimeout(619);await status()
   await page.keyboard.down('s');await page.waitForTimeout(330);await page.keyboard.up('s')
   await shot('match')
+  // B goes from Live to Street, Follow and Wide.
+  await page.keyboard.press('b');await page.waitForTimeout(980);await shot('street')
   await page.keyboard.press('b');await page.waitForTimeout(580);await shot('follow')
   await page.keyboard.press('b');await page.waitForTimeout(580);await shot('wide')
   await page.keyboard.press('Escape');await shot('pause')
-  await page.click('[data-opt="wide"][data-val="2"]')
+  await page.click('[data-opt="wide"][data-val="3"]')
   await page.click('#again');await page.waitForSelector('#loading',{state:'hidden'})
   await page.keyboard.press('Escape');await page.click('#homeBtn')
   await page.click('#next');await page.click('#play');await page.waitForSelector('#loading',{state:'hidden'})

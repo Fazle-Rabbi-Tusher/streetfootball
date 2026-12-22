@@ -56,13 +56,18 @@ const grit=canvas(256,256,(c,w,h)=>{
   }
 })
 grit.wrapS=grit.wrapT=T.RepeatWrapping
-const batchMat=new T.MeshLambertMaterial({vertexColors:true,map:grit})
+export const batchMat=new T.MeshLambertMaterial({vertexColors:true,map:grit})
 export function batch(g,deep=false){
+  const baked=bake(g,deep)
+  return baked&&shape(g,baked,batchMat,0,0,0)
+}
+// Merges the meshes of a group into one geometry and removes them. "each" can add more attributes.
+export function bake(g,deep=false,each,only){
   const geos=[],meshes=[]
   g.updateWorldMatrix(true,true)
   const inverse=g.matrixWorld.clone().invert()
   function collect(m){
-    if(!m.isMesh||m.material.map||m.material.transparent||m.material===batchMat||!m.material.isMeshLambertMaterial)return
+    if(!m.isMesh||m.material.map||m.material.transparent||m.material===batchMat||!m.material.isMeshLambertMaterial||only&&!only(m))return
     let geom=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()
     geom.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,m.matrixWorld))
     for(const a of Object.keys(geom.attributes))if(a!=='position'&&a!=='normal')geom.deleteAttribute(a)
@@ -77,6 +82,7 @@ export function batch(g,deep=false){
     }
     geom.setAttribute('uv',new T.BufferAttribute(uv,2))
     geom.setAttribute('color',new T.BufferAttribute(colors,3))
+    each?.(geom,m)
     geos.push(geom);meshes.push(m)
   }
   if(deep)g.traverse(collect);else g.children.forEach(collect)
@@ -84,7 +90,7 @@ export function batch(g,deep=false){
   const baked=mergeGeometries(geos)
   for(const m of meshes)m.removeFromParent()
   for(const v of geos)v.dispose()
-  return shape(g,baked,batchMat,0,0,0)
+  return baked
 }
 export function canvas(w,h,paint){
   const c=document.createElement('canvas');c.width=w;c.height=h

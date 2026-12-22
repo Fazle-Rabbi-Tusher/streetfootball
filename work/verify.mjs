@@ -509,3 +509,54 @@ console.log('Lob by power and direction, separate releases and shot aim passed.'
   }
 }
 console.log('Celebrations: who, when, how long, how far, the walls, computer sides and the online copy passed.')
+{
+  // The goalkeeper's other moves, and an arm raised for the ball.
+  const {SET,BLOCK,BEATEN,DIVE}=await import('./match.mjs'),{encode,decode,tick}=await import('./net.mjs')
+  const shot=(far,z,speed,size=3)=>{
+    const seen=[],m=new Match(1,60,e=>seen.push(e),false,false,size),k=m.keeper(0),o=m.players[m.n]
+    m.phase='play';m.owner=null
+    for(const p of m.players)if(p!==k)Object.assign(p,{x:X-2,z:p.i*.8-3,stun:60})
+    Object.assign(m.b,{x:k.x+far,z:0,y:R,vx:0,vy:0,vz:0});m.launch(o,-far,z,speed,1,'shot')
+    return {m,k,seen}
+  }
+  // He hops to set himself as the shot is struck, and dives for the corner without leaving the goal.
+  const real=Math.random
+  for(const size of [3,5])for(const s of [-1,1]){
+    const {m,k,seen}=shot(8,1.45*s,16,size)
+    assert.equal(k.set,SET)
+    Math.random=()=>.6
+    let wide=0;for(let i=0;i<70;i++){advance(m,1);wide=Math.max(wide,Math.abs(k.z))}
+    Math.random=real
+    assert.ok(seen.includes('dive')&&k.diveZ===s&&wide<MOUTH-.8,'dives inside the goal: '+wide)
+    if(m.owner===k){
+      assert.ok(m.b.y<.5,'gathered on the ground');m.action('pass',neutral)
+      assert.equal(m.owner,k,'a throw waits until he is up');advance(m,DIVE*120);assert.ok(m.owner!==k&&seen.includes('pass'),'then he throws')
+    }
+  }
+  {
+    const {m,k,seen}=shot(3,.4,17);advance(m,14)
+    assert.ok(seen.includes('spread')&&k.block>0&&!k.dive,'a close shot at his body is met with a spread block')
+    advance(m,BLOCK*120+2);assert.equal(k.block,0)
+  }
+  {
+    // A goal leaves him down for a while; then he turns to the net. The guest sees every clock.
+    const {m,k}=shot(8,1.4,30);k.wait=9
+    for(let i=0;i<120&&m.phase!=='goal';i++)advance(m,1)
+    assert.equal(m.phase,'goal');assert.ok(k.beaten>BEATEN-.02)
+    const guest=new Match(1,60,()=>{},false,true);k.set=.2;k.block=.3;k.call=.4
+    decode(guest,JSON.parse(JSON.stringify(encode(m,[]))));const q=guest.keeper(0)
+    assert.ok(q.beaten>1.8&&q.set===.2&&q.block===.3&&q.call===.4);tick(guest,.05);assert.ok(Math.abs(q.set-.15)<.01)
+    for(let i=0;i<230&&m.phase==='goal';i++)advance(m,1)
+    assert.ok(m.phase==='ready'||Math.sin(k.angle)*k.dir<0,'he has turned to the goal')
+  }
+  {
+    // Computer players hardly ever stand still.
+    let slow=0,all=0
+    for(const size of [3,5]){
+      const m=new Match(1,60,()=>{},false,false,size);m.phase='play'
+      while(m.phase!=='end'){m.users[0]=null;m.update(1/120,neutral);if(m.phase==='play')for(const p of m.players)if(!p.gk){all++;if(Math.hypot(p.vx,p.vz)<.3)slow++}}
+    }
+    assert.ok(slow/all<.04,'standing '+slow/all)
+  }
+}
+console.log('Set step, dive and gather, spread block, beaten goalkeeper, moving team-mates and their online copy passed.')

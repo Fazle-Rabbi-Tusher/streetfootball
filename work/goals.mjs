@@ -58,7 +58,8 @@ export function goal(scene,props,sign,rural){
   const net=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xf1eede,opacity:.59,transparent:true}))
   net.position.x=X*sign;net.frustumCulled=false
   scene.add(net)
-  return function(g,t){
+  const cord=net.material.color.clone()
+  function update(g,t){
     const hit=g.ripple,impact=hit&&hit.x*sign>0&&g.phase==='goal'
     const age=impact?hit.time-g.delay:0
     for(let i=0;i<pos.count;i++){
@@ -74,4 +75,6 @@ export function goal(scene,props,sign,rural){
     }
     pos.needsUpdate=true
   }
+  update.night=k=>net.material.color.copy(cord).multiplyScalar(1-.42*k)
+  return update
 }

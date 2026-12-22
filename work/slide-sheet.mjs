@@ -6,7 +6,7 @@ try{
 const page=await browser.newPage({offline:true,viewport:{width:960,height:540}})
 page.on('pageerror',e=>console.error(e))
 await page.goto(new URL('test.html',import.meta.url).href)
-await page.click('#play');await page.waitForSelector('#game')
+await page.$eval('#play',b=>b.click());await page.waitForSelector('#game')
 await page.keyboard.press('Escape')
 const result=await page.evaluate(()=>{
  const g=checkGame.game,v=checkGame.view

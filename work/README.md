@@ -29,7 +29,9 @@ You control Shobuj, the green team. The twelve player names are dealt out at ran
 
 **Change the keys.** On a computer, open **Controls** from the title screen or the pause menu. Every action has two key slots. Click one, then press the key you want; Backspace clears the slot and Esc cancels. A key that another action already uses swaps places with the one it replaces. **Default keys** puts everything back. The keys are saved in the browser with your other settings, so they are still there next time on the same device. The hints at the bottom of the screen always show your own keys.
 
-**Camera.** Street follows the ball at a low angle and pulls back on aerial passes. Follow gives you a higher view. Wide shows more teammates. Change views in settings or the pause menu, or press B during a match. Your browser may remember your choice.
+**Camera.** There are four views. **Live** is the one new players start with: it sits low by the near touchline, glides with the ball and your player, looks a little ahead, turns gently toward the goal you are near, and pulls back when players are spread out or the ball is in the air. **Street** follows the ball at a low angle and pulls back on aerial passes. **Follow** gives you a higher view. **Wide** is the far view and shows more teammates. Change views in settings or the pause menu, or press B during a match. The browser remembers your choice, and a choice saved before Live existed is kept.
+
+Live never turns more than about 14 degrees, so up, down, left and right on the stick always mean the same directions on the pitch and are not rotated with the camera. On an upright phone it stands further back and higher, with a wider lens. The settings are at the top of `camera.mjs`.
 
 Hold the shot button, aim up or down, then release. Use short taps for quick finishes. Hold the lob button in the same way: the direction picks who gets the ball and the power picks how far, so a tap goes to the nearest teammate in that direction and a full hold to the furthest. With no aim held, the lob goes the way your player faces. Aim toward a teammate and press pass to switch to the receiver. Use a feint just before a defender reaches the ball. When defending, switch to a player ahead of the attacker and time a tackle as the ball comes within reach.
 
@@ -125,7 +127,9 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | athlete.mjs | Skinned geometry, skeleton, face mapping, clothing and team colours |
 | streets.mjs | Shops, signs, trees, rickshaws, boats and goals |
 | art.mjs | Ground textures, ball panels and mesh helpers |
-| view.mjs | Camera tracking, lighting and player selection |
+| view.mjs | The Street, Follow and Wide cameras, lighting and player selection |
+| camera.mjs | The Live camera |
+| camera-sheet.mjs | Pictures of the Live camera in `snapshots/camera-*.jpg`, and measurements: is the ball and player always in clear view, how smoothly it moves |
 | main.mjs | Input, settings, pause, scoreboard and match flow |
 | index.html and ui.css | Menus, icons and responsive layout |
 | menu.mjs | Title lettering and synthesized audio |
@@ -143,5 +147,20 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | voice-test.mjs | Voices against stand-in phone speech engines, and the random names |
 | controls-test.mjs | Changing keys, the slide tackle in the browser, and every phone layout on three screen sizes |
 | slide-sheet.mjs | Renders the slide tackle frame by frame for checking the animation |
+| move-sheet.mjs | Renders the goalkeeper's saves, shots, passes, runs, turns and receiving frame by frame (`snapshots/move-*.jpg`), and measures standing time, goals and joint speeds. Build its page first: `node build.mjs --test --out=test-d.html` |
 
 The reference photos guided the settings. The game uses original movement code and procedurally built 3D models. It includes no player likenesses or animation files from commercial football games. The built-in image generation tool created the title art and five other photographic textures. The faces are fictional. The animation is procedural. Three.js and Fontsource-provided font licenses appear at the end of the built HTML.
+
+## Day and night
+
+The sun or moon button at the top right, on the title screen and in a match, fades between day and night in about a second. **Time** in Match settings does the same. The choice is saved in the browser. Until you make one, the game follows your clock: night from 18:00 to 05:00, otherwise day. It changes only what you see, so in an online match each player has their own. Automatic tests start by day.
+
+By day a low sun throws long shadows, leaves shade the edges of the pitch, and there are kites and birds. By night Old Dhaka is lit by tube lights on bamboo poles, a string of bulbs, the street lamps, the shops and the windows, and a rickshaw passes the end of the side street now and then. The riverbank has two pole lights, hurricane lamps, a moon over the water and fireflies. The crowd watches the ball and throws paper and marigold petals at a goal.
+
+| File | What to change |
+| --- | --- |
+| sky.mjs | Where the lamps are, colours and strength of the light by day and night, sky, glows, insects, birds, contact shadows and confetti |
+| life.mjs | The crowd's movements, and cloth, flags and leaves in the wind |
+| scene-sheet.mjs | Saves pictures of both pitches by day and night in `snapshots/scene-*.jpg` and measures frame times. Build its page first: `node build.mjs --test --out=test-e.html` |
+
+One number, `night`, from 0 to 1, drives every change. There are three real lights and only one casts shadows; pools of light on the ground are painted into a light map, and glows are small squares that face the camera, drawn together.

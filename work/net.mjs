@@ -5,7 +5,7 @@
 // otherwise. The faster device is made the host.
 import {X,Z,wet,clamp} from './physics.mjs'
 import {CELEBRATIONS} from './celebrate.mjs'
-const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','volley','scoop','roll','rollSide','feint','lunging','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','head','bike','diveY','grab','hands','slide']
+const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','volley','scoop','roll','rollSide','feint','lunging','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','head','bike','diveY','grab','hands','slide','set','block','beaten','call']
 const kinds=['','shot','pass','lob','flick','volley','head','bicycle']
 const parties=['',...Object.keys(CELEBRATIONS)]
 const r=v=>Math.round((+v||0)*1000)/1000
@@ -56,7 +56,7 @@ export function decode(g,s){
 }
 // Countdowns that drive the animations. The guest runs them down between snapshots, so a dive or a
 // slide moves every frame and not only when a snapshot arrives.
-const timers=['kick','volley','scoop','roll','feint','lunging','stun','tap','dive','head','bike','grab','slide']
+const timers=['kick','volley','scoop','roll','feint','lunging','stun','tap','dive','head','bike','grab','slide','set','block','beaten','call']
 export function tick(g,dt){
   const n=g.net
   if(!n?.bt)return

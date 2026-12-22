@@ -364,3 +364,19 @@ body.bn{--font:Hind,Barlow,Arial,sans-serif;--tall:Hind,Condensed,Arial,sans-ser
 @media(max-width:700px) and (orientation:landscape){.bn #airHint{font-size:13px;padding:4px 9px}.bn.touch.pad-l #airHint{left:45%}.bn.touch.pad-l.lefty #airHint{left:55%}}
 @media(max-height:540px) and (orientation:landscape){#langHere{top:12px}.bn .stat{padding:3px 0}.bn h2{font-size:27px}}
 @media(max-aspect-ratio:9/10) and (max-width:380px){.country{font-size:13px;letter-spacing:.04em;gap:.5em}}
+/* Night on the title screen: the picture turns to dusk under a cool tint, and the shop side of the lane is lit. */
+#cover{transition:filter 1s;isolation:isolate;pointer-events:none}
+.dusk{position:absolute;inset:0;opacity:0;transition:opacity 1s;background:linear-gradient(200deg,#7a5cc4 0%,#6a63b8 40%,#4a4a8c 100%);mix-blend-mode:multiply}
+#cover:before{content:'';position:absolute;inset:0;z-index:1;opacity:0;transition:opacity 1s;mix-blend-mode:screen;background:radial-gradient(38vw 52vh at 97% 40%,#ff9c3f8c,#c4551f40 45%,transparent 72%),radial-gradient(16vw 30vh at 46% 33%,#ff8f3a66,transparent 70%),linear-gradient(180deg,#7a3f8f55,transparent 45%)}
+.night .dusk,.night #cover:before{opacity:1}
+.night #cover{filter:brightness(1.12) saturate(1.08)}
+.night #hud{box-shadow:inset 0 0 14vmin #0b083a6b}
+/* Five round buttons beside the flag on a phone held upright. */
+@media(max-aspect-ratio:9/10) and (max-width:430px){#tools{gap:5px}#tools .round{width:33px;font-size:14px}.country{letter-spacing:.06em;gap:.5em}}
+@media(max-aspect-ratio:9/10) and (max-width:380px){.country{letter-spacing:.02em}}
+/* Match settings has six rows: closer together on an upright phone, and never under the phone's own bars. */
+#dialog{max-height:min(94dvh,calc(100dvh - var(--st) * 1.8 - var(--sb) - 8px))}
+@media(orientation:portrait) and (max-width:700px){#dialog .choice{margin-bottom:11px}#dialog:has(.choice){padding:20px 24px 20px}#dialog:has(.choice) #close{top:16px}}
+@media(min-height:541px) and (max-height:800px) and (orientation:landscape){#dialog .choice{margin-bottom:9px}#dialog .choice button{padding:8px 0}#dialog:has(.choice){padding:18px 30px 18px}#dialog:has(.choice) #close{top:15px}#dialog:has(.choice) h2{margin-bottom:9px}}
+/* The time button is a fourth one in the corner, so the score moves over to make room on the smallest phones. */
+@media(max-width:640px) and (orientation:landscape){#score{left:44%}body.live #tools{gap:5px}}

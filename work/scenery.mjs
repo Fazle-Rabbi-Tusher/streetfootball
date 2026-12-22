@@ -1,6 +1,9 @@
 // Solid scenery in front of the photographic backdrops: people, stalls, vehicles, boats and trees.
 // Everything static is added to the shared props group and merged into one draw call by the caller.
-import {PI,group,box,tube,oval,line,batch,random,pick} from './art.mjs'
+import * as T from 'three'
+import {PI,group,box,tube,oval,line,batch,canvas,random,pick} from './art.mjs'
+import {lamps,wires,along,night} from './sky.mjs'
+import {people,cloth as inWind,hang,MOOD} from './life.mjs'
 const shirts=[0xc8412f,0x2f6f8f,0xe0b23a,0x3d7d4c,0xe9e2cf,0x7a3f8a,0xd9772b,0x2b3f6b,0xb7c4c9,0x8c2f3a]
 const cloth=[0x4a5d7a,0x6b4a3a,0x2f4d3f,0x7d6b4f,0x39424e,0x8a3b3b]
 const skins=[0x9a5a3c,0x8a4e33,0xa9684a,0x7c4429]
@@ -9,9 +12,10 @@ function bamboo(g,a,b,r=.035){
   const at=t=>a.map((v,i)=>v+(b[i]-v)*t)
   for(let i=0;i<k;i++)line(g,[0xc4b062,0xb39f52,0xd0be74][i%3],at(i/k),at((i+1)/k),r,r*.94,7)
 }
-// A simple person about 1.65 m tall, facing +Z in its own space.
+// A simple person about 1.65 m tall, facing +Z in its own space. The head and the arms are marked so that
+// life.mjs can move them; folded arms stay with the body.
 function person(parent,x,z,turn,{scale=1,sit=false,arms=0}={}){
-  const g=group(parent,x,0,z)
+  const g=parent?group(parent,x,0,z):new T.Group()
   g.rotation.y=turn;g.scale.setScalar(scale)
   const shirt=pick(shirts),legs=pick(cloth),skin=pick(skins),lungi=random()<.4
   const hip=sit?.46:.84
@@ -24,13 +28,15 @@ function person(parent,x,z,turn,{scale=1,sit=false,arms=0}={}){
   else for(const s of [-1,1])box(g,legs,s*.09,hip*.5,0,.12,hip,.13)
   for(const s of [-1,1])box(g,0x2a2622,s*.09,.03,sit?.44:.04,.11,.06,.22)
   box(g,shirt,0,hip+.29,0,.37,.58,.21)
-  oval(g,skin,0,hip+.72,0,.105,.125,.11,1)
-  oval(g,0x17130f,0,hip+.78,-.02,.11,.09,.115,1)
+  const head=[1,0,0]
+  oval(g,skin,0,hip+.72,0,.105,.125,.11,1).userData.part=head
+  oval(g,0x17130f,0,hip+.78,-.02,.115,.094,.12,0).userData.part=head
   for(const s of [-1,1]){
-    // arms: 0 hangs, 1 is raised overhead, .5 is folded forward
-    const a=arms===1?[s*.25,hip+.95,.02]:arms===.5?[s*.1,hip+.3,.2]:[s*.24,hip+.12,.03]
-    line(g,shirt,[s*.2,hip+.52,0],[(s*.2+a[0])/2+s*.03,(hip+.52+a[1])/2,a[2]*.5],.055,.05,6)
-    line(g,skin,[(s*.2+a[0])/2+s*.03,(hip+.52+a[1])/2,a[2]*.5],a,.045,.04,6)
+    // arms: 0 hangs, .5 is folded forward
+    const part=arms?undefined:[s<0?2:3,s*.2,hip+.52]
+    const a=arms===.5?[s*.1,hip+.3,.2]:[s*.24,hip+.12,.03]
+    line(g,shirt,[s*.2,hip+.52,0],[(s*.2+a[0])/2+s*.03,(hip+.52+a[1])/2,a[2]*.5],.055,.05,6).userData.part=part
+    line(g,skin,[(s*.2+a[0])/2+s*.03,(hip+.52+a[1])/2,a[2]*.5],a,.045,.04,6).userData.part=part
   }
   return g
 }
@@ -78,7 +84,7 @@ function balcony(g,x,y,w){
   for(let i=0;i<=Math.round(w/.16);i++)line(g,0x3b3d3a,[x-w/2+i*.16,y,-7.51],[x-w/2+i*.16,y+.78,-7.51],.01,.01,4)
   for(const s of [-1,1])for(let i=0;i<4;i++)line(g,0x3b3d3a,[x+s*w/2,y,-7.52-i*.2],[x+s*w/2,y+.78,-7.52-i*.2],.01,.01,4)
   // Washing on the rail and a few plants.
-  for(let i=0;i<3;i++)box(g,pick(shirts),x-w*.3+i*w*.28,y+.5,-7.49,.3,.52,.015)
+  for(let i=0;i<3;i++)hang(box(g,pick(shirts),x-w*.3+i*w*.28,y+.5,-7.46,.3,.52,.015),{top:y+.76,k:.17})
   oval(g,0x3f6b35,x+w*.38,y+.32,-7.72,.16,.2,.16,1);tube(g,0x9a5a3a,x+w*.38,y+.14,-7.72,.1,.075,.16,8)
 }
 function stall(g,x){
@@ -127,7 +133,7 @@ function bunting(g,x0,x1,y,z,rural){
     const t=i/n,u=(i+1)/n,sag=t=>y-4*t*(1-t)*.5
     line(g,0x2d2d2d,[x0+(x1-x0)*t,sag(t),z],[x0+(x1-x0)*u,sag(u),z],.007,.007,4)
     const f=box(g,rural?pick([0xd43b2a,0xe2b93b,0xf2ecd9]):i%2?0xd3262b:0x0a6b4f,x0+(x1-x0)*(t+u)/2,sag((t+u)/2)-.13,z,.2,.24,.012)
-    f.rotation.z=(random()-.5)*.25
+    f.rotation.z=(random()-.5)*.25;hang(f,{top:sag((t+u)/2)-.01,k:.42})
   }
 }
 function boat(g,x,z,turn){
@@ -158,7 +164,7 @@ function palm(g,x,z,h,bend){
     for(let j=1;j<=5;j++){
       const t=j/5,pt=[last[0]+Math.cos(a)*len*t,last[1]+.5*t-droop*2.2*t*t,last[2]+Math.sin(a)*len*t*.55]
       const leaf=line(g,j%2?0x3f6f2f:0x4d7d35,prev,pt,.2*(1-t)+.03,.2*(1-t*.8)+.03,5)
-      leaf.scale.z=.14
+      leaf.scale.z=.14;hang(leaf,{from:last,k:.055})
       prev=pt
     }
   }
@@ -169,7 +175,7 @@ function banana(g,x,z){
   for(let i=0;i<6;i++){
     const a=i/6*PI*2,len=1.25+random()*.4
     const leaf=line(g,i%2?0x4c7a33:0x5a883a,[x+.05,1.45,z],[x+.05+Math.cos(a)*len*.8,1.9+random()*.5-len*.2,z+Math.sin(a)*len*.4],.05,.15,5)
-    leaf.scale.z=.1
+    leaf.scale.z=.1;hang(leaf,{from:[x+.05,1.45,z],k:.075})
   }
 }
 function hut(g,x){
@@ -187,62 +193,114 @@ function nets(g,x){
   const z=-7.55
   for(const s of [-1,1])bamboo(g,[x+s*1.3,0,z],[x+s*1.3,1.9,z],.035)
   bamboo(g,[x-1.45,1.82,z],[x+1.45,1.82,z],.03)
-  for(let i=0;i<14;i++)line(g,0xd9d2bd,[x-1.25+i*.19,1.8,z],[x-1.25+i*.19+.08,.35,z+.02],.006,.006,3)
-  for(let j=0;j<7;j++)line(g,0xd9d2bd,[x-1.25,1.6-j*.2,z],[x+1.3,1.6-j*.2-.05,z+.02],.006,.006,3)
+  for(let i=0;i<14;i++)hang(line(g,0xd9d2bd,[x-1.25+i*.19,1.8,z],[x-1.25+i*.19+.08,.35,z+.02],.006,.006,3),{top:1.8,k:.05})
+  for(let j=0;j<7;j++)hang(line(g,0xd9d2bd,[x-1.25,1.6-j*.2,z],[x+1.3,1.6-j*.2-.05,z+.02],.006,.006,3),{top:1.8,k:.05})
 }
-// "fixed" holds fittings that belong to the buildings and scale with them. "life" holds people,
-// stalls and vehicles, which keep their size and are moved out to the edge of a bigger pitch.
+// Lamps and their posts. Where they stand, and the light they give, is in sky.mjs.
+function lighting(g,rural){
+  for(const {type,x,y,z,post} of lamps(rural)){
+    if(type==='street')lamp(g,x)
+    if(type==='tube'){
+      bamboo(g,[x-.02,0,z],[x+.03,y+.45,z],.045)
+      bamboo(g,[x-.68,y+.1,z+.02],[x+.68,y+.08,z+.02],.022)
+      box(g,0xc9ccc6,x,y+.045,z+.05,1.24,.05,.07);tube(g,0xf4f7f6,x,y,z+.06,.022,.022,1.16,7).rotation.z=PI/2
+      for(const s of [-1,1])box(g,0x54585a,x+s*.59,y,z+.06,.05,.06,.05)
+    }
+    if(type==='bulb'){
+      const s=Math.sign(x)
+      bamboo(g,[x+s*.1,0,z],[x+s*.12,3.62,z],.045);line(g,0x2b2b2b,[x+s*.11,3.3,z],[x,3.24,z],.012)
+      oval(g,0xfff3cf,x,y,z,.05,.07,.05,1);tube(g,0x2b2b2b,x,y+.09,z,.03,.03,.07,7)
+    }
+    if(type==='pole'){
+      bamboo(g,[x-.32,0,z-.1],[x-.28,4.75,z-.1],.055);bamboo(g,[x-.3,4.42,z-.1],[x+.12,4.5,z],.024)
+      line(g,0x2b2b2b,[x,4.46,z],[x,4.2,z],.009);tube(g,0x2f6d5a,x,4.2,z,.05,.27,.15,14);oval(g,0xfff3cf,x,y,z,.055,.08,.055,1)
+    }
+    if(type==='lantern'){
+      if(post)bamboo(g,[x+Math.sign(x)*.14,0,z],[x+Math.sign(x)*.12,y+.52,z],.04)
+      if(post)line(g,0x4a3b28,[x+Math.sign(x)*.13,y+.4,z],[x-Math.sign(x)*.03,y+.4,z],.014)
+      tube(g,0xa8322a,x,y-.12,z,.06,.075,.07,10);tube(g,0xf3dca0,x,y-.01,z,.045,.055,.15,10);tube(g,0xa8322a,x,y+.1,z,.03,.055,.06,10)
+      for(const s of [-1,1])line(g,0x4a4a46,[x+s*.07,y-.12,z],[x+s*.055,y+.12,z],.006,.006,4)
+      line(g,0x4a4a46,[x-.055,y+.12,z],[x,y+.34,z],.005,.005,4);line(g,0x4a4a46,[x+.055,y+.12,z],[x,y+.34,z],.005,.005,4)
+    }
+  }
+  for(const w of wires(rural)){
+    const n=Math.round(Math.hypot(...w.a.map((v,i)=>v-w.b[i]))/.95)
+    for(let i=0;i<n;i++){
+      line(g,0x25231f,along(w,i/n),along(w,(i+1)/n),.007,.007,4)
+      if(i){const [x,y,z]=along(w,i/n);oval(g,0xfff0c4,x,y-.1,z,.034,.05,.034,0);tube(g,0x2b2b2b,x,y-.04,z,.018,.018,.05,5)}
+    }
+  }
+}
+function bench(g,x,z,w){
+  box(g,0x7b5c3c,x,.43,z,w,.05,.3)
+  for(const s of [-1,1])for(const d of [-.11,.11])box(g,0x5a422c,x+s*(w/2-.1),.21,z+d,.05,.42,.05)
+}
+// "fixed" holds fittings that belong to the buildings and scale with them. "life" holds stalls and
+// vehicles, which keep their size and are moved out to the edge of a bigger pitch.
 export function scenery(scene,fixed,life,rural,k=1){
-  const wall=group(life,0,0,-8.24*(k-1)),side=-6.7*(k-1),end=13*(k-1)
+  const deep=-8.24*(k-1),wall=group(life,0,0,deep),side=-6.7*(k-1),end=13*(k-1)
+  // Everyone who watches. They are merged into one moving mesh at the end.
+  const folk=[]
+  const add=(x,z,turn,mood,{y=0,...how}={})=>folk.push({g:person(null,0,0,0,{...how,sit:mood===MOOD.sit}),x,y,z,turn,mood,seed:random()*9,keen:.5+random()*.5})
+  lighting(fixed,rural)
   if(rural){
     boat(fixed,-6.6,-7.72,.05);boat(fixed,6.9,-7.78,PI-.08)
     palm(fixed,-12.2,-7.9,6.4,.9);palm(fixed,1.4,-8,7.2,-.7);palm(fixed,11.6,-7.85,5.8,.5)
     for(const x of [-9.8,-1.2,3.4,9.6])banana(fixed,x,-7.9)
     hut(fixed,-3.1);nets(fixed,2.6)
     bunting(fixed,-12.4,-5,3.3,-7.6,true)
+    bench(life,5.6*k,-7.06+side,1.5)
+    for(const [i,x] of [-.45,.35].entries())add(5.6*k+x,-7.02+side,.1-i*.2,MOOD.sit)
   }else{
     stall(wall,-8.6*k)
     rickshaw(wall,6.4*k,-7.52).rotation.y=.06
-    awning(fixed,-3.1,2.6,0xb93a2a,0xe9dfc6);awning(fixed,1.2,2.3,0x1f5f8a,0xe9dfc6);awning(fixed,10.4,2.7,0x2f7a52,0xe6c95a)
+    awning(fixed,-3.1,2.6,0xb93a2a,0xe9dfc6);awning(fixed,1.2,2.3,0x1f5f8a,0xe9dfc6);awning(fixed,10.1,2.2,0x2f7a52,0xe6c95a)
     balcony(fixed,-5.6,3.75,2.4);balcony(fixed,3.3,3.75,2.8);balcony(fixed,-11.3,3.75,2);balcony(fixed,8.9,6.1,2.4);balcony(fixed,-1.4,6.1,2.2)
-    lamp(fixed,-12.6);lamp(fixed,-.4);lamp(fixed,12.5)
     drums(wall,-12*k,-7.7);crates(wall,2.9*k,-7.62);bicycle(wall,-5.2*k,-7.62)
     bunting(fixed,-11.3,-.4,5.25,-7.4);bunting(fixed,-.4,11,5.25,-7.4)
+    bench(life,-3.4*k,-7.06+side,2)
+    for(const [i,x] of [-.7,0,.68].entries())add(-3.4*k+x,-7.02+side,.15-i*.15,MOOD.sit)
+    add(-8.9*k,-7.12+deep,.2,MOOD.sit);add(-8.2*k,-7.12+deep,-.15,MOOD.sit)
   }
   // Onlookers along the far touchline and behind both goals.
-  const spots=[],count=Math.round(30*k)
+  const count=Math.round(30*k),mood=[MOOD.stand,MOOD.wave,MOOD.stand,MOOD.clap,MOOD.stand,MOOD.stand]
+  const stand=(i,x,z,turn,scale)=>{
+    const child=scale<.8,m=child?i%2?MOOD.point:MOOD.wave:mood[i%6]
+    add(x,z,turn,m,{scale,arms:m===MOOD.stand&&i%3?0:m===MOOD.stand?.5:0})
+  }
+  let n=0
   for(let i=0;i<count;i++){
-    const x=(-12.6+i*25.2/(count-1))*k+(random()-.5)*.5,base=x/k
-    if(!rural&&(Math.abs(x+8.6*k)<1.3||Math.abs(x-6.4*k)<1.5)||rural&&(Math.abs(base+6.6)<2.6||Math.abs(base-6.9)<2.6))continue
-    spots.push([x,-7.12-random()*.2+side,(random()-.5)*.5,random()<.16?.66+random()*.12:.94+random()*.12])
+    const x=(-12.6+i*25.2/(count-1))*k+(random()-.5)*.5,base=x/k,scale=random()<.2?.66+random()*.12:.94+random()*.12
+    // Room for the stall, the rickshaw, the benches, the boats and the mouth of the side street.
+    if(!rural&&(Math.abs(x+8.6*k)<1.3||Math.abs(x-6.4*k)<1.5||Math.abs(x+3.4*k)<1.25||base>11.5)||rural&&(Math.abs(base+6.6)<2.6||Math.abs(base-6.9)<2.6||Math.abs(x-5.6*k)<1))continue
+    stand(n++,x,-7.12-random()*.2+side,(random()-.5)*.5,scale)
   }
   for(const s of [-1,1]){
     box(life,rural?0x8d7350:0x8b8478,s*(15+end),.24,0,.34,.48,9.6*k)
     const seats=Math.round(8*k)
     for(let i=0;i<seats;i++){
       const z=(-4.2+i*8.4/(seats-1))*k+(random()-.5)*.4
-      if(i%3)person(life,s*(14.86+end),z,-s*PI/2,{sit:true,scale:.93+random()*.1,arms:random()<.3?.5:0}).position.y=.02
-      else spots.push([s*(14.55+end),z,-s*PI/2,.96+random()*.08])
+      if(i%3)add(s*(14.86+end),z,-s*PI/2,MOOD.sit,{y:.02,scale:.93+random()*.1})
+      else stand(n++,s*(14.55+end),z,-s*PI/2,.96+random()*.08)
     }
   }
-  if(!rural){person(wall,-8.9*k,-7.12,.2,{sit:true});person(wall,-8.2*k,-7.12,-.15,{sit:true,arms:.5})}
-  const g=life
-  const crowd=group(scene),fans=[]
-  for(const [i,[x,z,turn,scale]] of spots.entries()){
-    if(i%3===1){person(g,x,z,turn,{scale,arms:random()<.25?.5:0});continue}
-    // These fans are kept separate so they can jump when a goal goes in.
-    const f=person(crowd,x,z,turn,{scale,arms:i%6===0?1:i%4===2?.5:0})
-    batch(f,true)
-    fans.push({f,seed:random()*9,keen:.5+random()*.5,up:i%2})
-  }
+  people(scene,folk);inWind(fixed);inWind(life)
+  if(rural)return ()=>{}
+  // Every now and then a rickshaw goes by at the end of the side street, with a small lamp at night.
+  const ride=group(scene,0,0,-12.6*k),r=rickshaw(ride,0,0)
+  person(r,.36,0,PI/2,{sit:true}).position.y=.4;person(r,-.5,0,PI/2,{sit:true}).position.y=.24
+  batch(ride,true)
+  const lamp=new T.Sprite(new T.SpriteMaterial({map:halo(),color:0xffb45a,blending:T.AdditiveBlending,transparent:true,depthWrite:false,fog:false}))
+  lamp.position.set(.75,.72,.12);lamp.scale.setScalar(.9);ride.add(lamp)
   return function(game,t){
-    const goal=game.phase==='goal'
-    for(const {f,seed,keen,up} of fans){
-      const joy=goal?Math.abs(Math.sin(t*(5.2+keen*2)+seed))*.3*keen:0
-      const near=Math.max(0,1-Math.abs(game.b.x-f.position.x)/7)
-      f.position.y=joy+(up?0:0)
-      f.rotation.z=Math.sin(t*(.7+keen*.5)+seed)*.03+(goal?Math.sin(t*9+seed)*.05:0)
-      f.rotation.x=-near*.05*Math.sin(t*1.3+seed)
-    }
+    const u=t%15/6.5,back=t%30>15
+    ride.visible=u<1
+    if(!ride.visible)return
+    ride.position.x=(back?22-14*u:8+14*u)*k;ride.rotation.y=back?PI:0;ride.position.y=.012*Math.abs(Math.sin(t*9))
+    lamp.visible=night.value>.02;lamp.material.opacity=night.value
   }
 }
+const halo=()=>canvas(64,64,c=>{
+  const g=c.createRadialGradient(32,32,1,32,32,32);g.addColorStop(0,'#fff');g.addColorStop(.12,'#ffe9c4');g.addColorStop(.2,'#8a6a48');g.addColorStop(1,'#000')
+  c.fillStyle=g;c.fillRect(0,0,64,64)
+})

@@ -92,7 +92,7 @@ export function weather(map,rural){
 export function pools(scene,mask){
   const shader={
     name:'ShallowWater',
-    uniforms:{...Reflector.ReflectorShader.uniforms,wetMap:{value:null},clock:{value:0}},
+    uniforms:{...Reflector.ReflectorShader.uniforms,wetMap:{value:null},clock:{value:0},night:{value:0}},
     vertexShader:`uniform mat4 textureMatrix;
     varying vec4 proj;
     varying vec2 coord;
@@ -102,7 +102,7 @@ export function pools(scene,mask){
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
     fragmentShader:`uniform sampler2D wetMap,tDiffuse;
-    uniform float clock;
+    uniform float clock,night;
     varying vec4 proj;
     varying vec2 coord;
     void main(){
@@ -111,8 +111,8 @@ export function pools(scene,mask){
       vec2 q=proj.xy/proj.w+(m.bg-.5)*vec2(.019,.029);
       q.y+=.001*sin(coord.y*861.+clock*2.1);
       vec3 refl=texture2D(tDiffuse,q).rgb;
-      float shine=.2*smoothstep(.57,.77,m.g);
-      gl_FragColor=vec4(refl*.62+vec3(.095,.063,.045)+shine,m.r*.54);
+      float shine=.2*smoothstep(.57,.77,m.g)*(1.-.8*night);
+      gl_FragColor=vec4(refl*(.62+.12*night)+vec3(.095,.063,.045)*(1.-.8*night)+shine,m.r*(.54+.22*night));
       #include <colorspace_fragment>
     }`
   }
@@ -132,7 +132,7 @@ export class Dirt{
     this.info=new T.BufferAttribute(new Float32Array(this.entries.length*4),4)
     geo.setAttribute('position',this.pos);geo.setAttribute('detail',this.info)
     const mat=new T.ShaderMaterial({
-      transparent:true,depthWrite:false,uniforms:{screen:{value:800}},
+      transparent:true,depthWrite:false,uniforms:{screen:{value:800},glow:{value:new T.Color(1,1,1)}},
       vertexShader:`attribute vec4 detail;varying vec4 part;uniform float screen;
         void main(){
           vec4 v=modelViewMatrix*vec4(position,1.);
@@ -140,7 +140,7 @@ export class Dirt{
           gl_PointSize=clamp((detail.x*screen*projectionMatrix[1][1]*.5)/max(1.,-v.z),1.,192.);
           part=detail;
         }`,
-      fragmentShader:`varying vec4 part;
+      fragmentShader:`varying vec4 part;uniform vec3 glow;
         float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
         float noise(vec2 p){
           vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -163,7 +163,7 @@ export class Dirt{
             c=code>2.5?vec3(1.,.81,.51):code>1.5?vec3(.129,.047,.014):vec3(.44,.22,.082);
             c*=.58+part.w*.64+max(0.,.26-uv.y);
           }
-          gl_FragColor=vec4(c,a);
+          gl_FragColor=vec4(c*glow,a);
           #include <colorspace_fragment>
         }`
     })
@@ -182,6 +182,8 @@ export class Dirt{
     this.scuffs.count=0;scene.add(this.scuffs)
     this.reset()
   }
+  // Dust is only as bright as the light that falls on it.
+  night(k){this.clouds.material.uniforms.glow.value.setRGB(1-.62*k,1-.68*k,1-.68*k)}
   reset(){this.steps=[];for(const m of this.entries)m.life=0;this.scuffs.count=0;this.stamp=0;this.traces=[]}
   mark(x,z,angle,size){
     const m=this.obj

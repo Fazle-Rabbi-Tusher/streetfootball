@@ -4,13 +4,17 @@ import {PI,shape,group,football,shadow,random} from './art.mjs'
 import {world} from './streets.mjs'
 import {player} from './player.mjs'
 import {Dirt} from './ground.mjs'
+import {Sky} from './sky.mjs'
+import {LiveCamera} from './camera.mjs'
 export class View{
   constructor(canvas){
     this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
     const r=this.renderer
     r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap
     this.camera=new T.PerspectiveCamera(41,1,.23,94)
-    this.tmp=new T.Vector3()
+    this.tmp=new T.Vector3();this.look=new T.Vector3()
+    // The Live camera, and how much of it is in the picture: 1 is all Live, 0 is all one of the fixed views.
+    this.live=new LiveCamera();this.blend=0;this.cut=true
     this.quality=1
     this.resize()
   }
@@ -34,7 +38,7 @@ export class View{
             m.skeleton?.dispose()
           })
         }
-        this.poses=game.players.map(p=>player(this.scene,p));this.names=names
+        this.poses=game.players.map(p=>player(this.scene,p));this.names=names;this.sky.players(this.poses)
       }
       this.game=game;this.reset();return
     }
@@ -50,20 +54,17 @@ export class View{
     }
     this.game=game;this.rural=rural
     const scene=this.scene=new T.Scene()
-    scene.background=new T.Color(rural?0xffd898:0xbfc6c8)
     scene.fog=new T.FogExp2(rural?0xffd9a7:0xc8cfcd,rural?.013:.007)
-    const hemi=new T.HemisphereLight(rural?0xfff8ec:0xe5eeff,rural?0xeeae81:0xbfb3a8,rural?1.81:2.21)
-    scene.add(hemi)
-    const sun=this.sun=new T.DirectionalLight(rural?0xffda9c:0xffedd7,rural?2.84:2.07)
-    sun.position.set(rural?-19:-13,rural?11:18,rural?-8:5);sun.castShadow=true
-    Object.assign(sun.shadow.camera,{left:-20*K,right:20*K,top:18*K,bottom:-18*K,near:.3,far:62*K})
-    sun.position.multiplyScalar(K)
-    sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00034;sun.shadow.normalBias=.015
+    // Colours, strengths, the direction of the light and the area of the shadow picture are set in sky.mjs.
+    const hemi=new T.HemisphereLight(),sun=this.sun=new T.DirectionalLight()
+    scene.add(hemi);sun.castShadow=true
+    sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0003;sun.shadow.normalBias=.012
     scene.add(sun)
     this.land=world(scene,rural)
     this.dirt=new Dirt(scene,!!rural)
-    this.ball=football(scene);this.shade=shadow(scene,.731,.9)
-    this.poses=game.players.map(p=>player(scene,p))
+    this.sky=new Sky(scene,rural,{hemi,sun,land:this.land,dirt:this.dirt})
+    this.ball=football(scene);this.sky.ball=this.ball.children[0].material;this.shade=shadow(scene,.731,.9)
+    this.poses=game.players.map(p=>player(scene,p));this.sky.players(this.poses)
     const sel=this.sel=group(scene)
     const ring=(color,inner,outer,y)=>{
       const m=shape(sel,new T.RingGeometry(inner,outer,56),new T.MeshBasicMaterial({color,side:T.DoubleSide}),0,y,0)
@@ -77,7 +78,8 @@ export class View{
     this.reset()
   }
   reset(){
-    this.cx=0;this.cz=0;this.bx=0;this.bz=0;this.zoom=1;this.pan=0;this.focusGoal=0;this.street=0;this.lift=0;this.star=null
+    this.cx=0;this.cz=0;this.bx=0;this.bz=0;this.zoom=1;this.pan=0;this.focusGoal=0;this.street=0;this.lift=0;this.star=null;this.cut=true
+    this.live.reset()
     this.dirt?.reset()
   }
   flash(e,p){
@@ -89,6 +91,7 @@ export class View{
     }
     if(['lunge','take','skill','volley','block','slide'].includes(e))this.dirt.emit(p.x,p.z,p.vx,p.vz,e==='volley'?2.37:1.9,true)
   }
+  setNight(on){this.dark=on?1:0}
   project(x,y,z){
     const p=this.tmp.set(x,y,z).project(this.camera)
     return [(1+p.x)*innerWidth/2,(1-p.y)*innerHeight/2]
@@ -100,6 +103,7 @@ export class View{
       pose(game,t,p,dt)
     }
     this.land.animate(game,t)
+    this.sky.fade(this.dark||0,dt);this.sky.update(dt,t,game)
     this.land.mirror.visible=this.quality>.87
     // A sliding player scuffs up dust all the way along the slide.
     this.scuff=(this.scuff||0)+dt
@@ -118,12 +122,14 @@ export class View{
     ball.rotateOnWorldAxis(new T.Vector3(0,0,1),(this.bx-b.x)/R)
     ball.rotateY(dt*b.spin)
     this.bx=b.x;this.bz=b.z
-    shade.position.set(b.x,.018,b.z);shade.material.opacity=.89/(b.y+.8)
+    shade.position.set(b.x,.018,b.z);
+    // The higher the ball, the smaller and fainter the spot straight below it, but it never goes away.
+    const up=Math.max(0,b.y-R);shade.material.opacity=.6+.36*Math.exp(-up*.9);shade.scale.setScalar(.8*(.6+.4*Math.exp(-up*.5)))
     sel.position.set(user.x,0,user.z);sel.visible=game.phase!=='goal'
     const ratio=camera.aspect
     const portrait=ratio<1,scored=game.phase==='goal',fast=b.shot||!!game.air
     const height=Math.max(1,Math.min(1.62,1.21/ratio))
-    const street=wide===2
+    const live=wide===3,street=wide===2||live
     const distance=wide===1?1.18:street?(game.phase==='ready'?.612:fast?.754:.575):(game.phase==='ready'?.85:fast?.874:.76)
     const targetZoom=(scored?.57:distance)*height
     const smooth=1-Math.exp(-dt*(scored?4.47:3.24))
@@ -146,8 +152,31 @@ export class View{
     this.focusGoal+=((scored?1:0)-this.focusGoal)*smooth
     const radius=15.57*zoom
     camera.position.set(this.cx-Math.sin(this.pan)*radius,(8.65-3.4*this.focusGoal-1.81*this.street)*zoom+.36*this.lift,Math.cos(this.pan)*radius+this.cz)
-    camera.lookAt(this.cx,.63+.29*this.focusGoal+.156*this.street+this.lift,this.cz)
+    this.look.set(this.cx,.63+.29*this.focusGoal+.156*this.street+this.lift,this.cz)
+    this.shoot(dt,live&&!scored)
+    camera.lookAt(this.look)
     camera.updateMatrixWorld()
     this.renderer.render(this.scene,camera)
+  }
+  // Moves from the fixed view worked out above to the Live camera, or back: after a goal, and when the
+  // player changes the view. A kick-off cuts straight to it.
+  shoot(dt,on){
+    const {camera,look,game}=this,cam=this.live
+    if(this.cut||!dt)this.blend=on?1:0
+    else this.blend=clamp(this.blend+(on?dt:-dt)/.75,0,1)
+    this.cut=false
+    let fov=41
+    if(this.blend>0){
+      const cl=document.body.classList
+      // During a goal the Live camera holds still while the picture moves over to the scorer.
+      if(game.phase!=='goal')cam.update(dt,game,camera.aspect,cl.contains('touch'),cl.contains('lefty'))
+      const k=this.blend*this.blend*(3-2*this.blend),d=cam.reach,p=camera.position
+      p.x+=(cam.x-p.x)*k;p.y+=(cam.y-p.y)*k;p.z+=(cam.z-p.z)*k
+      look.x+=(cam.x+Math.sin(cam.yaw)*d-look.x)*k
+      look.y+=(cam.y-Math.tan(cam.pitch)*d-look.y)*k
+      look.z+=(cam.z-Math.cos(cam.yaw)*d-look.z)*k
+      fov+=(cam.fov-fov)*k
+    }else cam.fresh=true
+    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
   }
 }

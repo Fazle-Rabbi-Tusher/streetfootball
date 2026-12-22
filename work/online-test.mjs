@@ -57,6 +57,12 @@ try{
   assert.ok(Math.abs(onHost.x-after.x)<1.5,'host and guest agree on the position')
   assert.match(after.ping,/^Direct/)
   await guest.keyboard.press('s')
+  // The guest sees the pitch the same way round as the host, so the Live camera needs nothing special:
+  // the guest's own player and the ball are in the picture, and left on the pitch is left on the screen.
+  const picture=await guest.evaluate(()=>{const {view:v,game:g}=checkGame,u=g.user,at=(x,y,z)=>v.project(x,y,z).map((n,i)=>n/(i?innerHeight:innerWidth));return {live:v.blend,ball:at(g.b.x,g.b.y,g.b.z),me:at(u.x,1,u.z),left:at(u.x-1,1,u.z)}})
+  assert.equal(picture.live,1,'the guest plays with the Live camera')
+  for(const k of ['ball','me'])assert.ok(picture[k].every(n=>n>.03&&n<.97),'the guest sees the '+k+' '+picture[k])
+  assert.ok(picture.left[0]<picture.me[0]-.02)
   await guest.screenshot({path:'snapshots/online-guest.jpg',type:'jpeg',quality:80})
   await host.bringToFront();await host.screenshot({path:'snapshots/online-host.jpg',type:'jpeg',quality:80})
   // The guest's slide tackle happens on the host and shows on both screens.

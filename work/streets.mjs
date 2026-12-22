@@ -3,8 +3,10 @@ import {photos} from './photos.mjs'
 import {weather,pools} from './ground.mjs'
 import {goal} from './goals.mjs'
 import {scenery} from './scenery.mjs'
+import {hang} from './life.mjs'
 import {PI,group,shape,box,tube,oval,line,canvas,batch,random,pick,pitch} from './art.mjs'
 import {K} from './physics.mjs'
+import {photograph,groundLight,night} from './sky.mjs'
 
 // Map the photographic elevations to a stepped facade with recessed entrances,
 // projecting balconies, parapets and iron grilles. The ground and goals are separate.
@@ -13,6 +15,7 @@ function surface(scene,photo,exposure=1){
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;map.needsUpdate=true
   const color=new T.Color().setScalar(exposure)
   const mat=new T.MeshBasicMaterial({map,color,side:T.DoubleSide})
+  photograph(mat,photo)
   function rect(parent,x,y,z,w,h,u=0,v=0,r=1,t=1){
     const geo=new T.PlaneGeometry(w,h)
     const uv=geo.attributes.uv
@@ -42,7 +45,15 @@ function town(scene,g){
     const y=h*.504
     facade(scene,x,.065+y/2,z+inset,w+.008,y,lo,0,hi,.504)
     facade(scene,x,.065+y+(h-y)/2,z+.34+inset,w+.008,h-y,lo,.504,hi,1)
-    facade(scene,x,.065+h+1.69,z+.34+inset,w+.01,3.39,lo,.505,hi,1)
+    // Two of the houses have one floor more, so the roofs step up and down against the sky.
+    if(j%2===0)facade(scene,x,.065+h+1.69,z+.34+inset,w+.01,3.39,lo,.505,hi,1)
+    else{
+      box(g,0x7d786c,x,h+.24,z+.3,w,.4,.16)
+      tube(g,0x1b1d1e,x+w*.22,h+1.1,z-.5,.5,.52,1.15,16);tube(g,0x1b1d1e,x+w*.22,h+1.75,z-.5,.2,.48,.18,16);box(g,0x6d685d,x+w*.22,h+.45,z-.5,1.2,.18,1.2)
+      for(const v of [-1,1])line(g,0x5b5c58,[x+v*w*.36,h+.3,z+.3],[x+v*w*.36,h+1.5,z+.3],.02,.02,5)
+      cable(g,[x-w*.36,h+1.45,z+.3],[x+w*.36,h+1.45,z+.3],.12,.008)
+      for(let i=0;i<4;i++)hang(box(g,pick([0xc8412f,0xe9e2cf,0x2f6f8f,0xe0b23a]),x-w*.24+i*.52,h+.98,z+.3,.42,.7,.015),{top:h+1.33,k:.2})
+    }
     box(g,0x777368,x,y+.055,z-.04,w,.052,1.026)
     if(j){
       const px=x-w/2
@@ -57,11 +68,15 @@ function town(scene,g){
     wall(side,0,3.275,0,17.6,6.55)
     wall(side,0,8.94,-.015,17.6,4.8,0,.529,1,1)
     const endX=s*(half+15.58)*.5
+    if(s>0)corner(scene,g,wall,half,z)
+    else{
     wall(scene,endX,3.55,z-.11,15.58-half+.12,7.1,...(s>0?[.481,0,.701,1]:[.099,0,.321,1]))
     wall(scene,endX,8.69,z-.112,15.58-half+.12,3.21,.323,.55,.535,1)
+    }
     const parts=group(g,s*15.58,0,0)
     parts.rotation.y=-s*PI/2
-    box(parts,0x837966,0,3.19,.051,17.63,.069,.118)
+    // The coping would throw the shadow of a floating beam, because the wall under it is only a picture.
+    box(side,0x837966,0,3.19,.051,17.63,.069,.118).castShadow=false
     for(const t of [-7.85,-5.74,6.45]){
       box(parts,0x736f65,t,1.604,.044,.078,3.21,.1)
     }
@@ -92,6 +107,16 @@ function town(scene,g){
     box(g,0x212121,x,.012,-7.013,.763,.009,.211)
     for(let j=0;j<14;j++)box(g,0x46443f,x-.34+j*.051,.022,-7.013,.021,.01,.216)
   }
+}
+// The mouth of a side street in the far right corner: two short walls, a crossing and the houses beyond it.
+function corner(scene,g,wall,x,z){
+  for(const s of [-1,1]){
+    const a=group(scene,s<0?x+.02:15.6,0,z-1.35);a.rotation.y=-s*PI/2
+    wall(a,0,3.5,0,2.7,7,s<0?.02:.3,0,s<0?.14:.4,1)
+  }
+  wall(scene,17.4,1.95,z-8.7,31,3.9,0,.49,1,.93)
+  box(g,0x77736a,17.4,.05,z-8.2,31,.1,.9)
+  box(g,0x7d786c,17.4,3.96,z-8.66,31,.16,.24)
 }
 function river(scene,g){
   const horizon=surface(scene,'bank',1.018)
@@ -169,8 +194,9 @@ export function world(root,rural){
   // The ground, buildings and their fittings grow with the pitch. Goals, people and vehicles keep their size.
   const scene=group(root);scene.scale.setScalar(K)
   const diffuse=pitch(rural),mask=weather(diffuse,rural),mirror=pools(scene,mask)
-  const road=shape(scene,new T.PlaneGeometry(32,1664/96),new T.MeshStandardMaterial({
-    map:diffuse,roughness:.94,bumpMap:diffuse,bumpScale:.033}),0,0,0)
+  const road=shape(scene,new T.PlaneGeometry(32,1664/96),// Dry ground has no shine worth drawing, and the ground fills most of the screen, so it gets the cheaper material.
+  groundLight(new T.MeshLambertMaterial({
+    map:diffuse,bumpMap:diffuse,bumpScale:.033}),rural),0,0,0)
   road.rotation.x=-PI/2;road.castShadow=false
   const outer=diffuse.clone()
   outer.wrapS=outer.wrapT=T.MirroredRepeatWrapping
@@ -199,5 +225,7 @@ export function world(root,rural){
   }
   batch(g,true)
   soften(scene,rural)
-  return {mirror,animate(game,t){mirror.material.uniforms.clock.value=t;for(const update of nets)update(game,t);crowd(game,t)}}
+  mirror.material.uniforms.night=night
+  return {mirror,night(k){road.material.lightMapIntensity=k*(rural?7:9);for(const update of nets)update.night(k)},
+    animate(game,t){mirror.material.uniforms.clock.value=t;for(const update of nets)update(game,t);crowd(game,t)}}
 }

@@ -61,8 +61,9 @@ const bn={
   'Close':'বন্ধ করো','Paused':'বিরতি','Match menu':'ম্যাচ মেনু','Full time':'খেলা শেষ','3D unavailable':'থ্রিডি চলছে না','Play online':'অনলাইনে খেলো','Match ended':'ম্যাচ শেষ','Full screen':'ফুল স্ক্রিন','Touch controls':'টাচ কন্ট্রোল',
   'Got it':'বুঝেছি','Done':'ঠিক আছে','OK':'ঠিক আছে','Back':'ফিরে যাও','Main menu':'মেইন মেনু','Resume':'খেলা চালাও','Restart match':'আবার শুরু করো','Button layout':'বাটন সাজাও',
   // Settings
+  'Time':'সময়','Day':'দিন','Night':'রাত','Switch to night':'রাত করে দাও','Switch to day':'দিন করে দাও',
   'Language':'ভাষা','Match length':'ম্যাচের সময়','{n} min':'{n} মিনিট','Difficulty':'কতটা কঠিন','Easy':'সহজ','Normal':'মাঝারি','Hard':'কঠিন',
-  'Camera':'ক্যামেরা','Street':'নিচু','Follow':'উঁচু','Wide':'দূর','Bangla voices':'খেলোয়াড়দের ডাক','Off':'বন্ধ','Clean':'ভদ্র','Street#voice':'পাড়ার',
+  'Camera':'ক্যামেরা','Live':'লাইভ','Street':'নিচু','Follow':'উঁচু','Wide':'দূর','Bangla voices':'খেলোয়াড়দের ডাক','Off':'বন্ধ','Clean':'ভদ্র','Street#voice':'পাড়ার',
   // Touch layout
   'Layout':'সাজানো','Classic':'ক্লাসিক','Arc':'বাঁকা','Diamond':'ডায়মন্ড','Simple':'সহজ','Button size':'বাটনের সাইজ','Small':'ছোট','Large':'বড়','Buttons on the':'বাটন কোন পাশে','Right':'ডানে','Left':'বাঁয়ে',
   'Shoot in the corner, Pass beside it and the three tricks in a row on top.':'কোনায় শট, পাশে পাস, আর উপরে এক সারিতে তিনটা কৌশল।',

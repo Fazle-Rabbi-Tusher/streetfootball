@@ -6,7 +6,7 @@ try{
 const page=await browser.newPage({offline:true,viewport:{width:960,height:540}})
 page.on('pageerror',e=>console.error(e))
 await page.goto(new URL('test.html',import.meta.url).href)
-await page.click('#play');await page.waitForSelector('#game')
+await page.$eval('#play',b=>b.click());await page.waitForSelector('#game')
 await page.keyboard.press('Escape')
 const result=await page.evaluate(()=>{
  const g=checkGame.game,v=checkGame.view
@@ -29,7 +29,7 @@ const result=await page.evaluate(()=>{
    r.render(v.scene,cam)
    const canvas=r.domElement,h=canvas.height,w=canvas.width
    c.drawImage(canvas,w/2-h*120/260,0,h*240/260,h,n%8*240,Math.floor(n/8)*260,240,260)
-   c.fillStyle='#fff';c.font='16px sans-serif';c.fillText((1.2-k.dive).toFixed(2)+'s  z '+k.z.toFixed(2),n%8*240+6,Math.floor(n/8)*260+18)
+   c.fillStyle='#fff';c.font='16px sans-serif';c.fillText((1.3-k.dive).toFixed(2)+'s  z '+k.z.toFixed(2),n%8*240+6,Math.floor(n/8)*260+18)
  }
  let t=0
  function tick(){
