@@ -10,10 +10,11 @@ try{
   const make=async()=>{
     const page=await browser.newPage({viewport:{width:960,height:540}})
     page.on('pageerror',e=>console.error('PAGE ERROR',e.message))
-    await page.goto(new URL('test.html',import.meta.url).href)
+    // A ?server= link picks the room server. Set SERVER=default to test the address built into the game.
+    const server=process.env.SERVER==='default'?'':'?server='+(process.env.SERVER||'localhost:8787')
+    await page.goto(new URL('test.html'+server,import.meta.url).href)
     await page.click('#online')
-    // Set SERVER=default to test the address built into the game instead of a local server.
-    if(process.env.SERVER!=='default')await page.fill('#server',process.env.SERVER||'localhost:8787')
+    assert.equal(await page.locator('#server').count(),0,'no server address field')
     return page
   }
   const host=await make(),guest=await make()

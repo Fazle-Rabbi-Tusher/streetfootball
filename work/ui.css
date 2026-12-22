@@ -206,3 +206,9 @@ body.live .round{width:clamp(32px,3vw,60px)}
 #shout:after{content:'';position:absolute;left:50%;top:100%;margin-left:-.35em;border:.35em solid transparent;border-top-color:var(--paper);border-bottom:0}
 #shout.jeer{background:var(--red);color:#fff}#shout.jeer:after{border-top-color:var(--red)}
 #haltNote b{color:var(--yellow)}
+
+/* Every move has its own button on a phone: Feint, Flick and Roll sit in a row above the main four. */
+#mobile button[data-key=skill],#mobile button[data-key=flick],#mobile button[data-key=roll]{--s:.86;bottom:calc(6vh + var(--pad) * 2.68);background:#8a5510e0;font-size:clamp(12px,1.9vh,19px)}
+#mobile button[data-key=roll]{right:calc(3.5vw + var(--pad) * .1)}
+#mobile button[data-key=flick]{right:calc(3.5vw + var(--pad) * 1.08)}
+#mobile button[data-key=skill]{right:calc(3.5vw + var(--pad) * 2.06)}

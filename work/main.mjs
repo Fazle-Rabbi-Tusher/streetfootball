@@ -103,12 +103,28 @@ for(const id of ['pitch','prev','next'])$(id).onclick=swap
 function resize(n){press();prefs.size=n||(prefs.size===3?5:3);sync()}
 for(const b of all('[data-size]'))b.onclick=()=>resize(+b.dataset.size)
 $('sound').onclick=()=>{prefs.sound=1-prefs.sound;sync();press()}
-if(!document.fullscreenEnabled)$('full').hidden=true
-$('full').onclick=async()=>{
-  press()
-  try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch{}
+// Full screen. iPhones and in-app browsers cannot do it from a page, so there the button explains how.
+const root=document.documentElement,canFull=!!(root.requestFullscreen||root.webkitRequestFullscreen)
+const isTouch=()=>document.body.classList.contains('touch')
+const isFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)
+const installed=()=>!!navigator.standalone||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches
+const noFull=()=>installed()||!canFull&&!isTouch()
+async function fullscreen(on){
+  try{
+    if(!on)await (document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen())
+    else{
+      await (root.requestFullscreen?root.requestFullscreen({navigationUI:'hide'}):root.webkitRequestFullscreen())
+      // Phones play best sideways. Browsers that refuse simply stay as they are.
+      if(isTouch())await screen.orientation?.lock?.('landscape')
+    }
+  }catch{}
 }
-document.onfullscreenchange=()=>$('full').innerHTML=icon(document.fullscreenElement?'shrink':'expand')
+$('full').hidden=noFull()
+$('full').onclick=()=>{
+  press()
+  if(canFull)fullscreen(!isFull());else open('fullscreen')
+}
+document.onfullscreenchange=document.onwebkitfullscreenchange=()=>$('full').innerHTML=icon(isFull()?'shrink':'expand')
 $('settings').onclick=()=>{press();open('settings')}
 $('how').onclick=()=>{press();open('controls')}
 $('play').onclick=()=>start()
@@ -119,8 +135,7 @@ function setScreen(s){
   document.body.classList.toggle('live',match)
   $('home').hidden=match;$('game').hidden=$('hud').hidden=!match
   $('settings').hidden=match;$('pause').hidden=!match
-  if(match)$('full').hidden=innerWidth<745||!document.fullscreenEnabled
-  else $('full').hidden=!document.fullscreenEnabled
+  $('full').hidden=noFull()
 }
 function close(){
   dialog='';$('overlay').hidden=true;$('dialog').replaceChildren()
@@ -149,12 +164,12 @@ function open(id){
   if(id==='pause')fromPause=true
   clearKeys();dialog=id
   $('overlay').hidden=false
-  const titles={controls:'Controls',settings:'Match settings',pause:net.role&&!halted()?'Match menu':'Paused',end:'Full time',oops:'3D unavailable',online:'Play online',gone:'Match ended'}
+  const titles={controls:'Controls',settings:'Match settings',pause:net.role&&!halted()?'Match menu':'Paused',end:'Full time',oops:'3D unavailable',online:'Play online',gone:'Match ended',fullscreen:'Full screen'}
   let content=''
   if(id==='controls'){
     const touch=document.body.classList.contains('touch')
     content='<p>You play in <strong>green</strong>. Attack the goal on the right. The yellow marker shows who you control.</p>'
-    const list=[['Move & aim','↑ ← ↓ →','Left thumb','Left stick'],['Sprint','Shift','Run','RT'],['Close control','C','','LT'],['Pass / Switch player','A','Pass','A'],['Shoot / Tackle','S','Shoot','B'],['Body feint','D','Tap Skill','X'],['Lob pass','Q','Lob','Y'],['Flick up','W','Swipe Skill up','RB'],['Ball roll','E','Swipe Skill sideways','LB'],['Volley (ball in the air)','S or V','Shoot','B'],['Header (ball in the air)','Q','Lob','Y'],['Bicycle kick (ball in the air)','D','Skill','X'],['Camera','B','Pause menu','Pause menu'],['Pause','Esc','Ⅱ','Start']]
+    const list=[['Move & aim','↑ ← ↓ →','Left thumb','Left stick'],['Sprint','Shift','Run','RT'],['Close control','C','','LT'],['Pass / Switch player','A','Pass','A'],['Shoot / Tackle','S','Shoot','B'],['Body feint','D','Feint','X'],['Lob pass','Q','Lob','Y'],['Flick up','W','Flick','RB'],['Ball roll','E','Roll','LB'],['Volley (ball in the air)','S or V','Shoot','B'],['Header (ball in the air)','Q','Lob','Y'],['Bicycle kick (ball in the air)','D','Feint','X'],['Camera','B','Pause menu','Pause menu'],['Pause','Esc','Ⅱ','Start']]
     for(const [a,b,d,p] of list){
       if(touch&&!d)continue
       content+='<div class="control">'+a+'<div><kbd>'+(touch?d:pad.active?p:b)+'</kbd></div></div>'
@@ -166,7 +181,7 @@ function open(id){
   }
   if(id==='online'){
     content='<p id="netStatus">Play a friend, each on your own device. One of you creates a room and shares the four-letter code.</p>'+
-      '<label for="server">Server address</label><input id="server" class="field" spellcheck="false" autocomplete="off" placeholder="'+wsUrl('')+'" value="'+(prefs.server||'').replace(/"/g,'')+'">'+
+      (askServer?'<label for="server">Server address</label><input id="server" class="field" spellcheck="false" autocomplete="off" placeholder="'+wsUrl('')+'" value="'+(prefs.server||'').replace(/"/g,'')+'">':'')+
       btn('quick','Quick match',true)+btn('makeRoom','Create room')+
       '<div class="join"><input id="code" class="field" maxlength="4" autocomplete="off" spellcheck="false" placeholder="CODE" aria-label="Room code"><button id="join" class="dialogBtn">Join room</button></div>'
   }
@@ -183,6 +198,7 @@ function open(id){
     const row=(v,title,r,head=false)=>'<div class="stat '+(head?'head':'')+'"><b>'+v+'</b><span>'+title+'</span><b>'+r+'</b></div>'
     content='<div class="eyebrow">'+(a===b?'Draw':a>b?'You win!':sides[1-me]+' wins')+' &nbsp; / &nbsp; '+names[game.rural?1:0][0]+'</div>'+row(sides[me],'vs',sides[1-me],true)+row(a,'Goals',b,true)+row(m.shots,'Shots',n.shots)+row(mine(game.saves),'Saves',theirs(game.saves))+row(mine(game.volleys),'Volleys',theirs(game.volleys))+row(mine(game.headers),'Headers',theirs(game.headers))+row(mine(game.bikes),'Bicycle kicks',theirs(game.bikes))+row(m.passes,'Pass attempts',n.passes)+row(pct+'%','Possession',100-pct+'%')+(game.mirror?'<p>Waiting for the host to start a rematch.</p>':btn('again',net.role?'Rematch':'Play again',true))+btn('homeBtn','Main menu')
   }
+  if(id==='fullscreen')content='<p>This browser cannot switch a page to full screen.</p><p><strong>iPhone:</strong> in Safari, tap Share, choose <strong>Add to Home Screen</strong>, then open Goli Football from its icon. It starts full screen.</p><p><strong>Inside another app</strong> such as Messenger or Facebook: open the link in Chrome or Safari first.</p>'+btn('okay','OK',true)
   if(id==='oops')content='<p>This game needs WebGL 2. Enable graphics acceleration in Chrome or Edge, then reopen the game.</p>'+btn('okay','Back',true)
   $('dialog').innerHTML='<button id="close" class="round" aria-label="Close">'+icon('close')+'</button><h2 id="heading">'+titles[id]+'</h2>'+content
   $('close').onclick=back
@@ -197,22 +213,24 @@ function open(id){
 $('overlay').onclick=e=>{if(e.target===$('overlay'))back()}
 function goHome(){cancelAnimationFrame(anim);net.close();halt.until=0;voice.stop();close();clearKeys();setScreen('home');game=null}
 // ---- Online play
-function wsUrl(v=prefs.server){
-  // Order: the address typed in the dialog, a ?server= link, the address built into this copy, then this page's own host.
-  v=(v||'').trim()||(new URLSearchParams(location.search).get('server')||'').trim()||DEFAULT_SERVER
+// The room server comes from a ?server= link, or is the one built into this copy. Only a copy built
+// without one asks for an address.
+const linked=(new URLSearchParams(location.search).get('server')||'').trim(),askServer=!linked&&!DEFAULT_SERVER
+function wsUrl(typed=prefs.server){
+  const v=linked||DEFAULT_SERVER||(typed||'').trim()
   if(v)return /^wss?:\/\//.test(v)?v:(/^https:/.test(v)?'wss://':'ws://')+v.replace(/^https?:\/\//,'')
   return location.protocol==='https:'?'wss://'+location.host:location.protocol==='http:'?'ws://'+location.host:'ws://localhost:8787'
 }
 function status(text){if($('netStatus'))$('netStatus').textContent=text}
 async function seek(request){
   press()
-  prefs.server=$('server').value.trim();sync()
+  if($('server')){prefs.server=$('server').value.trim();sync()}
   if(request.t==='join'&&request.code.trim().length<4){status('Enter the four-letter room code.');return}
   status('Connecting…')
   try{
     if(!net.live)await net.open(wsUrl())
     net.send(request)
-  }catch{status('Could not reach the server at '+wsUrl()+'. Check the address and that the server is running.')}
+  }catch{status(askServer?'Could not reach the server at '+wsUrl()+'. Check the address and that the server is running.':'Could not reach the game server. It may be waking up: wait a minute and try again.')}
 }
 function onNet(t,m){
   if(t==='room')status('Room code: '+m.code+'. Share it with your friend. Waiting for them to join…')
@@ -300,9 +318,10 @@ addEventListener('keyup',e=>{
 function autoPause(){if(game&&!dialog&&!net.role&&$('loading').hidden)open('pause');clearKeys()}
 addEventListener('blur',autoPause)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)autoPause()})
-addEventListener('resize',()=>{view?.resize();if(screen==='game')$('full').hidden=innerWidth<745||!document.fullscreenEnabled})
+addEventListener('resize',()=>{view?.resize();$('full').hidden=noFull()})
 if(matchMedia('(pointer: coarse)').matches)document.body.classList.add('touch')
-addEventListener('pointerdown',e=>{if(e.pointerType==='touch')document.body.classList.add('touch')},{capture:true})
+addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){document.body.classList.add('touch');$('full').hidden=noFull()}},{capture:true})
+$('full').hidden=noFull()
 // The left thumb can land anywhere on its half of the screen. The stick appears under it and
 // follows if the thumb drags past the rim, so it never has to be found by feel.
 const zone=$('zone')
@@ -332,7 +351,7 @@ for(const el of all('[data-key]')){
   const a=el.dataset.key
   el.onpointerdown=e=>{
     el.setPointerCapture(e.pointerId);touchKeys.add(a);el.classList.add('down')
-    // Skill waits for the release: a tap is a feint, a swipe up flicks the ball, a sideways swipe rolls it.
+    // Feint waits for the release: a tap is a feint. A swipe up or sideways still flicks or rolls the ball.
     if(a==='skill')swipes.set(e.pointerId,[e.clientX,e.clientY]);else action(a)
   }
   el.onpointerup=el.onlostpointercapture=e=>{
@@ -375,10 +394,8 @@ async function start(mode='',cfg=null){
   if(!$('loading').hidden)return
   if(!mode)net.close()
   cancelAnimationFrame(anim);close();clearKeys();fx.init()
-  if(document.body.classList.contains('touch')&&!document.fullscreenElement&&innerWidth<1000){
-    // Phones play best full screen and sideways. Browsers that refuse simply stay as they are.
-    document.documentElement.requestFullscreen?.().then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{})
-  }
+  // Phones go full screen and sideways when a match starts.
+  if(isTouch()&&canFull&&!isFull()&&!installed()&&Math.min(innerWidth,innerHeight)<700)fullscreen(true)
   $('loading').hidden=false
   document.activeElement?.blur()
   await fonts;await photosReady;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
@@ -429,17 +446,19 @@ function hud(){
   const doing=user.volley>.05?'Volley!':user.head>.05?'Header!':user.bike>.05?'Bicycle kick!':''
   assist.hidden=!(game.air&&game.receiver===user)&&!doing
   if(!assist.hidden){
-    const keysHint=touch?'Shoot  Volley  •  Lob  Header  •  Skill  Bicycle':pad.active?'B  Volley  •  Y  Header  •  X  Bicycle':'S  Volley  •  Q  Header  •  D  Bicycle'
+    const keysHint=touch?'Shoot  Volley  •  Lob  Header  •  Feint  Bicycle':pad.active?'B  Volley  •  Y  Header  •  X  Bicycle':'S  Volley  •  Q  Header  •  D  Bicycle'
     const ready={volley:'Volley ready',head:'Header ready',bicycle:'Bicycle kick ready'}[game.volley?.p===user&&(game.volley.kind||'volley')]
     set('airHint',doing||ready||keysHint)
   }
-  const labels={pass:has?'Pass':'Switch',shoot:has?'Shoot':chance?'Volley':'Tackle',lob:chance?'Header':'Lob',skill:chance?'Bicycle':touch?'Skill':'Feint'}
+  const labels={pass:has?'Pass':'Switch',shoot:has?'Shoot':chance?'Volley':'Tackle',lob:chance?'Header':'Lob',skill:chance?'Bicycle':'Feint'}
   set('passLabel',labels.pass);set('kickLabel',labels.shoot);set('lobLabel',labels.lob);set('skillLabel',labels.skill)
   for(const el of all('[data-key]')){
     const text=labels[el.dataset.key]
     if(text&&el.textContent!==text)el.textContent=text
     if(el.dataset.key==='shoot')el.style.setProperty('--p',game.charging?game.charge:0)
     if(el.dataset.key==='lob')el.classList.toggle('dim',!has&&!chance)
+    if(el.dataset.key==='flick'||el.dataset.key==='roll')el.classList.toggle('dim',!has)
+    if(el.dataset.key==='skill')el.classList.toggle('dim',!has&&!chance)
   }
 }
 function frame(ts){
