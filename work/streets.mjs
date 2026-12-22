@@ -4,6 +4,7 @@ import {weather,pools} from './ground.mjs'
 import {goal} from './goals.mjs'
 import {scenery} from './scenery.mjs'
 import {PI,group,shape,box,tube,oval,line,canvas,batch,random,pick,pitch} from './art.mjs'
+import {K} from './physics.mjs'
 
 // Map the photographic elevations to a stepped facade with recessed entrances,
 // projecting balconies, parapets and iron grilles. The ground and goals are separate.
@@ -164,7 +165,9 @@ function soften(scene,rural){
   const shade=shape(scene,new T.PlaneGeometry(32,1664/96),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,opacity:rural?.52:.85}),0,.008,0)
   shade.castShadow=shade.receiveShadow=false;shade.rotation.x=-PI/2
 }
-export function world(scene,rural){
+export function world(root,rural){
+  // The ground, buildings and their fittings grow with the pitch. Goals, people and vehicles keep their size.
+  const scene=group(root);scene.scale.setScalar(K)
   const diffuse=pitch(rural),mask=weather(diffuse,rural),mirror=pools(scene,mask)
   const road=shape(scene,new T.PlaneGeometry(32,1664/96),new T.MeshStandardMaterial({
     map:diffuse,roughness:.94,bumpMap:diffuse,bumpScale:.033}),0,0,0)
@@ -176,8 +179,10 @@ export function world(scene,rural){
   base.rotation.x=-PI/2;base.castShadow=false
   const g=group(scene)
   if(rural)river(scene,g);else town(scene,g)
-  const crowd=scenery(scene,g,rural)
-  const nets=[goal(scene,g,-1,rural),goal(scene,g,1,rural)]
+  const life=group(root),frames=group(root)
+  const crowd=scenery(root,g,life,rural,K)
+  const nets=[goal(root,frames,-1,rural),goal(root,frames,1,rural)]
+  batch(life,true);batch(frames,true)
   for(const s of [-1,1]){
     for(const v of [-1,1])for(let k=0;k<3;k++){
       box(g,pick([0x8b5841,0x674432,0x985639]),s*(12.87+k*.076),.051,v*(6.99+k*.117),.231,.101,.116).rotation.y=random()*.79

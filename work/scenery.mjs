@@ -190,38 +190,43 @@ function nets(g,x){
   for(let i=0;i<14;i++)line(g,0xd9d2bd,[x-1.25+i*.19,1.8,z],[x-1.25+i*.19+.08,.35,z+.02],.006,.006,3)
   for(let j=0;j<7;j++)line(g,0xd9d2bd,[x-1.25,1.6-j*.2,z],[x+1.3,1.6-j*.2-.05,z+.02],.006,.006,3)
 }
-export function scenery(scene,g,rural){
+// "fixed" holds fittings that belong to the buildings and scale with them. "life" holds people,
+// stalls and vehicles, which keep their size and are moved out to the edge of a bigger pitch.
+export function scenery(scene,fixed,life,rural,k=1){
+  const wall=group(life,0,0,-8.24*(k-1)),side=-6.7*(k-1),end=13*(k-1)
   if(rural){
-    boat(g,-6.6,-7.72,.05);boat(g,6.9,-7.78,PI-.08)
-    palm(g,-12.2,-7.9,6.4,.9);palm(g,1.4,-8,7.2,-.7);palm(g,11.6,-7.85,5.8,.5)
-    for(const x of [-9.8,-1.2,3.4,9.6])banana(g,x,-7.9)
-    hut(g,-3.1);nets(g,2.6)
-    bunting(g,-12.4,-5,3.3,-7.6,true)
+    boat(fixed,-6.6,-7.72,.05);boat(fixed,6.9,-7.78,PI-.08)
+    palm(fixed,-12.2,-7.9,6.4,.9);palm(fixed,1.4,-8,7.2,-.7);palm(fixed,11.6,-7.85,5.8,.5)
+    for(const x of [-9.8,-1.2,3.4,9.6])banana(fixed,x,-7.9)
+    hut(fixed,-3.1);nets(fixed,2.6)
+    bunting(fixed,-12.4,-5,3.3,-7.6,true)
   }else{
-    stall(g,-8.6)
-    rickshaw(g,6.4,-7.52).rotation.y=.06
-    awning(g,-3.1,2.6,0xb93a2a,0xe9dfc6);awning(g,1.2,2.3,0x1f5f8a,0xe9dfc6);awning(g,10.4,2.7,0x2f7a52,0xe6c95a)
-    balcony(g,-5.6,3.75,2.4);balcony(g,3.3,3.75,2.8);balcony(g,-11.3,3.75,2);balcony(g,8.9,6.1,2.4);balcony(g,-1.4,6.1,2.2)
-    lamp(g,-12.6);lamp(g,-.4);lamp(g,12.5)
-    drums(g,-12,-7.7);crates(g,2.9,-7.62);bicycle(g,-5.2,-7.62)
-    bunting(g,-11.3,-.4,5.25,-7.4);bunting(g,-.4,11,5.25,-7.4)
+    stall(wall,-8.6*k)
+    rickshaw(wall,6.4*k,-7.52).rotation.y=.06
+    awning(fixed,-3.1,2.6,0xb93a2a,0xe9dfc6);awning(fixed,1.2,2.3,0x1f5f8a,0xe9dfc6);awning(fixed,10.4,2.7,0x2f7a52,0xe6c95a)
+    balcony(fixed,-5.6,3.75,2.4);balcony(fixed,3.3,3.75,2.8);balcony(fixed,-11.3,3.75,2);balcony(fixed,8.9,6.1,2.4);balcony(fixed,-1.4,6.1,2.2)
+    lamp(fixed,-12.6);lamp(fixed,-.4);lamp(fixed,12.5)
+    drums(wall,-12*k,-7.7);crates(wall,2.9*k,-7.62);bicycle(wall,-5.2*k,-7.62)
+    bunting(fixed,-11.3,-.4,5.25,-7.4);bunting(fixed,-.4,11,5.25,-7.4)
   }
   // Onlookers along the far touchline and behind both goals.
-  const spots=[]
-  for(let i=0;i<30;i++){
-    const x=-12.6+i*.87+(random()-.5)*.5
-    if(!rural&&(Math.abs(x+8.6)<1.3||Math.abs(x-6.4)<1.5)||rural&&(Math.abs(x+6.6)<2.6||Math.abs(x-6.9)<2.6))continue
-    spots.push([x,-7.12-random()*.2,(random()-.5)*.5,random()<.16?.66+random()*.12:.94+random()*.12])
+  const spots=[],count=Math.round(30*k)
+  for(let i=0;i<count;i++){
+    const x=(-12.6+i*25.2/(count-1))*k+(random()-.5)*.5,base=x/k
+    if(!rural&&(Math.abs(x+8.6*k)<1.3||Math.abs(x-6.4*k)<1.5)||rural&&(Math.abs(base+6.6)<2.6||Math.abs(base-6.9)<2.6))continue
+    spots.push([x,-7.12-random()*.2+side,(random()-.5)*.5,random()<.16?.66+random()*.12:.94+random()*.12])
   }
   for(const s of [-1,1]){
-    box(g,rural?0x8d7350:0x8b8478,s*15,.24,0,.34,.48,9.6)
-    for(let i=0;i<8;i++){
-      const z=-4.2+i*1.2+(random()-.5)*.4
-      if(i%3)person(g,s*14.86,z,-s*PI/2,{sit:true,scale:.93+random()*.1,arms:random()<.3?.5:0}).position.y=.02
-      else spots.push([s*14.55,z,-s*PI/2,.96+random()*.08])
+    box(life,rural?0x8d7350:0x8b8478,s*(15+end),.24,0,.34,.48,9.6*k)
+    const seats=Math.round(8*k)
+    for(let i=0;i<seats;i++){
+      const z=(-4.2+i*8.4/(seats-1))*k+(random()-.5)*.4
+      if(i%3)person(life,s*(14.86+end),z,-s*PI/2,{sit:true,scale:.93+random()*.1,arms:random()<.3?.5:0}).position.y=.02
+      else spots.push([s*(14.55+end),z,-s*PI/2,.96+random()*.08])
     }
   }
-  person(g,rural?-3.7:-8.9,-7.12,.2,{sit:true});person(g,rural?-2.5:-8.2,-7.12,-.15,{sit:true,arms:.5})
+  if(!rural){person(wall,-8.9*k,-7.12,.2,{sit:true});person(wall,-8.2*k,-7.12,-.15,{sit:true,arms:.5})}
+  const g=life
   const crowd=group(scene),fans=[]
   for(const [i,[x,z,turn,scale]] of spots.entries()){
     if(i%3===1){person(g,x,z,turn,{scale,arms:random()<.25?.5:0});continue}

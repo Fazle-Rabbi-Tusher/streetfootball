@@ -191,3 +191,12 @@ body.live .round{width:clamp(32px,3vw,60px)}
 #dialog .join .dialogBtn{margin:0;flex:1;width:auto}
 #netStatus{min-height:2.7em}
 @media(max-height:480px){#mobile button,#stick{--pad:clamp(46px,15vh,66px)}}
+
+/* Team size on the title screen */
+.sizes{display:flex;align-items:center;gap:calc(.7 * var(--unit));margin:0 0 calc(1.6 * var(--unit)) .36em;font:700 max(14px,calc(1.32 * var(--unit))) var(--tall);letter-spacing:.075em}
+.sizes svg.icon{color:var(--yellow);width:1.25em;height:1.25em}
+.sizes button{height:calc(3.3 * var(--unit));min-height:34px;padding:0 1.1em;border:1.5px solid #fff5d99e;border-radius:3px;background:#02191490;transform:skew(-8deg);font:inherit;white-space:nowrap}
+.sizes button.on{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
+.sizes small{font-size:.8em;opacity:.75;white-space:nowrap}
+@media(hover:hover){.sizes button:not(.on):hover{background:var(--paper);color:var(--ink)}}
+.meta{margin-bottom:calc(1.2 * var(--unit))}

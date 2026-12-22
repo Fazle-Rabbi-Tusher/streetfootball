@@ -1,6 +1,6 @@
 // The ground plane uses metres. Green attacks along +X, the near touchline is +Z.
-import {X,Z,BAR,MOUTH,R,G,clamp,integrate,boundaries,netStep,wet} from './physics.mjs'
-export {X,Z,BAR,MOUTH,R,clamp}
+import {X,Z,K,BAR,MOUTH,R,G,clamp,integrate,boundaries,netStep,wet,setField} from './physics.mjs'
+export {X,Z,K,BAR,MOUTH,R,clamp}
 const dist=Math.hypot, gap=(a,b)=>dist(a.x-b.x,a.z-b.z)
 // Outfield squads for each team, then the two goalkeepers. A 3 v 3 match uses the first three of each.
 const squads=[['Rafi','Nabil','Shuvo','Tanvir','Hasan'],['Joy','Sajib','Imran','Rony','Faisal']],keepers=['Mithu','Babul']
@@ -17,6 +17,7 @@ function unit(x,z){
 export class Match {
   constructor(difficulty=1,seconds=180,event=()=>{},rural=false,versus=false,size=3){
     const n=this.n=size===5?5:3
+    setField(n===5?1.3:1)
     this.rural=!!rural;this.versus=!!versus;this.side=0
     this.ch=[{on:false,v:0},{on:false,v:0}];this.inputs=[idle,idle]
     this.pending=null;this.volleys=[0,0];this.lobs=[0,0];this.headers=[0,0];this.bikes=[0,0];this.saves=[0,0]
@@ -51,7 +52,7 @@ export class Match {
     const f=shapes[this.n];this.switchWait=[1,1]
     for(const p of this.players){
       const attack=p.team===side
-      Object.assign(p,{x:p.dir*(p.gk?-12.25:(attack?f.ax:f.dx)[p.role]),z:p.gk?0:(attack?f.az:f.dz)[p.role]*p.dir,
+      Object.assign(p,{x:p.dir*(p.gk?.75-X:(attack?f.ax:f.dx)[p.role]*(p.role?K:1)),z:p.gk?0:(attack?f.az:f.dz)[p.role]*p.dir*K,
         vx:0,vz:0,fx:p.dir,fz:0,dx:0,dz:0,angle:p.dir*Math.PI/2,kick:0,lunging:0,stun:0,
         feint:0,skillWait:0,wait:0,tap:0,touchWait:0,stepSide:0,foot:1,strikeFoot:1,contact:.48,kind:'',phase:p.i*.79,volley:0,scoop:0,roll:0,rollSide:1,safe:0,held:0,rethink:0,dive:0,diveZ:0,diveV:0,head:0,bike:0,hold:0,energy:Math.min(1,p.energy+.32)})
     }
@@ -150,7 +151,7 @@ export class Match {
       this.launch(p,dx,dz,speed,G*flight*.5,'lob',chosen)
       this.air=this.arc('lob',sx,sz,tx,tz,flight)
       // A team-mate the computer controls will try to finish a cross on its own.
-      if(this.users[chosen.team]!==chosen&&chosen.dir*tx>4.5){
+      if(this.users[chosen.team]!==chosen&&chosen.dir*tx>X-8.5){
         const r=Math.random()
         this.volley={p:chosen,z:Math.random()<.5?-1:1,kind:r<.45?'head':r<.8?'volley':'bicycle',ttl:flight+.11}
       }
@@ -264,7 +265,7 @@ export class Match {
       const distance=X-p.x*dir, open=this.lane(p,{x:dir*X,z:0})
       tx=dir*(X+.4);tz=p.z*.48+Math.sin(this.elapsed*2+p.i)*1.45
       if(pressure<2.8&&(near.x-p.x)*dir>-.3)tz=clamp(p.z+(p.z>near.z?1:-1)*3.4,-Z+.8,Z-.8)
-      if(Math.abs(p.z)>4.8)tz=0
+      if(Math.abs(p.z)>4.8*K)tz=0
       pace=4.03*factor
       if(p.rethink<=0&&p.held>.38&&d<.89&&!this.pending){
         p.rethink=.24+Math.random()*.14
@@ -273,7 +274,7 @@ export class Match {
           this.request(p,'shot',{x:p.dir,z:aim*(.28+.54*Math.random()+this.level*.082)},.34+.4*Math.random()+this.level*.1);return
         }
         const opts=mates.filter(m=>m!==p&&this.lane(p,m)>.86).sort((u,v)=>(v.x-u.x)*dir)
-        if(opts.length&&(pressure<1.9||p.held>1.8||p.role===this.n-1&&distance>15)&&
+        if(opts.length&&(pressure<1.9||p.held>1.8||p.role===this.n-1&&distance>15*K)&&
           ((opts[0].x-p.x)*dir>-2.8||pressure<1.35)){
           this.request(p,gap(p,opts[0])>6&&Math.random()<.38?'lob':'pass',{x:0,z:0,chosen:opts[0]});return
         }
@@ -284,21 +285,21 @@ export class Match {
       // Rotate into space, retaining a deep option.
       const cover=mates.filter(q=>q!==pos).sort((a,b)=>b.role-a.role)[0]
       if(p===cover){
-        tx=dir*clamp(b.x*dir-6,-10,-4.4);tz=clamp(b.z*.44,-2,2)
+        tx=dir*clamp(b.x*dir-6*K,-10*K,-4.4*K);tz=clamp(b.z*.44,-2,2)
       }else{
         // Support runs: far-side wing first, then an overlap on the ball side and a central run ahead.
         const wing=pos.z>.3?-1:pos.z<-.3?1:p.team?-1:1
         const k=mates.filter(q=>q!==pos&&q!==cover).indexOf(p)
-        if(k===1){tx=dir*clamp(b.x*dir+1.8,-5,9.4);tz=-wing*4.5}
-        else if(k>=2){tx=dir*clamp(b.x*dir+6.6,-1,10.7);tz=wing*.9}
-        else{tx=dir*clamp(b.x*dir+3.8,-3.5,10.15);tz=wing*3.5}
-        if(Math.abs(b.x)>9)tz*=.75
+        if(k===1){tx=dir*clamp(b.x*dir+1.8,-5*K,9.4*K);tz=-wing*4.5*K}
+        else if(k>=2){tx=dir*clamp(b.x*dir+6.6,-K,X-2.3);tz=wing*.9}
+        else{tx=dir*clamp(b.x*dir+3.8*K,-3.5*K,X-2.85);tz=wing*3.5*K}
+        if(Math.abs(b.x)>X-4)tz*=.75
       }
     }else{
       const candidates=mates.filter(q=>!this.human(q)&&q.stun<=0),human=this.users[p.team]
       const deepest=candidates.slice().sort((a,b)=>(a.x-b.x)*dir)[0]
-      const chase=this.closest(candidates.filter(q=>q!==deepest||candidates.length===1||b.x*dir<-9.2||(!this.owner&&gap(q,b)<2)),b)
-      if(p===deepest&&b.shot&&b.vx*dir<-2&&p.x*dir<-6){
+      const chase=this.closest(candidates.filter(q=>q!==deepest||candidates.length===1||b.x*dir<3.8-X||(!this.owner&&gap(q,b)<2)),b)
+      if(p===deepest&&b.shot&&b.vx*dir<-2&&p.x*dir<7-X){
         const crossing=clamp((p.x-b.x)/b.vx,0,.66)
         const alert=b.free>(p.team?[.24,.14,.075][this.level]:.11)
         tx=p.x;tz=alert?clamp(b.z+b.vz*crossing,-MOUTH,MOUTH):p.z
@@ -310,14 +311,14 @@ export class Match {
           if(Math.random()<(.39+this.level*.14))this.tackle(p)
         }
       }else if(p===deepest){
-        tx=-dir*(b.x*dir<-7?10.3:8.9);tz=clamp(b.z*.5,-1.58,1.58)
+        tx=-dir*(b.x*dir<6-X?X-2.7:X-4.1);tz=clamp(b.z*.5,-1.58,1.58)
         pace=4.1*factor
       }else{
         // One defender screens the middle. Any others pick up the opponents nearest their goal.
         const j=candidates.filter(q=>q!==chase&&q!==deepest).indexOf(p)
         const threat=j>0&&this.team(1-p.team).filter(q=>q!==this.owner).sort((u,v)=>(u.x-v.x)*dir)[j-1]
         if(threat){tx=threat.x-dir*1.3;tz=threat.z*.9}
-        else{tx=dir*clamp(b.x*dir-3.8,-9.6,4);tz=clamp(-b.z*.48,-2.45,2.45)}
+        else{tx=dir*clamp(b.x*dir-3.8*K,3.4-X,4*K);tz=clamp(-b.z*.48,-2.45*K,2.45*K)}
       }
     }
     const dx=clamp(tx,-X+.36,X-.36)-p.x,dz=clamp(tz,-Z+.35,Z-.35)-p.z
@@ -596,7 +597,7 @@ export class Match {
     for(const p of this.players){
       if(p.stun>0||p===b.last&&this.lock>0)continue
       if(p.gk){if(this.stop(p))return;continue}
-      const covering=p.x*p.dir<-8&&b.vx*p.dir<0
+      const covering=p.x*p.dir<5-X&&b.vx*p.dir<0
       const d=gap(p,b),h=p.lunging?.93:p===this.receiver?.91:b.shot?(covering?.592:.44):.615
       if(d>=h||b.y>(b.shot?1.68:.85))continue
       if(this.air&&(b.vy>0||p===this.receiver&&b.y>.55))continue

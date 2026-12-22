@@ -1,10 +1,15 @@
 // SI units. The same patch locations drive the surface painting, particles and contact model.
-export const X=13, Z=6.7, MOUTH=2.15, BAR=1.9, R=.137, POST=.066, G=9.81
+export const MOUTH=2.15, BAR=1.9, R=.137, POST=.066, G=9.81
+// Half length and half width of the pitch. A 5 v 5 match plays on a pitch K times the 3 v 3 one.
+export let X=13, Z=6.7, K=1
+export function setField(k=1){K=k;X=13*k;Z=6.7*k}
 export const clamp=(v,m,M)=>Math.max(m,Math.min(M,v))
 const city=[[-10.55,-2.59,1.65,.79],[-7.22,4.83,2.21,.72],[-4.42,-3.4,1.74,.68],[-1.8,2.2,1.12,.53],[3.6,.45,1.45,.72],[5.24,-5.45,2.46,.92],[7.4,3.85,1.42,.62],[11.6,1.46,1.62,.87],[.52,6.36,2.75,.58],[-.5,-6.5,2.51,.62]]
 const shore=[[-11.67,1,1.53,.96],[-8.2,-5.629,3.2,.96],[-6.31,2.5,1.79,.81],[-1.56,-1.78,1.26,.54],[1.73,4.17,2.82,.87],[4.85,-3.7,1.86,1.2],[8.49,.081,1.8,.87],[10.8,5.56,2.09,.91],[.8,-6.7,3.11,1.32],[10.6,-6.28,2.8,1.07]]
 export function patches(rural){return rural?shore:city}
 export function wet(x,z,rural){
+  // The painted ground stretches with the pitch, so the wet patches do too.
+  x/=K;z/=K
   for(const a of patches(rural)){
     if(Math.abs(x-a[0])>a[2]*1.14||Math.abs(z-a[1])>a[3]*1.14)continue
     const d=((x-a[0])/a[2])**2+((z-a[1])/a[3])**2

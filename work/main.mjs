@@ -43,6 +43,7 @@ function readPad(){
   if(!game){
     if(pressed(0)||pressed(9))start()
     if(pressed(14)||pressed(15))swap()
+    if(pressed(12)||pressed(13))resize()
     if(pressed(3))open('controls')
     return
   }
@@ -68,7 +69,8 @@ const names=[['Old Dhaka','পুরান ঢাকা'],['Riverbank','নদ�
 const fonts=Promise.all([document.fonts.load('400 120px Anton'),document.fonts.load('700 42px Hind','বাংলাদেশ'),document.fonts.load('700 20px Condensed')]).then(lettering).catch(lettering)
 function sync(){
   $('venueTitle').textContent=names[prefs.pitch][0];$('bn').textContent=names[prefs.pitch][1]
-  $('length').textContent=prefs.minutes+' MIN';$('sizeLabel').textContent=prefs.size+' V '+prefs.size
+  $('length').textContent=prefs.minutes+' MIN'
+  for(const b of all('[data-size]')){const on=+b.dataset.size===prefs.size;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
   fx.on=!!prefs.sound
   if(fx.master)fx.master.gain.value=fx.on?.21:0
   $('sound').innerHTML=icon(fx.on?'vol':'mute')
@@ -79,6 +81,9 @@ sync()
 function press(){fx.init();fx.play('tick')}
 function swap(){press();prefs.pitch=1-prefs.pitch;sync()}
 for(const id of ['pitch','prev','next'])$(id).onclick=swap
+// Team size is chosen on the title screen.
+function resize(n){press();prefs.size=n||(prefs.size===3?5:3);sync()}
+for(const b of all('[data-size]'))b.onclick=()=>resize(+b.dataset.size)
 $('sound').onclick=()=>{prefs.sound=1-prefs.sound;sync();press()}
 if(!document.fullscreenEnabled)$('full').hidden=true
 $('full').onclick=async()=>{
@@ -134,7 +139,7 @@ function open(id){
     content+='<p>Hold <strong>'+(touch?'Shoot':pad.active?'B':'K or Space')+'</strong> to build power. Aim up or down and release to shoot. <strong>In the air</strong>, flick up or lob to a teammate, then tap Shoot for a volley, Lob for a header or '+(touch?'Skill':'Feint')+' for a bicycle kick. The yellow circle marks the landing spot.</p>'+btn('okay','Got it',true)
   }
   if(id==='settings'){
-    content=choice('Team size','size',[[3,'3 v 3'],[5,'5 v 5']])+choice('Match length','minutes',[[1,'1 min'],[3,'3 min'],[5,'5 min']])+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+cameraChoice()+btn('okay','Done',true)
+    content=choice('Match length','minutes',[[1,'1 min'],[3,'3 min'],[5,'5 min']])+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+cameraChoice()+btn('okay','Done',true)
   }
   if(id==='online'){
     content='<p id="netStatus">Play a friend, each on your own device. One of you creates a room and shares the four-letter code.</p>'+
@@ -247,6 +252,7 @@ function handleKey(e){
   if(dialog)return
   if(!game){
     if(k==='ArrowLeft'||k==='ArrowRight')swap()
+    if(k==='ArrowUp'||k==='ArrowDown')resize()
     if(k==='Enter'&&document.activeElement===document.body)start()
     return
   }

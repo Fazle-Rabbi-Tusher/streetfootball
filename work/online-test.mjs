@@ -11,7 +11,9 @@ try{
     const page=await browser.newPage({viewport:{width:960,height:540}})
     page.on('pageerror',e=>console.error('PAGE ERROR',e.message))
     await page.goto(new URL('test.html',import.meta.url).href)
-    await page.click('#online');await page.fill('#server','localhost:8787')
+    await page.click('#online')
+    // Set SERVER=default to test the address built into the game instead of a local server.
+    if(process.env.SERVER!=='default')await page.fill('#server',process.env.SERVER||'localhost:8787')
     return page
   }
   const host=await make(),guest=await make()

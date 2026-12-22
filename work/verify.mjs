@@ -154,6 +154,8 @@ console.log('Headers, bicycle kicks, goalkeeper saves and two-player control pas
 {
   const m=new Match(2,60,()=>{},true,true,5)
   assert.equal(m.players.length,12);assert.equal(m.team(1).length,5);assert.equal(m.users[1],m.players[5])
+  // The 5 v 5 pitch is 30% longer and wider, and the keepers stand on its goal lines.
+  assert.ok(Math.abs(X-16.9)<1e-9&&Math.abs(Z-8.71)<1e-9);assert.ok(Math.abs(m.keeper(1).x)>15.5)
   assert.ok(m.keeper(0).gk&&m.keeper(1).gk&&m.keeper(1).team===1)
   for(let i=0;i<20000&&m.phase!=='end';i++){
     const k={x:Math.cos(i*.013),z:Math.sin(i*.013),sprint:i%400<150},k2={x:-Math.cos(i*.009),z:Math.sin(i*.011)}
@@ -166,5 +168,8 @@ console.log('Headers, bicycle kicks, goalkeeper saves and two-player control pas
     assert.ok(Number.isFinite(m.b.x+m.b.z+m.b.y))
   }
   assert.equal(m.phase,'end')
+  // A 3 v 3 match afterwards is back on the small pitch, with a goalkeeper each.
+  const small=new Match(1,60)
+  assert.equal(X,13);assert.equal(Z,6.7);assert.equal(small.players.filter(p=>p.gk).length,2)
 }
-console.log('5 v 5 squads, shapes and a full two-player match passed.')
+console.log('5 v 5 squads, bigger pitch and a full two-player match passed.')

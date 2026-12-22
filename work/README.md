@@ -1,6 +1,6 @@
 # Goli Football
 
-A 3D street football game set in Bangladesh, for one player against the computer or two players online. Each side has three or five outfield players and a goalkeeper. Choose Old Dhaka (পুরান ঢাকা) or the riverbank (নদীর পাড়) with the arrows at the bottom of the title screen. The gear opens team size (3 v 3 or 5 v 5), match length, difficulty and camera settings. A match lasts 1, 3 or 5 minutes of active play. Goal celebrations and restarts pause the clock.
+A 3D street football game set in Bangladesh, for one player against the computer or two players online. Each side has three or five outfield players and a goalkeeper. Choose Old Dhaka (পুরান ঢাকা) or the riverbank (নদীর পাড়) with the arrows at the bottom of the title screen. Choose 3 v 3 or 5 v 5 with the buttons above Kick off. Both have a goalkeeper on each side, and 5 v 5 is played on a pitch 30% longer and wider. The gear opens match length, difficulty and camera settings. A match lasts 1, 3 or 5 minutes of active play. Goal celebrations and restarts pause the clock.
 
 ## Play
 
@@ -49,7 +49,7 @@ The server pairs players and relays messages. It needs Node.js 18 or later and n
 
 The game page is a static file, so GitHub Pages or Vercel can serve it (`vercel.json` at the repository root copies the release into place). Neither can run the room server: Vercel runs short-lived functions and does not keep WebSocket connections open, so `server.mjs` fails there. Host the room server on a service that runs a long-lived Node process, such as Render, Railway or Fly.io. `render.yaml` at the repository root describes it for Render.
 
-Once the server has an address, put it in `"roomServer"` in `package.json` (for example `wss://your-app.onrender.com`) and rebuild. The **Online** dialog then uses it by default. A link ending in `?server=wss://your-app.onrender.com` does the same without a rebuild.
+This project's room server runs on Render at `wss://goli-football-rooms.onrender.com`, and that address is set in `package.json`. On Render's free plan the server sleeps when idle, so the first connection after a quiet spell can take up to a minute. To use another server, put its address in `"roomServer"` in `package.json` (for example `wss://your-app.onrender.com`) and rebuild. The **Online** dialog then uses it by default. A link ending in `?server=wss://your-app.onrender.com` does the same without a rebuild.
 
 ## Movement and scenery
 

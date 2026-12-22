@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {photos} from './photos.mjs'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {X,Z,R,BAR,MOUTH} from './match.mjs'
+import {R} from './match.mjs'
+const X=13,Z=6.7
 export const PI=Math.PI
 let seed=3983
 export function random(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
