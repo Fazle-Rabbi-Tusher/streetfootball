@@ -13,10 +13,35 @@ function spline(data,t){
   const a=data[(i+n-1)%n],b=data[i%n],c=data[(i+1)%n],d=data[(i+2)%n]
   return b+.5*f*((c-a)+f*((2*a-5*b+4*c-d)+f*(3*(b-c)+d-a)))
 }
-// Heel strike, compression, toe-off, heel recovery, knee drive and extension.
+// A goalkeeper's side-steps and back-pedalling: heel strike, compression, toe-off, recovery, extension.
 const pathZ=[.31,.112,-.088,-.286,-.485,-.61,-.618,-.495,-.255,.009,.244,.375]
 const pathH=[.098,.079,.078,.087,.158,.322,.491,.487,.367,.282,.196,.142]
 const pitch=[-.115,-.022,.022,.133,.536,.968,1.123,.846,.454,.235,.056,-.126]
+// Walking, running and sprinting. One stride is u=0..1 from the landing of a foot to its next landing;
+// the other leg is half a stride later. The three are mixed number by number as the speed changes.
+//   duty               part of the stride the foot is on the ground: over a half is a walk, under it a run
+//   ahead              how far in front of the hips it lands
+//   leave, meet        how much of the ground's speed the foot keeps as it leaves and as it lands
+//   lift, early, late  height of the swing, and how early it peaks and how late it comes down
+//   heel, flat         pitch of the foot as it lands (toes up is negative), and when it is flat
+//   rise, top, level   when the heel starts to rise, when it is highest and when the foot is level again
+//   push               pitch of the foot at its highest
+//   wide               distance of each foot from the middle line
+//   hips, bob, high    mean height of the hips, their bounce, and when in the stride they are highest
+//   sway, yaw, rock    side shift, turn and roll of the hips
+//   tuck, chest, wind  pitch of the hips and of the chest, and turn of the chest against the hips
+//   arm, back, spread  swing of the upper arm, its middle position, and its distance from the body
+//   elbow, pump        bend of the elbow, and how much more it bends in front
+const gaits=[
+  {duty:.6,ahead:.35,leave:.8,meet:.5,lift:.05,early:1,late:1,heel:-.3,flat:.11,rise:.37,top:.69,level:.88,push:.78,wide:.075,
+    hips:.895,bob:.019,high:.3,sway:.028,yaw:.1,rock:.045,tuck:.02,chest:.075,wind:.13,arm:.4,back:-.02,spread:.13,elbow:.28,pump:.16},
+  {duty:.325,ahead:.25,leave:.85,meet:.6,lift:.27,early:1.3,late:1.6,heel:-.05,flat:.05,rise:.16,top:.48,level:.86,push:1.2,wide:.06,
+    hips:.872,bob:.032,high:.415,sway:.014,yaw:.13,rock:.03,tuck:.07,chest:.2,wind:.27,arm:.72,back:.08,spread:.19,elbow:1.5,pump:.22},
+  {duty:.265,ahead:.25,leave:.9,meet:.65,lift:.41,early:1.2,late:1.5,heel:.03,flat:.03,rise:.1,top:.43,level:.84,push:1.35,wide:.05,
+    hips:.862,bob:.028,high:.38,sway:.01,yaw:.17,rock:.03,tuck:.13,chest:.29,wind:.36,arm:1.08,back:.1,spread:.2,elbow:1.55,pump:.3}]
+const terms=Object.keys(gaits[0])
+// The sole: the ankle is .074 above it, the heel .058 behind the ankle and the toes .2 ahead of it.
+const SOLE=.074,TOE=.2,HEEL=-.058
 // Goal celebrations. Each channel is a list of time, value, time, value... in seconds, joined by a
 // smooth curve that never overshoots a key. Lengths are in the figure's own units (about metres).
 //   y, z, x      height of the hips, and how far they are ahead of and beside his position
@@ -109,10 +134,13 @@ function limb(to,pole,a,b,face){
 export function player(scene,initial){
   const g=group(scene)
   g.rotation.order='YXZ'
-  const {root,spine,head,legs,arms,height}=athlete(g,initial)
+  const {mesh,root,spine,head,legs,arms,height}=athlete(g,initial)
   shadow(g,1.43,.59)
   const dark=legs.map(()=>shadow(g,.47,.58))
-  const contacts=legs.map(()=>({x:0,z:0,held:false}))
+  const contacts=legs.map(()=>({x:0,z:0,held:false,dx:0,dz:0}))
+  const gait={...gaits[0]},scale=mesh.scale
+  const leg=new Vector3(),turnQ=new Quaternion(),limbQ=new Quaternion(),angle3=new Euler(),X1=new Vector3(1,0,0),Y1=new Vector3(0,1,0)
+  let dribble=0,going=0,jog=0,fast=0
   let speed=0,dir=initial.angle,lean=0,twist=0,load=0,celebrate=0,clock=0,face=0,stance=0,carry=0,shuffle=0,advance=1
   const angles=new Set()
   function ease(part,x,y,z,rate,step){
@@ -127,7 +155,8 @@ export function player(scene,initial){
     const b=game.b,reset=game.phase==='ready'||!dt||hypot(p.x-g.position.x,p.z-g.position.z)>2
     if(reset){
       dir=p.angle;celebrate=twist=lean=speed=load=stance=carry=shuffle=0;advance=1;angles.clear();face=0
-      for(const foot of contacts)foot.held=false
+      for(const foot of contacts){foot.held=false;foot.dx=foot.dz=0}
+      dribble=going=jog=fast=0
     }
     const step=clamp(dt,0,.06)
     clock+=step
@@ -135,7 +164,12 @@ export function player(scene,initial){
     const phase=p.phase,damp=1-Math.exp(-step*14)
     const v=live?hypot(p.vx,p.vz):0
     speed+=damp*(v-speed)
-    const fast=smooth(1.75,6.45,speed),run=smooth(.035,2.62,speed)
+    // Below about 2 m/s the stride is a walk, "jog" turns it into a run, and "fast" turns the run into a sprint.
+    // They follow the speed a little late, so a sudden stop does not snap the legs from one to the other.
+    const late=1-Math.exp(-step*9)
+    jog+=(smooth(1.85,2.75,speed)-jog)*late;fast+=(smooth(4.6,6.3,speed)-fast)*late
+    going+=(smooth(.06,.85,speed)-going)*(1-Math.exp(-step*12))
+    for(const k of terms)gait[k]=mix(mix(gaits[0][k],gaits[1][k],jog),gaits[2][k],fast)
     const vx=p.vx*cos(dir)-p.vz*sin(dir)
     const turn=wrap(p.angle-dir)
     dir+=turn*(1-Math.exp(-(p.kick?27:21)*step))
@@ -190,11 +224,19 @@ export function player(scene,initial){
     const tap=p.tap/.16,ready=game.phase==='ready'
     celebrate+=((win&&!p.cel?1:0)-celebrate)*(1-Math.exp(-step*9))
     const hop=celebrate*Math.abs(sin(clock*5.1+p.i))*.177+aerial*.164+leap*.36+flip*.5+flight+grab*clamp((p.diveY||0)-1.75,0,.35)
+    // "run" brings the legs from standing into the stride. "back" is how far he moves sideways or backwards.
+    const sidestep=Math.abs(shuffle),back=clamp(Math.max(sidestep,-advance),0,1)
+    const run=mix(going,smooth(.035,2.62,speed),back)
     const stride=run*(1-Math.max(load*.63,strike*.83,aerial*.93,slide*.7,leap,lay,floor,crouch*.8))
-    const sidestep=Math.abs(shuffle)
+    dribble+=((ground?1:0)-dribble)*(1-Math.exp(-step*8))
+    // "loose" fades out for every action but standing, walking and running, and "free" is 1 only in a full stride.
+    const loose=(1-back)*(1-Math.max(load,strike,flip,leap,lay,floor,crouch,Math.abs(roll),Math.abs(feint),slide,celebrate,clamp(aerial,0,1))),free=stride*loose
+    // At a steady speed the legs follow the stride exactly; a sharp start or stop is smoothed a little.
+    const follow=mix(55,400,free*clamp(1.2-Math.abs(v-speed),0,1))
     twist+=((swing*.53-load*.46)*side+roll*p.rollSide*.36-twist)*damp
-    const compression=stride*(.032+.016*fast)*cos(phase*2-1.12)
-    const upright=pelvis-.045+sin(clock*2.6+p.i)*.005-.006*run-compression+hop-.072*slide-.035*load-.018*strike-.1*stance*(1-lay)
+    const pace=smooth(1.75,6.45,speed),bounce=mix(gait.hips+gait.bob*cos(phase*2-gait.high*2*tau),
+      pelvis-.051-(.032+.016*pace)*cos(phase*2-1.12),back)
+    const upright=mix(pelvis-.045+sin(clock*2.6+p.i)*.005,bounce,stride)+hop-.072*slide-.035*load-.018*strike-.1*stance*(1-lay)
     const y=mix(upright,.205,floor)-.2*crouch*(1-floor)
     // "tilt" is how far he has turned onto his side. The whole figure is moved so that the turn is
     // about the hips, which stay over his position on the pitch.
@@ -205,28 +247,63 @@ export function player(scene,initial){
     const hips=mix(mix(mix(y,clamp((p.diveY||.4)-1.15*cos(lean2),.34,1.35),launch),.27,landed),y,rise)
     g.position.set(p.x+y*sin(tilt)*cos(dir),p.dive?hips-y*cos(tilt):0,p.z-y*sin(tilt)*sin(dir))
     g.rotation.set(-1.32*flip,dir,tilt+.3*floor)
-    root.position.set(.023*stride*cos(phase-.51)-side*load*.051,y,.008)
-    ease(root,.017,-stride*.143*cos(phase)-twist*.62,-lean*.39+stride*.035*sin(phase),26,step)
-    ease(spine,.154+.2*stance*(1-lay)-.1*carry+stride*(.121+fast*.075)*(1-sidestep*.7)+load*.118-swing*.157-aerial*.4+.13*slide+p.stun*.84-.3*leap+.78*nod+.25*flip-.78*floor+.62*crouch*(1-floor*.6),
-      .31*stride*cos(phase-.135)+twist+.32*aerial,
-      -lean*.76-.038*stride*sin(phase)-.17*load*side-.29*aerial+.28*roll*p.rollSide+.23*feint*cos(p.feint*18),23,step)
+    // The hips are over the standing foot, and rise on that side, in the middle of its step.
+    const middle=phase-gait.duty*pi
+    root.position.set(gait.sway*stride*cos(middle)-side*load*.051,y,.008)
+    ease(root,mix(.017,gait.tuck,free),-stride*gait.yaw*cos(phase)-twist*.62,-lean*.39+stride*gait.rock*cos(middle),mix(26,40,free),step)
+    ease(spine,mix(.154,gait.chest,stride*(1-back))+.2*stance*(1-lay)-.1*carry+stride*back*(.121+pace*.075)*(1-sidestep*.7)+load*.118-swing*.157-aerial*.4+.13*slide+p.stun*.84-.3*leap+.78*nod+.25*flip-.78*floor+.62*crouch*(1-floor*.6),
+      stride*(gait.yaw+gait.wind)*cos(phase-.1)+twist+.32*aerial,
+      -lean*.76-.9*stride*gait.rock*cos(middle)-.17*load*side-.29*aerial+.28*roll*p.rollSide+.23*feint*cos(p.feint*18),23,step)
     const ballAngle=wrap(Math.atan2(b.x-p.x,b.z-p.z)-dir)
     face+=(clamp(ballAngle,-.79,.79)*(ground?.28:.75)-face)*(1-Math.exp(-step*10))
     ease(head,.06-spine.rotation.x*.63+(ground?.093:0)-aerial*.11+.4*nod,face-.57*spine.rotation.y,-spine.rotation.z*.38,17,step)
     for(let i=0;i<legs.length;i++){
       const {hip,knee,foot,s}=legs[i],a=phase+(s===1?0:pi),phase12=(a/tau%1+1)%1*12
-      const uz=spline(pathZ,phase12),lift=spline(pathH,phase12),tip=spline(pitch,phase12)
-      const length=Math.min(1.21,(.93+.345*speed)/2.4)
-      let reach=mix(s*(ready?.147:.096),uz*length*advance*(1-sidestep*.5),stride)
-      let up=mix(.078,.078+(lift-.078)*(.5+.58*fast)*(1-sidestep*.55),stride)
-      let angle=mix(0,tip*(.56+.49*fast)*(1-sidestep),stride),out=s*(.069-.043*stride)
+      const u=phase12/12,q=gait,down1=u<q.duty
+      // Pitch of the foot: heel first, flat, up onto the toes and through, and level before it lands.
+      const tip=q.push*smooth(q.rise,q.top,u)*(1-smooth(q.top,q.level,u))+q.heel*(1-smooth(0,q.flat,u)+smooth(q.level-.08,.98,u))
+      // On the ground the foot goes back exactly as fast as he goes forward (match.mjs sets the length
+      // of the stride), then swings through to where it lands again.
+      const length=clamp(.93+.345*speed,1.12,3.39)/scale.z,far=q.ahead-.05*dribble*jog
+      let z=far-length*u,clear=0
+      if(!down1){
+        const w=(u-q.duty)/(1-q.duty),v=1-w,pull=-length*(1-q.duty),top=q.early/(q.early+q.late)
+        z=v*v*(1+2*w)*(far-length*q.duty)+w*w*(3-2*w)*far+pull*w*v*(v*q.leave-w*q.meet)
+        clear=q.lift*(1-.14*dribble)*(w/top)**q.early*(v/(1-top))**q.late
+      }
+      // A planted foot stays where it landed. What is left over is let go during the swing.
+      const anchor=contacts[i],sn=sin(dir),cs=cos(dir),grounded=down1&&loose>.5&&speed>.25&&!wind&&!p.kick&&!(ground&&s===p.foot&&tap>.27)
+      const rest=s*(ready?.147:.096),x=s*q.wide,atX=mix(s*.145,x,stride),atZ=mix(rest,z,stride)
+      if(grounded){
+        if(anchor.held){
+          const wx=(anchor.x-p.x)/scale.z,wz=(anchor.z-p.z)/scale.z
+          anchor.dz=clamp(wx*sn+wz*cs-atZ,-.13,.13);anchor.dx=clamp((wx*cs-wz*sn)*scale.z/scale.x-atX,-.13,.13)
+        }
+        const ax=(atX+anchor.dx)*scale.x,az=(atZ+anchor.dz)*scale.z
+        anchor.x=p.x+ax*cs+az*sn;anchor.z=p.z+az*cs-ax*sn
+      }else{const off=Math.exp(-step*8);anchor.dx*=off;anchor.dz*=off}
+      anchor.held=grounded
+      // The foot rolls over its heel and then its toes, so the ankle follows from the pitch.
+      const rolls=(tip>0?TOE:HEEL),strideZ=z+rolls*(1-cos(tip))+SOLE*sin(tip)
+      const strideUp=SOLE*cos(tip)+rolls*sin(tip)+clear
+      let gz=strideZ,gh=strideUp,ga=tip,gx=(x-s*.09)/.8
+      if(back>.001){
+        const amount=Math.min(1.21,(.93+.345*speed)/2.4)
+        gz=mix(gz,spline(pathZ,phase12)*amount*advance*(1-sidestep*.5),back)
+        gh=mix(gh,.078+(spline(pathH,phase12)-.078)*(.5+.58*pace)*(1-sidestep*.55),back)
+        ga=mix(ga,spline(pitch,phase12)*(.56+.49*pace)*(1-sidestep),back);gx=mix(gx,s*.026,back)
+      }
+      let reach=mix(rest,gz,stride)+anchor.dz*loose
+      // As he starts or stops, the foot behind him is picked up rather than dragged.
+      let up=mix(.078,gh,stride)+.24*(1-back)*run*(1-run)*smooth(.05,.3,-z)
+      let angle=mix(0,ga,stride),out=mix(s*.069,gx,stride)+anchor.dx*loose/.8
       // Side-steps: the feet open and close across the body and never cross.
       out+=s*(.07*stance+.1*sidestep*stride)+shuffle*.12*cos(a)*stride
       if(live&&ground&&p.foot===s&&tap>0){
         const contact=smooth(.1,.84,tap)
-        reach=mix(reach,clamp((p.touchZ??.55)-.24,.128,.446),contact)
+        reach=mix(reach,clamp((p.touchZ??.55)-.225,.128,.455),contact)
         up=mix(up,.103,contact);angle=mix(angle,.056,contact)
-        out+=clamp(((p.touchX||0)-.129*s)*1.07,-.22,.22)*contact
+        out=mix(out,s*.026,contact)+clamp(((p.touchX||0)-.129*s)*1.07,-.22,.22)*contact
       }
       if(s===side){
         const prepFoot=Math.max(load,wind?sin(pi*prep):0)
@@ -270,32 +347,35 @@ export function player(scene,initial){
         else{reach=mix(reach,-.12,lay);up=mix(up,.05,lay);angle=mix(angle,.6,lay)}
       }
       if(celebrate>.03)up+=hop
-      // Hold a stance foot in world space until toe-off. Blend it out on a cut
-      // or a touch so the planted leg can release before the body turns.
-      const flat=phase12>.36&&phase12<3.47&&stride>.67&&
-        !(ground&&s===p.foot&&tap>.27)&&!p.roll&&!p.feint&&!wind&&!p.kick
-      const anchor=contacts[i],localX=s*.09+out*.75
-      if(flat){
-        const sn=sin(dir),cs=cos(dir)
-        if(!anchor.held){
-          anchor.x=p.x+height*(reach*sn+localX*cs)
-          anchor.z=p.z+height*(reach*cs-localX*sn)
-        }
-        const dx=(anchor.x-p.x)/height,dz=(anchor.z-p.z)/height
-        const w=smooth(.36,1.01,phase12)*(1-smooth(2.81,3.47,phase12))
-        reach+=w*clamp(dx*sn+dz*cs-reach,-.12,.12)
-        out+=w*clamp((dx*cs-dz*sn-localX)*1.18,-.132,.132)
-        up=mix(up,.076,w)
-      }
-      anchor.held=flat
       // Resolve the planted and striking feet in space before solving knee flexion.
       const down=y-up,d=clamp(hypot(down,reach),.29,upper+lower-.0005)
       const flex=Math.acos(clamp((d*d-upper*upper-lower*lower)/(2*upper*lower),-1,1))
       const bend=-Math.atan2(reach,down)-Math.atan2(lower*sin(flex),upper+lower*cos(flex))
       const rapid=wind||strike||tap||aerial
-      ease(hip,bend-.017,-root.rotation.y*.68+out*.11,out,rapid?71:54,step)
-      ease(knee,flex,0,0,rapid?69:56,step)
-      ease(foot,angle-bend-flex,s*.078+out*.18,0,61,step)
+      let hx=bend-.017,hy=-root.rotation.y*.68+out*.11,hz=out,kx=flex,fx=angle-bend-flex,fy=s*.078+out*.18,fz=0
+      if(free>.001){
+        // While he walks or runs, solve the leg from where the turned and tilted hips really are, so
+        // that the foot goes exactly to its place. The knee points the way he runs.
+        const yaw=s*.05-root.rotation.y
+        leg.set(s*.09,0,0).applyQuaternion(root.quaternion).add(root.position)
+        leg.set(s*.09+.8*out-leg.x,up-leg.y,reach-leg.z).applyQuaternion(turnQ.copy(root.quaternion).invert())
+          .applyQuaternion(limbQ.setFromAxisAngle(Y1,-yaw))
+        const size=clamp(leg.length(),.29,upper+lower-.0005)
+        leg.setLength(size)
+        const kf=Math.acos(clamp((size*size-upper*upper-lower*lower)/(2*upper*lower),-1,1))
+        const long=upper+lower*cos(kf),roll1=Math.asin(clamp(leg.x/long,-1,1))
+        const pitch1=-Math.atan2(leg.z,-leg.y)-Math.atan2(lower*sin(kf),long*cos(roll1))
+        // The foot keeps its own pitch and heading whatever the leg above it does.
+        limbQ.setFromEuler(angle3.set(pitch1,yaw,roll1,'YXZ')).premultiply(root.quaternion).multiply(turnQ.setFromAxisAngle(X1,kf)).invert()
+        angle3.setFromQuaternion(limbQ.multiply(turnQ.setFromEuler(angle3.set(angle,s*.09,0,'YXZ'))),'YXZ')
+        hx=mix(hx,pitch1,free);hy=mix(hy,yaw,free);hz=mix(hz,roll1,free);kx=mix(kx,kf,free)
+        // No knee bends faster than this, however suddenly he sets off.
+        if(!rapid&&step&&angles.has(knee))kx=clamp(kx,knee.rotation.x-25*step,knee.rotation.x+25*step)
+        fx=mix(fx,angle3.x,free);fy=mix(fy,angle3.y,free);fz=angle3.z*free
+      }
+      ease(hip,hx,hy,hz,rapid?71:follow,step)
+      ease(knee,kx,0,0,rapid?69:follow,step)
+      ease(foot,fx,fy,fz,rapid?61:follow,step)
       const shadow=dark[i]
       shadow.position.set((s*.091+sin(out)*.61)*height,.024,(reach+.052)*height)
       shadow.material.opacity=.6*clamp(1-(up-.075)*3.8,0,1)
@@ -303,15 +383,15 @@ export function player(scene,initial){
     }
     for(const {shoulder,elbow,hand,s} of arms){
       const drive=cos(phase-.15)*s
-      const base=.095+stride*.113,backswing=drive*(.58+.22*fast)*stride
+      const base=mix(.095,mix(gait.back,.208,back),stride),backswing=drive*mix(gait.arm,.58+.22*pace,back)*stride
       const hands=Math.max(grab,carry)
       // On the ground one hand is planted behind him and the other arm is out for balance.
       const prop=s===-1?floor:0
-      const spread=(.208+.092*stride+.69*load+.607*swing+.61*aerial+.19*feint+.12*roll+.5*leap+.32*stance)*(1-hands)*(1-lay)+2.75*lay+.1*hands+(s===1?.75:.2)*floor+.25*crouch
+      const spread=(mix(.208,mix(gait.spread,.3,back),stride)+.69*load+.607*swing+.61*aerial+.19*feint+.12*roll+.5*leap+.32*stance)*(1-hands)*(1-lay)+2.75*lay+.1*hands+(s===1?.75:.2)*floor+.25*crouch
       const reach=mix(base+backswing+side*s*(load*.47-swing*.63)-.42*stance*(1-lay),carry>grab?-.78:-raise,hands)+.95*prop-.5*crouch*(1-floor)
       ease(shoulder,reach-.05,-s*.116,
         s*(spread+celebrate*(1.91+.22*sin(clock*6+s)))+lean*.44,31,step)
-      ease(elbow,mix(-.51-stride*(.89+.176*fast-.24*drive)-.23*load-.173*celebrate-.5*stance,carry>grab?-1.5:-.22,Math.max(hands,lay,prop)),-s*.176,0,27,step)
+      ease(elbow,mix(mix(-.51,mix(-gait.elbow+gait.pump*drive,-1.4-.176*pace+.24*drive,back),stride)-.23*load-.173*celebrate-.5*stance,carry>grab?-1.5:-.22,Math.max(hands,lay,prop)),-s*.176,0,27,step)
       ease(hand,-.075+.154*drive*stride,s*(.16+.31*stride),s*(.114+.16*stride),22,step)
     }
     if(moves[p.cel])perform(p,p.cel,p.celT||0)
