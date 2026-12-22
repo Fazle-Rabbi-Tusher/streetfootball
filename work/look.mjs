@@ -3,7 +3,7 @@
 // "look.painted" is set by view.mjs before a street is built; everything that is built reads it.
 import * as T from 'three'
 // What a player who has never chosen gets: 0 is Real, 1 is Painted.
-export const DEFAULT_LOOK=0
+export const DEFAULT_LOOK=1
 export const look={painted:false}
 // The colour of every outline: a warm, nearly black plum.
 export const INK='#2b1320'
