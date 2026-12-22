@@ -2,12 +2,14 @@ import {photosReady} from './photos.mjs'
 import {View} from './view.mjs'
 import {Match,clamp} from './match.mjs'
 import {lettering,AudioFX} from './menu.mjs'
+import {Link,encode,decode,tick,pack} from './net.mjs'
 const $=id=>document.getElementById(id), all=sel=>document.querySelectorAll(sel)
 const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
-const fx=new AudioFX(),prefs={pitch:0,level:1,minutes:3,wide:2,sound:1}
+const fx=new AudioFX(),prefs={pitch:0,level:1,minutes:3,wide:2,sound:1,server:'',size:3}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('goli-prefs-1')||'{}'))}catch{}
-let view,game,screen='home',dialog='',fromPause=false,old=0,anim=0,acc=0,slow=0
-const keys=new Set(),touchKeys=new Set(),stick={x:0,z:0,id:null}
+let view,game,screen='home',dialog='',fromPause=false,old=0,anim=0,acc=0,slow=0,netClock=0
+const net=new Link(onNet)
+const keys=new Set(),touchKeys=new Set(),stick={x:0,z:0,id:null,cx:0,cy:0}
 const binding={KeyJ:'pass',KeyK:'shoot',KeyL:'skill',Space:'shoot',KeyX:'pass',KeyU:'lob',KeyI:'flick',KeyV:'volley',KeyO:'roll'}
 const arrows=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyC']
 const pad={x:0,z:0,buttons:[],active:false}
@@ -66,7 +68,7 @@ const names=[['Old Dhaka','পুরান ঢাকা'],['Riverbank','নদ�
 const fonts=Promise.all([document.fonts.load('400 120px Anton'),document.fonts.load('700 42px Hind','বাংলাদেশ'),document.fonts.load('700 20px Condensed')]).then(lettering).catch(lettering)
 function sync(){
   $('venueTitle').textContent=names[prefs.pitch][0];$('bn').textContent=names[prefs.pitch][1]
-  $('length').textContent=prefs.minutes+' MIN'
+  $('length').textContent=prefs.minutes+' MIN';$('sizeLabel').textContent=prefs.size+' V '+prefs.size
   fx.on=!!prefs.sound
   if(fx.master)fx.master.gain.value=fx.on?.21:0
   $('sound').innerHTML=icon(fx.on?'vol':'mute')
@@ -86,7 +88,8 @@ $('full').onclick=async()=>{
 document.onfullscreenchange=()=>$('full').innerHTML=icon(document.fullscreenElement?'shrink':'expand')
 $('settings').onclick=()=>{press();open('settings')}
 $('how').onclick=()=>{press();open('controls')}
-$('play').onclick=start
+$('play').onclick=()=>start()
+$('online').onclick=()=>{press();open('online')}
 $('pause').onclick=()=>{press();open('pause')}
 function setScreen(s){
   screen=s;const match=s==='game'
@@ -106,6 +109,7 @@ function choice(name,key,opts){
 }
 function back(){
   press()
+  if(dialog==='online')net.close()
   if(dialog==='end')goHome()
   else if(fromPause&&dialog!=='pause')open('pause')
   else close()
@@ -113,50 +117,101 @@ function back(){
 const cameraChoice=()=>choice('Camera','wide',[[2,'Street'],[0,'Follow'],[1,'Wide']])
 function open(id){
   if(id==='pause'&&(game?.phase==='end'||screen!=='game'))return
+  if(id!=='online'&&dialog==='online'&&!game)net.close()
   if(id==='pause')fromPause=true
   clearKeys();dialog=id
   $('overlay').hidden=false
-  const titles={controls:'Controls',settings:'Match settings',pause:'Paused',end:'Full time',oops:'3D unavailable'}
+  const titles={controls:'Controls',settings:'Match settings',pause:net.role?'Match menu':'Paused',end:'Full time',oops:'3D unavailable',online:'Play online',gone:'Match ended'}
   let content=''
   if(id==='controls'){
     const touch=document.body.classList.contains('touch')
     content='<p>You play in <strong>green</strong>. Attack the goal on the right. The yellow marker shows who you control.</p>'
-    const list=[['Move & aim','WASD','Stick','Left stick'],['Sprint','Shift','Run','RT'],['Close control','C','','LT'],['Pass / Switch player','J','Pass','A'],['Shoot / Tackle','K','Shoot','B'],['Body feint','L','Feint','X'],['Lob pass','U','Lob','Y'],['Flick up','I','Flick','RB'],['Volley','K or V','Shoot','B'],['Ball roll','O','Roll','LB'],['Camera','B','Pause menu','Pause menu'],['Pause','Esc','Ⅱ','Start']]
+    const list=[['Move & aim','WASD','Left thumb','Left stick'],['Sprint','Shift','Run','RT'],['Close control','C','','LT'],['Pass / Switch player','J','Pass','A'],['Shoot / Tackle','K','Shoot','B'],['Body feint','L','Tap Skill','X'],['Lob pass','U','Lob','Y'],['Flick up','I','Swipe Skill up','RB'],['Ball roll','O','Swipe Skill sideways','LB'],['Volley (ball in the air)','K or V','Shoot','B'],['Header (ball in the air)','U','Lob','Y'],['Bicycle kick (ball in the air)','L','Skill','X'],['Camera','B','Pause menu','Pause menu'],['Pause','Esc','Ⅱ','Start']]
     for(const [a,b,d,p] of list){
       if(touch&&!d)continue
       content+='<div class="control">'+a+'<div>'+(b==='WASD'&&!touch&&!pad.active?'<kbd>↑ ← ↓ →</kbd> or ':'')+'<kbd>'+(touch?d:pad.active?p:b)+'</kbd></div></div>'
     }
-    content+='<p>Hold <strong>'+(touch?'Shoot':pad.active?'B':'K or Space')+'</strong> to build power. Aim up or down and release to shoot. <strong>For a volley</strong>, flick up or lob to a teammate, then tap Shoot while the ball is in the air. The yellow circle marks the landing spot.</p>'+btn('okay','Got it',true)
+    content+='<p>Hold <strong>'+(touch?'Shoot':pad.active?'B':'K or Space')+'</strong> to build power. Aim up or down and release to shoot. <strong>In the air</strong>, flick up or lob to a teammate, then tap Shoot for a volley, Lob for a header or '+(touch?'Skill':'Feint')+' for a bicycle kick. The yellow circle marks the landing spot.</p>'+btn('okay','Got it',true)
   }
   if(id==='settings'){
-    content=choice('Match length','minutes',[[1,'1 min'],[3,'3 min'],[5,'5 min']])+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+cameraChoice()+btn('okay','Done',true)
+    content=choice('Team size','size',[[3,'3 v 3'],[5,'5 v 5']])+choice('Match length','minutes',[[1,'1 min'],[3,'3 min'],[5,'5 min']])+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+cameraChoice()+btn('okay','Done',true)
   }
-  if(id==='pause'){
+  if(id==='online'){
+    content='<p id="netStatus">Play a friend, each on your own device. One of you creates a room and shares the four-letter code.</p>'+
+      '<label for="server">Server address</label><input id="server" class="field" spellcheck="false" autocomplete="off" placeholder="'+wsUrl('')+'" value="'+(prefs.server||'').replace(/"/g,'')+'">'+
+      btn('quick','Quick match',true)+btn('makeRoom','Create room')+
+      '<div class="join"><input id="code" class="field" maxlength="4" autocomplete="off" spellcheck="false" placeholder="CODE" aria-label="Room code"><button id="join" class="dialogBtn">Join room</button></div>'
+  }
+  if(id==='gone')content='<p>'+(fromPause?'':'Your opponent left or the connection dropped.')+'</p>'+btn('okay','Main menu',true)
+  if(id==='pause'&&net.role){
+    content='<div class="eyebrow">Online match &nbsp; / &nbsp; '+$('clock').textContent+'</div><p>The match keeps running while this menu is open.</p>'+cameraChoice()+btn('okay',icon('play')+' Back to match',true)+btn('instructions',icon('pad')+' Controls')+btn('homeBtn','Leave match')
+  }else if(id==='pause'){
     content='<div class="eyebrow">'+names[prefs.pitch][0]+' &nbsp; / &nbsp; '+$('clock').textContent+'</div>'+cameraChoice()+btn('okay',icon('play')+' Resume',true)+btn('instructions',icon('pad')+' Controls')+btn('again','Restart match')+btn('homeBtn','Main menu')
   }
   if(id==='end'){
-    const [a,b]=game.points,[m,n]=game.stats
+    const me=game.side,[a,b]=[game.points[me],game.points[1-me]],[m,n]=[game.stats[me],game.stats[1-me]]
+    const mine=x=>x[me],theirs=x=>x[1-me],sides=['Shobuj','Lal']
     const pct=Math.round(100*m.hold/(m.hold+n.hold||1))
     const row=(v,title,r,head=false)=>'<div class="stat '+(head?'head':'')+'"><b>'+v+'</b><span>'+title+'</span><b>'+r+'</b></div>'
-    content='<div class="eyebrow">'+(a===b?'Draw':a>b?'You win!':'Lal wins')+' &nbsp; / &nbsp; '+names[prefs.pitch][0]+'</div>'+row('Shobuj','vs','Lal',true)+row(a,'Goals',b,true)+row(m.shots,'Shots',n.shots)+row(game.volleys[0],'Volleys',game.volleys[1])+row(m.passes,'Pass attempts',n.passes)+row(game.lobs[0],'Lob passes',game.lobs[1])+row(pct+'%','Possession',100-pct+'%')+btn('again','Play again',true)+btn('homeBtn','Main menu')
+    content='<div class="eyebrow">'+(a===b?'Draw':a>b?'You win!':sides[1-me]+' wins')+' &nbsp; / &nbsp; '+names[game.rural?1:0][0]+'</div>'+row(sides[me],'vs',sides[1-me],true)+row(a,'Goals',b,true)+row(m.shots,'Shots',n.shots)+row(mine(game.saves),'Saves',theirs(game.saves))+row(mine(game.volleys),'Volleys',theirs(game.volleys))+row(mine(game.headers),'Headers',theirs(game.headers))+row(mine(game.bikes),'Bicycle kicks',theirs(game.bikes))+row(m.passes,'Pass attempts',n.passes)+row(pct+'%','Possession',100-pct+'%')+(game.mirror?'<p>Waiting for the host to start a rematch.</p>':btn('again',net.role?'Rematch':'Play again',true))+btn('homeBtn','Main menu')
   }
   if(id==='oops')content='<p>This game needs WebGL 2. Enable graphics acceleration in Chrome or Edge, then reopen the game.</p>'+btn('okay','Back',true)
   $('dialog').innerHTML='<button id="close" class="round" aria-label="Close">'+icon('close')+'</button><h2 id="heading">'+titles[id]+'</h2>'+content
   $('close').onclick=back
-  const hooks={okay:back,instructions:()=>open('controls'),again:start,homeBtn:goHome}
+  const hooks={okay:id==='gone'?goHome:back,instructions:()=>open('controls'),again:()=>start(net.role==='host'?'host':''),homeBtn:goHome,quick:()=>seek({t:'quick'}),makeRoom:()=>seek({t:'host'}),join:()=>seek({t:'join',code:$('code').value})}
   for(const [name,fn] of Object.entries(hooks))if($(name))$(name).onclick=fn
   for(const el of all('[data-opt]'))el.onclick=()=>{
     prefs[el.dataset.opt]=+el.dataset.val;sync();press()
     for(const b of el.parentElement.children)b.classList.toggle('on',b===el)
   }
-  ;($('okay')||$('again')||$('close')).focus({preventScroll:true})
+  ;($('okay')||$('again')||$('quick')||$('close')).focus({preventScroll:true})
 }
 $('overlay').onclick=e=>{if(e.target===$('overlay'))back()}
-function goHome(){cancelAnimationFrame(anim);close();clearKeys();setScreen('home');game=null}
+function goHome(){cancelAnimationFrame(anim);net.close();close();clearKeys();setScreen('home');game=null}
+// ---- Online play
+function wsUrl(v=prefs.server){
+  v=(v||'').trim()
+  if(v)return /^wss?:\/\//.test(v)?v:(/^https:/.test(v)?'wss://':'ws://')+v.replace(/^https?:\/\//,'')
+  return location.protocol==='https:'?'wss://'+location.host:location.protocol==='http:'?'ws://'+location.host:'ws://localhost:8787'
+}
+function status(text){if($('netStatus'))$('netStatus').textContent=text}
+async function seek(request){
+  press()
+  prefs.server=$('server').value.trim();sync()
+  if(request.t==='join'&&request.code.trim().length<4){status('Enter the four-letter room code.');return}
+  status('Connecting…')
+  try{
+    if(!net.live)await net.open(wsUrl())
+    net.send(request)
+  }catch{status('Could not reach the server at '+wsUrl()+'. Check the address and that the server is running.')}
+}
+function onNet(t,m){
+  if(t==='room')status('Room code: '+m.code+'. Share it with your friend. Waiting for them to join…')
+  if(t==='wait')status('Looking for an opponent…')
+  if(t==='error')status(m.msg+'. Check the code and try again.')
+  if(t==='start'){
+    if(m.role==='host')start('host')
+    else status('Connected. Waiting for kick-off…')
+  }
+  if(t==='cfg'&&net.role==='guest')start('guest',m)
+  if(t==='s'&&game?.mirror){
+    decode(game,m)
+    for(const [e,kind,v] of m.ev||[])events(e,kind==='b'?game.b:kind==='p'?game.players[v]:v)
+  }
+  if(t==='a'&&net.role==='host'&&game&&['pass','shoot','release','skill','lob','flick','volley','roll'].includes(m.a)){
+    game.action(m.a,{x:+m.k?.x||0,z:+m.k?.z||0},1)
+  }
+  if(t==='left'||t==='closed'&&m){
+    if(game){fromPause=false;cancelAnimationFrame(anim);net.close();clearKeys();setScreen('home');game=null;open('gone')}
+    else if(dialog==='online')status(t==='left'?'Your opponent left. Try again.':'Connection closed.')
+  }
+}
+const joystick=$('stick')
 function clearKeys(){
   keys.clear();touchKeys.clear();stick.x=stick.z=0;stick.id=null
   $('stick').firstElementChild.style.transform=''
-  if(game){game.charging=false;game.charge=0;game.pending=null;game.volley=null}
+  joystick.classList.remove('on');joystick.style.left=joystick.style.top=joystick.style.bottom=''
+  if(game&&!game.mirror){game.charging=false;game.charge=0;if(!net.role){game.pending=null;game.volley=null}}
   for(const b of all('[data-key]'))b.classList.remove('down')
 }
 function input(){
@@ -165,7 +220,12 @@ function input(){
   const d=Math.max(1,Math.hypot(x,z))
   return {x:x/d,z:z/d,sprint:down('ShiftLeft','ShiftRight')||touchKeys.has('sprint')||pad.buttons[7],close:keys.has('KeyC')||pad.buttons[6]}
 }
-function action(a){if(!dialog&&game&&$('loading').hidden)game.action(a,input())}
+function action(a){
+  if(dialog||!game||!$('loading').hidden)return
+  const k=input()
+  if(game.mirror)net.send({t:'a',a,k:{x:k.x,z:k.z}})
+  else game.action(a,k)
+}
 function handleKey(e){
   if(e.ctrlKey||e.altKey||e.metaKey)return
   padHint(false)
@@ -202,52 +262,86 @@ addEventListener('keyup',e=>{
   keys.delete(e.code)
   if(binding[e.code]==='shoot')action('release')
 })
-function autoPause(){if(game&&!dialog&&$('loading').hidden)open('pause');clearKeys()}
+function autoPause(){if(game&&!dialog&&!net.role&&$('loading').hidden)open('pause');clearKeys()}
 addEventListener('blur',autoPause)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)autoPause()})
 addEventListener('resize',()=>{view?.resize();if(screen==='game')$('full').hidden=innerWidth<745||!document.fullscreenEnabled})
 if(matchMedia('(pointer: coarse)').matches)document.body.classList.add('touch')
 addEventListener('pointerdown',e=>{if(e.pointerType==='touch')document.body.classList.add('touch')},{capture:true})
-const joystick=$('stick')
+// The left thumb can land anywhere on its half of the screen. The stick appears under it and
+// follows if the thumb drags past the rim, so it never has to be found by feel.
+const zone=$('zone')
+function placeStick(){
+  joystick.style.left=stick.cx-joystick.offsetWidth/2+'px';joystick.style.top=stick.cy-joystick.offsetHeight/2+'px';joystick.style.bottom='auto'
+}
 function steer(e){
   if(e.pointerId!==stick.id)return
-  const r=joystick.getBoundingClientRect(),x=e.clientX-r.left-r.width*.5,z=e.clientY-r.top-r.height*.5
-  const d=Math.hypot(x,z),m=Math.max(r.width*.32,d)
-  stick.x=d<6?0:x/m;stick.z=d<6?0:z/m
+  const r=joystick.offsetWidth*.5,x=e.clientX-stick.cx,z=e.clientY-stick.cy
+  const d=Math.hypot(x,z),m=Math.max(r*.6,d)
+  stick.x=d<5?0:x/m;stick.z=d<5?0:z/m
+  if(d>r){stick.cx+=x*(1-r/d);stick.cy+=z*(1-r/d);placeStick()}
   joystick.firstElementChild.style.transform='translate('+stick.x*71+'%,'+stick.z*71+'%)'
 }
-joystick.onpointerdown=e=>{stick.id=e.pointerId;joystick.setPointerCapture(e.pointerId);steer(e)}
-joystick.onpointermove=steer
-joystick.onlostpointercapture=e=>{
-  if(stick.id===e.pointerId){stick.x=stick.z=0;stick.id=null;joystick.firstElementChild.style.transform=''}
+zone.onpointerdown=e=>{
+  stick.id=e.pointerId;zone.setPointerCapture(e.pointerId)
+  stick.cx=e.clientX;stick.cy=e.clientY;placeStick();joystick.classList.add('on');steer(e)
 }
+zone.onpointermove=steer
+zone.onpointerup=zone.onlostpointercapture=e=>{
+  if(stick.id!==e.pointerId)return
+  stick.x=stick.z=0;stick.id=null;joystick.firstElementChild.style.transform=''
+  joystick.classList.remove('on');joystick.style.left=joystick.style.top=joystick.style.bottom=''
+}
+const swipes=new Map()
 for(const el of all('[data-key]')){
   const a=el.dataset.key
-  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);touchKeys.add(a);el.classList.add('down');action(a)}
-  el.onpointerup=el.onlostpointercapture=()=>{
+  el.onpointerdown=e=>{
+    el.setPointerCapture(e.pointerId);touchKeys.add(a);el.classList.add('down')
+    // Skill waits for the release: a tap is a feint, a swipe up flicks the ball, a sideways swipe rolls it.
+    if(a==='skill')swipes.set(e.pointerId,[e.clientX,e.clientY]);else action(a)
+  }
+  el.onpointerup=el.onlostpointercapture=e=>{
     if(!touchKeys.delete(a))return
     el.classList.remove('down')
     if(a==='shoot')action('release')
+    if(a==='skill'&&e.type==='pointerup'){
+      const [x,y]=swipes.get(e.pointerId)||[e.clientX,e.clientY],dx=e.clientX-x,dy=e.clientY-y
+      action(Math.hypot(dx,dy)<24?'skill':dy<0&&-dy>Math.abs(dx)?'flick':'roll')
+    }
+    swipes.delete(e.pointerId)
   }
   el.oncontextmenu=e=>e.preventDefault()
 }
 function events(e,p){
+  if(net.role==='host'&&game)net.ev.push([e,...pack(game,p)])
   fx.play(e)
   view?.flash(e,p)
   if(e==='end')open('end')
-  if(e==='goal')$('announce').textContent=p===0?'Goal!':'Lal scores!'
+  if(e==='goal')$('announce').textContent=p===(game?.side||0)?'Goal!':(p?'Lal':'Shobuj')+' scores!'
   if(e==='ready'&&view?.scene)view.reset()
 }
-async function start(){
+async function start(mode='',cfg=null){
   if(!$('loading').hidden)return
+  if(!mode)net.close()
   cancelAnimationFrame(anim);close();clearKeys();fx.init()
+  if(document.body.classList.contains('touch')&&!document.fullscreenElement&&innerWidth<1000){
+    // Phones play best full screen and sideways. Browsers that refuse simply stay as they are.
+    document.documentElement.requestFullscreen?.().then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{})
+  }
   $('loading').hidden=false
   document.activeElement?.blur()
   await fonts;await photosReady;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
   try{
     if(!view)view=new View($('game'))
-    game=new Match(prefs.level,prefs.minutes*60,events,prefs.pitch)
-    view.load(game,prefs.pitch);setScreen('game')
+    const pitch=cfg?cfg.pitch:prefs.pitch,minutes=cfg?cfg.minutes:prefs.minutes,size=cfg?cfg.size:prefs.size
+    game=null
+    const match=new Match(prefs.level,minutes*60,mode==='guest'?()=>{}:events,pitch,!!mode,size)
+    if(mode==='guest'){match.side=1;match.mirror=true}
+    game=match;net.ev=[];net.steps=0
+    if(mode==='host')net.send({t:'cfg',pitch,minutes,size})
+    view.load(game,pitch);setScreen('game')
+    $('prompt').innerHTML=mode==='guest'?icon('arrow')+' Attack left':'Attack right '+icon('arrow')
+    $('prompt').classList.toggle('left',mode==='guest')
     view.draw(0,0,prefs.wide);hud()
     old=performance.now();slow=0;acc=0
     anim=requestAnimationFrame(frame)
@@ -272,32 +366,47 @@ function hud(){
   $('announce').hidden=phase!=='goal'
   $('help').hidden=phase==='goal'
   $('mobile').hidden=phase==='goal'
-  $('prompt').hidden=phase!=='ready'||!!kickoff
-  const chance=game.air&&game.receiver===user
-  const pass=owner===user?'Pass':'Switch',shot=owner===user?'Shoot':chance?'Volley':'Tackle'
+  $('prompt').hidden=phase!=='ready'||kickoff!==game.side
+  const has=owner===user
+  const chance=!has&&(game.air&&game.receiver===user||b.y>.45&&Math.hypot(b.x-user.x,b.z-user.z)<2.1)
+  const touch=document.body.classList.contains('touch')
   const assist=$('airHint')
-  assist.hidden=!chance&&user.volley<=.05
+  const doing=user.volley>.05?'Volley!':user.head>.05?'Header!':user.bike>.05?'Bicycle kick!':''
+  assist.hidden=!(game.air&&game.receiver===user)&&!doing
   if(!assist.hidden){
-    const cmd=document.body.classList.contains('touch')?'Shoot':pad.active?'B':'K'
-    set('airHint',user.volley>.05?'Volley!':game.volley?'Volley ready':cmd+'  •  Volley')
+    const keysHint=touch?'Shoot  Volley  •  Lob  Header  •  Skill  Bicycle':pad.active?'B  Volley  •  Y  Header  •  X  Bicycle':'K  Volley  •  U  Header  •  L  Bicycle'
+    const ready={volley:'Volley ready',head:'Header ready',bicycle:'Bicycle kick ready'}[game.volley?.p===user&&(game.volley.kind||'volley')]
+    set('airHint',doing||ready||keysHint)
   }
-  set('passLabel',pass);set('kickLabel',shot)
-  const mb=all('[data-key]')
-  if(mb[2].textContent!==pass)mb[2].textContent=pass
-  if(mb[3].textContent!==shot)mb[3].textContent=shot
+  const labels={pass:has?'Pass':'Switch',shoot:has?'Shoot':chance?'Volley':'Tackle',lob:chance?'Header':'Lob',skill:chance?'Bicycle':touch?'Skill':'Feint'}
+  set('passLabel',labels.pass);set('kickLabel',labels.shoot);set('lobLabel',labels.lob);set('skillLabel',labels.skill)
+  for(const el of all('[data-key]')){
+    const text=labels[el.dataset.key]
+    if(text&&el.textContent!==text)el.textContent=text
+    if(el.dataset.key==='shoot')el.style.setProperty('--p',game.charging?game.charge:0)
+    if(el.dataset.key==='lob')el.classList.toggle('dim',!has&&!chance)
+  }
 }
 function frame(ts){
   if(!game)return
   const delta=(ts-old)/1000,dt=clamp(delta,0,.1);old=ts
-  if(!dialog){
+  if(!dialog||net.role){
     if(delta>.037)slow++;else slow=Math.max(0,slow-1)
     if(slow>30&&view.quality>.7){view.quality=view.quality>.87?.84:.69;view.resize();slow=0}
     // Fixed simulation interval keeps touches and shot power independent of refresh rate.
     acc+=dt
     const k=input()
-    while(acc>=1/120&&!dialog){game.update(1/120,k);acc-=1/120}
+    if(game.mirror){
+      // Guest: follow the host's match and send this player's controls 30 times a second.
+      tick(game,dt);acc=0;netClock+=dt
+      if(netClock>=1/30){netClock=0;net.send({t:'i',k:[Math.round(k.x*100)/100,Math.round(k.z*100)/100,+!!k.sprint,+!!k.close]})}
+    }else while(acc>=1/120&&game&&(!dialog||net.role)){
+      game.update(1/120,k,net.k2);acc-=1/120
+      if(net.role==='host'&&++net.steps%4===0){net.send(encode(game,net.ev));net.ev=[]}
+    }
+    if(!game)return
     view.draw(dt,ts/1000,prefs.wide);hud()
   }
   anim=requestAnimationFrame(frame)
 }
-if(DIAGNOSTIC)window.checkGame={get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog}}
+if(DIAGNOSTIC)window.checkGame={get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},net}

@@ -20,6 +20,7 @@ try{
      if(kind==='goal'){
        p.x=7.9;p.z=1.23;b.x=8.47;b.z=1.23
        for(const [i,q] of g.team(1).entries()){q.x=5.6-i;q.z=i-1.3}
+       Object.assign(g.keeper(1),{x:9,z:-5,stun:9})
      }
      if(kind==='mud'){
        p.x=1.33;p.z=.42;b.x=1.89;b.z=.43

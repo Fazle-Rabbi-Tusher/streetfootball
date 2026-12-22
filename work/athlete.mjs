@@ -4,14 +4,14 @@ import {canvas} from './art.mjs'
 import {clamp} from './physics.mjs'
 export const upper=.43,lower=.423,pelvis=.925
 const tau=Math.PI*2, cos=Math.cos,sin=Math.sin
-const shirtColours=['#026045','#10614c','#22594a','#b53329','#ab332f','#9e3028']
-const tones=[0xa56140,0x995737,0x86492d,0xab6445,0x9f6144,0x8b5036]
+const shirtColours=['#026045','#10614c','#22594a','#b53329','#ab332f','#9e3028','#d9a21b','#2c3140']
+const tones=[0xa56140,0x995737,0x86492d,0xab6445,0x9f6144,0x8b5036,0x94583a,0xa26043]
 function textile(p,seed){
   return canvas(1024,1024,(c,w,h)=>{
-    const ix=[0,3,1,2,1,0][p.i]
+    const ix=[0,3,1,2,1,0,2,3][p.look]
     c.fillStyle='white';c.fillRect(0,0,w,h)
     c.drawImage(photos.face,(ix%2)*627,Math.floor(ix/2)*627,627,627,0,0,512,512)
-    const col=shirtColours[p.i],ink=p.team?'#e6cbab':'#ede9d1'
+    const col=shirtColours[p.look],ink=p.team?'#e6cbab':'#ede9d1'
     c.fillStyle=col;c.fillRect(0,512,w,512)
     c.fillStyle=p.team?'#eee4c7':'#921f25'
     c.fillRect(0,512,w,17)
@@ -70,7 +70,7 @@ export function athlete(parent,p){
   }
   const root=bone(null,0,pelvis),spine=bone(root,0,.08),head=bone(spine,0,.512,.019)
   const legs=[],arms=[]
-  const skin=tones[p.i],kit=new T.Color(shirtColours[p.i]),pants=[0x21242a,0x263644,0x1b2024,0x21242b,0x24232a,0x293543][p.i]
+  const skin=tones[p.look],kit=new T.Color(shirtColours[p.look]),pants=[0x21242a,0x263644,0x1b2024,0x21242b,0x24232a,0x293543,0x1c1d22,0x1c1d22][p.look]
   const trim=p.team?0xdfd5bb:0x9d332f
   function vertex(x,y,z,col,f,u,v,b,b2,blend){
     const c=new T.Color(col)
@@ -137,7 +137,7 @@ export function athlete(parent,p){
     oval(head,skin,s*.082,1.595,-.012,.0165,.032,.013,12)
     oval(head,0x683621,s*.094,1.594,-.012,.005,.018,.008)
   }
-  const hair=0x151516,volume=[.024,.008,.002,.041,.005,.018][p.i]
+  const hair=0x151516,volume=[.024,.008,.002,.041,.005,.018][p.i%6]
   // The hairline rises above the brow and falls below the ears at the nape.
   const cap=[
     [1.744+volume,.001,.001],[1.739+volume,.038,.049],[1.723+volume,.07,.084],
@@ -147,7 +147,7 @@ export function athlete(parent,p){
   loft(cap,head,hair,{n:48,paint(q,a,u,v,sn,cs){
     const t=clamp((v-.36)/.64,0,1)
     const nape=clamp(-cs*1.55,0,1),brow=clamp((cs-.15)*1.55,0,1)
-    const trim=[.002,.016,.022,-.004,.01,.008][p.i]
+    const trim=[.002,.016,.022,-.004,.01,.008][p.i%6]
     q.y+=t*(.039*brow-(.084-trim)*nape-.006+trim+.004*cos(9*a)+.004*sin(14*a))
     q.x*=1+(volume-.019)*1.65
     q.x+=(p.i===5?.018:p.i===1?-.012:.003)*(1-v)
@@ -207,7 +207,7 @@ export function athlete(parent,p){
   const mat=new T.MeshStandardMaterial({map:textile(p,rnd),vertexColors:true,roughness:.79,side:T.DoubleSide})
   const mesh=new T.SkinnedMesh(geo,mat);mesh.castShadow=mesh.receiveShadow=true
   mesh.frustumCulled=false;mesh.add(root);mesh.bind(new T.Skeleton(bones));parent.add(mesh)
-  const height=[1.013,.983,1.046,1.009,.975,1.033][p.i]
-  mesh.scale.set(height*[1.044,1.01,.986,1.089,1.07,.976][p.i],height,height*1.036)
+  const height=[1.013,.983,1.046,1.009,.975,1.033][p.i%6]
+  mesh.scale.set(height*[1.044,1.01,.986,1.089,1.07,.976][p.i%6],height,height*1.036)
   return {mesh,root,spine,head,legs,arms,height}
 }

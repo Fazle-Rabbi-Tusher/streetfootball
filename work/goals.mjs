@@ -1,10 +1,29 @@
 import * as T from 'three'
 import {BAR,MOUTH,X,netDepth} from './physics.mjs'
-import {line,box,tube,group,PI} from './art.mjs'
+import {line,oval,group,PI} from './art.mjs'
+// A bamboo pole: tapering internodes in slightly different tones with a dark ring at every node.
+function bamboo(g,a,b,r=.066,n=10){
+  const len=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]),k=Math.max(1,Math.round(len/.33))
+  const at=t=>a.map((v,i)=>v+(b[i]-v)*t)
+  for(let i=0;i<k;i++){
+    const r0=r*(1-.12*i/k),r1=r*(1-.12*(i+1)/k)
+    line(g,[0xc9b566,0xd6c47a,0xbcab5c,0xcfbc6e][i%4],at(i/k),at((i+1)/k),r0,r1,n)
+    if(i)line(g,0x7a6833,at(i/k-.013/len),at(i/k+.013/len),r0*1.13,r0*1.13,n)
+  }
+  for(const t of [0,1])line(g,0x8d7b45,at(t-.004/len),at(t+.004/len),r*.8,r*.8,n)
+}
+// Coir rope wound round a joint.
+function lash(g,x,y,z,r,axis){
+  for(let i=-2;i<=2;i++){
+    const o=i*.021,a=[x,y,z],b=[x,y,z]
+    a[axis]+=o-.009;b[axis]+=o+.009
+    line(g,i%2?0x8a7450:0x6e5a3b,a,b,r,r,9)
+  }
+}
 // The back, roof and sides share a displacement field at their seams.
 export function goal(scene,props,sign,rural){
   const f=group(props,X*sign,0,0)
-  const rope=0xb4ac9a,bar=rural?0xcdad7c:0xe7e7de,tint=sign===1?0xa53e31:0x276c5b
+  const rope=0xb4ac9a
   const points=[],index=[]
   function panel(n,m,point){
     const base=points.length/3
@@ -18,17 +37,20 @@ export function goal(scene,props,sign,rural){
   const depth=netDepth(BAR)
   for(const s of [-1,1]){
     const z=MOUTH*s
-    line(f,bar,[0,0,z],[0,BAR,z],.066,.066,12)
-    line(f,rope,[0,BAR,z],[sign*depth,BAR,z],.036)
-    line(f,rope,[sign*depth,BAR,z],[sign*1.32,.04,z],.038)
-    line(f,bar,[0,.042,z],[sign*1.32,.042,z],.042)
-    for(const k of [0,1,5,6])tube(f,tint,0,.152+k*.265,z,.067,.067,.071,16)
-    for(const y of [.12,BAR-.16,BAR-.11,BAR-.06])tube(f,0x654733,0,y,z,.073,.073,.022,12)
-    box(f,0x994627,.07*sign,.08,z+s*.135,.36,.16,.18)
+    bamboo(f,[0,0,z],[0,BAR+.19,z],.07,12)
+    bamboo(f,[0,BAR,z],[sign*depth,BAR,z],.034,8)
+    bamboo(f,[sign*depth,BAR+.05,z],[sign*1.32,.02,z],.037,8)
+    bamboo(f,[-.05*sign,.042,z],[sign*1.4,.042,z],.04,8)
+    // Diagonal brace and the rope lashings that hold the frame together.
+    bamboo(f,[sign*.04,1.02,z+s*.075],[sign*.98,.03,z+s*.075],.03,8)
+    lash(f,0,BAR,z,.078,1);lash(f,sign*depth,BAR,z,.046,0);lash(f,sign*1.32,.045,z,.05,0)
+    oval(f,0x6f6a5c,sign*.02,.03,z+s*.14,.13,.07,.11)
+    oval(f,0x857d6b,-sign*.09,.025,z-s*.02,.09,.05,.08)
     panel(7,12,(u,v)=>[sign*u*netDepth(v*BAR),v*BAR,z])
   }
-  line(f,bar,[0,BAR,-MOUTH],[0,BAR,MOUTH],.066,.066,12)
-  for(const [x,y] of [[1.32,.04],[depth,BAR]])line(f,rope,[sign*x,y,-MOUTH],[sign*x,y,MOUTH],.027)
+  bamboo(f,[0,BAR,-MOUTH-.27],[0,BAR,MOUTH+.27],.068,12)
+  bamboo(f,[sign*depth,BAR,-MOUTH-.1],[sign*depth,BAR,MOUTH+.1],.034,8)
+  bamboo(f,[sign*1.32,.042,-MOUTH-.1],[sign*1.32,.042,MOUTH+.1],.04,8)
   panel(25,12,(u,v)=>[sign*netDepth(v*BAR),v*BAR,(2*u-1)*MOUTH])
   panel(25,7,(u,v)=>[sign*v*depth,BAR,(2*u-1)*MOUTH])
   const geo=new T.BufferGeometry(),pos=new T.Float32BufferAttribute(points,3)

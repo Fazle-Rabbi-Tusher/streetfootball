@@ -22,7 +22,7 @@ export class View{
     this.camera.updateProjectionMatrix()
   }
   load(game,rural){
-    if(this.scene&&rural===this.rural){this.game=game;this.reset();return}
+    if(this.scene&&rural===this.rural&&game.players.length===this.poses.length){this.game=game;this.reset();return}
     if(this.scene){
       this.land.mirror.material.uniforms.wetMap.value.dispose()
       this.land.mirror.dispose()

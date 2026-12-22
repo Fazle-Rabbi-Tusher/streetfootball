@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "build": "node build.mjs",
-    "test": "node verify.mjs"
+    "test": "node verify.mjs",
+    "serve": "node server.mjs"
   },
   "dependencies": {
     "@fontsource/anton": "^5.3.1",

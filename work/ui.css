@@ -164,3 +164,30 @@ body.live .round{width:clamp(32px,3vw,60px)}
   #mobile button,#stick{--pad:clamp(39px,11.45vh,54px)}
   #announce{top:21%}
 }
+
+/* Touch layout: a floating stick for the left thumb and an arc of buttons under the right thumb. */
+#zone{position:absolute;left:0;top:15vh;bottom:0;width:46vw;pointer-events:auto}
+#stick{pointer-events:none!important;opacity:.5;transition:opacity .15s}
+#stick.on{opacity:1}
+#mobile button{display:grid;place-content:center;line-height:1;letter-spacing:.04em;padding:0;box-shadow:0 3px 12px #0006;width:calc(var(--pad) * var(--s,1));height:calc(var(--pad) * var(--s,1))}
+#mobile button.dim{opacity:.38}
+#mobile button[data-key=shoot]{--s:1.36;right:3.5vw;bottom:6vh;border-color:#fff1e2;background:conic-gradient(#ffd23e calc(var(--p,0) * 1turn),#0000 0),radial-gradient(circle at 50% 32%,#ff5d47,#bf2218)}
+#mobile button[data-key=pass]{--s:1.14;right:calc(3.5vw + var(--pad) * 1.52);bottom:4vh;background:#0b6b52e0}
+#mobile button[data-key=lob]{right:calc(3.5vw + var(--pad) * 1.42);bottom:calc(4vh + var(--pad) * 1.26);background:#1f5f8ae0}
+#mobile button[data-key=sprint]{right:calc(3.5vw + var(--pad) * .16);bottom:calc(6vh + var(--pad) * 1.5);background:#091d1ac4}
+#mobile button[data-key=skill]{--s:.9;right:calc(3.5vw + var(--pad) * 2.78);bottom:calc(4vh + var(--pad) * .5);background:#8a5510e0}
+#rotate{display:none}
+#prompt.left svg{transform:rotate(180deg)}
+@media(orientation:portrait){
+ body.live.touch #rotate{display:block;position:absolute;left:50%;top:calc(4vh + 92px);transform:translateX(-50%);white-space:nowrap;padding:6px 14px;border-radius:3px;background:#061e1bea;color:#ffda43;font:700 13px var(--tall);letter-spacing:.06em;animation:fade 5s forwards}
+ #zone{top:40vh;width:50vw}
+}
+@keyframes fade{0%,70%{opacity:1}100%{opacity:0;visibility:hidden}}
+.row{flex-wrap:wrap}
+.field{box-sizing:border-box;width:100%;height:42px;margin:4px 0 12px;padding:0 12px;border:1px solid #f5efd266;border-radius:3px;background:#03161399;color:var(--paper);font:600 15px var(--font);user-select:text;touch-action:auto}
+.field:focus{outline:2px solid var(--yellow);outline-offset:1px}
+.join{display:flex;gap:10px;align-items:center;margin-top:12px}
+.join .field{width:42%;margin:0;text-transform:uppercase;letter-spacing:.3em;text-align:center;font:700 19px var(--tall)}
+#dialog .join .dialogBtn{margin:0;flex:1;width:auto}
+#netStatus{min-height:2.7em}
+@media(max-height:480px){#mobile button,#stick{--pad:clamp(46px,15vh,66px)}}

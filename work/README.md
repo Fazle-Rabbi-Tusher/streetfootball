@@ -1,6 +1,6 @@
 # Goli Football
 
-A single-player 3D street football game set in Bangladesh. Choose Old Dhaka (পুরান ঢাকা) or the riverbank (নদীর পাড়) with the arrows at the bottom of the title screen. The gear opens match length, difficulty and camera settings. A match lasts 1, 3 or 5 minutes of active play. Goal celebrations and restarts pause the clock.
+A 3D street football game set in Bangladesh, for one player against the computer or two players online. Each side has three or five outfield players and a goalkeeper. Choose Old Dhaka (পুরান ঢাকা) or the riverbank (নদীর পাড়) with the arrows at the bottom of the title screen. The gear opens team size (3 v 3 or 5 v 5), match length, difficulty and camera settings. A match lasts 1, 3 or 5 minutes of active play. Goal celebrations and restarts pause the clock.
 
 ## Play
 
@@ -19,6 +19,8 @@ You control Shobuj, the green team. Attack the goal on the right. Follow the yel
 | Lob pass | U | Y |
 | Flick up | I | RB |
 | Volley during a lob or flick | K or V | B |
+| Header during a lob or flick | U | Y |
+| Bicycle kick during a lob or flick | L | X |
 | Ball roll | O | LB |
 | Change camera | B | Pause menu |
 | Pause | Esc or P | Start |
@@ -31,13 +33,23 @@ Hold the shot button, aim up or down, then release. Use short taps for quick fin
 
 **Beat a defender.** Hold Shift for a longer touch into space, or C for short touches. The ball stays with you when you stop or turn, and your body shields it from a defender behind you. Use O to roll it sideways, or L to feint and burst past a challenge. In wet patches the ball loses speed and bounce. A glancing shot can hit a post or the crossbar and come back into play. The whole ball must cross the line for a goal.
 
-On a touchscreen, use the left stick and the right-side buttons. Tap Flick or Lob followed by Shoot for a volley. Landscape orientation shows more of the pitch. Gamepad labels use the standard Xbox layout. In the main menu, A begins a match, Y displays controls and the directional pad changes pitch. Controller support depends on the browser and device.
+**Goalkeepers and shooting.** Each team has a goalkeeper the computer controls. He narrows the angle, dives, holds soft shots, parries hard ones and passes out to start an attack. With no aim held, a shot goes to the side the goalkeeper has left open. Aim up or down to pick a corner yourself; the ball curls toward it. Harder shots are less accurate.
+
+**On a phone.** Hold the phone sideways. Put your left thumb anywhere on the left half of the screen and the stick appears under it. The right thumb has Shoot (hold for power), Pass, Lob, Run and Skill. Tap Skill for a feint, swipe it up to flick the ball or sideways to roll it. When a ball is in the air to you the buttons change to Volley, Header and Bicycle. Control passes to the team-mate nearest the ball when you lose it. Gamepad labels use the standard Xbox layout. In the main menu, A begins a match, Y displays controls and the directional pad changes pitch. Controller support depends on the browser and device.
+
+## Online play
+
+Run `node server.mjs` in this folder and open `http://localhost:8787` on two devices on the same network, or host the server and use its address. Choose **Online**, then **Quick match**, or **Create room** and give the four-letter code to your friend. The host plays green and the guest plays red, attacking left. The host's pitch, team size and match length are used.
+
+The match runs in the host's browser, which sends 30 updates a second. The guest sends its controls and draws a smoothed copy, so the guest feels the connection delay and the host does not. The match stops for both if either player leaves, and it stalls while the host's tab is hidden.
+
+The server pairs players and relays messages. It needs Node.js 18 or later and no packages. `PORT` sets the port (default 8787) and `MAX_PLAYERS` the connection limit (default 400). `/health` reports current players and matches. A page served over HTTPS needs a `wss://` address, so put the server behind HTTPS when you host it. `node loadtest.mjs 100` checks a running server with 100 simulated players; `node online-test.mjs` plays a short match between two browsers.
 
 ## Movement and scenery
 
 Each player has a weighted 3D mesh with a skeleton, clothing, a face texture and separate joints for the feet and hands. Running uses distance travelled to advance the stride. Foot placement uses leg length and the knee angle to keep the support foot stable through a step. Shoulder rotation, head movement and weight shifts blend into the turn and kick. A shot has a short wind-up, a strike and a follow-through. Players step behind a falling ball to make room for a volley.
 
-The simulation advances at 120 fixed steps per second. Dribbling uses separate touches that carry the ball on the player's heading. A defender in front can take it or interrupt the approach to a shot. The visible wet patches align with the areas that slow the ball. Static photographic materials show spectators, buildings, boats and trees. The players, ball, shadows, nets, puddles, dust and mud are rendered during play.
+The simulation advances at 120 fixed steps per second. Dribbling uses separate touches that carry the ball on the player's heading. A defender in front can take it or interrupt the approach to a shot. The visible wet patches align with the areas that slow the ball. Photographs form the distant backdrop. In front of them the scenery is solid geometry: onlookers who jump when a goal goes in, a tea stall, a rickshaw, awnings, balconies and lamps in Old Dhaka, and boats, palms, a hut and drying nets on the riverbank. The goals are lashed bamboo. The players, ball, shadows, nets, puddles, dust and mud are rendered during play.
 
 ## Edit and rebuild
 
@@ -53,9 +65,12 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 
 | File | What to change |
 | --- | --- |
-| match.mjs | Team names, movement, touches, lob passes, volleys and AI |
+| match.mjs | Team names, movement, touches, shooting, goalkeepers, lob passes, volleys, headers, bicycle kicks and AI |
+| net.mjs | Online snapshots, guest smoothing and the connection |
+| server.mjs | Room server for online matches |
+| scenery.mjs | Onlookers, stalls, rickshaw, boats, palms and other solid scenery |
 | physics.mjs | Pitch dimensions, rolling resistance, gravity and collisions |
-| goals.mjs | Goal frames and animated netting |
+| goals.mjs | Bamboo goal frames and animated netting |
 | ground.mjs | Surface wear, water reflections, dust, footprints and mud spray |
 | player.mjs | Gait, foot placement, body rotation and shot animation |
 | athlete.mjs | Skinned geometry, skeleton, face mapping, clothing and team colours |
@@ -68,5 +83,6 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | photos.mjs and assets/ | Title image, face atlas, street, end wall, asphalt and riverbank |
 | art-direction.txt | Image generation prompts |
 | verify.mjs | Match simulation tests |
+| online-test.mjs and loadtest.mjs | Two-browser online match and server load check |
 
 The reference photos guided the settings. The game uses original movement code and procedurally built 3D models. It includes no player likenesses or animation files from commercial football games. The built-in image generation tool created the title art and five other photographic textures. The faces are fictional. The animation is procedural. Three.js and Fontsource-provided font licenses appear at the end of the built HTML.

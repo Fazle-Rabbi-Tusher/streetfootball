@@ -4,7 +4,7 @@ for(let level=0;level<3;level++){
 let totals=[0,0,0,0,0,0,0],n=5
 for(let rep=0;rep<n;rep++){
   let max=0,stuck=0,losses=0
-  const g=new Match(level,60,e=>{if(e==='take')losses++})
+  const g=new Match(level,60,e=>{if(e==='take')losses++},false,false,+process.env.SIZE||3)
   let k={x:0,z:0}
   for(let i=0;i<12000&&g.phase!=='end';i++){
     const {user:p,b}=g,has=g.owner===p

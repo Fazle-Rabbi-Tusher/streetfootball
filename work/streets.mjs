@@ -2,6 +2,7 @@ import * as T from 'three'
 import {photos} from './photos.mjs'
 import {weather,pools} from './ground.mjs'
 import {goal} from './goals.mjs'
+import {scenery} from './scenery.mjs'
 import {PI,group,shape,box,tube,oval,line,canvas,batch,random,pick,pitch} from './art.mjs'
 
 // Map the photographic elevations to a stepped facade with recessed entrances,
@@ -175,6 +176,7 @@ export function world(scene,rural){
   base.rotation.x=-PI/2;base.castShadow=false
   const g=group(scene)
   if(rural)river(scene,g);else town(scene,g)
+  const crowd=scenery(scene,g,rural)
   const nets=[goal(scene,g,-1,rural),goal(scene,g,1,rural)]
   for(const s of [-1,1]){
     for(const v of [-1,1])for(let k=0;k<3;k++){
@@ -192,5 +194,5 @@ export function world(scene,rural){
   }
   batch(g,true)
   soften(scene,rural)
-  return {mirror,animate(game,t){mirror.material.uniforms.clock.value=t;for(const update of nets)update(game,t)}}
+  return {mirror,animate(game,t){mirror.material.uniforms.clock.value=t;for(const update of nets)update(game,t);crowd(game,t)}}
 }

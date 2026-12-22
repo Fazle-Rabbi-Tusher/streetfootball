@@ -17,6 +17,7 @@ const pathH=[.098,.079,.078,.087,.158,.322,.491,.487,.367,.282,.196,.142]
 const pitch=[-.115,-.022,.022,.133,.536,.968,1.123,.846,.454,.235,.056,-.126]
 export function player(scene,initial){
   const g=group(scene)
+  g.rotation.order='YXZ'
   const {root,spine,head,legs,arms,height}=athlete(g,initial)
   shadow(g,1.43,.59)
   const dark=legs.map(()=>shadow(g,.47,.58))
@@ -57,26 +58,38 @@ export function player(scene,initial){
     const shooting=(p.kind==='shot'||p.kind==='volley')?1:.53
     const swing=strike*(.45+.55*shooting)
     const side=p.strikeFoot
-    const anticipation=game.volley?.p===p&&b.vy<.35?smooth(1.56,1.074,b.y):0
-    const aerial=p.volley?1-smooth(.082,.43,.49-p.volley):anticipation
-    const volleySwing=p.volley?smooth(0,.119,.49-p.volley):0
+    const plan=game.volley?.p===p&&b.vy<.35?game.volley.kind||'volley':''
+    const anticipation=plan==='volley'?smooth(1.56,1.074,b.y):0
+    // Overhead kick: the body tips back to horizontal and the striking leg whips over the top.
+    const bikeT=.62-p.bike
+    const flip=p.bike?smooth(0,.1,bikeT)*(1-smooth(.4,.62,bikeT)):plan==='bicycle'?smooth(2.25,1.5,b.y):0
+    // Header: a jump, with the neck and back snapping through the ball.
+    const headT=.42-p.head
+    const leap=p.head?sin(pi*clamp((headT+.12)/.54,0,1)):plan==='head'?smooth(2.75,2.05,b.y)*.75:0
+    const nod=p.head?smooth(0,.1,headT)*(1-smooth(.22,.42,headT)):0
+    // Goalkeeper dive: full stretch to one side, then down.
+    const diveT=.62-p.dive
+    const lay=p.dive?smooth(0,.16,diveT)*(1-smooth(.5,.62,diveT)):0
+    const diveSide=Math.sign(-sin(dir)*p.diveZ)||1
+    const aerial=Math.max(p.volley?1-smooth(.082,.43,.49-p.volley):anticipation,flip)
+    const volleySwing=p.volley?smooth(0,.119,.49-p.volley):p.bike?smooth(0,.12,bikeT):0
     const roll=sin(p.roll/.34*pi),feint=sin(p.feint/.32*pi),slide=sin(p.lunging/.21*pi)
     const tap=p.tap/.16,ready=game.phase==='ready'
     celebrate+=((win?1:0)-celebrate)*(1-Math.exp(-step*9))
-    const hop=celebrate*Math.abs(sin(clock*5.1+p.i))*.177+aerial*.164
-    const stride=run*(1-Math.max(load*.63,strike*.83,aerial*.93,slide*.7))
+    const hop=celebrate*Math.abs(sin(clock*5.1+p.i))*.177+aerial*.164+leap*.36+flip*.5+lay*.34
+    const stride=run*(1-Math.max(load*.63,strike*.83,aerial*.93,slide*.7,leap,lay))
     twist+=((swing*.53-load*.46)*side+roll*p.rollSide*.36-twist)*damp
     const compression=stride*(.032+.016*fast)*cos(phase*2-1.12)
     const y=pelvis-.045+sin(clock*2.6+p.i)*.005-.006*run-compression+hop-.072*slide-.035*load-.018*strike
-    g.position.set(p.x,0,p.z);g.rotation.y=dir
+    g.position.set(p.x,0,p.z);g.rotation.set(-1.32*flip,dir,-diveSide*lay*1.2)
     root.position.set(.023*stride*cos(phase-.51)-side*load*.051,y,.008)
     ease(root,.017,-stride*.143*cos(phase)-twist*.62,-lean*.39+stride*.035*sin(phase),26,step)
-    ease(spine,.154+stride*(.121+fast*.075)+load*.118-swing*.157-aerial*.4+.13*slide+p.stun*.84,
+    ease(spine,.154+stride*(.121+fast*.075)+load*.118-swing*.157-aerial*.4+.13*slide+p.stun*.84-.3*leap+.78*nod+.25*flip,
       .31*stride*cos(phase-.135)+twist+.32*aerial,
       -lean*.76-.038*stride*sin(phase)-.17*load*side-.29*aerial+.28*roll*p.rollSide+.23*feint*cos(p.feint*18),23,step)
     const ballAngle=wrap(Math.atan2(b.x-p.x,b.z-p.z)-dir)
     face+=(clamp(ballAngle,-.79,.79)*(ground?.28:.75)-face)*(1-Math.exp(-step*10))
-    ease(head,.06-spine.rotation.x*.63+(ground?.093:0)-aerial*.11,face-.57*spine.rotation.y,-spine.rotation.z*.38,17,step)
+    ease(head,.06-spine.rotation.x*.63+(ground?.093:0)-aerial*.11+.4*nod,face-.57*spine.rotation.y,-spine.rotation.z*.38,17,step)
     for(let i=0;i<legs.length;i++){
       const {hip,knee,foot,s}=legs[i],a=phase+(s===1?0:pi),phase12=(a/tau%1+1)%1*12
       const uz=spline(pathZ,phase12),lift=spline(pathH,phase12),tip=spline(pitch,phase12)
@@ -153,7 +166,7 @@ export function player(scene,initial){
     for(const {shoulder,elbow,hand,s} of arms){
       const drive=cos(phase-.15)*s
       const base=.095+stride*.113,backswing=drive*(.58+.22*fast)*stride
-      const spread=.208+.092*stride+.69*load+.607*swing+.61*aerial+.19*feint+.12*roll
+      const spread=.208+.092*stride+.69*load+.607*swing+.61*aerial+.19*feint+.12*roll+.5*leap+2.1*lay
       const reach=base+backswing+side*s*(load*.47-swing*.63)
       ease(shoulder,reach-.05,-s*.116,
         s*(spread+celebrate*(1.91+.22*sin(clock*6+s)))+lean*.44,31,step)

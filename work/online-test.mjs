@@ -1,0 +1,43 @@
+// Two browsers play each other through the room server (start it first: node server.mjs).
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {fileURLToPath} from 'node:url'
+process.chdir(fileURLToPath(new URL('.',import.meta.url)))
+fs.mkdirSync('snapshots',{recursive:true})
+const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
+try{
+  const make=async()=>{
+    const page=await browser.newPage({viewport:{width:960,height:540}})
+    page.on('pageerror',e=>console.error('PAGE ERROR',e.message))
+    await page.goto(new URL('test.html',import.meta.url).href)
+    await page.click('#online');await page.fill('#server','localhost:8787')
+    return page
+  }
+  const host=await make(),guest=await make()
+  await host.click('#makeRoom')
+  await host.waitForFunction(()=>/Room code: [A-Z]{4}/.test(document.querySelector('#netStatus').textContent))
+  const code=(await host.textContent('#netStatus')).match(/Room code: ([A-Z]{4})/)[1]
+  await guest.fill('#code',code.toLowerCase());await guest.click('#join')
+  for(const p of [host,guest])await p.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:40000})
+  assert.equal(await guest.evaluate(()=>checkGame.game.mirror&&checkGame.game.side),1)
+  // The guest (red, attacking left) kicks off second, so the host starts. Host passes, guest runs.
+  await host.bringToFront()
+  await host.keyboard.down('d');await host.waitForTimeout(900);await host.keyboard.up('d')
+  await guest.bringToFront()
+  const before=await guest.evaluate(()=>({x:checkGame.game.user.x,ball:checkGame.game.b.x,time:checkGame.game.time}))
+  await guest.keyboard.down('a');await guest.waitForTimeout(1200);await guest.keyboard.up('a')
+  const after=await guest.evaluate(()=>({x:checkGame.game.user.x,ball:checkGame.game.b.x,time:checkGame.game.time,phase:checkGame.game.phase}))
+  const onHost=await host.evaluate(()=>({x:checkGame.game.users[1].x,k2:checkGame.net.k2,time:checkGame.game.time}))
+  console.log({before,after,onHost})
+  assert.ok(after.time<before.time,'guest clock follows the host')
+  assert.ok(after.x<before.x-1,'guest player moved left on the guest screen')
+  assert.ok(Math.abs(onHost.x-after.x)<1.5,'host and guest agree on the position')
+  await guest.keyboard.press('k')
+  await guest.screenshot({path:'snapshots/online-guest.jpg',type:'jpeg',quality:80})
+  await host.bringToFront();await host.screenshot({path:'snapshots/online-host.jpg',type:'jpeg',quality:80})
+  // Leaving ends the match for the other player too.
+  await guest.close()
+  await host.waitForFunction(()=>checkGame.dialog==='gone',null,{timeout:8000})
+  console.log('Online room, sync, guest control and disconnect passed.')
+}finally{await browser.close()}

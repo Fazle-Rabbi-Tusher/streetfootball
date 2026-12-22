@@ -1,6 +1,6 @@
 # Goli Football
 
-Play three-a-side street football in Bangladesh. Take the green team through a match on a lane in Old Dhaka or on a sandy riverbank at sunset.
+Play street football in Bangladesh: three or five outfield players and a goalkeeper on each side, against the computer or a friend online. Take the green team through a match on a lane in Old Dhaka or on a sandy riverbank at sunset.
 
 **[Download the offline game](https://github.com/Fazle-Rabbi-Tusher/streetfootball/raw/refs/heads/main/outputs/Goli%20Football.html)** · [Watch the slow-motion preview](outputs/Footwork.mp4) · [Controls and development guide](work/README.md)
 
@@ -12,7 +12,18 @@ Open the downloaded HTML file in Chrome or Edge with WebGL 2 enabled. Everything
 
 Attack to the right. Move with **WASD** or the arrow keys. Hold **Shift** for a longer sprint touch or **C** to keep the ball close. Use **J** to pass or switch players and **K** to shoot or tackle. Hold **K** to build power and release to strike.
 
-Try **I** followed by **K** for a flick and volley, or **U** followed by **K** for a teammate's volley. Press **B** to cycle through the three camera angles. Touch and standard gamepad controls are also supported.
+Try **I** followed by **K** for a flick and volley. While a lob or flick is in the air, **K** volleys, **U** heads and **L** attempts a bicycle kick. Press **B** to cycle through the three camera angles. Touch and standard gamepad controls are also supported.
+
+## Play online
+
+Two players can play each other, each on their own device. The match needs the small room server in `work/server.mjs`, which has no dependencies.
+
+```sh
+cd work
+node server.mjs
+```
+
+Open `http://localhost:8787` on both devices (or the server's public address once you host it), choose **Online**, then create a room and share the four-letter code, or use **Quick match**. The server only pairs players and relays their messages, so one instance carries many matches. See the [source guide](work/README.md) for hosting and limits.
 
 ## Build and test
 

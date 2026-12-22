@@ -116,3 +116,55 @@ advance(flick,75)
 assert.ok(flick.b.y>1.4&&flick.b.x-flick.user.x>.375)
 advance(flick,58);assert.equal(flick.volleys[0],1)
 console.log('Post and bar on both ends, net, misses, mud drag, carried turns, ball roll, lob, flick and volleys passed.')
+// Aerial finishes: after a lob, Shoot volleys, Lob heads and Feint tries a bicycle kick.
+for(const [press,stat] of [['lob','headers'],['skill','bikes']]){
+  const m=new Match(1,60)
+  m.action('lob',neutral);m.action(press,neutral)
+  for(let i=0;i<260&&!m[stat][0];i++)m.update(1/120,neutral)
+  assert.equal(m[stat][0],1);assert.ok(m.b.shot&&m.b.vx>0)
+}
+// Goalkeepers: eight players, the keepers stay near their lines and stop most shots from range.
+{
+  const m=new Match(1,600);assert.equal(m.players.length,8)
+  let saves=0,goals=0
+  for(let r=0;r<40;r++){
+    m.restart(0);m.phase='play';m.owner=null
+    for(const p of m.players.slice(0,6)){p.x=-9;p.z=p.i-3;p.stun=9}
+    Object.assign(m.b,{x:4,z:(r%5-2)*.8,y:R,vx:0,vz:0,vy:0})
+    m.shoot(m.players[0],.5,(r%2?1:-1)*1.3)
+    const before=m.saves[1]
+    for(let i=0;i<200&&m.phase==='play'&&m.saves[1]===before;i++)m.update(1/120,neutral)
+    if(m.phase==='goal')goals++;else if(m.saves[1]>before)saves++
+    assert.ok(Math.abs(m.keeper(1).x)>10)
+  }
+  assert.ok(saves>12&&goals>2,'saves '+saves+' goals '+goals)
+}
+// Two humans: the second player's controls move a red player and can win the ball.
+{
+  const m=new Match(1,60,()=>{},false,true)
+  assert.equal(m.users[1],m.players[3])
+  const x=m.users[1].x
+  m.action('pass',neutral)
+  for(let i=0;i<120;i++)m.update(1/120,neutral,{x:-1,z:0})
+  assert.ok(m.users[1].x<x-2||m.users[1]!==m.players[3])
+  m.side=1;assert.equal(m.user,m.users[1])
+}
+console.log('Headers, bicycle kicks, goalkeeper saves and two-player control passed.')
+// 5 v 5: five outfield players and a goalkeeper each, through a full match with both humans.
+{
+  const m=new Match(2,60,()=>{},true,true,5)
+  assert.equal(m.players.length,12);assert.equal(m.team(1).length,5);assert.equal(m.users[1],m.players[5])
+  assert.ok(m.keeper(0).gk&&m.keeper(1).gk&&m.keeper(1).team===1)
+  for(let i=0;i<20000&&m.phase!=='end';i++){
+    const k={x:Math.cos(i*.013),z:Math.sin(i*.013),sprint:i%400<150},k2={x:-Math.cos(i*.009),z:Math.sin(i*.011)}
+    if(i%151===0)m.action('pass',k)
+    if(i%173===0)m.action('shoot',k2,1)
+    if(i%173===60)m.action('release',k2,1)
+    if(i%211===0)m.action('lob',k)
+    m.update(1/120,k,k2)
+    for(const p of m.players)assert.ok(Math.abs(p.x)<X&&Math.abs(p.z)<Z)
+    assert.ok(Number.isFinite(m.b.x+m.b.z+m.b.y))
+  }
+  assert.equal(m.phase,'end')
+}
+console.log('5 v 5 squads, shapes and a full two-player match passed.')
