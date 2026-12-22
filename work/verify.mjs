@@ -197,3 +197,94 @@ console.log('5 v 5 squads, bigger pitch and a full two-player match passed.')
   assert.ok(kp.z>.2&&kp.z<1.2,'keeper z '+kp.z)
 }
 console.log('Shouts, misses, ball in the keeper\'s hands and keeper positioning passed.')
+{
+  // Slide tackle. An opponent carries the ball toward the user; everyone else is out of the way.
+  const {SLIDE}=await import('./match.mjs')
+  const scene=(size=3)=>{
+    const seen=[],m=new Match(1,60,e=>seen.push(e),false,false,size),u=m.user,o=m.players[m.n]
+    m.phase='play';m.owner=o;o.safe=0;m.b.last=o
+    for(const p of m.players)if(p!==u&&p!==o)Object.assign(p,{x:p.dir*-(X-1),z:Z-1,stun:9})
+    Object.assign(u,{x:-3,z:1,vx:0,vz:0});Object.assign(o,{x:-1,z:1,stun:9});Object.assign(m.b,{x:-1.35,z:1,y:R,vx:0,vy:0,vz:0})
+    return {seen,m,u,o}
+  }
+  const inside=(m,p)=>Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<=X-.28+1e-9&&Math.abs(p.z)<=Z-.27+1e-9
+  {
+    // Two quick presses of the tackle key: a standing tackle, then the slide. It wins the ball.
+    const {seen,m,u,o}=scene()
+    u.x=-5.6
+    advance(m,30,right)
+    m.action('shoot',right);assert.ok(u.lunging>0&&!u.slide,'first press is a standing tackle')
+    advance(m,12,right)
+    m.action('shoot',right);assert.ok(u.slide>0,'second press slides')
+    assert.ok(seen.includes('slide'))
+    let far=0,top=0
+    for(let i=0;i<SLIDE*120+5;i++){
+      const x=u.x;m.update(1/120,right)
+      assert.ok(inside(m,u));far=Math.max(far,Math.abs(u.x-x)*120);top=Math.max(top,m.b.y)
+      // Nothing else can be done on the ground.
+      if(i===40){m.action('skill',right);m.action('shoot',right);assert.equal(u.feint,0)}
+    }
+    assert.equal(u.slide,0,'he is back on his feet')
+    assert.ok(far<9.5,'no jump in position: '+far)
+    assert.ok(top<1,'the ball stays low: '+top)
+    assert.equal(m.owner,u,'the slider gets up with the ball')
+    assert.ok(seen.includes('take'))
+    // A double press whose first tackle wins the ball does not also start a shot.
+    {
+      const {m,u}=scene()
+      advance(m,30,right);m.action('shoot',right);advance(m,14,right)
+      assert.equal(m.owner,u);m.action('shoot',right);assert.ok(!m.ch[0].on&&!u.slide)
+      advance(m,4,right);assert.equal(m.owner,u);m.action('shoot',right);assert.ok(m.ch[0].on,'the next press shoots as usual')
+    }
+    // He cannot slide again at once.
+    m.owner=null;m.action('slide',right);assert.equal(u.slide,0)
+  }
+  {
+    // A miss: he slides past, stays down for the full time and the carrier keeps the ball.
+    const {m,u,o}=scene()
+    o.stun=0;Object.assign(u,{x:-3,z:-3})
+    m.action('slide',{x:0,z:-1})
+    assert.ok(u.slide>0)
+    advance(m,60,right);assert.ok(u.slide>0&&Math.hypot(u.vx,u.vz)<2,'still down after half a second')
+    assert.equal(m.owner,o)
+    advance(m,SLIDE*120);assert.equal(u.slide,0)
+  }
+  {
+    // Into the corner at full speed: he stops at the wall and never leaves the pitch.
+    for(const size of [3,5]){
+      const {m,u}=scene(size)
+      Object.assign(u,{x:X-1,z:Z-1,vx:6,vz:6})
+      m.action('slide',{x:.7,z:.7})
+      for(let i=0;i<200;i++){m.update(1/120,{x:.7,z:.7});assert.ok(inside(m,u),'in the pitch: '+u.x+' '+u.z)}
+    }
+  }
+  {
+    // With the ball at his feet the slide key does nothing, and a goalkeeper never slides.
+    const {m,u}=scene()
+    m.owner=u;m.action('slide',right);assert.equal(u.slide,0)
+    const k=m.keeper(0);m.slide(k,right);assert.equal(k.slide,0)
+    // A goal scored during a slide still lets him finish getting up.
+    m.owner=null;u.slideWait=0;m.action('slide',right);assert.ok(u.slide>0)
+    m.phase='goal';m.delay=3;m.goalTeam=0
+    advance(m,SLIDE*120+5);assert.equal(u.slide,0)
+  }
+  {
+    // Random slides in a full match never break anything.
+    for(let run=0;run<6;run++){
+      const m=new Match(run%3,40,()=>{},run%2===1,false,run<3?3:5)
+      let t=0
+      while(m.phase!=='end'&&t++<40*120+2000){
+        const a=t*.013+run,k={x:Math.cos(a),z:Math.sin(a*1.7),sprint:t%400<250}
+        if(t%37===0)m.action('shoot',k)
+        if(t%41===0)m.action('shoot',k)
+        if(t%53===0)m.action('slide',k)
+        if(t%90===0)m.action('release',k)
+        if(t%131===0)m.action('pass',k)
+        m.update(1/120,k)
+        for(const p of m.players)assert.ok(inside(m,p),'player '+p.i+' at '+p.x+','+p.z)
+        assert.ok(Number.isFinite(m.b.x+m.b.y+m.b.z)&&Math.abs(m.b.x)<X+3&&m.b.y<30,'ball at '+m.b.x+','+m.b.y+','+m.b.z)
+      }
+    }
+  }
+}
+console.log('Slide tackle: double press, winning the ball, a miss, the walls and random matches passed.')

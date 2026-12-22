@@ -6,19 +6,49 @@ import {Link,encode,decode,tick,pack,predict,remember,settle} from './net.mjs'
 import {Voice} from './voice.mjs'
 const $=id=>document.getElementById(id), all=sel=>document.querySelectorAll(sel)
 const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
-const fx=new AudioFX(),voice=new Voice(VOICE_CLIPS),prefs={pitch:0,level:1,minutes:3,wide:2,sound:1,server:'',size:3,voice:2}
+const fx=new AudioFX(),voice=new Voice(VOICE_CLIPS),prefs={pitch:0,level:1,minutes:3,wide:2,sound:1,server:'',size:3,voice:2,lay:0,hand:0,padSize:1,keys:{}}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('goli-prefs-1')||'{}'))}catch{}
 let view,game,screen='home',dialog='',fromPause=false,old=0,anim=0,acc=0,slow=0,netClock=0
 const net=new Link(onNet)
 const keys=new Set(),touchKeys=new Set(),stick={x:0,z:0,id:null,cx:0,cy:0}
-// Arrow keys move the player. The left hand plays the ball: A S D on the home row, Q W E above it.
-const binding={KeyA:'pass',KeyS:'shoot',KeyD:'skill',Space:'shoot',KeyX:'pass',KeyQ:'lob',KeyW:'flick',KeyV:'volley',KeyE:'roll'}
-const arrows=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyC']
+// Keyboard. Every action has two key slots, which the player can change in the Controls menu.
+// The choice is kept in this browser with the other preferences.
+// By default the arrow keys move and the left hand plays the ball: A S D on the home row, Q W E above it.
+const actions=[['up','Move up'],['down','Move down'],['left','Move left'],['right','Move right'],['sprint','Sprint'],['close','Close control'],['pass','Pass / Switch player'],['shoot','Shoot / Tackle'],['slide','Slide tackle'],['skill','Body feint'],['lob','Lob pass'],['flick','Flick up'],['roll','Ball roll'],['camera','Camera']]
+const defaultKeys={up:['ArrowUp',''],down:['ArrowDown',''],left:['ArrowLeft',''],right:['ArrowRight',''],sprint:['ShiftLeft','ShiftRight'],close:['KeyC',''],pass:['KeyA','KeyX'],shoot:['KeyS','Space'],slide:['KeyF',''],skill:['KeyD',''],lob:['KeyQ',''],flick:['KeyW',''],roll:['KeyE',''],camera:['KeyB','']}
+const holds=['up','down','left','right','sprint','close'],bound=new Map()
+let listen=null
+const usable=code=>!!code&&!/^(Escape|Tab|Control|Alt|Meta|OS|ContextMenu|PrintScreen|F\d)/.test(code)
+function rebind(){
+  if(!prefs.keys||typeof prefs.keys!=='object')prefs.keys={}
+  bound.clear()
+  for(const [a] of actions){
+    const mine=prefs.keys[a]
+    prefs.keys[a]=Array.isArray(mine)?[0,1].map(i=>typeof mine[i]==='string'&&usable(mine[i])?mine[i]:''):[...defaultKeys[a]]
+  }
+  // A key does one thing: if two actions claim it, the first in the list keeps it.
+  for(const [a] of actions)prefs.keys[a]=prefs.keys[a].map(c=>{if(!c||bound.has(c))return '';bound.set(c,a);return c})
+}
+rebind()
+const symbols={ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',ShiftLeft:'L Shift',ShiftRight:'R Shift',Space:'Space',Enter:'Enter',Backspace:'Backspace',CapsLock:'Caps',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\',BracketLeft:'[',BracketRight:']',Minus:'-',Equal:'=',Backquote:'`',NumpadEnter:'Num Enter',NumpadAdd:'Num +',NumpadSubtract:'Num -',NumpadMultiply:'Num *',NumpadDivide:'Num /',NumpadDecimal:'Num .'}
+const keyName=c=>!c?'':symbols[c]||(c.startsWith('Key')?c.slice(3):c.startsWith('Digit')?c.slice(5):c.startsWith('Numpad')?'Num '+c.slice(6):c)
+// The first key of an action, or all of them, as text for the on-screen hints.
+function keyOf(a,every=false){
+  const k=prefs.keys[a].filter(Boolean)
+  if(k.length===2&&k.includes('ShiftLeft')&&k.includes('ShiftRight'))return 'Shift'
+  return (every?k:k.slice(0,1)).map(keyName).join(' or ')||'–'
+}
+const moveKeys=()=>['up','left','down','right'].map(a=>keyOf(a)).join(' ')
+function assign(a,i,code){
+  const before=prefs.keys[a][i]
+  for(const [b] of actions)prefs.keys[b]=prefs.keys[b].map((c,j)=>c===code&&!(b===a&&j===i)?before:c)
+  prefs.keys[a][i]=code
+}
 const pad={x:0,z:0,buttons:[],active:false}
-function padHint(active){
-  if(pad.active===active)return
+function padHint(active,force=false){
+  if(pad.active===active&&!force)return
   pad.active=active
-  const labels=active?['Stick','RT','A','B','X','Y','RB','LB']:['↑ ← ↓ →','Shift','A','S','D','Q','W','E']
+  const labels=active?['Stick','RT','A','B','X','Y','RB','LB']:[moveKeys(),...['sprint','pass','shoot','skill','lob','flick','roll'].map(a=>keyOf(a))]
   all('#help kbd').forEach((el,i)=>el.textContent=labels[i])
 }
 function readPad(){
@@ -73,6 +103,11 @@ function sync(){
   $('venueTitle').textContent=names[prefs.pitch][0];$('bn').textContent=names[prefs.pitch][1]
   $('length').textContent=prefs.minutes+' MIN'
   for(const b of all('[data-size]')){const on=+b.dataset.size===prefs.size;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
+  // Phone buttons: one of four layouts, on either side, in three sizes.
+  const cl=document.body.classList
+  prefs.lay=[0,1,2,3].includes(prefs.lay)?prefs.lay:0
+  for(let i=0;i<4;i++)cl.toggle('lay-'+i,prefs.lay===i)
+  cl.toggle('lefty',prefs.hand===1);cl.toggle('pad-s',prefs.padSize===0);cl.toggle('pad-l',prefs.padSize===2)
   fx.on=!!prefs.sound
   voice.on=fx.on;voice.mode=prefs.voice
   if(!fx.on)voice.stop()
@@ -81,7 +116,7 @@ function sync(){
   $('sound').title=fx.on?'Mute sound':'Enable sound'
   try{localStorage.setItem('goli-prefs-1',JSON.stringify(prefs))}catch{}
 }
-sync()
+sync();padHint(false,true)
 function press(){fx.init();voice.init();fx.play('tick')}
 // Online pause: either player can stop the match for both, for up to 30 seconds, twice a game.
 const PAUSE=30,halt={until:0,mine:false,left:2,theirs:2}
@@ -138,9 +173,11 @@ function setScreen(s){
   $('full').hidden=noFull()
 }
 function close(){
-  dialog='';$('overlay').hidden=true;$('dialog').replaceChildren()
+  listen=null;dialog='';$('overlay').hidden=true;$('dialog').replaceChildren()
   old=performance.now();acc=0;fromPause=false
 }
+const layoutBtn=()=>document.body.classList.contains('touch')?btn('layout','Button layout'):''
+const layNotes=['Shoot in the corner, Pass beside it and the three tricks in a row on top.','The main buttons fan out around your thumb, with Run at the top of the arc.','Four buttons in a cross like a gamepad: Pass below, Shoot right, Feint left, Lob above.','Only Pass, Shoot, Run and Feint. Swipe up on Feint to flick the ball, or sideways to roll it.']
 function btn(id,text,primary=false){return '<button id="'+id+'" class="dialogBtn '+(primary?'primary':'')+'">'+text+'</button>'}
 function choice(name,key,opts){
   return '<label>'+name+'</label><div class="choice">'+opts.map(([v,l])=>'<button data-opt="'+key+'" data-val="'+v+'" class="'+(prefs[key]===v?'on':'')+'">'+l+'</button>').join('')+'</div>'
@@ -148,7 +185,7 @@ function choice(name,key,opts){
 function back(){
   // While the match is paused for both players, only the one who paused it can resume early.
   if(dialog==='pause'&&halted()){if(halt.mine){press();resume(true)}return}
-  press()
+  press();listen=null
   if(dialog==='online')net.close()
   if(dialog==='end')goHome()
   else if(fromPause&&dialog!=='pause')open('pause')
@@ -163,21 +200,41 @@ function open(id){
   }
   if(id==='pause')fromPause=true
   clearKeys();dialog=id
+  if(id!=='controls')listen=null
   $('overlay').hidden=false
-  const titles={controls:'Controls',settings:'Match settings',pause:net.role&&!halted()?'Match menu':'Paused',end:'Full time',oops:'3D unavailable',online:'Play online',gone:'Match ended',fullscreen:'Full screen'}
+  const titles={controls:'Controls',settings:'Match settings',pause:net.role&&!halted()?'Match menu':'Paused',end:'Full time',oops:'3D unavailable',online:'Play online',gone:'Match ended',fullscreen:'Full screen',touch:'Touch controls'}
   let content=''
   if(id==='controls'){
     const touch=document.body.classList.contains('touch')
     content='<p>You play in <strong>green</strong>. Attack the goal on the right. The yellow marker shows who you control.</p>'
-    const list=[['Move & aim','↑ ← ↓ →','Left thumb','Left stick'],['Sprint','Shift','Run','RT'],['Close control','C','','LT'],['Pass / Switch player','A','Pass','A'],['Shoot / Tackle','S','Shoot','B'],['Body feint','D','Feint','X'],['Lob pass','Q','Lob','Y'],['Flick up','W','Flick','RB'],['Ball roll','E','Roll','LB'],['Volley (ball in the air)','S or V','Shoot','B'],['Header (ball in the air)','Q','Lob','Y'],['Bicycle kick (ball in the air)','D','Feint','X'],['Camera','B','Pause menu','Pause menu'],['Pause','Esc','Ⅱ','Start']]
-    for(const [a,b,d,p] of list){
-      if(touch&&!d)continue
-      content+='<div class="control">'+a+'<div><kbd>'+(touch?d:pad.active?p:b)+'</kbd></div></div>'
+    const typing=!touch&&!pad.active
+    if(typing){
+      // Keyboard: every key is a button. Click it, then press the key to use instead.
+      content+='<p class="note">'+(listen?'Press the new key now. <kbd>Backspace</kbd> clears it, <kbd>Esc</kbd> cancels.':'Click a key to change it. Your keys are saved in this browser.')+'</p><div class="keys">'
+      for(const [a,title] of actions)content+='<div class="control">'+title+'<div>'+[0,1].map(i=>{
+        const on=listen&&listen.a===a&&listen.i===i
+        return '<button class="key'+(on?' wait':'')+(prefs.keys[a][i]||on?'':' none')+'" data-act="'+a+'" data-slot="'+i+'" aria-label="'+title+', key '+(i+1)+'">'+(on?'Press a key':keyName(prefs.keys[a][i])||'+')+'</button>'
+      }).join('')+'</div></div>'
+      content+='</div>'
+    }else{
+      const list=[['Move & aim','Left thumb','Left stick'],['Sprint','Run','RT'],['Close control','','LT'],['Pass / Switch player','Pass','A'],['Shoot / Tackle','Shoot','B'],['Slide tackle','Tackle twice, or Slide','B twice'],['Body feint','Feint','X'],['Lob pass','Lob','Y'],['Flick up','Flick','RB'],['Ball roll','Roll','LB'],['Volley (ball in the air)','Shoot','B'],['Header (ball in the air)','Lob','Y'],['Bicycle kick (ball in the air)','Feint','X'],['Camera','Pause menu','Pause menu'],['Pause','Ⅱ','Start']]
+      for(const [a,d,p] of list){
+        if(touch&&!d)continue
+        content+='<div class="control">'+a+'<div><kbd>'+(touch?d:p)+'</kbd></div></div>'
+      }
     }
-    content+='<p>Hold <strong>'+(touch?'Shoot':pad.active?'B':'S or Space')+'</strong> to build power. Aim up or down and release to shoot. <strong>In the air</strong>, flick up or lob to a teammate, then tap Shoot for a volley, Lob for a header or '+(touch?'Skill':'Feint')+' for a bicycle kick. The yellow circle marks the landing spot.</p>'+btn('okay','Got it',true)
+    const [shootKey,lobKey,feintKey]=touch?['Shoot','Lob','Feint']:pad.active?['B','Y','X']:[keyOf('shoot',true),keyOf('lob'),keyOf('skill')]
+    content+='<p>Hold <strong>'+shootKey+'</strong> to build power. Aim up or down and release to shoot. Without the ball the same '+(touch?'button':'key')+' tackles: press it <strong>twice</strong> for a slide tackle'+(typing?', or use the slide key':'')+'. <strong>In the air</strong>, flick up or lob to a teammate, then press <strong>'+shootKey+'</strong> for a volley, <strong>'+lobKey+'</strong> for a header or <strong>'+feintKey+'</strong> for a bicycle kick. The yellow circle marks the landing spot.'+(typing?' <strong>Esc</strong> pauses.':'')+'</p>'+
+      btn('okay','Got it',true)+(typing?btn('resetKeys','Default keys'):'')+(touch?btn('layout','Button layout'):'')
+  }
+  if(id==='touch'){
+    // A small picture of the screen shows where the buttons of the chosen layout sit.
+    content='<div class="touchGrid"><div><div class="pads" aria-hidden="true"><i></i>'+['sprint','skill','flick','roll','lob','pass','shoot'].map(k=>'<span data-pad="'+k+'">'+{sprint:'Run',skill:'Feint',flick:'Flick',roll:'Roll',lob:'Lob',pass:'Pass',shoot:'Shoot'}[k]+'</span>').join('')+'</div><p id="layNote" class="note"></p></div><div>'+
+      choice('Layout','lay',[[0,'Classic'],[1,'Arc'],[2,'Diamond'],[3,'Simple']])+
+      choice('Button size','padSize',[[0,'Small'],[1,'Normal'],[2,'Large']])+choice('Buttons on the','hand',[[0,'Right'],[1,'Left']])+'</div></div>'+btn('okay','Done',true)
   }
   if(id==='settings'){
-    content=choice('Match length','minutes',[[1,'1 min'],[3,'3 min'],[5,'5 min']])+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+cameraChoice()+choice('Bangla voices','voice',[[0,'Off'],[1,'Clean'],[2,'Street']])+btn('okay','Done',true)
+    content=choice('Match length','minutes',[[1,'1 min'],[3,'3 min'],[5,'5 min']])+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+cameraChoice()+choice('Bangla voices','voice',[[0,'Off'],[1,'Clean'],[2,'Street']])+btn('okay','Done',true)+(document.body.classList.contains('touch')?btn('layout','Button layout'):'')
   }
   if(id==='online'){
     content='<p id="netStatus">Play a friend, each on your own device. One of you creates a room and shares the four-letter code.</p>'+
@@ -187,9 +244,9 @@ function open(id){
   }
   if(id==='gone')content='<p>'+(fromPause?'':'Your opponent left or the connection dropped.')+'</p>'+btn('okay','Main menu',true)
   if(id==='pause'&&net.role){
-    content='<div class="eyebrow">Online match &nbsp; / &nbsp; '+$('clock').textContent+'</div><p id="haltNote">'+haltNote()+'</p>'+cameraChoice()+(halted()&&!halt.mine?'':btn('okay',icon('play')+(halted()?' Resume now':' Back to match'),true))+btn('instructions',icon('pad')+' Controls')+btn('homeBtn','Leave match')
+    content='<div class="eyebrow">Online match &nbsp; / &nbsp; '+$('clock').textContent+'</div><p id="haltNote">'+haltNote()+'</p>'+cameraChoice()+(halted()&&!halt.mine?'':btn('okay',icon('play')+(halted()?' Resume now':' Back to match'),true))+btn('instructions',icon('pad')+' Controls')+layoutBtn()+btn('homeBtn','Leave match')
   }else if(id==='pause'){
-    content='<div class="eyebrow">'+names[prefs.pitch][0]+' &nbsp; / &nbsp; '+$('clock').textContent+'</div>'+cameraChoice()+btn('okay',icon('play')+' Resume',true)+btn('instructions',icon('pad')+' Controls')+btn('again','Restart match')+btn('homeBtn','Main menu')
+    content='<div class="eyebrow">'+names[prefs.pitch][0]+' &nbsp; / &nbsp; '+$('clock').textContent+'</div>'+cameraChoice()+btn('okay',icon('play')+' Resume',true)+btn('instructions',icon('pad')+' Controls')+layoutBtn()+btn('again','Restart match')+btn('homeBtn','Main menu')
   }
   if(id==='end'){
     const me=game.side,[a,b]=[game.points[me],game.points[1-me]],[m,n]=[game.stats[me],game.stats[1-me]]
@@ -202,13 +259,16 @@ function open(id){
   if(id==='oops')content='<p>This game needs WebGL 2. Enable graphics acceleration in Chrome or Edge, then reopen the game.</p>'+btn('okay','Back',true)
   $('dialog').innerHTML='<button id="close" class="round" aria-label="Close">'+icon('close')+'</button><h2 id="heading">'+titles[id]+'</h2>'+content
   $('close').onclick=back
-  const hooks={okay:id==='gone'?goHome:back,instructions:()=>open('controls'),again:()=>net.role==='host'?start('host',net.agreed):start(),homeBtn:goHome,quick:()=>seek({t:'quick'}),makeRoom:()=>seek({t:'host'}),join:()=>seek({t:'join',code:$('code').value})}
+  if($('layNote'))$('layNote').textContent=layNotes[prefs.lay]
+  for(const el of all('#dialog .key'))el.onclick=()=>{press();listen={a:el.dataset.act,i:+el.dataset.slot};open('controls')}
+  const hooks={okay:id==='gone'?goHome:back,instructions:()=>open('controls'),layout:()=>{const pause=fromPause;open('touch');fromPause=pause},resetKeys:()=>{press();prefs.keys={};rebind();sync();padHint(pad.active,true);open('controls')},again:()=>net.role==='host'?start('host',net.agreed):start(),homeBtn:goHome,quick:()=>seek({t:'quick'}),makeRoom:()=>seek({t:'host'}),join:()=>seek({t:'join',code:$('code').value})}
   for(const [name,fn] of Object.entries(hooks))if($(name))$(name).onclick=fn
   for(const el of all('[data-opt]'))el.onclick=()=>{
     prefs[el.dataset.opt]=+el.dataset.val;sync();press()
     for(const b of el.parentElement.children)b.classList.toggle('on',b===el)
+    if($('layNote'))$('layNote').textContent=layNotes[prefs.lay]
   }
-  ;($('okay')||$('again')||$('quick')||$('instructions')||$('close')).focus({preventScroll:true})
+  ;(listen&&document.querySelector('#dialog .key.wait')||$('okay')||$('again')||$('quick')||$('instructions')||$('close')).focus({preventScroll:true})
 }
 $('overlay').onclick=e=>{if(e.target===$('overlay'))back()}
 function goHome(){cancelAnimationFrame(anim);net.close();halt.until=0;voice.stop();close();clearKeys();setScreen('home');game=null}
@@ -255,7 +315,7 @@ function onNet(t,m){
     if(!halted()){halt.mine=false;halt.until=performance.now()+PAUSE*1000;fromPause=false;dialog='';open('pause')}
   }
   if(t==='resume'&&game)resume(false)
-  if(t==='a'&&net.role==='host'&&game&&!halted()&&['pass','shoot','release','skill','lob','flick','volley','roll'].includes(m.a)){
+  if(t==='a'&&net.role==='host'&&game&&!halted()&&['pass','shoot','release','skill','lob','flick','volley','roll','slide'].includes(m.a)){
     game.action(m.a,{x:+m.k?.x||0,z:+m.k?.z||0},1)
   }
   if(t==='left'||t==='closed'&&m){
@@ -272,10 +332,10 @@ function clearKeys(){
   for(const b of all('[data-key]'))b.classList.remove('down')
 }
 function input(){
-  const down=(...m)=>+m.some(k=>keys.has(k))
-  let x=down('ArrowRight')-down('ArrowLeft')+stick.x+pad.x,z=down('ArrowDown')-down('ArrowUp')+stick.z+pad.z
+  const down=a=>+prefs.keys[a].some(k=>k&&keys.has(k))
+  let x=down('right')-down('left')+stick.x+pad.x,z=down('down')-down('up')+stick.z+pad.z
   const d=Math.max(1,Math.hypot(x,z))
-  return {x:x/d,z:z/d,sprint:down('ShiftLeft','ShiftRight')||touchKeys.has('sprint')||pad.buttons[7],close:keys.has('KeyC')||pad.buttons[6]}
+  return {x:x/d,z:z/d,sprint:!!down('sprint')||touchKeys.has('sprint')||pad.buttons[7],close:!!down('close')||pad.buttons[6]}
 }
 function action(a){
   if(dialog||!game||!$('loading').hidden)return
@@ -284,17 +344,29 @@ function action(a){
   else game.action(a,k)
 }
 function handleKey(e){
+  const k=e.code
+  if(listen&&dialog==='controls'){
+    // Changing a key: the next key pressed takes the place of the old one.
+    e.preventDefault()
+    if(e.repeat)return
+    const {a,i}=listen
+    if(k==='Escape'){}
+    else if(k==='Backspace'||k==='Delete')prefs.keys[a][i]=''
+    else if(usable(k))assign(a,i,k)
+    else return
+    listen=null;rebind();sync();padHint(false,true);open('controls')
+    return
+  }
   if(e.ctrlKey||e.altKey||e.metaKey)return
   padHint(false)
   if(!$('loading').hidden)return
-  const k=e.code
   if(dialog&&k==='Tab'){
     e.preventDefault()
     const buttons=[...all('#dialog button')],i=buttons.indexOf(document.activeElement)
     buttons[(i+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus()
     return
   }
-  if(k==='Escape'||k==='KeyP'&&game){
+  if(k==='Escape'||k==='KeyP'&&game&&!bound.has(k)){
     if(e.repeat)return
     e.preventDefault()
     if(dialog)back();else if(game)open('pause')
@@ -307,18 +379,17 @@ function handleKey(e){
     if(k==='Enter'&&document.activeElement===document.body)start()
     return
   }
-  if(k==='KeyB'&&!e.repeat){
-    prefs.wide=(prefs.wide+1)%3;sync();return
-  }
-  if(!arrows.includes(k)&&!binding[k])return
+  const a=bound.get(k)
+  if(!a)return
   e.preventDefault();if(e.repeat)return
+  if(a==='camera'){prefs.wide=(prefs.wide+1)%3;sync();return}
   keys.add(k)
-  if(binding[k])action(binding[k])
+  if(!holds.includes(a))action(a)
 }
 addEventListener('keydown',handleKey)
 addEventListener('keyup',e=>{
   keys.delete(e.code)
-  if(binding[e.code]==='shoot')action('release')
+  if(bound.get(e.code)==='shoot')action('release')
 })
 function autoPause(){if(game&&!dialog&&!net.role&&$('loading').hidden)open('pause');clearKeys()}
 addEventListener('blur',autoPause)
@@ -357,7 +428,7 @@ for(const el of all('[data-key]')){
   el.onpointerdown=e=>{
     el.setPointerCapture(e.pointerId);touchKeys.add(a);el.classList.add('down')
     // Feint waits for the release: a tap is a feint. A swipe up or sideways still flicks or rolls the ball.
-    if(a==='skill')swipes.set(e.pointerId,[e.clientX,e.clientY]);else action(a)
+    if(a==='skill')swipes.set(e.pointerId,[e.clientX,e.clientY]);else action(a==='lob'&&el.textContent==='Slide'?'slide':a)
   }
   el.onpointerup=el.onlostpointercapture=e=>{
     if(!touchKeys.delete(a))return
@@ -453,17 +524,19 @@ function hud(){
   const doing=user.volley>.05?'Volley!':user.head>.05?'Header!':user.bike>.05?'Bicycle kick!':''
   assist.hidden=!(game.air&&game.receiver===user)&&!doing
   if(!assist.hidden){
-    const keysHint=touch?'Shoot  Volley  •  Lob  Header  •  Feint  Bicycle':pad.active?'B  Volley  •  Y  Header  •  X  Bicycle':'S  Volley  •  Q  Header  •  D  Bicycle'
+    const keysHint=touch?'Shoot  Volley  •  Lob  Header  •  Feint  Bicycle':pad.active?'B  Volley  •  Y  Header  •  X  Bicycle':keyOf('shoot')+'  Volley  •  '+keyOf('lob')+'  Header  •  '+keyOf('skill')+'  Bicycle'
     const ready={volley:'Volley ready',head:'Header ready',bicycle:'Bicycle kick ready'}[game.volley?.p===user&&(game.volley.kind||'volley')]
     set('airHint',doing||ready||keysHint)
   }
   const labels={pass:has?'Pass':'Switch',shoot:has?'Shoot':chance?'Volley':'Tackle',lob:chance?'Header':'Lob',skill:chance?'Bicycle':'Feint'}
   set('passLabel',labels.pass);set('kickLabel',labels.shoot);set('lobLabel',labels.lob);set('skillLabel',labels.skill)
+  // On a phone the Lob button has no use without the ball, so it becomes the slide tackle.
+  const sliding=user.slide>0
   for(const el of all('[data-key]')){
-    const text=labels[el.dataset.key]
+    const text=el.dataset.key==='lob'&&!has&&!chance?'Slide':labels[el.dataset.key]
     if(text&&el.textContent!==text)el.textContent=text
     if(el.dataset.key==='shoot')el.style.setProperty('--p',game.charging?game.charge:0)
-    if(el.dataset.key==='lob')el.classList.toggle('dim',!has&&!chance)
+    if(el.dataset.key==='lob')el.classList.toggle('dim',sliding)
     if(el.dataset.key==='flick'||el.dataset.key==='roll')el.classList.toggle('dim',!has)
     if(el.dataset.key==='skill')el.classList.toggle('dim',!has&&!chance)
   }

@@ -76,6 +76,7 @@ export class AudioFX{
       this.tone(174,49,.16,.9*force);this.hiss(.111,731,.46*force)
     }
     if(e==='lunge'||e==='skill')this.hiss(.245,1754,.13)
+    if(e==='slide')this.hiss(.5,900,.2)
     if(e==='ready'||e==='end'){
       this.tone(2020,1713,.39,.19);this.tone(2170,1855,.34,.134)
       if(e==='end')this.tone(2245,1610,.62,.18,.44)

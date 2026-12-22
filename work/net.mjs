@@ -4,7 +4,7 @@
 // The two browsers talk directly (WebRTC) when their networks allow it, and through the room server
 // otherwise. The faster device is made the host.
 import {X,Z,wet,clamp} from './physics.mjs'
-const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','volley','scoop','roll','rollSide','feint','lunging','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','head','bike','diveY','grab','hands']
+const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','volley','scoop','roll','rollSide','feint','lunging','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','head','bike','diveY','grab','hands','slide']
 const kinds=['','shot','pass','lob','flick','volley','head','bicycle']
 const r=v=>Math.round((+v||0)*1000)/1000
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -51,10 +51,14 @@ export function decode(g,s){
   g.ripple=s.rip?{x:s.rip[0],y:s.rip[1],z:s.rip[2],time:s.rip[3],power:s.rip[4]}:null
   if(s.st)[g.stats,g.volleys,g.lobs,g.headers,g.bikes,g.saves]=s.st
 }
+// Countdowns that drive the animations. The guest runs them down between snapshots, so a dive or a
+// slide moves every frame and not only when a snapshot arrives.
+const timers=['kick','volley','scoop','roll','feint','lunging','stun','tap','dive','head','bike','grab','slide']
 export function tick(g,dt){
   const n=g.net
   if(!n?.bt)return
   n.age+=dt
+  if(g.phase==='play'||g.phase==='goal')for(const p of g.players)for(const f of timers)if(p[f]>0)p[f]=Math.max(0,p[f]-dt)
   const lead=Math.min(n.age,.12),k=1-Math.exp(-dt*22),live=g.phase==='play'||g.phase==='goal'
   for(const [i,p] of g.players.entries()){
     const t=n.pt[i]
@@ -78,7 +82,7 @@ export function predict(g,dt,k){
   const n=g.net,p=g.user,t=n?.pt[p?.i]
   if(!n?.bt||!t)return
   // The host moves him by itself while he strikes, tumbles or runs onto a pass, so follow the host then.
-  const free=g.phase==='play'&&!(p.stun||p.lunging||p.feint||p.roll||p.dive||p.kick||p.head||p.bike||p.volley||p.hands)&&g.pending?.p!==p&&g.receiver!==p
+  const free=g.phase==='play'&&!(p.stun||p.lunging||p.slide||p.feint||p.roll||p.dive||p.kick||p.head||p.bike||p.volley||p.hands)&&g.pending?.p!==p&&g.receiver!==p
   if(n.me!==p.i||!free||!n.free){
     Object.assign(n,{me:p.i,free,px:p.x,pz:p.z,pvx:p.vx,pvz:p.vz,pa:p.angle,pp:p.phase,sx:p.x,sz:p.z,hist:[],carry:0})
     n.ox=(n.ox||0)*Math.exp(-dt*12);n.oz=(n.oz||0)*Math.exp(-dt*12)

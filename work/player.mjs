@@ -1,6 +1,6 @@
 import {group,shadow} from './art.mjs'
 import {athlete,upper,lower,pelvis} from './athlete.mjs'
-import {clamp,DIVE,BAR} from './match.mjs'
+import {clamp,DIVE,BAR,SLIDE,SLIDE_RUN} from './match.mjs'
 const pi=Math.PI,tau=pi*2,{sin,cos,hypot}=Math
 const mix=(a,b,t)=>a+(b-a)*t
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)}
@@ -86,18 +86,24 @@ export function player(scene,initial){
     const aerial=Math.max(p.volley?1-smooth(.082,.43,.49-p.volley):anticipation,flip)
     const volleySwing=p.volley?smooth(0,.119,.49-p.volley):p.bike?smooth(0,.12,bikeT):0
     const roll=sin(p.roll/.34*pi),feint=sin(p.feint/.32*pi),slide=sin(p.lunging/.21*pi)
+    // Slide tackle: down onto one hip with the leading leg out, then up again through a crouch.
+    // "floor" is how far he is on the ground and "crouch" is the push back up to his feet.
+    const slideT=SLIDE-p.slide,upT=p.slide?clamp((slideT-SLIDE_RUN+.06)/(SLIDE-SLIDE_RUN+.06),0,1):0
+    const floor=p.slide?smooth(0,.19,slideT)*(1-smooth(.02,.62,upT)):0
+    const crouch=p.slide?sin(pi*upT)**1.3:0
     const tap=p.tap/.16,ready=game.phase==='ready'
     celebrate+=((win?1:0)-celebrate)*(1-Math.exp(-step*9))
     const hop=celebrate*Math.abs(sin(clock*5.1+p.i))*.177+aerial*.164+leap*.36+flip*.5+flight+grab*clamp((p.diveY||0)-1.75,0,.35)
-    const stride=run*(1-Math.max(load*.63,strike*.83,aerial*.93,slide*.7,leap,lay))
+    const stride=run*(1-Math.max(load*.63,strike*.83,aerial*.93,slide*.7,leap,lay,floor,crouch*.8))
     const sidestep=Math.abs(shuffle)
     twist+=((swing*.53-load*.46)*side+roll*p.rollSide*.36-twist)*damp
     const compression=stride*(.032+.016*fast)*cos(phase*2-1.12)
-    const y=pelvis-.045+sin(clock*2.6+p.i)*.005-.006*run-compression+hop-.072*slide-.035*load-.018*strike-.1*stance*(1-lay)
-    g.position.set(p.x,0,p.z);g.rotation.set(-1.32*flip,dir,-diveSide*lay*1.45)
+    const upright=pelvis-.045+sin(clock*2.6+p.i)*.005-.006*run-compression+hop-.072*slide-.035*load-.018*strike-.1*stance*(1-lay)
+    const y=mix(upright,.205,floor)-.2*crouch*(1-floor)
+    g.position.set(p.x,0,p.z);g.rotation.set(-1.32*flip,dir,-diveSide*lay*1.45+.3*floor)
     root.position.set(.023*stride*cos(phase-.51)-side*load*.051,y,.008)
     ease(root,.017,-stride*.143*cos(phase)-twist*.62,-lean*.39+stride*.035*sin(phase),26,step)
-    ease(spine,.154+.2*stance*(1-lay)-.1*carry+stride*(.121+fast*.075)*(1-sidestep*.7)+load*.118-swing*.157-aerial*.4+.13*slide+p.stun*.84-.3*leap+.78*nod+.25*flip,
+    ease(spine,.154+.2*stance*(1-lay)-.1*carry+stride*(.121+fast*.075)*(1-sidestep*.7)+load*.118-swing*.157-aerial*.4+.13*slide+p.stun*.84-.3*leap+.78*nod+.25*flip-.78*floor+.62*crouch*(1-floor*.6),
       .31*stride*cos(phase-.135)+twist+.32*aerial,
       -lean*.76-.038*stride*sin(phase)-.17*load*side-.29*aerial+.28*roll*p.rollSide+.23*feint*cos(p.feint*18),23,step)
     const ballAngle=wrap(Math.atan2(b.x-p.x,b.z-p.z)-dir)
@@ -143,7 +149,15 @@ export function player(scene,initial){
         reach=mix(reach,.494+.313*volleySwing,aerial);up=mix(up,.978+.134*volleySwing,aerial);angle=mix(angle,-.349+.48*volleySwing,aerial)
         out+=aerial*(.037+.167*volleySwing)
         reach=mix(reach,.633,slide);up=mix(up,.12,slide)
-      }else up+=aerial*.094
+        // The leading leg stays long and low, toes up.
+        reach=mix(reach,.845,floor);up=mix(up,.1,floor);angle=mix(angle,-.35,floor)
+        reach=mix(reach,.2,crouch*(1-floor))
+      }else{
+        up+=aerial*.094
+        // The other leg folds under him, then is the first foot to take his weight.
+        reach=mix(reach,.3,floor);up=mix(up,.085,floor);angle=mix(angle,.5,floor);out+=s*.2*floor
+        reach=mix(reach,-.12,crouch*(1-floor))
+      }
       if(s===p.rollSide){reach=mix(reach,.354,roll);up+=roll*.192;out-=roll*s*.254}
       out+=s*feint*.175
       if(celebrate>.03)up+=hop
@@ -182,11 +196,13 @@ export function player(scene,initial){
       const drive=cos(phase-.15)*s
       const base=.095+stride*.113,backswing=drive*(.58+.22*fast)*stride
       const hands=Math.max(grab,carry)
-      const spread=(.208+.092*stride+.69*load+.607*swing+.61*aerial+.19*feint+.12*roll+.5*leap+.32*stance)*(1-hands)*(1-lay)+2.75*lay+.1*hands
-      const reach=mix(base+backswing+side*s*(load*.47-swing*.63)-.42*stance*(1-lay),carry>grab?-.78:-raise,hands)
+      // On the ground one hand is planted behind him and the other arm is out for balance.
+      const prop=s===-1?floor:0
+      const spread=(.208+.092*stride+.69*load+.607*swing+.61*aerial+.19*feint+.12*roll+.5*leap+.32*stance)*(1-hands)*(1-lay)+2.75*lay+.1*hands+(s===1?.75:.2)*floor+.25*crouch
+      const reach=mix(base+backswing+side*s*(load*.47-swing*.63)-.42*stance*(1-lay),carry>grab?-.78:-raise,hands)+.95*prop-.5*crouch*(1-floor)
       ease(shoulder,reach-.05,-s*.116,
         s*(spread+celebrate*(1.91+.22*sin(clock*6+s)))+lean*.44,31,step)
-      ease(elbow,mix(-.51-stride*(.89+.176*fast-.24*drive)-.23*load-.173*celebrate-.5*stance,carry>grab?-1.5:-.22,Math.max(hands,lay)),-s*.176,0,27,step)
+      ease(elbow,mix(-.51-stride*(.89+.176*fast-.24*drive)-.23*load-.173*celebrate-.5*stance,carry>grab?-1.5:-.22,Math.max(hands,lay,prop)),-s*.176,0,27,step)
       ease(hand,-.075+.154*drive*stride,s*(.16+.31*stride),s*(.114+.16*stride),22,step)
     }
   }

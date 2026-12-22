@@ -56,6 +56,13 @@ try{
   await guest.keyboard.press('s')
   await guest.screenshot({path:'snapshots/online-guest.jpg',type:'jpeg',quality:80})
   await host.bringToFront();await host.screenshot({path:'snapshots/online-host.jpg',type:'jpeg',quality:80})
+  // The guest's slide tackle happens on the host and shows on both screens.
+  await host.evaluate(()=>{const g=checkGame.game,u=g.users[0];g.owner=null;g.pending=null;g.air=null;g.phase='play';Object.assign(g.b,{x:u.x,z:u.z,y:.137,vx:0,vy:0,vz:0});Object.assign(g.users[1],{slideWait:0,stun:0})})
+  await guest.bringToFront();await guest.waitForTimeout(250)
+  await guest.keyboard.press('f')
+  await host.waitForFunction(()=>checkGame.game.users[1].slide>0,null,{timeout:3000})
+  await guest.waitForFunction(()=>checkGame.game.user.slide>0,null,{timeout:3000})
+  await guest.waitForFunction(()=>checkGame.game.user.slide===0,null,{timeout:4000})
   // A pause by one player stops the match for both; only that player can resume early, and only twice.
   const state=p=>p.evaluate(()=>({dialog:checkGame.dialog,time:checkGame.game.time,left:checkGame.halt.left,note:document.querySelector('#haltNote')?.textContent||''}))
   for(const round of [1,2]){

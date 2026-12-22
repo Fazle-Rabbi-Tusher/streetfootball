@@ -71,7 +71,7 @@ export class View{
       const strength={shot:3.1,pass:1.7,lob:2.17,flick:1.6,bounce:1.07,tap:.52,wall:.98}[e]
       this.dirt.emit(b.x,b.z,b.vx,b.vz,strength)
     }
-    if(['lunge','take','skill','volley','block'].includes(e))this.dirt.emit(p.x,p.z,p.vx,p.vz,e==='volley'?2.37:1.9,true)
+    if(['lunge','take','skill','volley','block','slide'].includes(e))this.dirt.emit(p.x,p.z,p.vx,p.vz,e==='volley'?2.37:1.9,true)
   }
   project(x,y,z){
     const p=this.tmp.set(x,y,z).project(this.camera)
@@ -85,6 +85,12 @@ export class View{
     }
     this.land.animate(game,t)
     this.land.mirror.visible=this.quality>.87
+    // A sliding player scuffs up dust all the way along the slide.
+    this.scuff=(this.scuff||0)+dt
+    if(this.scuff>.06){
+      this.scuff=0
+      for(const p of game.players)if(p.slide&&Math.hypot(p.vx,p.vz)>1.2)this.dirt.emit(p.x,p.z,p.vx,p.vz,1.1,true)
+    }
     this.dirt.update(dt,game,this.renderer.domElement.height)
     this.target.visible=!!game.air
     if(game.air){

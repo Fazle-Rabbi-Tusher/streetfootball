@@ -15,19 +15,24 @@ You control Shobuj, the green team. Attack the goal on the right. Follow the yel
 | Keep the ball close | C | LT |
 | Pass or switch defender | A | A |
 | Shoot or tackle | S or Space | B |
+| Slide tackle | S twice, or F | B twice |
 | Feint | D | X |
 | Lob pass | Q | Y |
 | Flick up | W | RB |
-| Volley during a lob or flick | S or V | B |
+| Volley during a lob or flick | S or Space | B |
 | Header during a lob or flick | Q | Y |
 | Bicycle kick during a lob or flick | D | X |
 | Ball roll | E | LB |
 | Change camera | B | Pause menu |
 | Pause | Esc or P | Start |
 
+**Change the keys.** On a computer, open **Controls** from the title screen or the pause menu. Every action has two key slots. Click one, then press the key you want; Backspace clears the slot and Esc cancels. A key that another action already uses swaps places with the one it replaces. **Default keys** puts everything back. The keys are saved in the browser with your other settings, so they are still there next time on the same device. The hints at the bottom of the screen always show your own keys.
+
 **Camera.** Street follows the ball at a low angle and pulls back on aerial passes. Follow gives you a higher view. Wide shows more teammates. Change views in settings or the pause menu, or press B during a match. Your browser may remember your choice.
 
 Hold the shot button, aim up or down, then release. Use short taps for quick finishes. Aim toward a teammate and press pass to switch to the receiver. Use a feint just before a defender reaches the ball. When defending, switch to a player ahead of the attacker and time a tackle as the ball comes within reach.
+
+**Slide tackle.** Press the tackle key twice, or the slide key. The player goes to ground and slides about two metres in the direction you hold, turning toward the ball when it is close and ahead. The slide reaches further than a standing tackle and takes the ball from any side: the carrier is knocked off his stride, the ball stays at the slider's foot and he gets up with it. He needs more than a second to slide and stand up, and can do nothing else in that time, so a miss leaves a gap. He cannot slide again straight away. If the first press of a double press already wins the ball, the second press is ignored rather than starting a shot.
 
 **Try a volley at kickoff.** Press W to flick up the ball and tap S while it is airborne. Your player will try to hit it as it drops. For a teammate's volley, aim at the teammate and press Q to lob the ball. Tap S before it comes down and aim up or down to pick a side of the goal. The broken yellow ring predicts the landing spot.
 
@@ -35,7 +40,9 @@ Hold the shot button, aim up or down, then release. Use short taps for quick fin
 
 **Goalkeepers and shooting.** Each team has a goalkeeper the computer controls. He stands on the line between the ball and the middle of the goal, side-steps to stay there, comes out to narrow the angle and sets himself when the ball is close. He dives at full stretch and takes a moment to get back up, so the far corner can be out of his reach. He holds soft shots at the chest, parries hard ones, then puts the ball down and passes out to start an attack. With no aim held, a shot goes to the side the goalkeeper has left open. Aim up or down to pick a corner yourself; the ball curls toward it. Harder shots are less accurate.
 
-**On a phone.** Hold the phone sideways. Put your left thumb anywhere on the left half of the screen and the stick appears under it. The right thumb has Shoot (hold for power), Pass, Lob and Run, with Feint, Flick and Roll in a row above them. The game goes full screen when a match starts, and the button at the top right switches it on and off. iPhones cannot go full screen from a web page: in Safari, use Share, then Add to Home Screen, and open the game from its icon. When a ball is in the air to you the buttons change to Volley, Header and Bicycle. Control passes to the team-mate nearest the ball when you lose it. Gamepad labels use the standard Xbox layout. In the main menu, A begins a match, Y displays controls and the directional pad changes pitch. Controller support depends on the browser and device.
+**On a phone.** Hold the phone sideways. Put your left thumb anywhere on the left half of the screen and the stick appears under it. The right thumb has Shoot (hold for power), Pass, Lob and Run, with Feint, Flick and Roll in a row above them. Without the ball, Shoot becomes Tackle and Lob becomes Slide; tapping Tackle twice also slides.
+
+**Button layouts.** Open **Button layout** from the pause menu, the settings or the controls screen. A small picture shows where the buttons will sit. There are four layouts, of the kinds common in mobile football games: **Classic** (Shoot in the corner, Pass beside it, tricks in a row on top), **Arc** (the main buttons fan out around the thumb, Run at the top), **Diamond** (four buttons in a cross like a gamepad) and **Simple** (only Pass, Shoot, Run and Feint; swipe up on Feint to flick, sideways to roll). Buttons come in three sizes and can go on the left for left-handed play, which moves the stick to the right. The choice is saved on the device. The game goes full screen when a match starts, and the button at the top right switches it on and off. iPhones cannot go full screen from a web page: in Safari, use Share, then Add to Home Screen, and open the game from its icon. When a ball is in the air to you the buttons change to Volley, Header and Bicycle. Control passes to the team-mate nearest the ball when you lose it. Gamepad labels use the standard Xbox layout. In the main menu, A begins a match, Y displays controls and the directional pad changes pitch. Controller support depends on the browser and device.
 
 ## Online play
 
@@ -101,5 +108,7 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | art-direction.txt | Image generation prompts |
 | verify.mjs | Match simulation tests |
 | online-test.mjs and loadtest.mjs | Two-browser online match and server load check |
+| controls-test.mjs | Changing keys, the slide tackle in the browser, and every phone layout on three screen sizes |
+| slide-sheet.mjs | Renders the slide tackle frame by frame for checking the animation |
 
 The reference photos guided the settings. The game uses original movement code and procedurally built 3D models. It includes no player likenesses or animation files from commercial football games. The built-in image generation tool created the title art and five other photographic textures. The faces are fictional. The animation is procedural. Three.js and Fontsource-provided font licenses appear at the end of the built HTML.
