@@ -301,3 +301,26 @@ html,body,button,canvas,#hud,#home,#overlay{touch-action:none;-webkit-user-selec
 #liveNote{color:#bff5d3;margin-top:-4px}
 @keyframes live{0%{box-shadow:0 0 0 0 #3fe07fb0}70%,100%{box-shadow:0 0 0 .55em #3fe07f00}}
 .meta{flex-wrap:wrap;row-gap:.35em}
+/* iPhone: keep everything clear of the status bar, the notch and the home bar. A game saved to the
+   home screen is drawn under the status bar, and iOS blurs whatever sits there, so the top row
+   starts well below it. In a browser tab these insets are zero and nothing moves. */
+:root{--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--top:max(var(--y),calc(var(--st) * 1.4));--live:max(3.6vh,calc(var(--st) * 1.4))}
+.country,#tools{top:var(--top)}
+.country,.front,.venue{left:max(var(--x),calc(var(--sl) + 6px))}
+#tools{right:max(3.65vw,calc(var(--sr) + 6px))}
+.venue{bottom:max(var(--y),calc(var(--sb) + 6px))}
+body.live #tools{top:var(--live);right:max(3vw,calc(var(--sr) + 6px))}
+#score,#ping{top:var(--live)}
+#ping{left:max(3vw,calc(var(--sl) + 6px))}
+#overlay{padding:var(--st) var(--sr) var(--sb) var(--sl)}
+@media(max-aspect-ratio:9/10){
+ #tools{right:max(var(--x),calc(var(--sr) + 6px))}
+ #score{top:calc(max(4vh,var(--st) * 1.4) + 41px)}
+ body.live.touch #rotate{top:calc(max(4vh,var(--st) * 1.4) + 92px)}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .venue{left:auto;right:max(var(--x),calc(var(--sr) + 6px))}
+}
+@media(max-height:540px) and (orientation:landscape) and (max-width:700px){
+ .venue{bottom:auto;top:calc(var(--top) + 41px)}
+}

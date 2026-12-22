@@ -48,5 +48,32 @@ try{
     assert.deepEqual(errors,[])
     await ctx.close()
   }
-  console.log('Phone: no overlapping title buttons on six screens, double taps stopped, buttons still work.')
+  // An iPhone that runs the game from the home screen: nothing sits under the status bar (59px here)
+  // in portrait, or under the notch and home bar in landscape.
+  for(const [w,h,st,side,sb] of [[390,844,59,0,34],[844,390,0,59,21],[667,375,0,0,0]]){
+    const ctx=await browser.newContext({viewport:{width:w,height:h},hasTouch:true,isMobile:true})
+    const p=await ctx.newPage()
+    await p.goto(new URL('test.html',import.meta.url).href);await p.evaluate(()=>document.fonts.ready)
+    await p.evaluate(([st,side,sb])=>{const r=document.documentElement.style;r.setProperty('--st',st+'px');r.setProperty('--sl',side+'px');r.setProperty('--sr',side+'px');r.setProperty('--sb',sb+'px')},[st,side,sb])
+    await p.waitForTimeout(200)
+    const box=sel=>p.evaluate(sel=>{const r=document.querySelector(sel).getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom}},sel)
+    const clear=async(sel,where)=>{
+      const r=await box(sel)
+      assert.ok(r.t>=st*1.39&&r.l>=side&&r.r<=w-side+.5&&r.b<=h-sb+.5,`${w}x${h} ${where}: ${sel} is in the way of the phone's own bars ${JSON.stringify(r)}`)
+      return r
+    }
+    const apart=(a,b,what)=>assert.ok(a.r<=b.l+2||b.r<=a.l+2||a.b<=b.t+2||b.b<=a.t+2,`${w}x${h}: ${what} overlap`)
+    for(const sel of ['#sound','#settings','.country','#prev','#next','#play','#how'])await clear(sel,'title')
+    apart(await box('.country'),await box('#sound'),'the flag and the sound button')
+    if(st)await p.screenshot({path:'snapshots/safe-port.jpg',type:'jpeg',quality:80})
+    await p.tap('#settings');await clear('#dialog','settings');await p.tap('#close')
+    await p.waitForTimeout(500);await p.tap('#play')
+    await p.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:40000})
+    const score=await clear('#score','match'),pause=await clear('#pause','match')
+    if(h>w)apart(score,await box('#rotate'),'the score and the turn-your-phone note')
+    apart(score,pause,'the score and the pause button');apart(score,await box('#sound'),'the score and the sound button')
+    if(st)await p.screenshot({path:'snapshots/safe-match.jpg',type:'jpeg',quality:80})
+    await ctx.close()
+  }
+  console.log('Phone: no overlapping title buttons on six screens, double taps stopped, buttons still work, nothing under the status bar.')
 }finally{await browser.close()}
