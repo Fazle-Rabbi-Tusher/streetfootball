@@ -86,7 +86,7 @@ try{
       for(const [kind,hold,list] of [['pass',1,[4,6,8]],['shoot',40,[2,6,6,8]]]){at();go(20,{x:.6,z:0});g.action(kind,{x:1,z:0});go(hold,{x:.6,z:0});if(kind==='shoot')g.action('release',{x:1,z:0});for(const n of list){go(n,{x:.3,z:0});near(p,kind,1.2)}}
       // The rest are set straight on the clocks that the match runs.
       const act=(name,set,times,turn=1.1)=>{at(undefined,false);go(10);for(const t of times){set(p,t);Object.assign(b,{x:p.x+.4,z:p.z,y:1.3});lab.pose(1,1/60);for(let i=0;i<14;i++){set(p,t);lab.pose(1,1/60)}near(p,name+' '+t.toFixed(2),turn)}}
-      act('volley',(p,t)=>{p.volley=.49-t},[.06,.16]);act('header',(p,t)=>{p.head=.42-t},[.05,.16]);act('bicycle kick',(p,t)=>{p.bike=.62-t},[.1,.16,.3],1.57)
+      act('volley',(p,t)=>{p.volley=.49-t},[.06,.16]);act('header',(p,t)=>{p.head=.62-t},[.05,.16]);act('bicycle kick',(p,t)=>{p.bike=1.25-t},[.1,.16,.3],1.57)
       act('slide',(p,t)=>{p.slide=1.3-t},[.1,.3,.6,.85,1.05],1.2);act('staggered',(p,t)=>{p.stun=.85-t},[.12])
     },0)
     if(doing('gait'))await job('gait-'+L,{look,time:times[0],pitch:pitches[0],w:960,h:720},300,8,()=>{
@@ -173,7 +173,7 @@ try{
         let k={x:0,z:0};for(let i=0;i<5400;i++){
           if(i%40===0){const a=dice()*6.28,r=dice();k={x:r<.12?0:Math.cos(a),z:r<.12?0:Math.sin(a),sprint:dice()<.4}}
           if(i%55===20)g.action(['pass','shoot','slide','lob','roll','feint'][i/55%6|0],k);if(i%55===45)g.action('release',k)
-          if(i%900===600&&g.phase==='play'){const w=g.players[i/900%6|0],o=['volley','head','bike'][i/900%3|0];w[o]={volley:.49,head:.42,bike:.62}[o]}
+          if(i%900===600&&g.phase==='play'){const w=g.players[i/900%6|0],o=['volley','head','bike'][i/900%3|0];w[o]={volley:.49,head:.62,bike:1.25}[o]}
           lab.real(1/120,k);lab.real(1/120,k);lab.pose(1)
           for(const w of g.players)for(const c of ['slide','dive','block','volley','head','bike','kick','stun','cel','tap','call'])if(w[c])seen[c]=(seen[c]||0)+1
           if(i%3===0){v.scene.updateMatrixWorld();const f=[g.b.x,g.b.y,g.b.z];for(const o of v.poses){const b=o.group.children.find(m=>m.isSkinnedMesh).skeleton.bones;for(let j=0;j<15;j++){q.setFromMatrixPosition(b[j].matrixWorld);f.push(q.x,q.y,q.z)}}out.push(f)}

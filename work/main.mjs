@@ -1,7 +1,7 @@
 import {setupInstall} from './install.mjs'
 import {photosReady} from './photos.mjs'
 import {View} from './view.mjs'
-import {Match,SIZE,clamp} from './match.mjs'
+import {Match,SIZE,X,clamp} from './match.mjs'
 import {lettering,AudioFX} from './menu.mjs'
 import {Link,encode,decode,tick,pack,predict,remember,settle,hold} from './net.mjs'
 import {Voice} from './voice.mjs'
@@ -147,7 +147,7 @@ function sync(){
   fx.on=!!prefs.sound
   voice.on=fx.on;voice.mode=prefs.voice
   if(!fx.on)voice.stop()
-  if(fx.master)fx.master.gain.value=fx.on?.21:0
+  if(fx.master)fx.master.gain.value=fx.on?fx.loud:0
   // Day or night. The button shows what it switches to.
   const dark=isNight();cl.toggle('night',dark);cl.toggle('field',prefs.pitch===2);cl.toggle('river',prefs.pitch===1);view?.setNight(dark)
   cl.toggle('painted',isPainted());if(view)view.painted=isPainted()
@@ -303,6 +303,7 @@ function open(id){
       touch?'Without the ball the same button tackles: press it <strong>twice</strong> for a slide tackle.':typing?'Without the ball the same key tackles: press it <strong>twice</strong> for a slide tackle, or use the slide key.':'Without the ball the same key tackles: press it <strong>twice</strong> for a slide tackle.',
       '<strong>In the air</strong>, flick up or lob to a teammate, then press <strong>{shoot}</strong> for a volley, <strong>{lob}</strong> for a header or <strong>{feint}</strong> for a bicycle kick. The yellow circle marks the landing spot.',
       '<strong>First-time shots</strong>: when a pass or a lob reaches you near their goal, a bar fills as the ball comes in. Press <strong>{shoot}</strong> in the <strong>green band</strong> for a clean strike. Too early or too late and you mishit it.',
+      '<strong>Ball roll</strong>: roll just as a defender lunges in and he stumbles past you. Too early and he is still in front of you.',
       '<strong>When your goalkeeper holds the ball</strong>, <strong>{pass}</strong> throws it to a teammate, <strong>{shoot}</strong> puts it down at his feet and <strong>{lob}</strong> kicks it long.',
       touch?'<strong>After a goal</strong> choose a celebration.':'<strong>After a goal</strong> choose a celebration with <strong>{keys}</strong>.',
       ...typing?['<strong>Esc</strong> pauses.']:[]
@@ -638,7 +639,7 @@ function announceText(){$('announce').textContent=scorer===(game?.side||0)?t('Go
 function promptText(){$('prompt').innerHTML=game.mirror?icon('arrow')+' '+t('Attack left'):t('Attack right')+' '+icon('arrow')}
 function events(e,p){
   if(net.role==='host'&&game)net.ev.push([e,...pack(game,p)])
-  fx.play(e)
+  fx.play(e,{speed:game?Math.hypot(game.b.vx,game.b.vy,game.b.vz):10})
   const me=game?.side||0
   if(game&&calls[e]){if(p.team===me)shout(calls[e],p)}
   else if(game&&e==='miss'){if(p.team===me)shout('miss',p,true)}
@@ -649,6 +650,7 @@ function events(e,p){
   }
   view?.flash(e,p)
   if((e==='early'||e==='late')&&p.team===me)Object.assign(timed,{word:e==='early'?'Too early!':'Too late!',until:performance.now()+900})
+  if(e==='beaten'&&p.team===me)Object.assign(timed,{word:'Beat him!',until:performance.now()+900})
   if(e==='perfect'){
     Object.assign(ace,{p,until:performance.now()+1000})
     // Hiding it first starts its animation again.
@@ -781,6 +783,14 @@ function hud(){
   }
 }
 const idleKeys={x:0,z:0}
+// The crowd murmurs, and gets louder as the ball nears a goal.
+let murmur=0
+function crowd(ts){
+  if(ts<murmur&&murmur-ts<400)return
+  murmur=ts+250
+  const near=clamp((Math.abs(game.b.x)/X-.4)/.5,0,1)
+  fx.crowd(game.phase==='goal'?1:game.phase==='play'?.25+.45*near+(game.b.shot?.3:0):.2)
+}
 function frame(ts){
   if(!game)return
   const delta=(ts-old)/1000,dt=clamp(delta,0,.1);old=ts
@@ -806,8 +816,9 @@ function frame(ts){
     }
     if(!game)return
     view.draw(dt,ts/1000,prefs.wide);hud()
+    if(!stop&&!dialog)crowd(ts)
   }
   anim=requestAnimationFrame(frame)
 }
 const relabelInstall=setupInstall({isLive:()=>screen==='game',t})
-if(DIAGNOSTIC)window.checkGame={pingLive,get live(){return live},get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},net,halt,voice}
+if(DIAGNOSTIC)window.checkGame={pingLive,get live(){return live},get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},net,halt,voice,fx}

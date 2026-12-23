@@ -6,7 +6,7 @@
 import {X,Z,wet,clamp,venue} from './physics.mjs'
 import {CELEBRATIONS} from './celebrate.mjs'
 import {CHARGE} from './match.mjs'
-const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','volley','scoop','roll','rollSide','feint','lunging','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','head','bike','diveY','grab','hands','slide','set','block','beaten','call']
+const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','volley','scoop','roll','rollSide','burst','feint','lunging','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','head','bike','diveY','grab','hands','slide','set','block','beaten','call']
 const kinds=['','shot','pass','lob','flick','volley','head','bicycle']
 const parties=['',...Object.keys(CELEBRATIONS)]
 const r=v=>Math.round((+v||0)*1000)/1000
@@ -90,7 +90,7 @@ function meter(g){
 }
 // Countdowns that drive the animations. The guest runs them down between snapshots, so a dive or a
 // slide moves every frame and not only when a snapshot arrives.
-const timers=['kick','volley','scoop','roll','feint','lunging','stun','tap','touchWait','dive','head','bike','grab','slide','set','block','beaten','call']
+const timers=['burst','kick','volley','scoop','roll','feint','lunging','stun','tap','touchWait','dive','head','bike','grab','slide','set','block','beaten','call']
 export function tick(g,dt){
   const n=g.net
   if(!n?.bt)return
@@ -140,7 +140,7 @@ export function predict(g,dt,k){
   if(p.energy<.04)n.tired=true
   if(p.energy>.25)n.tired=false
   const moving=k.x||k.z,run=k.sprint&&!n.tired&&moving,own=g.owner===p
-  const speed=(k.close?2.7:run?6.65:4.8)*(own?.94:1)*(g.ch[g.side].on?.73:1)
+  const speed=(k.close?2.7:run?6.65:4.8)*(own?p.burst?1.1:.94:1)*(g.ch[g.side].on?.73:1)
   const f=1-Math.pow(1-(moving?10.5:14)/120,dt*120),grip=1-wet(n.px,n.pz,g.venue)*.105
   n.pvx+=(k.x*speed-n.pvx)*f;n.pvz+=(k.z*speed-n.pvz)*f
   n.px=clamp(n.px+n.pvx*dt*grip,-X+.28,X-.28);n.pz=clamp(n.pz+n.pvz*dt*grip,-Z+.27,Z-.27)

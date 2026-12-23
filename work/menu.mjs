@@ -46,62 +46,154 @@ export function lettering(bangla=false){
   for(let i=0;i<140;i++)c.fillRect(rand()*179+25,rand()*62+692,rand()*10,rand()*6)
   c.restore()
 }
+// Every sound is made here from noise and simple tones: there are no recordings in the game.
 export class AudioFX{
-  constructor(){this.on=true}
-  init(){
-    if(!this.on||!window.AudioContext)return
+  constructor(){this.on=true;this.last={};this.loud=.3}
+  init(ctx=null){
+    if(!this.on||!ctx&&!window.AudioContext)return
     if(!this.ctx){
-      const a=this.ctx=new AudioContext()
-      this.master=a.createGain();this.master.gain.value=.21;this.master.connect(a.destination)
+      const a=this.ctx=ctx||new AudioContext()
+      this.master=a.createGain();this.master.gain.value=this.loud
+      // Holds the loudest moments together, so a goal never crackles.
+      const c=a.createWaveShaper(),n=1025;c.curve=Float32Array.from({length:n},(_,i)=>{const x=i/(n-1)*2-1,v=Math.abs(x);return Math.sign(x)*(v<.5?v:.5+.4*Math.tanh((v-.5)/.4))})
+      this.master.connect(c);c.connect(a.destination)
       const buf=this.noise=a.createBuffer(1,a.sampleRate*3,a.sampleRate)
       const arr=buf.getChannelData(0)
       for(let i=0;i<arr.length;i++)arr[i]=Math.random()*2-1
+      // People clapping, mixed once here, so that a goal does not have to start fifty little sounds in one frame.
+      const clap=this.applause=a.createBuffer(1,a.sampleRate*3,a.sampleRate),out=clap.getChannelData(0),len=a.sampleRate*.03|0
+      for(let i=0;i<70;i++){
+        const at=Math.random()*(out.length-len)|0,amp=.35+.65*Math.random(),soft=.25+.4*Math.random();let low=0,deep=0
+        for(let n=0;n<len;n++){low+=(arr[at+n]-low)*soft;deep+=(low-deep)*.09;out[at+n]+=(low-deep)*amp*Math.exp(-n/len*6)}
+      }
     }
-    if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{})
+    if(this.ctx.state==='suspended'&&!ctx)this.ctx.resume().catch(()=>{})
   }
   tone(freq,end,length,amp=.4,offset=0,type='sine'){
     if(!this.on||!this.ctx)return
     const a=this.ctx,t=a.currentTime+offset,n=a.createOscillator(),v=a.createGain()
     n.type=type;n.frequency.setValueAtTime(freq,t);n.frequency.exponentialRampToValueAtTime(end,t+length)
-    v.gain.setValueAtTime(.001,t);v.gain.exponentialRampToValueAtTime(amp,t+.012);v.gain.exponentialRampToValueAtTime(.001,t+length)
+    v.gain.setValueAtTime(.001,t);v.gain.exponentialRampToValueAtTime(amp,t+Math.min(.012,length*.1));v.gain.exponentialRampToValueAtTime(.001,t+length)
     n.connect(v);v.connect(this.master);n.start(t);n.stop(t+length+.02)
   }
-  hiss(seconds,freq,amp){
+  // Filtered noise. "rise" is how long it takes to swell, and "to" is where the filter slides.
+  hiss(seconds,freq,amp,offset=0,{type='bandpass',q=.66,rise=seconds*.1,to=freq}={}){
     if(!this.on||!this.ctx)return
-    const a=this.ctx,t=a.currentTime,n=a.createBufferSource(),f=a.createBiquadFilter(),v=a.createGain()
-    n.buffer=this.noise;f.type='bandpass';f.frequency.value=freq;f.Q.value=.66
+    const a=this.ctx,t=a.currentTime+offset,n=a.createBufferSource(),f=a.createBiquadFilter(),v=a.createGain()
+    n.buffer=this.noise;n.loop=true;f.type=type;f.Q.value=q
+    f.frequency.setValueAtTime(freq,t);f.frequency.exponentialRampToValueAtTime(to,t+seconds)
     n.connect(f);f.connect(v);v.connect(this.master)
-    v.gain.setValueAtTime(.002,t);v.gain.linearRampToValueAtTime(amp,t+seconds*.1);v.gain.exponentialRampToValueAtTime(.001,t+seconds)
-    n.start();n.stop(t+seconds)
+    v.gain.setValueAtTime(.001,t);v.gain.linearRampToValueAtTime(amp,t+rise);v.gain.exponentialRampToValueAtTime(.001,t+seconds)
+    n.start(t,Math.random()*2.5);n.stop(t+seconds+.02)
   }
-  play(e){
+  // A boot on the ball: the click of the leather, the slap, and the air inside giving way. No two are quite the same.
+  kick(force,offset=0){
+    const v=.94+Math.random()*.12,f=Math.max(.15,Math.min(1.3,force))
+    this.hiss(.014,3600,.5+.9*f,offset,{type:'highpass',rise:.001})
+    this.hiss(.05+.03*f,(900+700*f)*v,.5+1.1*f,offset,{q:.8,rise:.002,to:420})
+    this.tone((205+45*f)*v,48,.09+.09*f,.65+1.5*f,offset)
+    this.tone(410*v,150,.045,.3+.4*f,offset,'triangle')
+  }
+  // People on the touchline: many voices on one vowel, sliding from one pitch to another.
+  voices(from,to,seconds,amp,offset=0,open=1){
     if(!this.on||!this.ctx)return
+    const a=this.ctx,t=a.currentTime+offset,out=a.createGain()
+    out.gain.setValueAtTime(.001,t);out.gain.linearRampToValueAtTime(amp,t+seconds*.22);out.gain.setValueAtTime(amp,t+seconds*.45);out.gain.exponentialRampToValueAtTime(.001,t+seconds)
+    for(const [f,g,q] of open?[[720,1,5],[1150,.6,7],[2600,.14,6]]:[[430,1,5],[820,.5,7],[2400,.07,6]]){
+      const b=a.createBiquadFilter(),v=a.createGain();b.type='bandpass';b.frequency.value=f;b.Q.value=q;v.gain.value=g;b.connect(v);v.connect(out)
+      ;(out.parts??=[]).push(b)
+    }
+    for(let i=0;i<7;i++){
+      const n=a.createOscillator(),k=(i%2?1:1.62)*(.86+Math.random()*.28),late=Math.random()*.09
+      n.type='sawtooth';n.frequency.setValueAtTime(from*k,t+late);n.frequency.linearRampToValueAtTime(to*k,t+seconds)
+      const v=a.createGain();v.gain.value=.16;n.connect(v);for(const b of out.parts)v.connect(b)
+      n.start(t+late);n.stop(t+seconds+.02)
+    }
+    out.connect(this.master)
+  }
+  claps(seconds,amp,offset=0){
+    if(!this.on||!this.ctx)return
+    const a=this.ctx,t=a.currentTime+offset,n=a.createBufferSource(),v=a.createGain()
+    n.buffer=this.applause;n.loop=true;n.connect(v);v.connect(this.master)
+    v.gain.setValueAtTime(.001,t);v.gain.linearRampToValueAtTime(amp,t+.12);v.gain.setValueAtTime(amp,t+seconds*.55);v.gain.exponentialRampToValueAtTime(.001,t+seconds)
+    n.start(t,Math.random()*2.5);n.stop(t+seconds+.02)
+  }
+  // The two sides of a dhol: the deep one and the sharp one.
+  dhol(offset,deep,amp){
+    if(deep){this.tone(128,62,.26,amp*1.5,offset);this.hiss(.03,500,amp*.6,offset,{rise:.001})}
+    else{this.tone(430,330,.07,amp*.5,offset,'triangle');this.hiss(.035,2300,amp*.8,offset,{q:1.4,rise:.001})}
+  }
+  // The murmur of the crowd, from 0 (nobody) to 1 (a chance at goal). It fades by itself when it is no longer asked for,
+  // so it stops with the match.
+  crowd(level){
+    if(!this.on||!this.ctx)return
+    const a=this.ctx,t=a.currentTime
+    if(!this.hum){
+      const v=this.hum=a.createGain();v.gain.value=0;v.connect(this.master)
+      for(const [f,q,g,rate] of [[330,.9,1,.83],[680,1.1,.62,1],[1250,1.4,.2,1.13]]){
+        const n=a.createBufferSource(),b=a.createBiquadFilter(),k=a.createGain(),w=a.createOscillator(),d=a.createGain()
+        n.buffer=this.noise;n.loop=true;n.playbackRate.value=rate;b.type='bandpass';b.frequency.value=f;b.Q.value=q;k.gain.value=g
+        // It breathes a little, each band at its own pace.
+        w.frequency.value=.23*rate;d.gain.value=g*.3;w.connect(d);d.connect(k.gain);w.start()
+        n.connect(b);b.connect(k);k.connect(v);n.start(0,Math.random()*2)
+      }
+    }
+    const g=this.hum.gain;g.cancelScheduledValues(t)
+    g.setTargetAtTime(level<=0?0:.1+.34*level,t,.35);g.setTargetAtTime(0,t+.9,.25)
+  }
+  // "at" tells what is known about the moment: how fast the ball is now.
+  play(e,at={}){
+    if(!this.on||!this.ctx)return
+    // The same sound twice in the same instant is only louder, not better.
+    const now=this.ctx.currentTime;if(now-(this.last[e]??-1)<.03)return
+    this.last[e]=now
+    const speed=at.speed??10
+    if(e==='shot')this.kick(.45+speed/32)
+    if(e==='pass')this.kick(.18+speed/60)
+    if(e==='volley')this.kick(1.25)
+    if(e==='bicycle'){this.hiss(.2,700,.5,0,{to:2600});this.kick(1.3);this.voices(210,300,.8,1.3,.06);this.hiss(.09,260,1.2,.42,{type:'lowpass',rise:.004});this.tone(92,44,.14,.9,.42)}
+    if(e==='head'){this.tone(345,165,.075,1.15,0,'triangle');this.tone(150,82,.09,.8);this.hiss(.03,760,.75,0,{rise:.001})}
+    if(e==='lob'||e==='flick'){this.kick(e==='lob'?.42:.16);this.hiss(.24,900,.16,.03,{to:2200})}
+    if(e==='touch'||e==='take')this.kick(e==='touch'?.16:.3)
+    if(e==='tap'){this.tone(196,84,.06,.42);this.hiss(.022,950,.26,0,{rise:.001})}
+    if(e==='bounce'){this.tone(236,104,.085,.55);this.tone(472,300,.05,.14,0,'triangle');this.hiss(.03,640,.25,0,{rise:.001})}
+    // The goals are bamboo: a hollow knock, and the rest of the frame rattling after it.
     if(e==='post'){
-      this.tone(794,569,.43,.31);this.tone(1376,1260,.35,.22);this.hiss(.11,1810,.38)
+      this.tone(436,405,.2,1.1,0,'triangle');this.tone(1012,950,.1,.42);this.hiss(.02,2100,1.1,0,{rise:.001})
+      for(let i=1;i<4;i++)this.tone(560+70*i,520+70*i,.05,.3/i,.05+.055*i,'triangle')
+      this.voices(300,180,.9,1.4,.08,0)
     }
-    if(e==='net')this.hiss(.46,2870,.41)
-    if(e==='volley'){this.tone(226,44,.23,1.95);this.hiss(.17,1050,.98)}
-    if(e==='bounce'||e==='tap')this.tone(118,61,.099,.24)
-    if(e==='lob'||e==='flick'){this.tone(146,73,.12,.75);this.hiss(.17,1390,.3)}
-    if(e==='block')this.tone(179,63,.22,.77)
+    if(e==='wall'){this.tone(158,58,.13,1);this.hiss(.07,560,.8,0,{rise:.002});this.hiss(.16,2400,.16,.02)}
+    if(e==='net'){this.hiss(.34,3300,.5,0,{rise:.02,to:1500});this.hiss(.22,5200,.24,.07,{type:'highpass'});this.tone(96,52,.16,.6)}
+    if(e==='block'){this.tone(170,60,.15,1.1);this.hiss(.05,700,.9,0,{rise:.001})}
+    // Gloves on the ball, then people clapping it.
+    if(e==='save'){this.hiss(.05,1500,1.5,0,{rise:.001,to:700});this.tone(182,66,.13,1.2);this.voices(230,330,.75,1,.05);this.claps(1.2,.4,.2)}
+    if(e==='dive'||e==='spread'){this.hiss(.22,480,.4,0,{to:1300});this.tone(86,46,.13,.7,.3);this.hiss(.16,420,.5,.3,{type:'lowpass',rise:.008})}
+    if(e==='drop')this.tone(150,80,.08,.4)
+    if(e==='miss'){this.voices(330,170,1.15,1.7,.12,0);this.hiss(1,600,.22,.1,{rise:.25})}
     if(e==='tick')this.tone(560,745,.107,.17)
-    if(['shot','pass','take','wall','touch'].includes(e)){
-      const force=e==='shot'?1.8:e==='touch'?.43:1
-      this.tone(174,49,.16,.9*force);this.hiss(.111,731,.46*force)
-    }
     // On top of the sound of the kick: a deep thump and a short bright ring.
-    if(e==='perfect'){this.tone(112,34,.3,2.1);this.hiss(.09,2300,.7);this.tone(988,1480,.24,.2,.03,'triangle')}
-    if(e==='lunge'||e==='skill')this.hiss(.245,1754,.13)
-    if(e==='slide')this.hiss(.5,900,.2)
-    if(e==='ready'||e==='end'){
-      this.tone(2020,1713,.39,.19);this.tone(2170,1855,.34,.134)
-      if(e==='end')this.tone(2245,1610,.62,.18,.44)
-    }
-    // A short whistle and a cheer from the street.
-    if(e==='celebrate'){this.tone(1500,2350,.22,.12);this.tone(2350,1700,.3,.12,.24);this.hiss(1.5,1050,.5)}
+    if(e==='perfect'){this.tone(112,34,.3,1.9);this.tone(988,1480,.24,.2,.03,'triangle')}
+    if(e==='lunge')this.hiss(.2,1500,.42,0,{to:600})
+    // The sole brushing over the ball, twice.
+    if(e==='skill'){this.hiss(.11,1900,.32,0,{to:900});this.hiss(.13,1300,.26,.13,{to:2400})}
+    if(e==='beaten'){this.hiss(.26,700,.45,0,{to:2800});this.voices(240,370,.85,1.5,.05);this.claps(.9,.35,.25)}
+    if(e==='slide'){this.hiss(.55,1250,.5,0,{rise:.04,to:380});this.hiss(.3,3400,.14)}
+    if(e==='ready'||e==='end')for(const [at,len] of e==='end'?[[0,.2],[.3,.2],[.6,.75]]:[[0,.42]])this.whistle(at,len)
+    if(e==='celebrate'){this.voices(260,360,1.2,1.7);this.claps(1.7,.55)}
     if(e==='goal'){
-      this.hiss(2.22,666,.85);this.hiss(1.8,1423,.43)
-      for(let i=0;i<3;i++)this.tone([294,370,440][i],[296,372,443][i],.63,.29,i*.105,'triangle')
+      this.hiss(2.6,620,.7,0,{rise:.18});this.hiss(2.2,1450,.36,0,{rise:.2})
+      this.voices(250,390,1.7,2.1,.03);this.voices(330,440,1.5,1.4,.5);this.claps(2.7,.6,.2)
+      for(const [i,deep] of [[0,1],[1,0],[1.5,0],[2,1],[3,0],[3.5,1],[4,1],[5,0],[5.5,0],[6,1],[7,0],[7.5,0],[8,1]])this.dhol(.25+i*.19,deep,.75)
     }
+  }
+  // The pea inside is what makes a whistle shake.
+  whistle(offset,length){
+    if(!this.on||!this.ctx)return
+    const a=this.ctx,t=a.currentTime+offset,v=a.createGain(),pea=a.createOscillator(),d=a.createGain()
+    pea.frequency.value=34;d.gain.value=70;pea.connect(d);pea.start(t);pea.stop(t+length+.05)
+    v.gain.setValueAtTime(.001,t);v.gain.linearRampToValueAtTime(.2,t+.02);v.gain.setValueAtTime(.2,t+length*.8);v.gain.exponentialRampToValueAtTime(.001,t+length)
+    for(const f of [2140,2290]){const n=a.createOscillator();n.frequency.value=f;d.connect(n.frequency);n.connect(v);n.start(t);n.stop(t+length+.02)}
+    v.connect(this.master);this.hiss(length,2300,.1,offset,{rise:.02})
   }
 }

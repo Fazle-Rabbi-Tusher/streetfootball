@@ -120,6 +120,23 @@ const roll=isolation()
 roll.action('roll',neutral)
 advance(roll,23)
 assert.ok(Math.abs(roll.b.z)>.55)
+// A ball roll at the right moment beats a defender who is closing in. Too early, or with nobody near, it is only a roll.
+{
+  const duel=(at,side)=>{
+    const m=isolation(),u=m.user,f=m.players.find(p=>p.team===1&&!p.gk)
+    Object.assign(u,{x:0,z:0,vx:0,vz:0});Object.assign(m.b,{x:.5,z:0,y:R,vx:0,vy:0,vz:0});m.gain(u);u.safe=0
+    Object.assign(f,{x:at,z:0,vx:-4.5,vz:0,stun:0,wait:0,lunging:0})
+    m.events.length=0;m.action('roll',{x:1,z:side});return {m,u,f}
+  }
+  for(const side of [-1,1]){
+    const {m,u,f}=duel(1.75,side)
+    assert.ok(m.events.includes('beaten')&&f.stun>.5&&u.safe>.5&&u.burst>0,'a timed roll beats him')
+    let ran=0;for(let i=0;i<100;i++){advance(m,1,{x:1,z:0,sprint:true});ran=Math.max(ran,Math.hypot(u.vx,u.vz));assert.equal(m.owner,u)}
+    assert.ok(Math.sign(u.z)===side&&u.x>f.x+.5,'and leaves him behind');assert.ok(ran>6.8)
+  }
+  const early=duel(4,1);assert.ok(!early.m.events.includes('beaten')&&!early.f.stun&&early.u.roll>0&&!early.u.burst)
+  const still=duel(4,1);still.m.phase='play';still.u.roll=still.u.skillWait=0;Object.assign(still.f,{x:still.u.x+.9,z:still.u.z,vx:0,vz:0});assert.equal(still.m.dodge(still.u),null)
+}
 for(const aerial of ['lob','flick']){
   const m=new Match(1,60)
   m.action(aerial,neutral);if(aerial==='lob')m.action('lobRelease',neutral)
@@ -155,6 +172,8 @@ for(const [press,stat] of [['lob','headers'],['skill','bikes']]){
   m.action('lob',neutral);m.action('lobRelease',neutral);m.action(press,neutral)
   for(let i=0;i<260&&!m[stat][0];i++)m.update(1/120,neutral)
   assert.equal(m[stat][0],1);assert.ok(m.b.shot&&m.b.vx>0)
+  // On his back after the bicycle kick he can neither tackle nor feint.
+  if(press==='skill'){const p=m.players.find(q=>q.bike>0);m.users[0]=p;m.owner=null;m.action('skill',neutral);m.tackle(p);assert.ok(p.bike>.5&&!p.feint&&!p.lunging)}
 }
 // Goalkeepers: eight players, the keepers stay near their lines and stop most shots from range.
 {
@@ -636,7 +655,7 @@ console.log('Celebrations: who, when, how long, how far, the walls, computer sid
     return {speed,seen,kind:u.kind,perfect:!!m.b.perfect}
   }
   for(const [high,press,kind] of [[false,'shoot','shot'],[true,'shoot','volley'],[true,'lob','head'],[true,'skill','bicycle']]){
-    const good=strike(high,press,.1),early=strike(high,press,.5),wild=strike(high,press,.5,true)
+    const good=strike(high,press,.15),early=strike(high,press,.5),wild=strike(high,press,.5,true)
     assert.ok(good.perfect&&good.kind===kind&&good.seen.includes('perfect')&&!good.seen.includes('early'),'well timed '+kind)
     assert.ok(early.speed>5&&!early.perfect&&early.seen.includes('early'),'rushed '+kind)
     assert.ok(good.speed>early.speed*1.2,'good timing hits it harder: '+good.speed+' '+early.speed)

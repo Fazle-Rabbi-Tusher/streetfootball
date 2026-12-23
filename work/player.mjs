@@ -1,7 +1,7 @@
 import {Quaternion,Vector3,Matrix4,Euler} from 'three'
 import {group,shadow} from './art.mjs'
 import {athlete,upper,lower,pelvis} from './athlete.mjs'
-import {clamp,stride as strideLength,DIVE,SET,BLOCK,BEATEN,CALL,SLIDE,SLIDE_RUN,leadingLeg,slideReach,touchFoot} from './match.mjs'
+import {clamp,stride as strideLength,DIVE,SET,BLOCK,BEATEN,CALL,SLIDE,SLIDE_RUN,BIKE,HEAD,VOLLEY,ROLL,FEINT,meetHeight,dropTime,leadingLeg,slideReach,touchFoot} from './match.mjs'
 import {CELEBRATIONS} from './celebrate.mjs'
 const pi=Math.PI,tau=pi*2,{sin,cos,hypot}=Math
 const mix=(a,b,t)=>a+(b-a)*t
@@ -154,6 +154,39 @@ const poses={
   // The spread block: a wide crouch with one leg and both arms thrown out.
   spread:shape({y:.52,x:-.03,pp:.12,pr:-.1,cp:.42,cr:.22,look:.1,hr:.12,nx:.76,nh:.085,nz:.16,nt:-.1,nkx:.25,nky:.5,fx:-.3,fz:-.02,fkx:-.9,fky:.2,
     ax:.82,ay:.5,az:.3,bx:-.74,by:.98,bz:.2}),
+  // The jump for a header or a bicycle kick: down first, with the eyes on the ball and the arms back.
+  gather:shape({y:.6,z:-.04,pp:.3,cp:.46,look:-.3,nx:.17,nz:.06,fx:-.17,fz:-.06,ft:.15,nkx:.25,fkx:-.25,ax:.46,ay:.62,az:-.3,bx:-.46,by:.62,bz:-.3}),
+  // Bicycle kick. The far knee goes up first, then the kicking leg whips over the top while he lies back in the air.
+  tip:shape({y:.84,pp:-.72,cp:-.62,look:-.7,nx:.13,nh:.3,nz:.3,nt:.9,nl:.6,nkx:.2,nky:.4,fx:-.13,fh:.98,fz:.44,ft:.3,fl:1,fkx:-.1,fky:1,fkz:.5,
+    ax:.66,ay:1.02,az:-.16,bx:-.66,by:1.02,bz:-.16}),
+  over:shape({y:.84,pp:-1.5,cp:-1.22,cy:-.14,cr:.1,look:-.86,nx:.06,nh:1.42,nz:.08,nt:.55,nl:1,nkx:.1,nky:.5,nkz:1,fx:-.15,fh:.86,fz:.62,ft:.5,fl:1,fkx:-.1,fky:1,fkz:.35,
+    ax:.7,ay:.66,az:-.4,bx:-.68,by:.62,bz:-.3}),
+  past:shape({y:.6,pp:-1.62,cp:-1.32,look:-.92,nx:.05,nh:1.2,nz:-.12,nt:.5,nl:1,nky:.5,fx:-.16,fh:.62,fz:.6,ft:.4,fl:1,fkx:-.1,fky:1,fkz:.4,
+    ax:.62,ay:.2,az:-.5,bx:-.6,by:.18,bz:-.46}),
+  flat:shape({y:.17,pp:-1.42,cp:-1.14,look:-.62,nx:.13,nh:.42,nz:.62,nt:.1,nl:1,nkx:.15,nky:1,nkz:.5,fx:-.16,fh:.09,fz:.5,ft:.1,fkx:-.2,fky:1,fkz:.4,
+    ax:.62,ay:.07,az:-.34,bx:-.6,by:.07,bz:-.3}),
+  // Sitting up off his back, a hand on the ground and one foot under him.
+  sit:shape({y:.21,z:.04,pp:-.45,cp:.12,cy:.2,look:.1,nx:.17,nh:.09,nz:.6,nt:-.1,nkx:.25,nky:1,nkz:.3,fx:-.17,fh:.085,fz:.34,fkx:-.35,fky:1,fkz:.4,
+    ax:.4,ay:.55,az:.42,bx:-.46,by:.07,bz:-.26,be:1}),
+  // Header: the back arched like a bow, then the forehead through the ball.
+  arch:shape({y:.86,z:.05,pp:.16,cp:-.34,look:-.2,nx:.12,nh:.2,nz:-.3,nt:.9,nl:.7,fx:-.12,fh:.13,fz:-.16,ft:.8,fl:.7,ax:.5,ay:1.34,az:.36,bx:-.5,by:1.34,bz:.36}),
+  nod:shape({y:.86,z:-.08,pp:-.1,cp:.42,look:.5,nx:.13,nh:.14,nz:.2,nt:.5,nl:.6,fx:-.13,fh:.12,fz:.05,ft:.6,fl:.6,ax:.5,ay:.92,az:-.26,bx:-.5,by:.92,bz:-.26}),
+  soft:shape({y:.68,z:-.03,pp:.2,cp:.5,look:.15,nx:.17,nz:.12,fx:-.17,fz:-.06,ax:.5,ay:.84,az:.24,bx:-.5,by:.84,bz:.2}),
+  // Volley: he leans away from the ball and the leg comes round level with his hip.
+  side:shape({y:.8,x:-.05,pp:-.05,py:.5,pr:-.34,cp:.04,cy:.5,cr:-.4,look:.2,lt:.1,hr:-.15,nx:.42,nh:.6,nz:-.34,nt:.8,nl:.7,nkx:1,nky:.3,nkz:.4,fx:-.08,fz:.03,fkx:-.3,
+    ax:.62,ay:1.2,az:.1,bx:-.66,by:1.02,bz:.34}),
+  meet:shape({y:.82,x:-.1,pp:-.2,py:.05,pr:-.44,cp:-.05,cy:.1,cr:-.52,look:.25,hr:-.2,nx:.2,nh:.72,nz:.52,nt:.4,nl:.6,nkx:.7,nky:.6,nkz:.6,fx:-.08,fz:.0,ft:.12,fkx:-.3,
+    ax:.66,ay:1.24,az:-.2,bx:-.74,by:1,bz:.2}),
+  round:shape({y:.83,x:-.07,pp:-.22,py:-.55,pr:-.36,cp:-.1,cy:-.5,cr:-.36,look:.15,nx:-.14,nh:.92,nz:.72,nt:.3,nl:.8,nkx:.5,nky:.8,nkz:.4,fx:-.08,fz:-.02,ft:.35,fkx:-.3,
+    ax:.62,ay:1.16,az:-.42,bx:-.62,by:1.02,bz:.4}),
+  // Ball roll: low, the sole on the ball, and the weight thrown to the far side, where the ball is going.
+  sole:shape({y:.7,x:-.06,pp:.14,pr:.12,cp:.42,cy:-.3,cr:-.26,look:.42,nx:.06,nh:.33,nz:.42,nt:-.12,nkx:.4,nky:.5,fx:-.3,fz:-.02,fkx:-.4,
+    ax:.62,ay:.98,az:.12,bx:-.64,by:.82,bz:.1}),
+  // Body feint: a step over the ball with the shoulder dropped that way, then a push off that foot the other way.
+  dip:shape({y:.64,x:.16,pp:.16,py:-.25,pr:.26,cp:.46,cy:-.42,cr:.5,look:.24,lt:.2,hr:.1,nx:.5,nh:.077,nz:.4,nt:0,nkx:.6,fx:-.2,fh:.1,fz:-.2,ft:.6,fkx:-.25,
+    ax:.7,ay:.62,az:.12,bx:-.66,by:1.24,bz:.2}),
+  burst:shape({y:.76,x:-.12,pp:.26,py:.3,pr:-.2,cp:.62,cy:.36,cr:-.34,look:.12,lt:-.1,nx:.34,nh:.13,nz:-.3,nt:.9,nkx:.4,fx:-.26,fh:.2,fz:.34,ft:-.1,fkx:-.35,fky:.3,
+    ax:.42,ay:.86,az:.46,bx:-.6,by:.8,bz:-.34}),
   // A kick: the backswing, the strike, the follow-through and the landing. "tap" and "push" are the same two moments of a pass.
   back:shape({y:.84,z:.02,pp:.12,py:.5,pr:-.08,cp:.02,cy:.42,cr:-.2,look:.3,lt:0,nx:.17,nh:.66,nz:-.6,nt:1.7,nl:.5,nkx:.25,nky:-.5,fx:-.13,fz:.12,fkx:-.12,
     ax:.62,ay:1.12,az:-.42,bx:-.62,by:1.32,bz:.3}),
@@ -205,6 +238,8 @@ export function player(scene,initial){
   let meet=0,give=0,meetFoot=1,had=false,since=9,force=0,kicked=0,plantX=0,plantZ=0,planted=false
   // Goalkeeper: whether the last save was a spread block, where a dive began, and the arm that calls for the ball.
   let wide=false,diveZ0=0,diving=false,callArm=1
+  // Special moves: the height of the jump, where the ball is met, and where the other foot stood.
+  let lean2=0,jumpX=0,jumpZ=0,stepX=0,stepZ=0,acting='',swingFoot=1
   // Each joint eases toward its angles from where it was a frame ago. The angles are kept apart from the
   // bones, because the whole-body poses are laid over the bones afterwards.
   const angles=new Map(),parts=[root,spine,head,...legs.flatMap(l=>[l.hip,l.knee,l.foot]),...arms.flatMap(a=>[a.shoulder,a.elbow,a.hand])]
@@ -288,24 +323,16 @@ export function player(scene,initial){
     const side=p.strikeFoot
     // While he runs with the ball only the arms and chest get ready; the legs keep running until he strikes.
     const cock=load*(1-.9*smooth(1,2.8,speed))
-    const plan=game.volley?.p===p&&b.vy<.35?game.volley.kind||'volley':''
-    const anticipation=plan==='volley'?smooth(1.56,1.074,b.y):0
-    // Overhead kick: the body tips back to horizontal and the striking leg whips over the top.
-    const bikeT=.62-p.bike
-    const flip=p.bike?smooth(0,.1,bikeT)*(1-smooth(.4,.62,bikeT)):plan==='bicycle'?smooth(2.25,1.5,b.y):0
-    // Header: a jump, with the neck and back snapping through the ball.
-    const headT=.42-p.head
-    const leap=p.head?sin(pi*clamp((headT+.12)/.54,0,1)):plan==='head'?smooth(2.75,2.05,b.y)*.75:0
-    const nod=p.head?smooth(0,.1,headT)*(1-smooth(.22,.42,headT)):0
+    // Bicycle kicks, headers, volleys, rolls and feints are drawn whole by special(), over what follows here.
+    const plan=game.volley?.p===p&&game.air?game.volley.kind||'volley':''
+    const busy=p.bike||p.head||p.volley||p.roll||p.feint?1:0
     // Standing save: both hands go to the ball, with a jump for a high one.
     const grabT=.4-p.grab
     const grab=p.grab&&!p.dive&&!p.block?smooth(0,.09,grabT)*(1-smooth(.27,.4,grabT)):0
     const raise=Math.acos(clamp((1.38-(p.diveY||1))/.62,-1,1))
     // The hop onto both feet as a shot is struck at him, and the crouch he lands in.
     const setT=SET-p.set,setAir=p.set?.085*sin(pi*clamp(setT/.15,0,1)):0,settled=p.set?smooth(.09,.17,setT)*(1-smooth(.24,SET,setT)):0
-    const aerial=Math.max(p.volley?1-smooth(.082,.43,.49-p.volley):anticipation,flip)
-    const volleySwing=p.volley?smooth(0,.119,.49-p.volley):p.bike?smooth(0,.12,bikeT):0
-    const roll=sin(p.roll/.34*pi),feint=sin(p.feint/.32*pi),slide=sin(p.lunging/.21*pi)
+    const slide=sin(p.lunging/.21*pi)
     // Slide tackle: down onto one hip with the leading leg out, then up again through a crouch.
     // "floor" is how far he is on the ground and "crouch" is the push back up to his feet.
     const slideT=SLIDE-p.slide,upT=p.slide?clamp((slideT-SLIDE_RUN+.06)/(SLIDE-SLIDE_RUN+.06),0,1):0
@@ -313,10 +340,10 @@ export function player(scene,initial){
     const crouch=p.slide?sin(pi*upT)**1.3:0
     const tap=p.tap/.16,atKickoff=game.phase==='ready'
     celebrate+=((win&&!p.cel?1:0)-celebrate)*(1-Math.exp(-step*9))
-    const hop=celebrate*Math.abs(sin(clock*5.1+p.i))*.177+aerial*.164+leap*.36+flip*.5+grab*clamp((p.diveY||0)-1.75,0,.35)
+    const hop=celebrate*Math.abs(sin(clock*5.1+p.i))*.177+grab*clamp((p.diveY||0)-1.75,0,.35)
     // "run" brings the legs from standing into the stride. "idle" is a man with nothing to do: he shifts his weight.
     const back=smooth(.85,.35,advance),run=going
-    const idle=(1-going)*(1-stance)*(live&&!ground&&!p.stun?1:0)*(1-Math.min(1,Math.max(floor,leap,flip))),weight=sin(clock*1.9+p.i*1.7)
+    const idle=(1-going)*(1-stance)*(live&&!ground&&!p.stun?1:0)*(1-floor),weight=sin(clock*1.9+p.i*1.7)
     // About to receive a pass: a foot goes out to the ball, then gives with it.
     const coming=game.receiver===p&&!game.air&&b.y<.5&&live,d1=hypot(b.x-p.x,b.z-p.z),eta=d1/Math.max(1,hypot(b.vx-p.vx,b.vz-p.vz))
     if(coming&&meet<.05)meetFoot=((b.x-p.x)*cos(dir)-(b.z-p.z)*sin(dir))*.6+sin(phase)*.1<0?-1:1
@@ -334,13 +361,13 @@ export function player(scene,initial){
       ?1-smooth(0,.123,until):0
     const nextFoot=touchFoot(p,acrossBall)
     const soft=Math.max(meet,smooth(0,.45,give)*(1-.5*smooth(1,4,speed)))
-    const stride=run*(1-Math.max(cock*.63,strike*.83,aerial*.93,slide*.7,leap,floor,crouch*.8,soft*.7,cut*.3))
+    const stride=run*(1-Math.max(cock*.63,strike*.83,busy*.6,slide*.7,floor,crouch*.8,soft*.7,cut*.3))
     dribble+=((ground?1:0)-dribble)*(1-Math.exp(-step*8))
     // "loose" fades out for every action but standing, walking and running, and "free" is 1 only in a full stride.
-    const loose=1-Math.max(cock,strike,flip,leap,floor,crouch,Math.abs(roll),Math.abs(feint),slide,celebrate,clamp(aerial,0,1)),free=stride*loose
+    const loose=1-Math.max(cock,strike,busy,floor,crouch,slide,celebrate),free=stride*loose
     // At a steady speed the legs follow the stride exactly; a sharp start or stop is smoothed a little.
     const follow=mix(55,400,free*clamp(1.2-Math.abs(v-speed),0,1))
-    twist+=((swing*.53-load*.46)*side+roll*p.rollSide*.36-twist)*damp
+    twist+=((swing*.53-load*.46)*side-twist)*damp
     const pace=smooth(1.75,6.45,speed),bounce=mix(gait.hips+gait.bob*cos(phase*2-gait.high*2*tau),.86+.016*cos(phase*2),back)
     // The goalkeeper stays on his toes: a light bounce while the ball is in range.
     const spring=stance*(1-carry)*(1-Math.max(settled,setAir*11)),toes=sin(clock*11.5+p.i)
@@ -349,20 +376,20 @@ export function player(scene,initial){
     const balance=ground&&!wind&&!p.slide?Math.max(prepare,smooth(.18,1,tap)):0
     const y=mix(upright-.045*balance,.205,floor)-.2*crouch*(1-floor)
     g.position.set(p.x,0,p.z)
-    g.rotation.set(-1.32*flip,dir,0)
+    g.rotation.set(0,dir,0)
     // The hips are over the standing foot, and rise on that side, in the middle of its step.
     const middle=phase-gait.duty*pi
     root.position.set(gait.sway*stride*(1-back)*cos(middle)-side*cock*.051+(.035*idle+.02*spring)*weight-(prepare>tap?nextFoot:p.foot||1)*.034*balance,y,.008+.043*balance)
     ease(root,mix(.017,gait.tuck,free*(1-back))+.45*push+.1*stance,-stride*(1-back)*gait.yaw*cos(phase)-twist*.62,lean*.5+(1-back)*stride*gait.rock*cos(middle)-.05*idle*weight,mix(26,40,free),step)
-    ease(spine,mix(.1,gait.chest,stride*(1-back))+.26*stance-.1*carry+.08*idle+stride*back*.1+push*1.1+.16*cut+.1*soft+.18*settled-load*.05-swing*.157-aerial*.4+.13*slide+Math.min(p.stun,.32)*.84-.3*leap+.78*nod+.25*flip-.78*floor+.62*crouch*(1-floor*.6),
-      (1-back)*stride*(gait.yaw+gait.wind)*cos(phase-.1)+twist+.32*aerial+ahead1*.75+.07*idle*sin(clock*.8+p.i),
-      lean*.55+.05*idle*weight-.9*stride*gait.rock*cos(middle)-.17*load*side-.29*aerial+.28*roll*p.rollSide+.23*feint*cos(p.feint*18),23,step)
+    ease(spine,mix(.1,gait.chest,stride*(1-back))+.26*stance-.1*carry+.08*idle+stride*back*.1+push*1.1+.16*cut+.1*soft+.18*settled-load*.05-swing*.157+.13*slide+Math.min(p.stun,.32)*.84-.78*floor+.62*crouch*(1-floor*.6),
+      (1-back)*stride*(gait.yaw+gait.wind)*cos(phase-.1)+twist+ahead1*.75+.07*idle*sin(clock*.8+p.i),
+      lean*.55+.05*idle*weight-.9*stride*gait.rock*cos(middle)-.17*load*side,23,step)
     const ballAngle=wrap(Math.atan2(b.x-p.x,b.z-p.z)-dir)
     // Look up between touches and glance across the pitch off the ball.
     const scan=sin(clock*1.84+p.i*2.3),checking=idle*smooth(3,7,d1)*smooth(.65,.99,Math.abs(scan))
     const gaze=clamp(ballAngle,-.88,.88)*(ground?.16:keeper?.85:.69)
     face+=(mix(gaze,scan*.63,checking)-face)*(1-Math.exp(-step*10))
-    ease(head,.06-spine.rotation.x*.63-root.rotation.x*.6+(ground?.036+.145*balance:0)-aerial*.11+.4*nod+.2*soft,face+ahead1*.4-.57*spine.rotation.y,-spine.rotation.z*.38,17,step)
+    ease(head,.06-spine.rotation.x*.63-root.rotation.x*.6+(ground?.036+.145*balance:0)+.2*soft,face+ahead1*.4-.57*spine.rotation.y,-spine.rotation.z*.38,17,step)
     for(let i=0;i<legs.length;i++){
       const {hip,knee,foot,s}=legs[i],a=phase+(s===1?0:pi),phase12=(a/tau%1+1)%1*12
       const u=phase12/12,q=gait,down1=u<q.duty
@@ -450,26 +477,21 @@ export function player(scene,initial){
         out+=s*plant*.126
       }
       if(s===1){
-        reach=mix(reach,.494+.313*volleySwing,aerial);up=mix(up,.978+.134*volleySwing,aerial);angle=mix(angle,-.349+.48*volleySwing,aerial)
-        out+=aerial*(.037+.167*volleySwing)
         reach=mix(reach,.633,slide);up=mix(up,.12,slide)
         // The leading leg stays long and low, toes up.
         reach=mix(reach,.845,floor);up=mix(up,.1,floor);angle=mix(angle,-.35,floor)
         reach=mix(reach,.2,crouch*(1-floor))
       }else{
-        up+=aerial*.094
         // The other leg folds under him, then is the first foot to take his weight.
         reach=mix(reach,.3,floor);up=mix(up,.085,floor);angle=mix(angle,.5,floor);out+=s*.2*floor
         reach=mix(reach,-.12,crouch*(1-floor))
       }
-      if(s===p.rollSide){reach=mix(reach,.354,roll);up+=roll*.192;out-=roll*s*.254}
-      out+=s*feint*.175
       if(celebrate>.03)up+=hop
       // Resolve the planted and striking feet in space before solving knee flexion.
       const down=y-up,d=clamp(hypot(down,reach),.29,upper+lower-.0005)
       const flex=Math.acos(clamp((d*d-upper*upper-lower*lower)/(2*upper*lower),-1,1))
       const bend=-Math.atan2(reach,down)-Math.atan2(lower*sin(flex),upper+lower*cos(flex))
-      const rapid=strike||leavingFoot||comingFoot||aerial
+      const rapid=strike||leavingFoot||comingFoot
       let hx=bend-.017,hy=-root.rotation.y*.68+out*.11,hz=out,kx=flex,fx=angle-bend-flex,fy=s*.078+out*.18,fz=0
       if(loose>.001){
         // Unless he is doing something special, solve the leg from where the turned and tilted hips
@@ -506,7 +528,7 @@ export function player(scene,initial){
       const hands=Math.max(grab,carry)
       // On the ground one hand is planted behind him and the other arm is out for balance.
       const prop=s===-1?floor:0
-      const spread=(mix(.208,mix(gait.spread+.035*style,.3,back),stride)+.69*load+.607*swing+.61*aerial+.19*feint+.12*roll+.5*leap+.4*stance+.25*settled+.5*cut+.09*idle+.3*soft+.1*Math.abs(lean))*(1-hands)+.1*hands+(s===1?.75:.2)*floor+.25*crouch
+      const spread=(mix(.208,mix(gait.spread+.035*style,.3,back),stride)+.69*load+.607*swing+.4*stance+.25*settled+.5*cut+.09*idle+.3*soft+.1*Math.abs(lean))*(1-hands)+.1*hands+(s===1?.75:.2)*floor+.25*crouch
       const reach=mix(base+backswing+side*s*(load*.6-swing*.63)-.36*stance-.12*idle+.17*balance*s*(prepare>tap?nextFoot:p.foot||1),carry>grab?-.32:-raise,hands)+.95*prop-.5*crouch*(1-floor)
       // Calling for the ball: one arm goes up and waves.
       const call=s===callArm&&p.call&&!ground?smooth(CALL,CALL-.16,p.call)*smooth(0,.22,p.call):0
@@ -543,7 +565,7 @@ export function player(scene,initial){
       const t=.85-p.stun
       settle(poses.stagger,leadingLeg(p),p,game,smooth(0,.11,t)*(1-smooth(.19,.55,t)))
     }else if(p.gk&&(p.dive||p.block||p.beaten))save(game,p)
-    else{wide=diving=false;strikeBall(game,p,wind,struck,step)}
+    else{wide=diving=false;if(!special(game,p,plan,step))strikeBall(game,p,wind,struck,step)}
     // The helper bones follow, and then the face and the cloth.
     steady(step);share()
     const rises=fresh||!step?0:(root.position.y-hipY)/step;hipY=root.position.y;fresh=false
@@ -613,6 +635,88 @@ export function player(scene,initial){
     o.ax=mix(o.ax,side+ax,w);o.bx=mix(o.bx,side-ax,w);o.ay=mix(o.ay,Math.max(.08,y-ay),w);o.by=mix(o.by,y+ay,w)
     o.az=mix(o.az,front-.01,w);o.bz=mix(o.bz,front+.01,w)
   }
+  // Finishes in the air and the two skills. True when it has drawn one, so that strikeBall() leaves it alone.
+  // Times are counted from the moment the ball is met: before it the ball's own fall gives the time, so the jump
+  // starts when it must and he comes down again as fast as anyone falls. Nobody ever hangs in the air.
+  function special(game,p,plan,step){
+    const b=game.b,o=now,sn=sin(dir),cs=cos(dir),dx=b.x-p.x,dz=b.z-p.z
+    const side=(dx*cs-dz*sn)/scale.x,front=(dx*sn+dz*cs)/scale.z,high=b.y/scale.y
+    const kind=p.bike?'bicycle':p.head?'head':p.volley?'volley':p.roll?'roll':p.feint?'feint':plan
+    if(!kind){acting='';return false}
+    planted=false;since=9
+    if(kind==='bicycle'){
+      const t=p.bike?BIKE-p.bike:-dropTime(b,meetHeight('bicycle',b)),up=.19
+      if(t<-.36){acting='';return false}
+      toward(o,ready,1);toward(o,poses.gather,smooth(-.36,-.2,t))
+      toward(o,poses.tip,smooth(-up,-.07,t));toward(o,poses.over,smooth(-.1,-.005,t))
+      // The hips go where the boot reaches the ball. The height is that of a real jump, down onto his back.
+      if(!p.bike){jumpX=clamp(side-.06,-.3,.3);jumpZ=clamp(front-.08,-.42,.42)}
+      const air=smooth(-up,0,t),there=air*(1-smooth(.62,1,t))
+      o.x+=jumpX*there;o.z+=jumpZ*there
+      if(t>-up){const s=t+up;o.y=Math.max(.17,.8+1.12*s-4.905*s*s)}
+      o.nx+=jumpX*there;o.nz+=jumpZ*there;o.fx+=jumpX*there;o.fz+=jumpZ*there
+      if(!p.bike){const on=smooth(-.09,0,t);o.nh=mix(o.nh,high-.06,on)}
+      const go=smooth(.02,.17,t),lie=smooth(.13,.33,t),keepX=jumpX*there,keepZ=jumpZ*there,fall=o.y
+      for(const [q,w] of [[poses.past,go],[poses.flat,lie]])if(w>0){
+        toward(o,q,w)
+        const k=1-w;o.x+=keepX*(1-k);o.z+=keepZ*(1-k);o.nx+=keepX*(1-k);o.nz+=keepZ*(1-k);o.fx+=keepX*(1-k);o.fz+=keepZ*(1-k);o.ax+=keepX*(1-k);o.az+=keepZ*(1-k);o.bx+=keepX*(1-k);o.bz+=keepZ*(1-k)
+      }
+      if(t<.45)o.y=fall
+      toward(o,poses.sit,smooth(.5,.76,t));toward(o,poses.rise,smooth(.72,.95,t));toward(o,ready,smooth(.92,1.17,t))
+      settle(o,1,p,game,smooth(-.36,-.24,t)*(1-smooth(1.1,BIKE,t)));return true
+    }
+    if(kind==='head'){
+      // The higher the ball, the higher the jump, and the earlier he leaves the ground.
+      const t=p.head?HEAD-p.head:-dropTime(b,meetHeight('head',b))
+      if(!p.head||acting!=='head'){lean2=clamp((p.head?high:meetHeight('head',b)/scale.y)-1.68,-.3,.4);jumpX=clamp(side,-.24,.24);jumpZ=clamp(front-.34,-.3,.3)}
+      const stoop=Math.min(0,lean2-.05),jump=Math.max(.05,lean2),off=Math.sqrt(jump/4.905)
+      if(t<-off-.2){acting='';return false}
+      acting='head'
+      toward(o,ready,1);toward(o,poses.gather,smooth(-off-.2,-off-.05,t))
+      toward(o,poses.arch,smooth(-off-.03,-.05,t));toward(o,poses.nod,smooth(-.06,.035,t))
+      toward(o,poses.soft,smooth(off*.55,off+.05,t));toward(o,ready,smooth(off+.1,off+.3,t))
+      const there=smooth(-off-.1,0,t)*(1-smooth(off,HEAD,t));
+      for(const k of ['x','nx','fx','ax','bx'])o[k]+=jumpX*there
+      for(const k of ['z','nz','fz','az','bz'])o[k]+=jumpZ*there
+      o.air=Math.max(0,jump-4.905*t*t)
+      // A low ball is met with bent knees.
+      o.y+=stoop*there*.75;o.ay+=stoop*there*.75;o.by+=stoop*there*.75;o.cp-=stoop*there*.9
+      settle(o,1,p,game,smooth(-off-.2,-off-.06,t)*(1-smooth(HEAD-.16,HEAD,t)));return true
+    }
+    if(kind==='volley'){
+      const t=p.volley?VOLLEY-p.volley:-dropTime(b,meetHeight('volley',b))
+      if(t<-.26){acting='';return false}
+      toward(o,ready,1);toward(o,poses.side,smooth(-.26,-.1,t))
+      const hit=smooth(-.11,0,t)
+      toward(o,poses.meet,hit)
+      if(!p.volley){if(t<-.12)swingFoot=side<0?-1:1;jumpX=clamp(side*swingFoot,-.2,.62);jumpZ=clamp(front-.1,.12,.74);lean2=clamp(high-.05,.3,1)}
+      const on=hit*(1-smooth(.02,.1,t));o.nx=mix(o.nx,jumpX,on);o.nz=mix(o.nz,jumpZ,on);o.nh=mix(o.nh,lean2,on)
+      toward(o,poses.round,smooth(.01,.13,t));toward(o,poses.land,smooth(.19,.36,t))
+      settle(o,swingFoot,p,game,smooth(-.26,-.14,t)*(1-smooth(VOLLEY-.15,VOLLEY,t)));return true
+    }
+    if(kind==='roll'){
+      // The sole of the outside foot carries the ball across him. The other foot pushes, hops over and lands beyond it.
+      const t=ROLL-p.roll,d=-p.rollSide
+      if(acting!=='roll'){acting='roll';const s=-.1*d*scale.x;stepX=p.x+s*cs;stepZ=p.z-s*sn}
+      toward(o,ready,1);toward(o,poses.sole,1)
+      const on=smooth(0,.07,t)*(1-smooth(.29,.37,t))
+      o.nx=mix(o.nx,clamp(side*d,-.42,.36),on);o.nz=mix(o.nz,clamp(front-.05,.1,.62),on);o.nh=mix(.12+.16*sin(pi*clamp((t-.29)/.12,0,1)),(b.y+.137)/scale.y+.07,on)
+      const x=stepX-p.x,z=stepZ-p.z,held=1-smooth(.1,.17,t),hop=clamp((t-.1)/.2,0,1),put=smooth(.1,.3,t)
+      o.fx=mix(clamp((x*cs-z*sn)/scale.x*d,-.3,.52),-.4,put);o.fz=mix(clamp((x*sn+z*cs)/scale.z,-.4,.3),.04,put)
+      o.fh+=.16*sin(pi*hop);o.ft=.5*(1-held)*sin(pi*hop);o.y+=.05*sin(pi*hop);o.cr*=1-smooth(.26,.4,t)
+      settle(o,d,p,game,smooth(0,.05,t)*(1-smooth(ROLL-.09,ROLL,t)));return true
+    }
+    // Body feint: the left foot circles the ball from the inside out, he sinks over it, then he is gone the other way.
+    const t=FEINT-p.feint
+    if(acting!=='feint')acting='feint'
+    const round=clamp(t/.17,0,1),down=smooth(0,.17,t),away=smooth(.2,.34,t)
+    toward(o,ready,1);toward(o,poses.dip,down)
+    const loop=pi*(1-round)
+    o.nx=mix(mix(.12,.5,round)-.16*sin(pi*round)*(1-round),o.nx,smooth(.8,1,round));o.nz=mix(o.nz,.36+.3*sin(loop),1-smooth(.85,1,round));o.nh+=.2*sin(pi*round)
+    if(t>.15&&t<.3&&acting==='feint'){o.nz-=.9*(t-.15)}
+    toward(o,poses.burst,away)
+    settle(o,1,p,game,smooth(0,.05,t)*(1-smooth(FEINT-.1,FEINT,t)));return true
+  }
   // A shot, a pass or a lob, in three beats: the plant and backswing, the strike, and the follow-through.
   // The harder the shot, the bigger all three are, and a hard one carries him off the ground.
   function strikeBall(game,p,wind,struck,step){
@@ -636,18 +740,19 @@ export function player(scene,initial){
     let w
     const reach=clamp((hypot(b.x-p.x,b.z-p.z)-.286)/scale.z,.06,.56)
     if(wind){
+      const first=wind.first
       const u=clamp((prep-.33)/.5,0,1),hit=u*(.6+.4*u)
       toward(o,poses.draw,1);toward(o,poses.back,full)
-      toward(o,poses.hit,hit);o.nz=mix(o.nz,reach,hit)
-      o.nx=mix(o.nx,clamp(((b.x-p.x)*cos(dir)-(b.z-p.z)*sin(dir))*d/scale.x,-.26,.38),hit)
+      toward(o,poses.hit,hit);o.nz=mix(o.nz,first?.3:reach,hit)
+      o.nx=mix(o.nx,first?.12:clamp(((b.x-p.x)*cos(dir)-(b.z-p.z)*sin(dir))*d/scale.x,-.26,.38),hit)
       const lift=smooth(.08,.45,prep);o.nt*=lift;o.nl*=lift
       w=smooth(0,.42,prep)
     }else{
-      const rise=smooth(0,shot?.13:.1,t),fall=smooth(shot?.24:.17,shot?.42:.32,t)
+      const rise=smooth(0,shot?.13:.1,t),fall=smooth(shot?.19:.17,shot?.38:.32,t)
       toward(o,poses.hit,1);o.nz=clamp((p.contact-.286)/scale.z,.06,.56)
-      toward(o,poses.push,rise);toward(o,poses.high,rise*full)
+      toward(o,poses.push,rise);toward(o,poses.high,rise*full*.8)
       toward(o,poses.land,fall)
-      o.air=shot?(.05+.17*(force-.45)/.55)*sin(pi*clamp((t-.05)/.29,0,1)):0
+      o.air=shot?(.02+.06*(force-.45)/.55)*sin(pi*clamp((t-.05)/.27,0,1)):0
       w=1-smooth(shot?.36:.24,shot?.56:.4,t)
       if(p.scoop&&!shot)o.nh+=.12*rise*(1-fall)
     }
