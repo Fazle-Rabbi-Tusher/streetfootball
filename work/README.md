@@ -169,7 +169,7 @@ The reference photos guided the settings. The game uses original movement code a
 
 Settings and the pause menu have a **Look** row. **Real** has soft natural light on fully modelled 3D pitches and players. **Painted** comes from Bangladesh's rickshaw art and hand-painted cinema banners: flat saturated colour in two or three tones, dark warm outlines, peacocks, lotuses, sunbursts and borders. The choice is saved in the browser and applied at once, also in the middle of a match. It changes only what is seen on this screen. In an online match each player sees his own choice.
 
-- **What a new player gets** is `DEFAULT_LOOK` at the top of `look.mjs`: 0 is Real, 1 is Painted. Automated browsers always start in Real. Painted is the default now.
+- **What a new player gets** is `DEFAULT_LOOK` at the top of `look.mjs`: 0 is Real, 1 is Painted. Automated browsers always start in Real. Real is the default.
 - **How it works:** `view.mjs` sets `look.painted` before it builds a street, and everything that is built reads it. A change builds the street again around the same match and leaves the camera where it is.
 - **Players** keep every bone length and joint of the Real look, so all animations and every touch of the ball are the same. Only the body around the bones is different.
 - **New code for the Painted look** uses its own random numbers (`dice` in `look.mjs`) and never `random` of `art.mjs` while the Real look is being built. Otherwise the Real pictures change.
