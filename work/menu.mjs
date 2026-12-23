@@ -46,9 +46,44 @@ export function lettering(bangla=false){
   for(let i=0;i<140;i++)c.fillRect(rand()*179+25,rand()*62+692,rand()*10,rand()*6)
   c.restore()
 }
-// Every sound is made here from noise and simple tones: there are no recordings in the game.
+// The sounds of the match: short public-domain recordings (assets/sounds/), with a little synthesized weight under the
+// kicks. Until the recordings are ready, or if a device cannot read them, every sound is made from noise and tones.
 export class AudioFX{
-  constructor(){this.on=true;this.last={};this.loud=.3}
+  constructor(clips={}){this.on=true;this.last={};this.loud=.3;this.clips=clips;this.takes={}}
+  // Unpacks the recordings in the background. Takes of the same sound are kept together: kick1, kick2 and so on.
+  async load(){
+    const a=this.ctx
+    await Promise.all(Object.entries(this.clips).map(async ([name,data])=>{
+      try{
+        const s=atob(data),bytes=new Uint8Array(s.length);for(let i=0;i<s.length;i++)bytes[i]=s.charCodeAt(i)
+        let buffer=await a.decodeAudioData(bytes.buffer),peak=0,at=.06
+        const d=buffer.getChannelData(0);for(let i=0;i<d.length;i++)peak=Math.max(peak,Math.abs(d[i]))
+        const key=name.replace(/\d+$/,'')
+        // A hit starts exactly where it is heard, whatever silence the device's decoder leaves in front of it.
+        if(buffer.duration<.75){let i=0;while(Math.abs(d[i])<peak*.14)i++;at=Math.max(0,i/buffer.sampleRate-.003)}
+        if(key==='murmur')buffer=this.loop(buffer,at)
+        ;(this.takes[key]??=[]).push({buffer,at,peak:peak||1})
+      }catch{/* This one stays synthesized. */}
+    }))
+  }
+  // Joins the end of a recording to its beginning, so that it can go round without a seam.
+  loop(b,at){
+    const rate=b.sampleRate,skip=at*rate|0,over=rate*.8|0,n=b.length-2*skip-over,out=this.ctx.createBuffer(1,n,rate),d=b.getChannelData(0),o=out.getChannelData(0)
+    for(let i=0;i<n;i++){const k=Math.min(1,i/over);o[i]=d[skip+i]*Math.sqrt(k)+(k<1?d[skip+n+i]*Math.sqrt(1-k):0)}
+    return out
+  }
+  // Plays a recording, a different take each time. False when there is none.
+  take(name,amp,{offset=0,rate=1,vary=.05,length=9,rise=0,tail=.05}={}){
+    const list=this.takes[name];if(!list)return false
+    let i=Math.floor(Math.random()*list.length);if(list.length>1&&i===this.last['take '+name])i=(i+1)%list.length
+    this.last['take '+name]=i
+    const {buffer,at,peak}=list[i],a=this.ctx,t=a.currentTime+offset,n=a.createBufferSource(),v=a.createGain(),speed=rate*(1-vary+Math.random()*vary*2)
+    const end=Math.min(length,(buffer.duration-at)/speed),g=amp/peak
+    n.buffer=buffer;n.playbackRate.value=speed;n.connect(v);v.connect(this.master)
+    v.gain.setValueAtTime(rise?.0001:g,t);if(rise)v.gain.linearRampToValueAtTime(g,t+rise)
+    v.gain.setValueAtTime(g,t+Math.max(rise,end-tail));v.gain.linearRampToValueAtTime(0,t+end)
+    n.start(t,at);n.stop(t+end+.02);return true
+  }
   init(ctx=null){
     if(!this.on||!ctx&&!window.AudioContext)return
     if(!this.ctx){
@@ -66,6 +101,7 @@ export class AudioFX{
         const at=Math.random()*(out.length-len)|0,amp=.35+.65*Math.random(),soft=.25+.4*Math.random();let low=0,deep=0
         for(let n=0;n<len;n++){low+=(arr[at+n]-low)*soft;deep+=(low-deep)*.09;out[at+n]+=(low-deep)*amp*Math.exp(-n/len*6)}
       }
+      this.ready=this.load()
     }
     if(this.ctx.state==='suspended'&&!ctx)this.ctx.resume().catch(()=>{})
   }
@@ -128,18 +164,64 @@ export class AudioFX{
   crowd(level){
     if(!this.on||!this.ctx)return
     const a=this.ctx,t=a.currentTime
+    const real=this.takes.murmur?.[0]
+    // Until the recording is ready the murmur is filtered noise, which then makes way for it.
+    if(real&&this.hum&&!this.hum.real){this.hum.gain.cancelScheduledValues(t);this.hum.gain.setTargetAtTime(0,t,.3);for(const n of this.hum.parts)n.stop(t+2);this.hum=null}
+    if(!this.hum&&real){
+      const v=this.hum=a.createGain(),n=a.createBufferSource();v.real=true;v.gain.value=0;n.buffer=real.buffer;n.loop=true;n.connect(v);v.connect(this.master);n.start(0,Math.random()*2)
+    }
     if(!this.hum){
-      const v=this.hum=a.createGain();v.gain.value=0;v.connect(this.master)
+      const v=this.hum=a.createGain();v.gain.value=0;v.connect(this.master);v.parts=[]
       for(const [f,q,g,rate] of [[330,.9,1,.83],[680,1.1,.62,1],[1250,1.4,.2,1.13]]){
         const n=a.createBufferSource(),b=a.createBiquadFilter(),k=a.createGain(),w=a.createOscillator(),d=a.createGain()
         n.buffer=this.noise;n.loop=true;n.playbackRate.value=rate;b.type='bandpass';b.frequency.value=f;b.Q.value=q;k.gain.value=g
         // It breathes a little, each band at its own pace.
         w.frequency.value=.23*rate;d.gain.value=g*.3;w.connect(d);d.connect(k.gain);w.start()
-        n.connect(b);b.connect(k);k.connect(v);n.start(0,Math.random()*2)
+        n.connect(b);b.connect(k);k.connect(v);n.start(0,Math.random()*2);v.parts.push(n,w)
       }
     }
     const g=this.hum.gain;g.cancelScheduledValues(t)
-    g.setTargetAtTime(level<=0?0:.1+.34*level,t,.35);g.setTargetAtTime(0,t+.9,.25)
+    g.setTargetAtTime(level<=0?0:this.hum.real?(.16+.5*level)/real.peak:.1+.34*level,t,.35);g.setTargetAtTime(0,t+.9,.25)
+  }
+  // The recorded version of a sound. False when it has none, and then it is synthesized.
+  recorded(e,speed){
+    const has=n=>this.takes[n]
+    // The studio kicks are dry and short. Played a little lower for a harder strike, with a low thump under them, they have weight.
+    const boot=(name,amp,rate,thump,offset=0)=>{this.take(name,amp,{rate,offset});this.tone(150+Math.random()*20,46,.08+.07*thump,thump*1.3,offset)}
+    switch(e){
+      case 'shot':{if(!has('kick'))return false;const f=Math.min(1,speed/28);boot(f>.72?'hard':'kick',.9+.9*f,1.05-.2*f,.25+.75*f);return true}
+      case 'volley':if(!has('hard'))return false;boot('hard',1.9,.88,1);return true
+      case 'bicycle':
+        if(!has('hard'))return false
+        this.hiss(.2,700,.5,0,{to:2600});boot('hard',1.9,.84,1);this.take('react',.7,{offset:.05,rise:.1,length:1.6,tail:.7})
+        // His back on the grass.
+        this.hiss(.09,260,1.2,.42,{type:'lowpass',rise:.004});this.tone(92,44,.14,.9,.42);return true
+      case 'pass':return has('pass')?(boot('pass',.55+Math.min(.5,speed/30),1.05,.16),true):false
+      case 'lob':if(!has('pass'))return false;boot('pass',.95,.9,.35);this.hiss(.24,900,.14,.03,{to:2200});return true
+      case 'flick':return this.take('touch',.6,{rate:1.1})
+      case 'touch':return this.take('touch',.55)
+      case 'tap':return this.take('touch',.3,{rate:1.08,vary:.1})
+      case 'take':return this.take('pass',.6,{rate:.95})
+      case 'head':if(!has('bounce'))return false;this.take('bounce',1.15,{rate:1.35});this.tone(330,165,.07,.45,0,'triangle');return true
+      case 'bounce':return this.take('bounce',Math.min(.85,.3+speed/26),{rate:.95})
+      case 'wall':return this.take('wall',1.1)
+      case 'block':if(!has('bounce'))return false;this.take('bounce',1.1,{rate:.85});this.tone(160,58,.12,.5);return true
+      case 'net':if(!has('net'))return false;this.take('net',1,{rate:.85,tail:.15});this.hiss(.34,3300,.3,0,{rise:.02,to:1500});return true
+      // The goals are bamboo: the knock, and the rest of the frame rattling after it.
+      case 'post':if(!has('post'))return false;this.take('post',1.5,{rate:.8,tail:.2});this.take('post',.25,{offset:.09,rate:1.05,tail:.2});this.take('miss',.75,{offset:.12,rise:.08,length:2,tail:.9});return true
+      case 'miss':return this.take('miss',.8,{offset:.08,rise:.06,length:2.4,vary:.03,tail:1.2})
+      case 'save':
+        if(!has('react'))return false
+        this.hiss(.05,1500,1.5,0,{rise:.001,to:700});this.tone(182,66,.13,1.1);this.take('react',.85,{offset:.08,rise:.12,vary:.03,tail:.9});return true
+      case 'beaten':if(!has('react'))return false;this.hiss(.26,700,.4,0,{to:2800});this.take('react',.7,{offset:.05,rise:.12,length:1.5,tail:.8});return true
+      case 'celebrate':return this.take('cheer',1.1,{rise:.1,vary:.03,tail:1})
+      case 'ready':return this.take('whistle',.75,{vary:.01,length:.55,tail:.12})
+      case 'end':if(!has('whistle'))return false;for(const [t,l] of [[0,.24],[.34,.24],[.68,.95]])this.take('whistle',.75,{offset:t,length:l,vary:.005,tail:.08});return true
+      case 'goal':
+        if(!has('goal'))return false
+        this.take('goal',1.35,{vary:.03,tail:2});this.take('cheer',.6,{offset:.4,rise:.2,tail:1});this.take('dhol',.6,{offset:.55,vary:.02,rise:.05,tail:.8});return true
+    }
+    return false
   }
   // "at" tells what is known about the moment: how fast the ball is now.
   play(e,at={}){
@@ -148,6 +230,7 @@ export class AudioFX{
     const now=this.ctx.currentTime;if(now-(this.last[e]??-1)<.03)return
     this.last[e]=now
     const speed=at.speed??10
+    if(this.recorded(e,speed))return
     if(e==='shot')this.kick(.45+speed/32)
     if(e==='pass')this.kick(.18+speed/60)
     if(e==='volley')this.kick(1.25)

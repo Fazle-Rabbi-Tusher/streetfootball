@@ -11,7 +11,7 @@ import {DEFAULT_LOOK,look} from './look.mjs'
 import {t,num,who,lang,setLang,isLang,languages,dress} from './lang.mjs'
 const $=id=>document.getElementById(id), all=sel=>document.querySelectorAll(sel)
 const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
-const fx=new AudioFX(),voice=new Voice(VOICE_CLIPS),prefs={pitch:2,level:1,minutes:3,wide:3,sound:1,server:'',voice:2,lay:0,hand:0,padSize:1,keys:{}}
+const fx=new AudioFX(SOUND_CLIPS),voice=new Voice(VOICE_CLIPS),prefs={pitch:2,level:1,minutes:3,wide:3,sound:1,server:'',voice:2,lay:0,hand:0,padSize:1,keys:{}}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('goli-prefs-1')||'{}'))}catch{}
 // Every match is 4 v 4 now. Forget the team size an earlier version saved.
 delete prefs.size

@@ -143,7 +143,7 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | camera-sheet.mjs | Pictures of the Live camera in `snapshots/camera-*.jpg`, and measurements: is the ball and player always in clear view, how smoothly it moves |
 | main.mjs | Input, settings, pause, scoreboard and match flow |
 | index.html and ui.css | Menus, icons and responsive layout |
-| menu.mjs | Title lettering and every sound of the match, made from noise and tones: kicks, headers, bounces, the bamboo frame, the net, gloves, the whistle, the crowd and the dhol. There are no recordings |
+| menu.mjs | Title lettering and the sounds of the match: short recordings from `assets/sounds/`, with a synthesized version of each as a spare |
 | photos.mjs and assets/ | Title image, face atlas, street, end wall, asphalt and riverbank |
 | art-direction.txt | Image generation prompts |
 | verify.mjs | Match simulation tests |
@@ -162,7 +162,8 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | perfect-sheet.mjs | Pictures of the 4 v 4 title screen and kick-off, the power bar and the perfect shot (`snapshots/four-*.jpg`, `snapshots/perfect-*.jpg`). Build its page first: `node build.mjs --test --out=test-d.html` |
 | slide-sheet.mjs | Renders the slide tackle frame by frame for checking the animation |
 | finish-sheet.mjs | Film strips of the bicycle kick, header, volley, first-time shot, ball roll and body feint under the real rules (`snapshots/finish-*.jpg`). Build its page first: `node build.mjs --test --out=test-c.html` |
-| sound-sheet.mjs | Plays every sound of the match into a file (`snapshots/sounds.wav`) and checks that none is silent, too loud or left running |
+| sound-sheet.mjs | Plays every sound of the match into a file, or with `--synth` the spare versions (`snapshots/sounds.wav`) and checks that none is silent, too loud or left running |
+| sound-cut.mjs | Cuts the sounds in `assets/sounds/` out of the full recordings. All of them are public domain (CC0); `assets/sounds/CREDITS.md` lists where each one comes from |
 | move-sheet.mjs | Renders the goalkeeper's saves, shots, passes, runs, turns and receiving frame by frame (`snapshots/move-*.jpg`), and measures standing time, goals and joint speeds. Build its page first: `node build.mjs --test --out=test-d.html` |
 
 The reference photos guided the settings. The game uses original movement code and procedurally built 3D models. It includes no player likenesses or animation files from commercial football games. The built-in image generation tool created the title art and five other photographic textures. The faces are fictional. The animation is procedural. Three.js and Fontsource-provided font licenses appear at the end of the built HTML.

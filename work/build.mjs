@@ -9,8 +9,11 @@ if(fs.existsSync('assets/voice'))for(const f of fs.readdirSync('assets/voice').s
   const m=f.toLowerCase().match(/^([a-z]+)\d*\.(mp3|ogg|m4a|wav)$/)
   if(m)(clips[m[1]]||=[]).push('data:'+types[m[2]]+';base64,'+base('assets/voice/'+f))
 }
+// The sounds of the match, cut by sound-cut.mjs. Where they come from is in assets/sounds/CREDITS.md.
+const sounds={}
+for(const f of fs.readdirSync('assets/sounds').sort())if(f.endsWith('.mp3'))sounds[f.slice(0,-4)]=base('assets/sounds/'+f)
 // The public room server address is baked in from package.json ("roomServer") or GOLI_SERVER.
-const {outputFiles}=await build({absWorkingDir:process.cwd(),entryPoints:['main.mjs'],bundle:true,loader:{'.jpg':'dataurl'},minify:true,write:false,legalComments:'inline',target:'es2020',define:{DIAGNOSTIC:String(process.argv.includes('--test')),VOICE_CLIPS:JSON.stringify(clips),DEFAULT_SERVER:JSON.stringify(process.env.GOLI_SERVER||JSON.parse(read('package.json')).roomServer||'')}})
+const {outputFiles}=await build({absWorkingDir:process.cwd(),entryPoints:['main.mjs'],bundle:true,loader:{'.jpg':'dataurl'},minify:true,write:false,legalComments:'inline',target:'es2020',define:{DIAGNOSTIC:String(process.argv.includes('--test')),VOICE_CLIPS:JSON.stringify(clips),SOUND_CLIPS:JSON.stringify(sounds),DEFAULT_SERVER:JSON.stringify(process.env.GOLI_SERVER||JSON.parse(read('package.json')).roomServer||'')}})
 let fonts='',licenses=read('node_modules/three/LICENSE')
 for(const [family,pkg,weight,subset] of [['Anton','anton',400,'latin'],['Condensed','barlow-condensed',700,'latin'],['Barlow','barlow',600,'latin'],['Hind','hind-siliguri',500,'bengali'],['Hind','hind-siliguri',700,'bengali']]){
   const root='node_modules/@fontsource/'+pkg+'/'
