@@ -1,6 +1,6 @@
 # Goli Football
 
-A 3D street football game set in Bangladesh, for one player against the computer or two players online. Every match is 4 v 4: three outfield players and a goalkeeper on each side. Choose Old Dhaka (পুরান ঢাকা), the riverbank (নদীর পাড়) or the neighbourhood field, Para Field (পাড়ার মাঠ), with the arrows at the bottom of the title screen. The pitch is 33.3 by 17.2 metres. The gear opens match length, difficulty and camera settings. A match lasts 1, 3 or 5 minutes of active play. Goal celebrations and restarts pause the clock.
+A 3D street football game set in Bangladesh, for one player against the computer or two players online. Every match is 4 v 4: three outfield players and a goalkeeper on each side. Choose Old Dhaka (পুরান ঢাকা), the riverbank (নদীর পাড়) or the neighbourhood field, Para Field (পাড়ার মাঠ), with the arrows at the bottom of the title screen. The pitch is 36.4 by 18.8 metres. The gear opens match length, difficulty and camera settings. A match lasts 1, 3 or 5 minutes of active play. Goal celebrations and restarts pause the clock.
 
 ## Play
 
@@ -15,7 +15,7 @@ You control Shobuj, the green team. The player names are dealt out at random for
 | Keep the ball close | C | LT |
 | Pass or switch defender | A | A |
 | Shoot or tackle | S or Space | B |
-| Slide tackle | S twice, or F | B twice |
+| Slide tackle | S twice, or F | B twice, or LB |
 | Feint | D | X |
 | Lob pass (hold for distance) | Q | Y |
 | Flick up | W | RB |
@@ -35,17 +35,19 @@ Live never turns more than about 14 degrees, so up, down, left and right on the 
 
 Hold the shot button, aim up or down, then release. Use short taps for quick finishes. Let go inside the green band of the power bar for a perfect shot (see below). Hold the lob button in the same way: the direction picks who gets the ball and the power picks how far, so a tap goes to the nearest teammate in that direction and a full hold to the furthest. With no aim held, the lob goes the way your player faces. Aim toward a teammate and press pass to switch to the receiver. Use a feint just before a defender reaches the ball. When defending, switch to a player ahead of the attacker and time a tackle as the ball comes within reach.
 
-**Slide tackle.** Press the tackle key twice, or the slide key. The player goes to ground and slides about two metres in the direction you hold, turning toward the ball when it is close and ahead. The slide reaches further than a standing tackle and takes the ball from any side: the carrier is knocked off his stride, the ball stays at the slider's foot and he gets up with it. He needs more than a second to slide and stand up, and can do nothing else in that time, so a miss leaves a gap. He cannot slide again straight away. If the first press of a double press already wins the ball, the second press is ignored rather than starting a shot.
+**Slide tackle** — When defending, aim toward the ball and press **F**, tap **Slide** on a phone, or press **LB** on a controller. A double tap on Tackle also works. Try to meet the ball with the extended boot. A clean tackle can leave it close enough to collect as you stand. A glancing hit can send it rolling free. The slide and recovery take 1.3 seconds, so a miss leaves space behind you.
 
 **Try a volley at kickoff.** Press W to flick up the ball and tap S while it is airborne. Your player will try to hit it as it drops. For a teammate's volley, aim at the teammate and hold and release Q to lob the ball. Tap S before it comes down and aim up or down to pick a side of the goal. The broken yellow ring predicts the landing spot.
 
-**Beat a defender.** Hold Shift for a longer touch into space, or C for short touches. The ball stays with you when you stop or turn, and your body shields it from a defender behind you. Use E to roll it sideways, or D to feint and burst past a challenge. In wet patches the ball loses speed and bounce. A glancing shot can hit a post or the crossbar and come back into play. The whole ball must cross the line for a goal.
+**Beat a defender** — Hold Shift for a longer touch into space, or C for short touches. The ball rolls ahead between touches, and an extra touch brings it round with you when you turn or stop. Use E to roll it sideways, or D to feint and burst past a challenge. In wet patches the ball loses speed and bounce. A glancing shot can hit a post or the crossbar and come back into play. The whole ball must cross the line for a goal.
 
 **Goalkeepers and shooting.** Each team has a goalkeeper the computer controls. He stands on the line between the ball and the middle of the goal, side-steps to stay there, comes out to narrow the angle and sets himself when the ball is close. He dives at full stretch and takes a moment to get back up, so the far corner can be out of his reach. He holds soft shots at the chest and parries hard ones.
 
 **Your goalkeeper with the ball.** When your goalkeeper catches the ball, he holds it and waits for you; a line on screen and the button labels show the choices. **Pass** throws it to the team-mate you aim at, or to the most open one if you aim nowhere. **Lob** is a long kick out of his hands. **Shoot** puts the ball down at his feet, where Pass plays it short and Shoot or Lob kicks it long. If you do nothing he plays it out himself after four seconds, and a ball he has put down goes at once if an opponent closes in. The computer's goalkeeper puts the ball down and passes out after about a second. A shot goes where you aim: the further you push up or down, the closer to the post it goes, and pushed all the way it can hit the post or go wide, more so with full power. With no aim held, the shot stays fairly central and leans a little to the side the goalkeeper has left open. Harder shots are less accurate.
 
-**The perfect shot.** While you hold Shoot, a bar fills above your player, with a green band at high but not full power. On a phone the Shoot button fills too and shows the same band. Let go inside the band and the shot is perfect: it says "Perfect!", the ball leaves a bright trail, flies 12% faster and lower, and goes just inside the post on the side you aim at, without ever touching the post. The goalkeeper reacts a little later and reaches a little less far, so from 10 metres a perfect shot goes in about twice as often as an ordinary one. If it comes straight at him he still saves it. The band is 68 to 82% of the charge on Normal, wider on Easy (65 to 85%) and narrower on Hard (70 to 80%), and it moves up by as much as 8% from far out. Let go before it for a softer shot; past it the bar turns red and the shot is hard but risky, as full power always was. Volleys, headers, bicycle kicks and lobs have no band. Computer players hit perfect shots too: rarely on Easy, more often on Hard. Online both players get the Normal band. The guest's bar runs on his own screen without delay, and the charge he let go at is sent along, so the connection does not spoil the timing; the host decides the rest.
+**The perfect shot.** While you hold Shoot, a bar fills above your player, with a green band at high but not full power. On a phone the Shoot button fills too and shows the same band. Let go inside the band and the shot is perfect: it says "Perfect!", the ball leaves a bright trail, flies 12% faster and lower, and goes just inside the post on the side you aim at, without ever touching the post. The goalkeeper reacts a little later and reaches a little less far, so from 10 metres a perfect shot goes in about twice as often as an ordinary one. If it comes straight at him he still saves it. The band is 68 to 82% of the charge on Normal, wider on Easy (65 to 85%) and narrower on Hard (70 to 80%), and it moves up by as much as 8% from far out. Let go before it for a softer shot; past it the bar turns red and the shot is hard but risky, as full power always was. Lobs have no band. Computer players hit perfect shots too: rarely on Easy, more often on Hard. Online both players get the Normal band. The guest's bar runs on his own screen without delay, and the charge he let go at is sent along, so the connection does not spoil the timing; the host decides the rest.
+
+**First-time shots.** While a pass or a lob is on its way to you in the attacking half, the same bar fills as the ball comes in. Press Shoot inside the green band to hit it first time: a pass along the ground is shot, a lob is volleyed, or headed with Lob, or taken as a bicycle kick with Feint. A press in the band is a perfect strike. A press too early or too late is a mishit: slower, less accurate and sometimes high, and the game says "Too early!" or "Too late!". The band is about 0.03 to 0.17 seconds before the ball arrives on Normal, twice as wide as Hard's on Easy, and Normal for both players online. Only the first press counts, so hammering the button does not help. The stick at the moment of contact aims the shot. Lobs and crosses fly about 15% quicker than they used to, and the player they are meant for sprints to meet them.
 
 **Goal celebrations.** When you score, three buttons appear: **Twerk**, **Knee slide** and **Siuu**. Press one (keys 1, 2 and 3, or X, Y and B on a controller) and the scorer does it, with the camera on him; the kick-off waits until he is done. You can pick one per goal, until play restarts. Near the goal he turns to the pitch first, so there is room to slide. Computer sides celebrate about two goals in five. Online, both players see it.
 
@@ -101,6 +103,10 @@ Each player has a weighted 3D mesh with a skeleton, clothing, a face texture and
 
 The simulation advances at 120 fixed steps per second. Dribbling uses separate touches that carry the ball on the player's heading. A defender in front can take it or interrupt the approach to a shot. The visible wet patches align with the areas that slow the ball. Photographs form the distant backdrop. In front of them the scenery is solid geometry: onlookers who jump when a goal goes in, a tea stall, a rickshaw, awnings, balconies and lamps in Old Dhaka, and boats, palms, a hut and drying nets on the riverbank. The neighbourhood field is grass, worn to earth in the goal mouths and the centre circle. It has no puddles, and the ball rolls and bounces as on dry ground in Old Dhaka; feet throw up bits of grass instead of dust. The goals are lashed bamboo. The players, ball, shadows, nets, puddles, dust and mud are rendered during play.
 
+In the Real look Old Dhaka is a modelled lane, drawn in code in `lane.mjs` like the field: shop-houses with rooms, balconies and shutters, a yard with a tree and a mosque beyond it, drains, cables, washing and lit windows at night. Washing, bunting, weeds, leaves, blown scraps and the shade of the trees move with one gust, the same as on the field. The puddles are where they were. The Painted look keeps the older street in `streets.mjs`. `lane-sheet.mjs` takes its pictures and measurements.
+
+The riverbank is modelled the same way in `bank.mjs`: cracked earth with wet patches that mirror the evening sky, a river drawn as one sheet of water, a jetty and boats, a tea stall under a rain tree, huts, palms, kash grass and a village on the far bank. By night lamps on bamboo poles light the pitch. The shade of palms and trees lies on the sand, and one gust, the one that carries a high ball, moves it together with the grass, leaves, bunting, nets, sails, kites and water. Its grass comes from `meadow.mjs`, which it shares with the neighbourhood field. The Painted look keeps the older riverbank. `bank-sheet.mjs` takes its pictures and measurements.
+
 ## Edit and rebuild
 
 The source uses plain JavaScript modules, Three.js and a small esbuild script. With Node.js and npm installed, open a terminal in the extracted directory and run the following commands.
@@ -127,7 +133,9 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | celebrate.mjs | The goal celebrations: their names and how long each lasts |
 | lang.mjs | English and Bangla: the word list, Bengali digits, player names in Bangla |
 | player.mjs | Gait, foot placement, body rotation and shot animation |
-| athlete.mjs | Skinned geometry, skeleton, face mapping, clothing and team colours |
+| body.mjs | The players: body, face, hair, clothes and skeleton, shared by both looks |
+| body-sheet.mjs | Pictures and measurements of the players (`snapshots/body-*.jpg`). Build its page first: `node build.mjs --test --out=test-d.html` |
+| athlete.mjs | The players in the Real look |
 | streets.mjs | Shops, signs, trees, rickshaws, boats and goals |
 | art.mjs | Ground textures, ball panels and mesh helpers |
 | view.mjs | The Street, Follow and Wide cameras, lighting and player selection |
@@ -159,7 +167,7 @@ The reference photos guided the settings. The game uses original movement code a
 
 ## Two looks: Real and Painted
 
-Settings and the pause menu have a **Look** row. **Real** is the photographic look the game started with. **Painted** comes from Bangladesh's rickshaw art and hand-painted cinema banners: flat saturated colour in two or three tones, dark warm outlines, peacocks, lotuses, sunbursts and borders. The choice is saved in the browser and applied at once, also in the middle of a match. It changes only what is seen on this screen. In an online match each player sees his own choice.
+Settings and the pause menu have a **Look** row. **Real** has soft natural light on fully modelled 3D pitches and players. **Painted** comes from Bangladesh's rickshaw art and hand-painted cinema banners: flat saturated colour in two or three tones, dark warm outlines, peacocks, lotuses, sunbursts and borders. The choice is saved in the browser and applied at once, also in the middle of a match. It changes only what is seen on this screen. In an online match each player sees his own choice.
 
 - **What a new player gets** is `DEFAULT_LOOK` at the top of `look.mjs`: 0 is Real, 1 is Painted. Automated browsers always start in Real. Painted is the default now.
 - **How it works:** `view.mjs` sets `look.painted` before it builds a street, and everything that is built reads it. A change builds the street again around the same match and leaves the camera where it is.
@@ -169,7 +177,7 @@ Settings and the pause menu have a **Look** row. **Real** is the photographic lo
 | File | What it holds |
 | --- | --- |
 | look.mjs | The default, the state, the tones of light, the outlines and the colour mixing |
-| figures.mjs | Players (hair, faces, kits) and the crowd |
+| figures.mjs | The players in the Painted look, and the crowd |
 | murals.mjs | The street, end walls and riverbank, the grounds, leaves, rickshaw plates and all ornaments, drawn in code |
 | assets/painted-*.webp | Title pictures: one of the players and one background for each pitch, drawn from the game by `node look-sheet.mjs cover` |
 | look-sheet.mjs | Saves Real and Painted side by side in `snapshots/look-*.jpg`. `perf` compares frame times, `switch` measures a change of look, `same --against=older-page.html` compares the Real look with an older build dot by dot. Build its page first: `node build.mjs --test --out=test-e.html` |

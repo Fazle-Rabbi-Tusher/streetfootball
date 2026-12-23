@@ -9,22 +9,23 @@ import {PI,group,shape,box,tube,oval,line,canvas,batch,random,pick} from './art.
 import {K,clamp} from './physics.mjs'
 import {groundLight,poolMap,TEA} from './sky.mjs'
 import {people,cloth,breezy,hang,MOOD} from './life.mjs'
-import {look,toon} from './look.mjs'
-import {soil,groundArt,leafArt,enrich,border,rose} from './murals.mjs'
+import {look} from './look.mjs'
+import {meadow} from './meadow.mjs'
+import {enrich,border,rose} from './murals.mjs'
 import {bamboo,person,wheel,rickshaw,stall,bicycle,bench,banana,crates,drums,bunting,lighting,traffic} from './scenery.mjs'
 const X=13,Z=6.7,TAU=PI*2
 const smooth=(a,b,v)=>{v=clamp((v-a)/(b-a),0,1);return v*v*(3-2*v)}
 
 // ---- Smooth noise, the same every time.
 const grain=Float32Array.from({length:4096},()=>random()-.5)
-function noise(x,y){
+export function noise(x,y){
   const u=Math.floor(x),v=Math.floor(y);let a=x-u,b=y-v;a*=a*(3-2*a);b*=b*(3-2*b)
   const g=(i,j)=>grain[(j&63)*64+(i&63)]
   return (g(u,v)*(1-a)+g(u+1,v)*a)*(1-b)+(g(u,v+1)*(1-a)+g(u+1,v+1)*a)*b
 }
 
 // ---- Where feet have worn the grass away: goal mouths, centre, penalty spots, the way in from the gate.
-const worn=[[-12.5,0,2.9,3.1,1],[12.5,0,2.9,3.1,1],[0,0,1.75,1.45,.95],[-9.7,.2,1.1,.9,.75],[9.7,-.1,1.1,.9,.75],[9.2,-8.3,1.5,1.5,1],[8.1,-6.6,1.7,.9,.8],[-3,-7.9,2.6,.75,.9],[-11,-8.4,3.2,.6,.8],[4.6,3.9,1.2,.6,.62],[-6.2,-3.6,1.4,.6,.6]]
+const worn=[[-12.5,0,2.9,3.1,1],[12.5,0,2.9,3.1,1],[0,0,.91,.75,.73],[-9.7,.2,1.1,.9,.75],[9.7,-.1,1.1,.9,.75],[9.2,-8.3,1.5,1.5,1],[8.1,-6.6,1.7,.9,.8],[-3,-7.9,2.6,.75,.9],[-11,-8.4,3.2,.6,.8],[4.6,3.9,.8,.5,.47],[-6.2,-3.6,1.4,.6,.6]]
 const patchy=(x,z)=>noise(x*.9+9,z*1.1)*.62+noise(x*2.7,z*3.1+5)*.4+noise(x*7.7+3,z*8.3)*.24
 function wear(x,z){
   let w=0
@@ -40,13 +41,13 @@ export const bare=(x,z)=>smooth(.42,.62,wear(x/K,z/K))
 // One tile of grass, 8 by 8 units, that repeats without a seam.
 function turf(){
   const S=768,c=document.createElement('canvas');c.width=c.height=S
-  const g=c.getContext('2d');g.fillStyle='#87934a';g.fillRect(0,0,S,S)
+  const g=c.getContext('2d');g.fillStyle='#91b84f';g.fillRect(0,0,S,S)
   const again=(x,y,r,fn)=>{for(const i of [-S,0,S])for(const j of [-S,0,S])if(x+i>-r&&x+i<S+r&&y+j>-r&&y+j<S+r)fn(x+i,y+j)}
   for(let i=0;i<150;i++){
     const x=random()*S,y=random()*S,r=26+random()*62,col=pick(['#93994822','#5b733220','#a99f5226','#6a843a22'])
     again(x,y,r,(u,v)=>{const q=g.createRadialGradient(u,v,0,u,v,r);q.addColorStop(0,col);q.addColorStop(1,col.slice(0,7)+'00');g.fillStyle=q;g.fillRect(u-r,v-r,2*r,2*r)})
   }
-  const tones=['#65753a','#72823c','#7f9143','#8c9c4a','#9aa656','#abad63','#bdb775','#7d873f','#5d6d35']
+  const tones=['#528d43','#6c9f45','#87b844','#91c34d','#a6cb55','#b6d767','#c7dc80','#7ca94f','#518746']
   g.lineCap='round'
   for(let i=0;i<30000;i++){
     const x=random()*S,y=random()*S,h=4+random()*10,lean=(random()-.5)*8,t=i/30000
@@ -127,8 +128,9 @@ function surface(tile){
 }
 const flat=(scene,w,h,mat,x,y,z)=>{const m=shape(scene,new T.PlaneGeometry(w,h),mat,x,y,z);m.rotation.x=-PI/2;m.castShadow=false;return m}
 function land(scene){
-  const art=look.painted,tile=art?soil(2):turf(),dim=[]
-  const main=flat(scene,32,1664/96,groundLight(new T.MeshLambertMaterial({map:art?groundArt(2,tile,worn):surface(tile)}),2),0,0,0)
+  const art=look.painted,tile=turf(),dim=[]
+  const main=flat(scene,32,1664/96,groundLight(new T.MeshLambertMaterial({map:surface(tile)}),2),0,0,0)
+  const bend=meadow(scene,main.material.canopy,wear,noise)
   // The grass all around, down to the horizon: the same tile in step with the pitch, tinted in broad drifts.
   const W=128,H=96,geo=new T.PlaneGeometry(W,H,64,48),at=geo.attributes.position,col=new Float32Array(at.count*3)
   for(let i=0;i<at.count;i++){
@@ -147,19 +149,19 @@ function land(scene){
   const road=flat(scene,96,4.6,lit({map:tar,lightMap:share,color:0xb9b2a6}),0,.004,-13.6)
   road.material.addEventListener('dispose',()=>share.dispose())
   const base=dim.map(m=>m.color.clone())
-  return k=>{main.material.lightMapIntensity=k*7;dim.forEach((m,i)=>{m.color.copy(base[i]).multiplyScalar(1-.42*k);if(art)m.color.setRGB(base[i].r*(1-.48*k),base[i].g*(1-.44*k),base[i].b*(1-.16*k));m.lightMapIntensity=k*7})}
+  return {bend,lightLand:k=>{main.material.lightMapIntensity=k*4.7;dim.forEach((m,i)=>{m.color.copy(base[i]).multiplyScalar(1-.42*k);if(art)m.color.setRGB(base[i].r*(1-.48*k),base[i].g*(1-.44*k),base[i].b*(1-.16*k));m.lightMapIntensity=k*7})}}
 }
 
 // ---- Painted things: one picture for the wall, the signs and the houses, and one for what glows at night.
 const A=2048,ROW=176,ink=['#0f5f63','#b3261e','#1d4a94','#18693a','#7a2a6d']
-const letters=(g,text,x,y,size,color,wide=0,edge='')=>{
+export const letters=(g,text,x,y,size,color,wide=0,edge='')=>{
   g.font='700 '+size+'px Hind, sans-serif';g.textAlign='center';g.textBaseline='middle'
   const w=g.measureText(text).width,k=wide&&w>wide?wide/w:1
   g.save();g.translate(x,y);g.scale(k,1);if(edge){g.lineWidth=size*.16;g.lineJoin='round';g.strokeStyle=edge;g.strokeText(text,0,0)}
   g.fillStyle=color;g.fillText(text,0,0);g.restore()
 }
 // Damp, dust and streaks of rain on whatever is already painted.
-function age(g,x,y,w,h,much=1){
+export function age(g,x,y,w,h,much=1){
   if(look.painted)return
   g.save();g.beginPath();g.rect(x,y,w,h);g.clip()
   for(let i=0;i<w*h/2600*much;i++){
@@ -189,13 +191,13 @@ function wallRow(g,y,panels){
     g.strokeStyle='#cdb99a88';g.lineWidth=1.5;for(let k=-1;k<2;k++){g.beginPath();g.moveTo(u-20,v+k*7);g.lineTo(u+20,v+k*7);g.stroke()}
   }
 }
-const football=(g,x,y,r)=>{
+export const football=(g,x,y,r)=>{
   g.fillStyle='#f7f4e8';g.strokeStyle='#22242a';g.lineWidth=r*.09;g.beginPath();g.arc(x,y,r,0,TAU);g.fill();g.stroke();g.fillStyle='#22242a'
   g.beginPath();for(let i=0;i<5;i++)g.lineTo(x+Math.sin(i*TAU/5)*r*.36,y-Math.cos(i*TAU/5)*r*.36);g.fill()
   for(let i=0;i<5;i++){const a=i*TAU/5;g.beginPath();g.moveTo(x+Math.sin(a)*r*.36,y-Math.cos(a)*r*.36);g.lineTo(x+Math.sin(a)*r*.95,y-Math.cos(a)*r*.95);g.stroke()}
 }
-const flower=(g,x,y,r,c)=>{g.fillStyle=c;for(let i=0;i<8;i++){g.save();g.translate(x,y);g.rotate(i*TAU/8);g.beginPath();g.ellipse(0,-r*.62,r*.2,r*.42,0,0,TAU);g.fill();g.restore()}g.fillStyle='#f2c63a';g.beginPath();g.arc(x,y,r*.24,0,TAU);g.fill()}
-const cup=(g,x,y,r)=>{g.fillStyle='#fff8e6';g.beginPath();g.moveTo(x-r,y-r*.5);g.lineTo(x+r,y-r*.5);g.quadraticCurveTo(x+r*.8,y+r*.7,x,y+r*.7);g.quadraticCurveTo(x-r*.8,y+r*.7,x-r,y-r*.5);g.fill();g.strokeStyle='#fff8e6';g.lineWidth=r*.16;g.beginPath();g.arc(x+r,y-r*.1,r*.32,-1.4,1.6);g.stroke();for(const k of [-.4,.1,.6]){g.beginPath();g.moveTo(x+k*r,y-r*.8);g.quadraticCurveTo(x+k*r+r*.3,y-r*1.1,x+k*r,y-r*1.45);g.stroke()}}
+export const flower=(g,x,y,r,c)=>{g.fillStyle=c;for(let i=0;i<8;i++){g.save();g.translate(x,y);g.rotate(i*TAU/8);g.beginPath();g.ellipse(0,-r*.62,r*.2,r*.42,0,0,TAU);g.fill();g.restore()}g.fillStyle='#f2c63a';g.beginPath();g.arc(x,y,r*.24,0,TAU);g.fill()}
+export const cup=(g,x,y,r)=>{g.fillStyle='#fff8e6';g.beginPath();g.moveTo(x-r,y-r*.5);g.lineTo(x+r,y-r*.5);g.quadraticCurveTo(x+r*.8,y+r*.7,x,y+r*.7);g.quadraticCurveTo(x-r*.8,y+r*.7,x-r,y-r*.5);g.fill();g.strokeStyle='#fff8e6';g.lineWidth=r*.16;g.beginPath();g.arc(x+r,y-r*.1,r*.32,-1.4,1.6);g.stroke();for(const k of [-.4,.1,.6]){g.beginPath();g.moveTo(x+k*r,y-r*.8);g.quadraticCurveTo(x+k*r+r*.3,y-r*1.1,x+k*r,y-r*1.45);g.stroke()}}
 // Signs, by name: where they are in the picture.
 const signs={}
 function sign(g,name,x,y,w,h,back,front,text,more){
@@ -204,7 +206,7 @@ function sign(g,name,x,y,w,h,back,front,text,more){
   if(more)letters(g,more,x+w/2,y+h*.79,h*.21,front,w-40)
 }
 // What stands on one shelf: 1 boxes of medicine, 2 clothes on a rail, 3 pots and jars of food, 4 pictures, 5 packets on strings, 6 books.
-function goods(g,kind,u,y,wide,row){
+export function goods(g,kind,u,y,wide,row){
   const bright=['#d8452f','#e9c23a','#3f8f5a','#e8e2cc','#3d6fae','#d97a2b','#a8427a'],step=[0,12,19,24,36,17,8][kind]
   for(let k=0;k<wide/step-1;k++){
     const x=u+6+k*step+random()*2;if(random()<.12)continue;g.fillStyle=pick(bright)
@@ -316,7 +318,7 @@ function paint(){
   mat.addEventListener('dispose',()=>half.dispose());return mat
 }
 // Collects flat pieces cut from that picture and turns them into one mesh.
-class Paper{
+export class Paper{
   constructor(){this.list=[]}
   add([x,y,w,h],at,wide,high,turn=0,tilt=0){
     const g=new T.PlaneGeometry(wide,high),uv=g.attributes.uv
@@ -344,7 +346,7 @@ function leafPicture(){
     for(let i=0;i<210;i++){const a=random()*TAU,r=Math.sqrt(random())*200;g.fillStyle=pick(['#c4210f','#dd3315','#ee4f1e','#f7702c','#a81a10']);for(let k=0;k<4;k++){g.beginPath();g.ellipse(768+Math.cos(a)*r+random()*22,246+Math.sin(a)*r*.88+random()*18,13,8,random()*3,0,TAU);g.fill()}}
   })
 }
-class Leaves{
+export class Leaves{
   constructor(){this.p=[];this.n=[];this.uv=[];this.c=[];this.s=[]}
   // A crown of cards around (x,y,z). Shading comes from the shape of the whole crown, not from each card.
   crown(x,y,z,rx,ry,rz,count,size,red=0,tint=1){
@@ -358,20 +360,20 @@ class Leaves{
       if(look.painted)shade=shade>.98?1.12:shade>.76?.9:.66
       for(const [u,w] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
         v.set((u-.5)*s,(w-.5)*s,0).applyMatrix4(M);this.p.push(v.x,v.y,v.z);this.n.push(n.x,n.y,n.z)
-        this.uv.push((u+(red?1:0))/2,w);this.c.push(shade,shade,shade*.96);this.s.push(.018+.012*random()+(w<.5?.02:0))
+        this.uv.push((u+(red?1:0))/2,w);this.c.push(shade*(red?1.3:.72),shade*1.12,shade*1.18);this.s.push(.032+.024*random()+(w<.5?.048:0))
       }
     }
   }
   done(parent){
     const g=new T.BufferGeometry()
     for(const [k,a,n] of [['position',this.p,3],['normal',this.n,3],['uv',this.uv,2],['color',this.c,3],['sway',this.s,1]])g.setAttribute(k,new T.Float32BufferAttribute(a,n))
-    const mat=breezy(look.painted?toon({map:leafArt(),alphaTest:.5,side:T.DoubleSide,vertexColors:true}):new T.MeshLambertMaterial({map:leafPicture(),alphaTest:.42,side:T.DoubleSide,vertexColors:true}),s=>{
+    const mat=breezy(new T.MeshLambertMaterial({map:leafPicture(),alphaTest:.42,side:T.DoubleSide,vertexColors:true}),s=>{
       s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
     })
     const m=shape(parent,g,mat,0,0,0);m.castShadow=false;m.frustumCulled=false;return m
   }
 }
-function limb(g,a,b,r0,r1,tone,bend=.12){
+export function limb(g,a,b,r0,r1,tone,bend=.12){
   let last=a;const n=4
   for(let i=1;i<=n;i++){
     const t=i/n,p=a.map((v,k)=>v+(b[k]-v)*t+(k===1?0:Math.sin(t*PI)*bend*(k?1:-1)))
@@ -386,7 +388,7 @@ function trees(g,leaves){
   for(let i=0;i<8;i++){const a=i/8*TAU;line(g,bark[i%2],[bx+Math.cos(a)*1.05,0,bz+Math.sin(a)*.8],[bx+Math.cos(a)*.35,1.15+random()*.5,bz+Math.sin(a)*.3],.17,.09,6)}
   for(const [x,y,z,r] of [[-3.6,5.1,1.3,.24],[3.7,5,1.2,.24],[-2,6.4,-1,.2],[2,6.5,-.6,.2],[.3,5.6,2,.2]])limb(g,[bx+.1,2.9,bz],[bx+x,y,bz+z],r,.07,bark,.25)
   for(let i=0;i<17;i++){const x=bx-3+i*.38+random()*.2,z=bz+.35+random()*1.1,d=1.3+random()*1.6;hang(line(g,0x7d6a52,[x,4.6,z],[x+.05,4.6-d,z],.022,.008,4),{top:4.6,k:.045})}
-  leaves.crown(bx-2.7,5.4,bz+1,2.7,1.35,1.8,64,1.9);leaves.crown(bx+2.8,5.4,bz+.9,2.8,1.35,1.8,64,1.9);leaves.crown(bx,6.7,bz-.1,3.6,1.9,2.3,90,2.2)
+  leaves.crown(bx-2.7,5.4,bz+1,2.7,1.35,1.8,64,1.9);leaves.crown(bx+2.8,5.4,bz+.9,2.8,1.35,1.8,64,1.9);leaves.crown(bx,6.12,bz-.1,3.6,1.42,2.3,90,2.2)
   // Krishnachura in flower by the gate.
   const kx=4.8,kz=-10.2
   limb(g,[kx,0,kz],[kx-.2,2.7,kz],.27,.2,pale,.06)
@@ -488,11 +490,11 @@ function houses(g,paper){
     tube(q,0x1d1f21,-2,high+.9,-2.6,.62,.66,1.4,14)
     return q
   }
-  front(0,-21.5,-17,15);front(3,-12.9,-17,12.6);front(2,.6,-17.6,8.6);front(1,14.9,-17,14.4);front(0,23.6,-17,12)
-  for(const [i,z,h] of [[1,-11,13],[3,-1.6,10.6],[0,7.6,14]])front(i,-25.5,z,h,PI/2)
-  for(const [i,z,h] of [[3,-10.5,11.4],[0,-1,14],[1,8.6,10.6]])front(i,25.8,z,h,-PI/2)
+  front(0,-23,-19,6.8);front(3,-13.6,-19,5.3);front(2,-.65,-20,4.45);front(1,15.2,-21,5.3);front(0,24.6,-18,8.4)
+  for(const [i,z,h] of [[1,-11,7],[3,-1.6,5.6],[0,7.6,8]])front(i,-25.5,z,h,PI/2)
+  for(const [i,z,h] of [[3,-10.5,6],[0,-1,8.6],[1,8.6,5.6]])front(i,25.8,z,h,-PI/2)
   // A small mosque in the gap beyond the krishnachura.
-  const m=group(g,7.7,0,-21.4)
+  const m=group(g,7.7,0,-23.7);m.scale.y=.72
   box(m,0xe9ebe2,0,1.5,-1.6,5,3,3.2);box(m,0x2f7d62,0,3.06,-1.6,5.3,.16,3.5)
   for(const x of [-1.6,0,1.6]){box(m,0x2f4d48,x,1.05,.02,.8,1.7,.06);tube(m,0x2f4d48,x,1.9,.02,.4,.4,.06,14).rotation.x=PI/2}
   tube(m,0xe9ebe2,0,3.4,-1.6,1.15,1.2,.6,18);oval(m,0x2f8d6c,0,3.8,-1.6,1.22,1.1,1.22,2);line(m,0xe7c65a,[0,4.8,-1.6],[0,5.5,-1.6],.04,.02);oval(m,0xe7c65a,0,5.15,-1.6,.1,.1,.1,1)
@@ -501,7 +503,7 @@ function houses(g,paper){
   // A water tower and the far roofs, so there is always something beyond the gaps.
   for(const [u,v] of [[-1,-1],[1,-1],[-1,1],[1,1]])line(g,0x9aa39c,[-5+u,0,-27+v],[-5+u*.7,6,-27+v*.7],.14,.1,6)
   tube(g,0xb7bdb2,-5,7,-27,1.7,1.5,2.2,18);tube(g,0x8f988f,-5,8.3,-27,.3,1.75,.5,18)
-  for(let i=0;i<34;i++){const x=-56+i*3.4,h=4+random()*7;box(g,pick([0xb9a48a,0xa7aaa0,0xc2ad97,0x9c9a94]),x,h/2,-38-random()*4,3.6,h,4)}
+  for(let i=0;i<34;i++){const x=-56+i*3.4,h=3+random()*4.2;box(g,pick([0xb9a48a,0xa7aaa0,0xc2ad97,0x9c9a94]),x,h/2,-38-random()*4,3.6,h,4)}
   for(const s of [-1,1])for(let i=0;i<13;i++){const h=5+random()*8;box(g,pick([0xb9a48a,0xa7aaa0,0xc2ad97]),s*(39+random()*3),h/2,-34+i*4.6,4,h,4.8)}
   // Tin-roofed rooms and banana plants beyond the right-hand wall.
   for(const [x,z,c] of [[20.6,-1,0x6f93a0],[-20.8,.4,0xb58a5a]]){const in_=-Math.sign(x);box(g,c,x,1.2,z,2.6,2.4,3.4)
@@ -549,10 +551,12 @@ function carrom(g,x,z){
 
 export function field(root){
   const scene=group(root);scene.scale.setScalar(K)
-  const lightLand=land(scene),mat=paint(),paper=new Paper(),g=group(scene),leaves=new Leaves()
-  walls(g,paper);club(g,paper);houses(g,paper);road(g);trees(g,leaves);lighting(g,2)
+  const {bend,lightLand}=land(scene),mat=paint(),paper=new Paper(),g=group(scene),leaves=new Leaves()
+  walls(g,paper);club(g,paper);houses(g,paper);const street=group(g);street.scale.y=.79;road(street)
+  const grove=group(g);grove.scale.y=.8;trees(grove,leaves);lighting(g,2)
   bunting(g,-7.4,1.4,3.5,-9.1,true)
-  cloth(g);batch(g,true);paper.done(scene,mat);const crowns=leaves.done(scene).material,grass=tufts(scene)
+  cloth(g);batch(g,true);paper.done(scene,mat);const foliage=leaves.done(scene),crowns=foliage.material,grass=tufts(scene)
+  foliage.scale.y=.8
 
   // Things that keep their size. "far" is just outside the far touchline, "end" outside a goal line.
   const k=K,far=-Z*k-.62,wall=-9.41*k,end=X*k+1.85,life=group(root),frames=group(root)
@@ -574,11 +578,11 @@ export function field(root){
   const turn=()=>(random()-.5)*.5
   // Along the far touchline in groups, with gaps that leave the wall open to view.
   let n=0
-  for(const [at,...who] of [[-13.4,0,.9,1.7],[-9.6,0,1.2],[-6,0,.8],[-.2,0],[3.2,0,.7],[7,0],[11,0,.85],[13.9,0,.8]])for(const x of who)stand(n++,at*k+x,far-random()*.5,turn(),random()<.24?.66+random()*.12:undefined)
-  for(const [at,...who] of [[-11.6,0,.85],[-7.7,0],[-4.3,0,.8,1.5],[1.4,0,.8],[5.4,0,.75],[9.4,0],[12.6,0]])for(const x of who)onGrass(at*k+x,far-.1-random()*.25,turn(),random()<.4?.76:1)
+  for(const [at,...who] of [[-13.4,0,.9,1.7],[-9.6,0,1.2],[-6,0,.8],[2.8,0,.7],[7,0],[11,0,.85],[13.9,0,.8]])for(const x of who)stand(n++,at*k+x,far-random()*.5,turn(),random()<.24?.66+random()*.12:undefined)
+  for(const [at,...who] of [[-11.6,0,.85],[-7.7,0],[-4.3,0,.8],[5.4,0,.75],[9.4,0],[12.6,0]])for(const x of who)onGrass(at*k+x,far-.1-random()*.25,turn(),random()<.4?.76:1)
   // On top of the wall, legs over the side.
   const top=(WALL+.07)*k-.4
-  for(const x of [-6.9,.95,1.5,4.2,7,11.3,14.7])sit(x*k,wall+.02,turn()*.6,top)
+  for(const x of [-6.9,4.2,11.3,14.7])sit(x*k,wall+.02,turn()*.6,top)
   // At the tea stall, on the veranda, and the shopkeepers across the road.
   sit(TEA.x*k-.35,TEA.z*k+.62,.15,0);sit(TEA.x*k+.35,TEA.z*k+.62,-.1,0);sit(TEA.x*k+1.75,TEA.z*k+.52,-.2,0);sit(TEA.x*k+2.45,TEA.z*k+.52,-.3,0);add(TEA.x*k+.1,TEA.z*k-.75,0,MOOD.stand,{arms:.5})
   for(const [x,z,t] of [[-10.2,-10.25,PI/2],[-8.8,-10.25,-PI/2]])add(x*k,z*k,t,MOOD.point,{y:.3*k});add(-9.5*k,-10.95*k,0,MOOD.stand,{y:.3*k,arms:.5})
@@ -602,6 +606,7 @@ export function field(root){
   return {mirror:null,bare,
     night(v){lightLand(v);mat.emissiveIntensity=v*1.15;tint.setScalar(1-.3*v);crowns.color.setScalar(1-.3*v);for(const net of nets)net.night(v)},
     animate(game,t){
+      bend(game)
       for(const net of nets)net(game,t)
       ride(game,t)
       const u=(t+6)%24/8,back=(t+6)%48>24;race.visible=u<1

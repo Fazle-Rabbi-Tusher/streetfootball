@@ -1,6 +1,6 @@
 // SI units. The same patch locations drive the surface painting, particles and contact model.
 export const MOUTH=1.9, BAR=1.9, R=.137, POST=.066, G=9.81
-// Half length and half width of the pitch. The match plays on a pitch K times this one: 1.28 for 4 v 4 (see match.mjs).
+// Half length and half width of the pitch. The match plays on a pitch K times this one: 1.4 for 4 v 4 (see match.mjs).
 export let X=13, Z=6.7, K=1
 export function setField(k=1){K=k;X=13*k;Z=6.7*k}
 export const clamp=(v,m,M)=>Math.max(m,Math.min(M,v))
@@ -21,16 +21,21 @@ export function wet(x,z,rural){
   }
   return 0
 }
-export function integrate(b,dt,rural,emit){
+// The prevailing breeze runs along the pitch: full strength on the open riverbank and field, and what
+// is left of it between the houses of Old Dhaka. Use simulation time, so trajectory previews and the
+// host integrate the same gust.
+export const BREEZE=[.4,1,1]
+export function integrate(b,dt,rural,emit,time=0){
   const ground=b.y<=R+.0001&&b.vy<=0
-  const v=Math.hypot(b.vx,b.vz)
+  const wind=b.y>1?(BREEZE[+rural]||0)*clamp((b.y-1)*.7,0,1)*(1.8+.74*Math.sin(3.15*time-1.46*b.x/K+.84*b.z/K)):0
+  const v=Math.hypot(b.vx-wind,b.vz)
   const mud=ground?wet(b.x,b.z,rural):0
   // Rolling resistance is speed dependent. Air drag is proportional to speed squared.
   const loss=ground?1.22+.34*soft(rural)+.37*v+mud*(2.34+.43*v):.0108*v*v
   const scale=v>0?Math.max(0,1-dt*loss/v):0
   const curl=b.spin*dt*(ground?.007:.022)
   const nx=b.vx-b.vz*curl,nz=b.vz+b.vx*curl
-  b.vx=nx*scale;b.vz=nz*scale
+  b.vx=(nx-wind)*scale+wind;b.vz=nz*scale
   b.spin*=Math.exp(-(ground?2.37:.54)*dt)
   b.x+=b.vx*dt;b.z+=b.vz*dt
   if(!ground){

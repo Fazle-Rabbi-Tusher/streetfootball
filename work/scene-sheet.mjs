@@ -86,9 +86,9 @@ try{
         const k={x:.62,z:.78,sprint:true};for(let i=0;i<67;i++){Object.assign(a,{x:u.x-1.75,z:u.z-1.7,stun:0,vx:u.vx,vz:u.vz,angle:u.angle,fx:u.fx,fz:u.fz});Object.assign(b,{x:u.x-3.5,z:u.z-2.5,vx:u.vx,vz:u.vz,angle:u.angle,fx:u.fx,fz:u.fz});g.lock=99;lab.real(1/120,k);if(i%2)v.draw=()=>{},lab.draw(1/60,40+i/120,3)}
         Object.assign(g.b,{x:u.x+.62,y:.137,z:u.z+.5});for(const q of far)q.x=60;lab.draw(.0001,41,3)
         v.sky.spots.visible=true;v.sel.visible=false;v.target.visible=false;v.camera.fov=38;v.camera.updateProjectionMatrix()
-        lab.look([u.x-.5,1.15,u.z+5.1],[u.x-1.75,1.36,u.z-2])
+        lab.look([u.x-.6,1.25,u.z+5.5],[u.x-1.84,1.47,u.z-2])
         const s=document.createElement('canvas');s.width=1152;s.height=648;const c=s.getContext('2d');c.imageSmoothingQuality='high';c.drawImage(r.domElement,0,0,1152,648)
-        return s.toDataURL('image/webp',.52).split(',')[1]
+        return s.toDataURL('image/webp',.83).split(',')[1]
       })
       fs.writeFileSync('assets/'+place[pitch]+'-'+when[time]+'.webp',Buffer.from(data,'base64'));console.log('assets/'+place[pitch]+'-'+when[time]+'.webp',data.length);await p.context().close()
     }

@@ -1,7 +1,7 @@
 import {Quaternion,Vector3,Matrix4,Euler} from 'three'
 import {group,shadow} from './art.mjs'
 import {athlete,upper,lower,pelvis} from './athlete.mjs'
-import {clamp,stride as strideLength,DIVE,SET,BLOCK,BEATEN,CALL,SLIDE,SLIDE_RUN} from './match.mjs'
+import {clamp,stride as strideLength,DIVE,SET,BLOCK,BEATEN,CALL,SLIDE,SLIDE_RUN,leadingLeg,slideReach,touchFoot} from './match.mjs'
 import {CELEBRATIONS} from './celebrate.mjs'
 const pi=Math.PI,tau=pi*2,{sin,cos,hypot}=Math
 const mix=(a,b,t)=>a+(b-a)*t
@@ -126,6 +126,25 @@ const ready={y:.74,x:0,z:0,air:0,pp:.12,py:0,pr:0,cp:.4,cy:0,cr:0,look:.05,lt:0,
   ax:.42,ay:.72,az:.42,bx:-.42,by:.72,bz:.42,ae:0,be:0}
 const keys=Object.keys(ready),shape=o=>({...ready,...o})
 const poses={
+  // Hands, hips and boots in the player's local frame. A slide starts with
+  // a braking step, then the trailing palm takes the weight off the hip.
+  drop:shape({y:.59,z:-.02,pp:-.12,cp:.18,cy:.36,cr:-.18,look:.26,
+    nx:.12,nh:.13,nz:.39,nt:-.23,fx:-.14,fh:.14,fz:-.38,ft:1,nky:.7,
+    ax:.57,ay:1.06,az:.28,bx:-.52,by:.43,bz:-.26}),
+  skid:shape({y:.185,z:.026,pp:-.62,py:.18,pr:-.29,cp:-.89,cy:.34,cr:-.43,look:-.1,lt:.23,hr:-.15,
+    nx:.085,nh:.104,nz:.81,nt:-.34,nkx:.13,nky:1,nkz:.26,
+    fx:-.3,fh:.092,fz:.1,ft:.32,fkx:-1,fky:.27,fkz:.69,
+    ax:.49,ay:.69,az:-.09,bx:-.48,by:.065,bz:-.47,be:1}),
+  brace:shape({y:.215,pp:-.5,py:.2,pr:-.12,cp:-.18,cy:.36,cr:-.26,look:.2,
+    nx:.12,nh:.09,nz:.56,nt:-.13,nkx:.23,nky:1,nkz:.18,
+    fx:-.28,fh:.085,fz:-.12,ft:.54,fkx:-.85,fky:.24,fkz:.73,
+    ax:.42,ay:.58,az:.4,bx:-.51,by:.07,bz:-.24,be:1}),
+  rise:shape({y:.47,z:-.05,pp:.14,cp:.91,cy:.18,cr:-.17,look:.39,
+    nx:.14,nz:.35,nkx:.32,nky:.6,fx:-.19,fh:.21,fz:-.45,ft:1.24,fkx:-.65,fky:-.32,
+    ax:.45,ay:.54,az:.58,bx:-.39,by:.26,bz:.18}),
+  stagger:shape({y:.68,pp:.31,cp:.73,cr:.25,cy:-.41,look:.34,
+    nx:.27,nh:.36,nz:.24,nt:.58,fx:-.22,fz:-.16,
+    ax:.64,ay:1.28,az:.12,bx:-.51,by:.69,bz:.63}),
   // Down on one knee with a hand on the ground: on the way up from a dive, and after a goal.
   kneel:shape({y:.54,z:-.05,pp:.45,cp:1.16,cy:.12,cr:.2,look:.35,hr:.05,nx:.15,nh:.18,nz:-.42,nt:1.1,nkx:.25,nky:-.3,fx:-.2,fz:.24,fkx:-.35,fky:.4,
     ax:.36,ay:.1,az:.5,bx:-.24,by:.52,bz:.4}),
@@ -171,17 +190,18 @@ function limb(to,pole,a,b,face){
 export function player(scene,initial){
   const g=group(scene)
   g.rotation.order='YXZ'
-  const {mesh,root,spine,head,legs,arms,height,express}=athlete(g,initial)
+  const {mesh,root,spine,head,legs,arms,height,express,share}=athlete(g,initial)
   shadow(g,1.43,.59)
   const dark=legs.map(()=>shadow(g,.47,.58))
   const contacts=legs.map(()=>({x:0,z:0,held:false,dx:0,dz:0}))
   const gait={...gaits[0]},scale=mesh.scale
   const leg=new Vector3(),turnQ=new Quaternion(),limbQ=new Quaternion(),angle3=new Euler(),X1=new Vector3(1,0,0),Y1=new Vector3(0,1,0)
-  let dribble=0,going=0,jog=0,fast=0
+  let dribble=0,going=0,jog=0,fast=0,hipY=0
   let speed=0,dir=initial.angle,lean=0,twist=0,load=0,celebrate=0,clock=0,face=0,stance=0,carry=0,shuffle=0,advance=1
   // Velocity a moment ago (for leaning), lean forward, lead of the chest into a turn, a cut and its outer foot, turning on the spot.
   let wx=0,wz=0,push=0,ahead1=0,cut=0,outer=1,cutX=0,cutZ=0,pivot=0,beat=0
   // Receiving: the foot held out to the ball, and the give as it arrives. Kicking: time since the strike, its force, and the planted foot.
+  const style=(initial.i*7%11-5)/5
   let meet=0,give=0,meetFoot=1,had=false,since=9,force=0,kicked=0,plantX=0,plantZ=0,planted=false
   // Goalkeeper: whether the last save was a spread block, where a dive began, and the arm that calls for the ball.
   let wide=false,diveZ0=0,diving=false,callArm=1
@@ -291,7 +311,7 @@ export function player(scene,initial){
     const slideT=SLIDE-p.slide,upT=p.slide?clamp((slideT-SLIDE_RUN+.06)/(SLIDE-SLIDE_RUN+.06),0,1):0
     const floor=p.slide?smooth(0,.19,slideT)*(1-smooth(.02,.62,upT)):0
     const crouch=p.slide?sin(pi*upT)**1.3:0
-    const tap=p.tap/.16,ready=game.phase==='ready'
+    const tap=p.tap/.16,atKickoff=game.phase==='ready'
     celebrate+=((win&&!p.cel?1:0)-celebrate)*(1-Math.exp(-step*9))
     const hop=celebrate*Math.abs(sin(clock*5.1+p.i))*.177+aerial*.164+leap*.36+flip*.5+grab*clamp((p.diveY||0)-1.75,0,.35)
     // "run" brings the legs from standing into the stride. "idle" is a man with nothing to do: he shifts his weight.
@@ -304,6 +324,15 @@ export function player(scene,initial){
     had=ground
     give=ground&&!wind?Math.max(0,give-step/.34):0
     meet+=((coming?smooth(.5,.2,eta)*(1-.45*smooth(1,3.5,speed)):0)-meet)*(1-Math.exp(-step*(coming?22:12)))
+    // Swing into the next touch before the impulse. Estimate the nearest
+    // playable instant using relative velocity, never by moving the ball.
+    const bx=b.x-p.x,bz=b.z-p.z,acrossBall=bx*cos(dir)-bz*sin(dir)
+    const closing=(bx*(p.vx-b.vx)+bz*(p.vz-b.vz))/Math.max(.1,d1)
+    const reachBall=speed>5.38?.79:speed<3?.5:.66
+    const until=Math.max(p.touchWait||0,(d1-reachBall)/Math.max(.35,closing))
+    const prepare=ground&&live&&!wind&&!p.roll&&!p.slide&&!p.kick&&b.y<.255&&speed>.9&&closing>-.16
+      ?1-smooth(0,.123,until):0
+    const nextFoot=touchFoot(p,acrossBall)
     const soft=Math.max(meet,smooth(0,.45,give)*(1-.5*smooth(1,4,speed)))
     const stride=run*(1-Math.max(cock*.63,strike*.83,aerial*.93,slide*.7,leap,floor,crouch*.8,soft*.7,cut*.3))
     dribble+=((ground?1:0)-dribble)*(1-Math.exp(-step*8))
@@ -317,19 +346,23 @@ export function player(scene,initial){
     const spring=stance*(1-carry)*(1-Math.max(settled,setAir*11)),toes=sin(clock*11.5+p.i)
     const upright=mix(pelvis-.045+sin(clock*2.6+p.i)*.005-idle*(.03+.012*Math.abs(weight)),bounce,stride)+hop-.072*slide-.035*load-.018*strike
       -.125*stance+.014*spring*toes+setAir-.11*settled-.1*cut-.045*soft-.03*pivot
-    const y=mix(upright,.205,floor)-.2*crouch*(1-floor)
+    const balance=ground&&!wind&&!p.slide?Math.max(prepare,smooth(.18,1,tap)):0
+    const y=mix(upright-.045*balance,.205,floor)-.2*crouch*(1-floor)
     g.position.set(p.x,0,p.z)
-    g.rotation.set(-1.32*flip,dir,.3*floor)
+    g.rotation.set(-1.32*flip,dir,0)
     // The hips are over the standing foot, and rise on that side, in the middle of its step.
     const middle=phase-gait.duty*pi
-    root.position.set(gait.sway*stride*(1-back)*cos(middle)-side*cock*.051+(.035*idle+.02*spring)*weight,y,.008)
+    root.position.set(gait.sway*stride*(1-back)*cos(middle)-side*cock*.051+(.035*idle+.02*spring)*weight-(prepare>tap?nextFoot:p.foot||1)*.034*balance,y,.008+.043*balance)
     ease(root,mix(.017,gait.tuck,free*(1-back))+.45*push+.1*stance,-stride*(1-back)*gait.yaw*cos(phase)-twist*.62,lean*.5+(1-back)*stride*gait.rock*cos(middle)-.05*idle*weight,mix(26,40,free),step)
-    ease(spine,mix(.154,gait.chest,stride*(1-back))+.26*stance-.1*carry+.08*idle+stride*back*.1+push*1.1+.16*cut+.1*soft+.18*settled-load*.05-swing*.157-aerial*.4+.13*slide+p.stun*.84-.3*leap+.78*nod+.25*flip-.78*floor+.62*crouch*(1-floor*.6),
+    ease(spine,mix(.1,gait.chest,stride*(1-back))+.26*stance-.1*carry+.08*idle+stride*back*.1+push*1.1+.16*cut+.1*soft+.18*settled-load*.05-swing*.157-aerial*.4+.13*slide+Math.min(p.stun,.32)*.84-.3*leap+.78*nod+.25*flip-.78*floor+.62*crouch*(1-floor*.6),
       (1-back)*stride*(gait.yaw+gait.wind)*cos(phase-.1)+twist+.32*aerial+ahead1*.75+.07*idle*sin(clock*.8+p.i),
       lean*.55+.05*idle*weight-.9*stride*gait.rock*cos(middle)-.17*load*side-.29*aerial+.28*roll*p.rollSide+.23*feint*cos(p.feint*18),23,step)
     const ballAngle=wrap(Math.atan2(b.x-p.x,b.z-p.z)-dir)
-    face+=(clamp(ballAngle,-.79,.79)*(ground?.28:.75)-face)*(1-Math.exp(-step*10))
-    ease(head,.06-spine.rotation.x*.63-root.rotation.x*.6+(ground?.093:0)-aerial*.11+.4*nod+.2*soft,face+ahead1*.4-.57*spine.rotation.y,-spine.rotation.z*.38,17,step)
+    // Look up between touches and glance across the pitch off the ball.
+    const scan=sin(clock*1.84+p.i*2.3),checking=idle*smooth(3,7,d1)*smooth(.65,.99,Math.abs(scan))
+    const gaze=clamp(ballAngle,-.88,.88)*(ground?.16:keeper?.85:.69)
+    face+=(mix(gaze,scan*.63,checking)-face)*(1-Math.exp(-step*10))
+    ease(head,.06-spine.rotation.x*.63-root.rotation.x*.6+(ground?.036+.145*balance:0)-aerial*.11+.4*nod+.2*soft,face+ahead1*.4-.57*spine.rotation.y,-spine.rotation.z*.38,17,step)
     for(let i=0;i<legs.length;i++){
       const {hip,knee,foot,s}=legs[i],a=phase+(s===1?0:pi),phase12=(a/tau%1+1)%1*12
       const u=phase12/12,q=gait,down1=u<q.duty
@@ -345,8 +378,9 @@ export function player(scene,initial){
         clear=q.lift*(1-.14*dribble)*(w/top)**q.early*(v/(1-top))**q.late
       }
       // A planted foot stays where it landed. What is left over is let go during the swing.
-      const anchor=contacts[i],sn=sin(dir),cs=cos(dir),grounded=down1&&back<.5&&loose>.5&&speed>.25&&!wind&&!p.kick&&!(ground&&s===p.foot&&tap>.27)
-      const rest=s*(ready?.147:.096),x=s*q.wide,atX=mix(s*.145,x,stride),atZ=mix(rest,z,stride)
+      const comingFoot=s===nextFoot?prepare:0,leavingFoot=ground&&s===p.foot&&!p.slide?tap:0
+      const anchor=contacts[i],sn=sin(dir),cs=cos(dir),grounded=down1&&back<.5&&loose>.5&&speed>.25&&!wind&&!p.kick&&leavingFoot<.24&&comingFoot<.16
+      const rest=s*(atKickoff?.147:.096),x=s*q.wide,atX=mix(s*.145,x,stride),atZ=mix(rest,z,stride)
       if(grounded){
         if(anchor.held){
           const wx=(anchor.x-p.x)/scale.z,wz=(anchor.z-p.z)/scale.z
@@ -385,14 +419,19 @@ export function player(scene,initial){
         out=mix(out,((x1*cs-z1*sn)/scale.x-s*.09)/.8,hold1);reach=mix(reach,(x1*sn+z1*cs)/scale.z,hold1)
         up=mix(up,.078,hold1);angle*=1-hold1
       }
-      if(live&&ground&&p.foot===s&&tap>0){
-        const contact=smooth(.1,.84,tap)
-        reach=mix(reach,clamp((p.touchZ??.55)-.225,.128,.455),contact)
-        up=mix(up,.103,contact);angle=mix(angle,.056,contact)
-        out=mix(out,s*.026,contact)+clamp(((p.touchX||0)-.129*s)*1.07,-.22,.22)*contact
+      if(live&&!wind&&(leavingFoot||comingFoot)){
+        const past=1-leavingFoot,contact=Math.max(comingFoot,1-smooth(.13,1,past))
+        const dx=comingFoot?acrossBall:p.touchX||0
+        const dz=comingFoot?bx*sn+bz*cs:p.touchZ??.55
+        const through=leavingFoot?sin(pi*past):0
+        const forward=clamp((dz-.305)/scale.z,-.12,.495)
+        reach=mix(reach,forward+through*.099,contact)
+        up=mix(up,.119+.071*through+.064*sin(pi*comingFoot),contact)
+        angle=mix(angle,-.096+.34*through,contact)
+        out=mix(out,clamp((dx/scale.x-s*.057)/.8,-.44,.44),contact)
       }
       // The receiving foot goes out with the toes up, then draws back with the ball.
-      if(s===meetFoot&&soft>.01){
+      if(s===meetFoot&&soft>.01&&!(ground&&leavingFoot)){
         reach=mix(reach,meet>.3&&!ground?.46:.16+.3*give,soft);up=mix(up,.135,soft);angle=mix(angle,-.3,soft);out=mix(out,s*.03,soft*.7)
       }
       if(s===side){
@@ -430,7 +469,7 @@ export function player(scene,initial){
       const down=y-up,d=clamp(hypot(down,reach),.29,upper+lower-.0005)
       const flex=Math.acos(clamp((d*d-upper*upper-lower*lower)/(2*upper*lower),-1,1))
       const bend=-Math.atan2(reach,down)-Math.atan2(lower*sin(flex),upper+lower*cos(flex))
-      const rapid=strike||tap||aerial
+      const rapid=strike||leavingFoot||comingFoot||aerial
       let hx=bend-.017,hy=-root.rotation.y*.68+out*.11,hz=out,kx=flex,fx=angle-bend-flex,fy=s*.078+out*.18,fz=0
       if(loose>.001){
         // Unless he is doing something special, solve the leg from where the turned and tilted hips
@@ -446,7 +485,7 @@ export function player(scene,initial){
         const pitch1=-Math.atan2(leg.z,-leg.y)-Math.atan2(lower*sin(kf),long*cos(roll1))
         // The foot keeps its own pitch and heading whatever the leg above it does.
         limbQ.setFromEuler(angle3.set(pitch1,yaw,roll1,'YXZ')).premultiply(root.quaternion).multiply(turnQ.setFromAxisAngle(X1,kf)).invert()
-        angle3.setFromQuaternion(limbQ.multiply(turnQ.setFromEuler(angle3.set(angle,s*.09,0,'YXZ'))),'YXZ')
+        angle3.setFromQuaternion(limbQ.multiply(turnQ.setFromEuler(angle3.set(angle,s*(.09+.22*Math.max(comingFoot,leavingFoot)),0,'YXZ'))),'YXZ')
         hx=mix(hx,pitch1,loose);hy=mix(hy,yaw,loose);hz=mix(hz,roll1,loose);kx=mix(kx,kf,loose)
         // No knee bends faster than this, however suddenly he sets off.
         const old=angles.get(knee).x
@@ -462,26 +501,53 @@ export function player(scene,initial){
       shadow.scale.set(.308,.51,1)
     }
     for(const {shoulder,elbow,hand,s} of arms){
-      const drive=cos(phase-.15)*s
-      const base=mix(.095,mix(gait.back,-.05,back),stride),backswing=drive*mix(gait.arm*(1+.35*Math.max(0,push)),.22,back)*stride
+      const drive=cos(phase-.24+style*.069)*s
+      const base=mix(.095,mix(gait.back,-.05,back),stride),backswing=drive*mix(gait.arm*(.83+.053*style+.28*Math.max(0,push)),.22,back)*stride
       const hands=Math.max(grab,carry)
       // On the ground one hand is planted behind him and the other arm is out for balance.
       const prop=s===-1?floor:0
-      const spread=(mix(.208,mix(gait.spread,.3,back),stride)+.69*load+.607*swing+.61*aerial+.19*feint+.12*roll+.5*leap+.4*stance+.25*settled+.5*cut+.09*idle+.3*soft+.1*Math.abs(lean))*(1-hands)+.1*hands+(s===1?.75:.2)*floor+.25*crouch
-      const reach=mix(base+backswing+side*s*(load*.6-swing*.63)-.36*stance-.12*idle,carry>grab?-.32:-raise,hands)+.95*prop-.5*crouch*(1-floor)
+      const spread=(mix(.208,mix(gait.spread+.035*style,.3,back),stride)+.69*load+.607*swing+.61*aerial+.19*feint+.12*roll+.5*leap+.4*stance+.25*settled+.5*cut+.09*idle+.3*soft+.1*Math.abs(lean))*(1-hands)+.1*hands+(s===1?.75:.2)*floor+.25*crouch
+      const reach=mix(base+backswing+side*s*(load*.6-swing*.63)-.36*stance-.12*idle+.17*balance*s*(prepare>tap?nextFoot:p.foot||1),carry>grab?-.32:-raise,hands)+.95*prop-.5*crouch*(1-floor)
       // Calling for the ball: one arm goes up and waves.
       const call=s===callArm&&p.call&&!ground?smooth(CALL,CALL-.16,p.call)*smooth(0,.22,p.call):0
       ease(shoulder,mix(reach-.05,-2.85+.12*sin(clock*13),call),-s*.116,
         mix(s*(spread+celebrate*(1.91+.22*sin(clock*6+s)))-lean*.44,s*.3,call),31,step)
       ease(elbow,mix(mix(-.51,mix(-gait.elbow+gait.pump*drive,-.9,back),stride)*(1-.55*cut)-.1*load-.173*celebrate-.35*stance*(1-stride)-.5*idle,carry>grab?-1.28:-.22,Math.max(hands,prop,call)),-s*.176,0,27,step)
-      ease(hand,-.075+.154*drive*stride,s*(.16+.31*stride),s*(.114+.16*stride),22,step)
+      ease(hand,-.1+.137*drive*stride+.049*sin(phase-.5)*s*stride,s*(.16+.31*stride),s*(.114+.16*stride),22,step)
     }
     if(!p.call)callArm=ballAngle<0?-1:1
     if(moves[p.cel])perform(p,p.cel,p.celT||0)
-    else if(p.gk&&(p.dive||p.block||p.beaten))save(game,p)
+    else if(p.slide){
+      const t=SLIDE-p.slide,o=now
+      toward(o,poses.drop,1)
+      toward(o,poses.skid,smooth(.055,.235,t))
+      o.nz=(slideReach(t)-.157)/scale.z
+      o.nh+=.042*sin(pi*clamp(t/.28,0,1))
+      o.ay+=.12*sin(t*7)
+      o.cr-=.058*sin(8*t)
+      toward(o,poses.brace,smooth(.45,SLIDE_RUN+.09,t))
+      toward(o,poses.rise,smooth(.68,.97,t))
+      toward(o,ready,smooth(.94,1.22,t))
+      o.fh+=.08*sin(pi*smooth(.96,1.21,t))
+      // The boot turns out and draws back as the ball passes the toe.
+      // The shin clears the ball during the recovery, even on a missed trap.
+      const ballZ=bx*sin(dir)+bz*cos(dir)
+      const hook=smooth(.12,.28,t)*(1-smooth(.78,1.09,t))*
+        (1-smooth(.72,1.08,ballZ))*smooth(-.27,.25,ballZ)*(1-smooth(.18,.45,Math.abs(acrossBall)))
+      o.nz=mix(o.nz,Math.min(o.nz,Math.max(.18,ballZ-.28)),hook)
+      o.nx+=.145*hook;o.nh+=.046*hook;o.nky+=.17*hook
+      o.nt-=.19*hook
+      settle(o,leadingLeg(p),p,game,smooth(0,.095,t)*(1-smooth(1.08,SLIDE,t)))
+      planted=false;since=9
+    }else if(p.stun>.29&&p.stun<=.85&&!p.gk){
+      const t=.85-p.stun
+      settle(poses.stagger,leadingLeg(p),p,game,smooth(0,.11,t)*(1-smooth(.19,.55,t)))
+    }else if(p.gk&&(p.dive||p.block||p.beaten))save(game,p)
     else{wide=diving=false;strikeBall(game,p,wind,struck,step)}
-    steady(step);fresh=false
-    express?.(game,p,t)
+    // The helper bones follow, and then the face and the cloth.
+    steady(step);share()
+    const rises=fresh||!step?0:(root.position.y-hipY)/step;hipY=root.position.y;fresh=false
+    express(game,p,t,step,wrap(ballAngle-face)*1.1,vx,rises,p.vx*sin(dir)+p.vz*cos(dir))
   }
   // The goalkeeper's dive, spread block and the time he spends down after a goal, from the clocks in the match.
   function save(game,p){
@@ -568,16 +634,17 @@ export function player(scene,initial){
     const full=shot?mix(.55,1,(force-.45)/.55):force
     const t=wind?0:since
     let w
-    const reach=clamp((hypot(b.x-p.x,b.z-p.z)-.2)/scale.z,.14,.56)
+    const reach=clamp((hypot(b.x-p.x,b.z-p.z)-.286)/scale.z,.06,.56)
     if(wind){
       const u=clamp((prep-.33)/.5,0,1),hit=u*(.6+.4*u)
       toward(o,poses.draw,1);toward(o,poses.back,full)
       toward(o,poses.hit,hit);o.nz=mix(o.nz,reach,hit)
+      o.nx=mix(o.nx,clamp(((b.x-p.x)*cos(dir)-(b.z-p.z)*sin(dir))*d/scale.x,-.26,.38),hit)
       const lift=smooth(.08,.45,prep);o.nt*=lift;o.nl*=lift
       w=smooth(0,.42,prep)
     }else{
       const rise=smooth(0,shot?.13:.1,t),fall=smooth(shot?.24:.17,shot?.42:.32,t)
-      toward(o,poses.hit,1);o.nz=clamp((p.contact-.2)/scale.z,.14,.56)
+      toward(o,poses.hit,1);o.nz=clamp((p.contact-.286)/scale.z,.06,.56)
       toward(o,poses.push,rise);toward(o,poses.high,rise*full)
       toward(o,poses.land,fall)
       o.air=shot?(.05+.17*(force-.45)/.55)*sin(pi*clamp((t-.05)/.29,0,1)):0

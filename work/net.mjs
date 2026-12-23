@@ -19,10 +19,11 @@ export function encode(g,ev){
   const idx=p=>p?p.i:-1,b=g.b,c=g.ch,held=h=>h.on?h.kind==='lob'?2:1:0
   return {t:'s',
     g:[g.phase,r(g.time),g.delay===Infinity?99:r(g.delay),g.kickoff,g.goalTeam??-1,g.points[0],g.points[1],idx(g.owner),idx(g.receiver),idx(g.users[0]),idx(g.users[1]),held(c[0]),r(c[0].v),held(c[1]),r(c[1].v),r(g.elapsed)],
+    touch:g.owner?[r(g.owner.touchWait),g.owner.stepSide]:null,
     b:[b.x,b.y,b.z,b.vx,b.vy,b.vz,b.spin].map(r).concat(b.shot?b.perfect?2:1:0),
     p:g.players.map(p=>PF.map(f=>r(p[f])).concat(kinds.indexOf(p.kind),Math.max(0,parties.indexOf(p.cel)),r(p.celT))),
     air:g.air?[g.air.type,r(g.air.tx),r(g.air.tz)]:0,
-    pend:g.pending?[g.pending.p.i,r(g.pending.prep),g.pending.a]:0,
+    pend:g.pending?[g.pending.p.i,r(g.pending.prep),g.pending.a,g.pending.first?1:0]:0,
     vol:g.volley?[g.volley.p.i,g.volley.kind||'volley']:0,
     rip:g.ripple?[g.ripple.x,g.ripple.y,g.ripple.z,g.ripple.time,g.ripple.power].map(r):0,
     st:g.phase==='end'?[g.stats,g.volleys,g.lobs,g.headers,g.bikes,g.saves]:0,
@@ -34,6 +35,7 @@ export function decode(g,s){
   const P=i=>i<0?null:g.players[i],n=g.net||(g.net={age:0,gap:1/30,pt:g.players.map(()=>null),bt:null})
   const jump=phase==='ready'&&g.phase!=='ready'||!n.bt
   Object.assign(g,{phase,time,delay,kickoff,goalTeam,elapsed,owner:P(owner),receiver:P(receiver),users:[P(u0),P(u1)]})
+  if(g.owner&&s.touch)[g.owner.touchWait,g.owner.stepSide]=s.touch
   g.points=[p0,p1];n.charging=!!(g.side?c1:c0)
   for(const [i,on,v] of [[0,c0,v0],[1,c1,v1]])Object.assign(g.ch[i],{on:!!on,v,kind:on===2?'lob':'shot'})
   meter(g)
@@ -52,7 +54,7 @@ export function decode(g,s){
     if(jump||Math.hypot(t.x-p.x,t.z-p.z)>2.5)Object.assign(p,{x:t.x,z:t.z,angle:t.angle,phase:t.phase})
   }
   g.air=s.air?{type:s.air[0],tx:s.air[1],tz:s.air[2]}:null
-  g.pending=s.pend?{p:P(s.pend[0]),prep:s.pend[1],a:s.pend[2]}:null
+  g.pending=s.pend?{p:P(s.pend[0]),prep:s.pend[1],a:s.pend[2],first:!!s.pend[3]}:null
   g.volley=s.vol?{p:P(s.vol[0]),kind:s.vol[1]}:null
   g.ripple=s.rip?{x:s.rip[0],y:s.rip[1],z:s.rip[2],time:s.rip[3],power:s.rip[4]}:null
   if(s.st)[g.stats,g.volleys,g.lobs,g.headers,g.bikes,g.saves]=s.st
@@ -62,6 +64,11 @@ export function decode(g,s){
 export function hold(g,a){
   const n=g.net,p=g.user,b=g.b
   if(!n?.bt||!p)return null
+  // A first-time shot is judged by what he saw on his own screen: the time left before the ball arrives.
+  if(['shoot','volley','lob','skill'].includes(a)){
+    const t=g.air||a==='shoot'?g.arrival(p):null
+    if(t!==null)return r(t)
+  }
   if(a==='shoot'||a==='lob'){
     const has=g.owner===p,twice=n.clock-n.tackled<.42
     if(a==='shoot'&&!has)n.tackled=n.clock
@@ -83,7 +90,7 @@ function meter(g){
 }
 // Countdowns that drive the animations. The guest runs them down between snapshots, so a dive or a
 // slide moves every frame and not only when a snapshot arrives.
-const timers=['kick','volley','scoop','roll','feint','lunging','stun','tap','dive','head','bike','grab','slide','set','block','beaten','call']
+const timers=['kick','volley','scoop','roll','feint','lunging','stun','tap','touchWait','dive','head','bike','grab','slide','set','block','beaten','call']
 export function tick(g,dt){
   const n=g.net
   if(!n?.bt)return
@@ -207,7 +214,7 @@ export class Link{
     if(m.t==='rtc'){this.signal(m);return}
     if(m.t==='k')return
     if(m.t==='i'){
-      if(this.role!=='host')return
+      if(this.role!=='host'||m.q!=null&&m.q<=this.ack)return
       const [x,z,sprint,close]=m.k
       this.k2={x:+x||0,z:+z||0,sprint:!!sprint,close:!!close};this.ack=m.q|0;this.rtt=+m.r||0
       return

@@ -28,6 +28,14 @@ export function lamps(venue){
     for(const x of [-15.5,-1.2,9.3,20])list.push({type:'road',x,y:4.05,z:-12.1,pool:4.4})
     return list
   }
+  if(venue===1&&!style.painted){
+    // The modelled riverbank (bank.mjs): poles along the bank, lanterns at the stall, the jetty, the boats and the huts.
+    for(const x of [-12.6,-1.5,6.6])list.push({type:'flood',x,y:3.5,z:-7.75,pool:4.6})
+    for(const s of [-1,1])for(const z of [-5,4.6])list.push({type:'flood',x:s*15.2,y:3.4,z,pool:3.6,post:true})
+    list.push({type:'hang',x:-6.42,y:1.52,z:-8.5,pool:2.6},{type:'lantern',x:9.15,y:.94,z:-8.52,pool:2.2},{type:'lantern',x:13.35,y:.9,z:-9.55,pool:2})
+    for(const [x,z] of [[1.02,-10.7],[2.78,-13.2],[.7,-15.6]])list.push({type:'lantern',x,y:1.12,z,pool:1.7,post:true})
+    return list
+  }
   if(venue===1){
     for(const x of [-9.9,4.75])list.push({type:'pole',x,y:4.05,z:-7.05,pool:4.6})
     list.push({type:'lantern',x:-1.75,y:1.62,z:-7.02,pool:2.2},{type:'lantern',x:-9.05,y:.98,z:-7.35,pool:2},{type:'lantern',x:9.4,y:1,z:-7.3,pool:2.1},{type:'lantern',x:4.02,y:1.5,z:-7.5,pool:1.8})
@@ -255,7 +263,7 @@ export function poolMap(venue,w,h,wide){
 }
 // rural is false, true or, for the field, 2.
 export function groundLight(mat,rural){
-  const w=512,h=266,s=w/32,pools=poolMap(+rural,w,h,32)
+  const fine=rural===2||rural===1||rural===0,w=fine?1024:512,h=fine?555:266,s=w/32,pools=poolMap(+rural,w,h,32) // 0 and 1: the modelled lane and riverbank, false and true: the older ones
   const leaves=canvas(w,h,g=>{
     g.fillStyle='#000';g.fillRect(0,0,w,h);g.translate(w/2,h/2);g.scale(s,s);g.globalCompositeOperation='lighter'
     // Two layers of leaves, in red and in green, sway against each other.
@@ -265,15 +273,36 @@ export function groundLight(mat,rural){
         const a=rnd()*2*PI,r=Math.sqrt(rnd()),px=x+Math.cos(a)*rx*r,pz=z+Math.sin(a)*rz*r,m=2+Math.floor((1-r)*4)
         for(let j=0;j<m;j++){
           g.save();g.translate(px+(rnd()-.5)*1.3,pz+(rnd()-.5)*1.1);g.rotate(rnd()*PI);g.fillStyle='rgba('+col+','+(.9-.3*r)+')'
-          g.beginPath();g.ellipse(0,0,.24+rnd()*.34,.1+rnd()*.13,0,0,2*PI);g.fill();g.restore()
+          g.beginPath();g.ellipse(0,0,(fine?.11:.24)+rnd()*.28,.07+rnd()*.13,0,0,2*PI);g.fill();g.restore()
         }
       }
     }
-    if(rural===2){tree(-13.2,2,3.4,5,120);tree(-3.4,-7.7,4.6,1.5,80);tree(4.7,-7.9,2.8,1.1,44);tree(14.2,-4.6,2.4,2.8,46)}
+    if(rural===2){
+      for(const crown of [[-13,2,4.6,5,420],[-3.7,-6.4,5,2.6,360],[5.8,-6.5,3.7,2.1,255],[13.3,-3.7,3.6,5,340],
+        [-5,5.8,5.7,3.1,550],[-2.3,4.1,2.3,1.6,120],[3.3,6.5,5,3.6,440],[7,4.6,3.6,2.6,270],[13.2,5.2,3.5,2.5,240]])tree(...crown)
+    }
+    else if(rural===1){
+      // The rain tree at the far left, trees at both ends, and the fronds of palms on the near side and at the right.
+      for(const crown of [[-10.4,-6.6,5.2,2.3,280],[-5.2,-4.5,5,2.1,200],[-13.6,4.6,3.4,3.6,250],[13.6,-4.6,3.2,3,210],[12.6,6.6,3.8,2.2,190],[-6.6,5.6,4,2.2,230]])tree(...crown)
+      const palm=(x,z,r)=>{for(const col of ['255,0,0','0,255,0'])for(let i=0;i<11;i++){
+        const a=i/11*2*PI+rnd()*.3,l=r*(.8+rnd()*.3);g.strokeStyle='rgba('+col+',.85)';g.lineWidth=.042*r
+        for(let j=1;j<15;j++){const t=j/15,px=x+Math.cos(a)*l*t,pz=z+Math.sin(a)*l*t*.8,w=.2*r*Math.sin(PI*Math.min(1,t*.85+.12));for(const q of [-1,1]){g.beginPath();g.moveTo(px,pz);g.lineTo(px+Math.cos(a+q*.95)*w,pz+Math.sin(a+q*.95)*w*.8);g.stroke()}}
+      }}
+      for(const p of [[-1.1,7.3,2.5],[5.2,6.4,2.9],[9.4,-5.7,2.9],[4.1,-4.4,3.1],[-.6,-6.6,2.3],[8.3,2.3,2.7]])palm(...p)
+    }
     else if(rural){tree(-12.4,-4.4,4.4,3.2,95);tree(13,-5.2,3.6,2.5,62);tree(-13.6,6.4,3.4,2.2,50)}
+    else if(rural===0){
+      // Trees at both ends, and in blue the steady shade of the roofs behind the camera, with a tank, a stair-head and washing.
+      for(const crown of [[-13.6,1.2,3,3.6,150],[-9.6,-6.6,3.4,1.5,110],[4.9,-7.5,2.6,1.1,90],[13.6,4.6,3,2.8,170],[9.6,6.7,3,1.3,110],[-5.4,-4.9,3.3,1.6,78],[6.4,-4.6,3.5,1.6,84],[-6.2,3.1,3.1,1.4,66],[1.2,4.4,3.6,1.4,76],[8,2.4,2.6,1.3,50]])tree(...crown)
+      g.fillStyle='#00f'
+      const roof=(x0,x1,z)=>{const s=9-z;g.beginPath();g.moveTo(x0-1.2,9);g.lineTo(x0+s*1.1,z);g.lineTo(x1+s*1.1,z);g.lineTo(x1-1.2,9);g.fill()}
+      roof(-17,-10.6,4.9);roof(-11.2,-6.3,6);roof(-9.6,-8.3,4.7);roof(-3.8,2.6,5.5);roof(-2.4,-1.5,4.4);roof(2.4,6,6.5);roof(10.4,17,5.7);roof(11.4,12.5,4.6)
+      for(let i=0;i<5;i++)g.fillRect(.9+i*.52,4.55+.05*i*(4-i),.4,.55);g.fillRect(.6,4.5,3,.035)
+    }
     else{tree(-13,-2.6,4,4.4,120);tree(-11,6.9,4.6,1.9,60);tree(13.8,5.2,3.2,2.9,66)}
   })
   leaves.colorSpace=T.NoColorSpace
+  if(fine)mat.canopy=leaves
   mat.lightMap=pools;mat.lightMapIntensity=0
   mat.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,{night,clock,leaves:{value:leaves}})
@@ -281,7 +310,7 @@ export function groundLight(mat,rural){
       .replace('#include <opaque_fragment>',`
       vec2 wind=vec2(sin(clock*.9+vMapUv.y*9.)+.5*sin(clock*2.1+vMapUv.x*24.),sin(clock*.7+vMapUv.x*11.)*.8);
       float leaf=min(1.,texture2D(leaves,vMapUv+wind*.006).r+texture2D(leaves,vMapUv+.003-wind.yx*.005).g);
-      `+(style.painted?'leaf=smoothstep(.4,.52,leaf);outgoingLight*=mix(vec3(1.),vec3(.56,.5,.72),leaf*(1.-night))*mix(vec3(1.),vec3(.52,.56,.84),night);':'outgoingLight*=mix(vec3(1.),vec3(.36,.4,.53),leaf*(1.-night*.8))*(1.-.42*night);')+`
+      `+(rural===2?'outgoingLight*=mix(vec3(1.,1.11,1.02),vec3(.13,.34,.58),leaf*(1.-night))*mix(vec3(1.),vec3(.36,.52,.84),night);':rural===1?'outgoingLight*=mix(vec3(1.),vec3(.37,.42,.62),leaf*(1.-night))*mix(vec3(1.),vec3(.39,.50,.78),night);':rural===0?'leaf=max(leaf,texture2D(leaves,vMapUv).b);outgoingLight*=mix(vec3(1.),vec3(.34,.42,.64),leaf*(1.-night))*mix(vec3(1.),vec3(.52,.56,.76),night);':style.painted?'leaf=smoothstep(.4,.52,leaf);outgoingLight*=mix(vec3(1.),vec3(.56,.5,.72),leaf*(1.-night))*mix(vec3(1.),vec3(.52,.56,.84),night);':'outgoingLight*=mix(vec3(1.),vec3(.36,.4,.53),leaf*(1.-night*.8))*(1.-.42*night);')+`
       #include <opaque_fragment>`)
   }
   mat.addEventListener('dispose',()=>{pools.dispose();leaves.dispose()})
@@ -327,6 +356,21 @@ function flyers(venue){
     // Crows, and kites over the road and in the gaps between the houses.
     for(let i=0;i<9;i++)add(BIRD,0,(i<5?4.5:5.6)*K+rnd()*.7,-14.5*K,.24,.17,i%4?0x23242a:0x4a4e58,[80*K,i<5?i*.012:.45+i*.013,.16,2.4])
     for(const [x,y,z,h,s] of [[6.3,5,-19,0xe0342b,0],[8.6,6.3,-22,0xf0c02e,1],[-4.8,5.5,-20,0x2f7dc0,2],[-17,9,-20,0xe0342b,3],[17.6,7.5,-20,0xf0c02e,4]])add(KITE,x*K,y*K,z*K,.42*K,.6*K,h,[1.1,.5,0,.36+s*.05])
+  }else if(venue===1&&!style.painted){
+    // Jonaki in the reeds along the water and at both ends, never over the pitch.
+    for(let i=0;i<34;i++){
+      const end=i%3===0,s=i%2?1:-1,x=rnd()*30-15
+      add(FIREFLY,(end?s*(16.4+rnd()*2):x)*K,(.5+rnd()*1.9)*K,(end?rnd()*13-7:-9.2-rnd()*2.6)*K,.13,.13,0xb9f24a,[end?.6:1.3+rnd(),.35,.5,.25+rnd()*.3])
+    }
+    for(let i=0;i<7;i++)add(STEAM,-6.5*K-.5,1.24,-8.95*K,.11,.11,0xe8e4de,[i/7,1.05,.42,.5])
+    // Smoke of a cooking fire behind the huts and of the brick kiln across the river.
+    for(let i=0;i<6;i++)add(STEAM,12.2*K,2.1*K,-11.6*K,.3,.3,0xc9beb4,[i/6,2.8,.14,.34])
+    for(let i=0;i<9;i++)add(STEAM,-22*K,10.6*K,-41*K,1.5,1.5,0x8f7f80,[i/9,7,.9,.42])
+    for(const [x,y,z,h,s] of [[-1.6,6.9,-17,0xe0342b,1],[3.4,6.3,-20,0xf0c02e,2],[11.5,6.7,-19,0x2f7d5a,3],[-16.5,7,-17,0xf0c02e,4]])add(KITE,x*K,y*K,z*K,.42*K,.6*K,h,[1.1,.5,0,.36+s*.05])
+    // Egrets low over the water, and crows higher up.
+    for(let i=0;i<10;i++)add(BIRD,0,(i<6?2.5+i%3*.16:5.6)*K+rnd()*.4,(i<6?-22:-17)*K,.3,.19,i<6?0xf4efe4:0x2a2630,[84*K,i<6?i*.011:.5+i*.013,.16,2.1])
+    // Lamps of the village across the water.
+    for(const [x,z] of [[-31,-36],[-14.5,-42],[-9,-43],[5.5,-44],[8.8,-43.6],[13,-43],[24,-38.5],[33,-33]])add(GLOW,x*K,.95*K,z*K,1.5,1.5,0xffb055,[0,.12,0,.8])
   }else if(venue===1){
     // Jonaki: along the bank, behind the goals and on the near side, never over the pitch, where a small
     // bright spot could be taken for the ball.
@@ -346,8 +390,8 @@ function flyers(venue){
   }
   const g=quad()
   for(const [n,a,k] of [['at',at,3],['size',size,4],['hue',hue,3],['move',move,4]])g.setAttribute(n,new T.InstancedBufferAttribute(new Float32Array(a),k))
-  const mat=new T.ShaderMaterial({uniforms:{night,clock},transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
-    vertexShader:`attribute vec3 at,hue;attribute vec4 size,move;uniform float night,clock;
+  const mat=new T.ShaderMaterial({uniforms:{night,clock,gale},transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
+    vertexShader:`attribute vec3 at,hue;attribute vec4 size,move;uniform float night,clock,gale;
     varying vec2 m;varying vec4 tone;varying vec3 form;
     void main(){
       float kind=size.z,s=size.w*6.283,t=clock;vec3 p=at;vec2 q=size.xy;float a=night,solid=0.;form=vec3(kind,0.,0.);
@@ -365,7 +409,9 @@ function flyers(venue){
       }else if(kind<4.5){
         float u=fract(t*.026+move.y);p.x+=(u-.5)*move.x;p.y+=sin(u*40.+s)*move.z*2.;form.z=sin(t*move.w*6.+s);a=1.;solid=1.;
       }else if(kind<5.5){
-        p+=vec3(sin(t*move.w+s),cos(t*move.w*1.6+s),0.)*move.xyz;form.z=sin(t*3.+s);a=1.-night;solid=1.;
+        p+=vec3(sin(t*move.w+s),cos(t*move.w*1.6+s),0.)*move.xyz;form.z=sin(t*3.+s);a=1.-night;solid=1.;${venue===1&&!style.painted?`
+        // Lifted and carried by the gust.
+        float g=.5+.5*sin(3.15*gale-1.46*at.x/${K.toFixed(4)}+.84*at.z/${K.toFixed(4)});p+=vec3(.55*g,.30*g,0.);form.z+=1.1*g;`:''}
       }else{
         float u=fract(t*.011+move.y);p.x+=(.5-u)*move.x-.35*move.x*.5;p.y+=sin(t*1.1)*.012;a=smoothstep(0.,.08,u)*smoothstep(1.,.9,u);solid=1.;
       }
@@ -467,13 +513,116 @@ const paintedDome=(venue,low,high)=>`
       gl_FragColor=vec4(k,1.);
       #include <colorspace_fragment>
     `
+// Wind carries two banks of cumulus behind the rooftops. Sample in angle space so
+// the cloud silhouettes keep their distance when the camera follows the play.
+const monsoon=`
+  vec3 ray=normalize(d);
+  float h=max(ray.y,0.);
+  vec2 a=vec2(atan(ray.x,-ray.z),h);
+  float altitude=smoothstep(-.008,.25,h);
+  vec3 day=mix(vec3(1.,.905,.61),vec3(.023,.284,.80),pow(altitude,.54));
+  vec3 duskSky=mix(vec3(1.,.32,.14),vec3(.038,.033,.20),smoothstep(.012,.217,h));
+  duskSky+=vec3(.31,.08,.12)*exp(-430.*(h-.093)*(h-.093));
+  vec3 k=mix(day,duskSky,night);
+  vec2 tile=a*145.;
+  k+=night*step(.986,h1(floor(tile)))*smoothstep(.13,.21,h)*(1.-smoothstep(.015,.16,length(fract(tile)-.5)));
+  for(int i=0;i<2;i++){
+    float f=float(i);
+    vec2 p=(a-vec2(clock*(.0034+.0016*f),.026))*vec2(7.,11.)+vec2(4.6,0.);
+    p.x+=f*17.;
+    float detail=cloud(p*3.5)+.24*cloud(p*11.);
+    vec2 u=p+vec2(.19,.33)*(detail-.62);
+    float mound=0.;
+    for(int j=-1;j<=1;j++){
+      float cell=floor(u.x)+float(j),r=h1(vec2(cell,9.3+f));
+      float width=.38+.44*r;
+      float top=.16+1.38*r+.32*f;
+      float dx=(u.x-cell-.46)/width;
+      mound=max(mound,top*sqrt(max(0.,1.-dx*dx)));
+    }
+    float billow=cloud(p*vec2(2.35,1.42)+vec2(3.,.7));
+    float body=mound-u.y+.45*(detail-.55)+1.16*(billow-.53);
+    float alpha=smoothstep(-.028,.028,body)*smoothstep(.006,.065,h);
+    float rim=1.-smoothstep(.03,.74,body+.19*(1.-detail));
+    float bright=clamp(.21+rim*.79+.52*(detail-.52)+.19*cloud(p*1.1),0.,1.);
+    vec3 white=mix(vec3(.26,.50,.78),vec3(1.18,1.09,.97),bright);
+    vec3 pink=mix(vec3(.11,.066,.26),vec3(1.28,.38,.24),bright*bright);
+    k=mix(k,mix(white,pink,night),alpha*(.78+.21*f));
+  }
+  float sun=length(a-vec2(-.268,.125));
+  k+=mix(vec3(.68,.49,.17),vec3(.8,.18,.08),night)*exp(-sun*8.);
+  k+=vec3(1.1,.94,.61)*(1.-smoothstep(.017,.019,sun));
+  gl_FragColor=vec4(k,1.);
+  #include <colorspace_fragment>
+`
+// Evening over the river, for the modelled riverbank. "air" is the open sky, which the water in bank.mjs reflects too.
+// Angles: x round the pitch from straight ahead, y up. The sun and the moon stand over the water in sight of the cameras.
+// The time of the match, for the gust that crosses the modelled riverbank: the same as in physics.mjs and meadow.mjs.
+export const gale={value:0}
+export const riverAir=`
+  const vec2 SUN=vec2(-.215,.128),MOON=vec2(.30,.158);
+  vec3 air(vec2 a,float night){
+    float h=max(a.y,0.);
+    vec3 day=mix(vec3(1.,.66,.33),vec3(.93,.50,.31),smoothstep(0.,.10,h));
+    day=mix(day,vec3(.47,.46,.52),smoothstep(.07,.24,h));day=mix(day,vec3(.105,.265,.50),smoothstep(.17,.62,h));
+    float d=length((a-SUN)*vec2(.8,1.));day=mix(day,vec3(1.06,.62,.22),.75*exp(-d*7.));day+=vec3(.26,.12,.02)*exp(-d*4.);
+    vec3 dark=mix(vec3(.21,.085,.125),vec3(.062,.046,.145),smoothstep(0.,.13,h));dark=mix(dark,vec3(.010,.015,.062),smoothstep(.10,.42,h));
+    dark+=vec3(.16,.17,.24)*exp(-length(a-MOON)*7.);
+    return mix(day,dark,night);
+  }
+`
+// Long banks of evening cloud with burning edges toward the sun; at night the moon silvers them.
+const evening=`
+  vec3 ray=normalize(d);vec2 a=vec2(atan(ray.x,-ray.z),max(ray.y,0.));float h=a.y;
+  vec3 k=air(a,night);
+  vec2 tile=a*145.;
+  k+=night*vec3(.9,.95,1.1)*step(.982,h1(floor(tile)))*smoothstep(.09,.2,h)*(1.-smoothstep(.015,.17,length(fract(tile)-.5)))*(.6+.4*sin(clock*2.+h1(floor(tile)+3.)*40.));
+  float sun=length(a-SUN),near=exp(-length((a-SUN)*vec2(.55,1.))*4.2),lunar=exp(-length(a-MOON)*5.5);
+  float disc=(1.-night)*(1.-smoothstep(.0295,.033,sun));
+  vec4 m=moon((a-MOON)/.030);k=mix(k,mix(k+m.rgb*.30,m.rgb,m.a),night);
+  // Thin streaks low over the horizon.
+  float streak=smoothstep(.54,.78,cloud(vec2(a.x*3.1+clock*.004,h*46.)))*smoothstep(.02,.06,h)*(1.-smoothstep(.12,.21,h));
+  k=mix(k,mix(vec3(1.18,.62,.33)+near*vec3(.6,.42,.1),vec3(.20,.10,.19),night),streak*.55);
+  for(int i=0;i<2;i++){
+    float f=float(i);
+    vec2 p=(a-vec2(clock*(.0028+.0014*f),.050+.022*f))*vec2(5.4,11.5)+vec2(2.3+f*17.,0.);
+    float detail=cloud(p*3.5)+.24*cloud(p*11.);
+    vec2 u=p+vec2(.19,.33)*(detail-.62);
+    float mound=0.;
+    for(int j=-1;j<=1;j++){
+      float cell=floor(u.x)+float(j),r=h1(vec2(cell,3.7+f)),width=.36+.46*r,dx=(u.x-cell-.46)/width,q=max(0.,1.-dx*dx);
+      mound=max(mound,(-.12+1.42*r+.25*f)*q*(1.7-.7*q));
+    }
+    float billow=cloud(p*vec2(2.35,1.42)+vec2(3.,.7));
+    float body=mound-u.y+.45*(detail-.55)+1.1*(billow-.53);
+    // No cloud right behind, where the sky meets itself, and only wisps before the sun and the moon.
+    float alpha=smoothstep(-.03,.05,body)*smoothstep(.035,.085,h)*smoothstep(3.1,2.7,abs(a.x))*mix(smoothstep(.035,.15,sun),smoothstep(.03,.12,length(a-MOON)),night);
+    float rim=1.-smoothstep(.02,.52,body+.19*(1.-detail));
+    float bright=clamp(.12+rim*.85+.5*(detail-.52),0.,1.);
+    vec3 gold=mix(vec3(.40,.27,.34),vec3(1.12,.66,.40),bright)+near*vec3(1.05,.66,.22)*rim;
+    vec3 silver=mix(vec3(.026,.026,.075),vec3(.13,.11,.21),bright)+lunar*vec3(.62,.62,.70)*rim;
+    k=mix(k,mix(gold,silver,night),alpha*(.80+.17*f));
+  }
+  k=mix(k,vec3(1.,.97,.80),disc);
+  gl_FragColor=vec4(k,1.);
+  #include <colorspace_fragment>
+`
+// Old Dhaka in the Real look has the same drifting cumulus in a hazy, warm afternoon, and by night a low moon over
+// the roofs in a deep blue-violet evening.
+const oldTown=[
+  ['vec3(1.,.905,.61),vec3(.023,.284,.80),pow(altitude,.54)','vec3(1.,.80,.50),vec3(.085,.33,.68),pow(altitude,.62)'],
+  ['vec3(1.,.32,.14),vec3(.038,.033,.20)','vec3(.52,.19,.24),vec3(.026,.028,.17)'],['vec3(.31,.08,.12)*exp','vec3(.10,.03,.10)*exp'],
+  ['vec3(.26,.50,.78),vec3(1.18,1.09,.97)','vec3(.52,.54,.66),vec3(1.22,1.06,.84)'],['vec3(.11,.066,.26),vec3(1.28,.38,.24)','vec3(.055,.045,.18),vec3(.46,.24,.40)'],
+  ['vec2(-.268,.125)','vec2(.075,.135)'],['vec3(.68,.49,.17),vec3(.8,.18,.08),night)*exp(-sun*8.)','vec3(.42,.27,.08),vec3(.34,.24,.26),night)*exp(-sun*7.)'],
+  ['k+=vec3(1.1,.94,.61)*(1.-smoothstep(.017,.019,sun));','vec4 m=moon((a-vec2(.075,.135))/.034);k=mix(k,mix(k+m.rgb*.3,m.rgb,m.a),night);']
+].reduce((t,[from,to])=>t.replace(from,()=>to),monsoon)
 function dome(venue){
   const rural=venue===1,art=style.painted,[low,high]=art?[[0xffd98a,0x4fb4d8],[0xffc27a,0x58bcd0],[0xffdf8f,0x3fa9dc]][venue]:[[0xf6e2bd,0x9fc0d8],[0xdfbcae,0xd2b3ac],[0xffe3b0,0x86b9dd]][venue]
   const mesh=new T.Mesh(new T.SphereGeometry(1,20,12),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,depthTest:true,uniforms:{night,clock},
     vertexShader:`varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`,
-    fragmentShader:`varying vec3 d;uniform float night,clock;${noise}${art?flatSky:''}
+    fragmentShader:`varying vec3 d;uniform float night,clock;${noise}${art?flatSky:''}${venue===1&&!art?riverAir:''}
     void main(){
-      ${art?paintedDome(venue,low,high)+'}void real(){':''}
+      ${venue===2?monsoon+'}void real(){':venue===0&&!art?oldTown+'}void real(){':venue===1&&!art?evening+'}void real(){':art?paintedDome(venue,low,high)+'}void real(){':''}
       vec3 q=normalize(d);float h=max(0.,q.y);vec2 p=q.xz/(h+.28);
       vec3 day=mix(${c(low)},${c(high)},smoothstep(0.,.5,h));
       day=mix(day,${c(0xfff6e4)},smoothstep(.48,.78,cloud(p*1.4+clock*.01))*${rural?.2:.7});
@@ -493,20 +642,20 @@ function dome(venue){
 
 // Light and colour of each pitch by day and by night. dir points from the pitch to the light.
 const looks=[
-  {day:{sky:0xd9e6ff,earth:0xcdb396,amb:1.55,sun:0xffd092,power:3.5,dir:[-15,13.2,7.5],fog:0xd8d0bf,rim:0xffe6c4,back:.2,shade:.92},
-    night:{sky:0x6478f0,earth:0x4b3040,amb:1.0,sun:0xffd29a,power:3.15,dir:[-5,11.5,8],fog:0x2c2350,rim:0x8f9dff,back:.9,shade:.62}},
-  {day:{sky:0xfff4e2,earth:0xeeae81,amb:1.72,sun:0xffd592,power:2.95,dir:[-18.5,11.6,-6.5],fog:0xffd9a7,rim:0xffe6c4,back:.2,shade:.9},
-    night:{sky:0x6a7cf4,earth:0x4a3040,amb:1.05,sun:0xffd09a,power:2.9,dir:[-5.5,11.5,7],fog:0x4a3560,rim:0x9db0ff,back:.85,shade:.6}},
-  {day:{sky:0xdfeaff,earth:0xb7ad72,amb:1.5,sun:0xffcf8c,power:3.7,dir:[-17,10.4,6],fog:0xe9d2a6,rim:0xffe6c4,back:.25,shade:.88},
-    night:{sky:0x6a7ef0,earth:0x3c4048,amb:1.05,sun:0xffd6a0,power:3,dir:[-5,11.5,8],fog:0x33295c,rim:0x93a4ff,back:.9,shade:.62}}]
+  {day:{sky:0xcfe2ff,earth:0xd9b48c,amb:1.8,sun:0xffd9a0,power:3.9,dir:[-13.5,11.6,8.6],fog:0xe6cfa8,rim:0xffe6c4,back:.5,shade:.9},
+    night:{sky:0x7086fa,earth:0x54394e,amb:1.1,sun:0xffc88c,power:2.85,dir:[-5,11.5,8],fog:0x3a2c5c,rim:0xa99cf0,back:.95,shade:.62}},
+  {day:{sky:0xfff0e0,earth:0xe2b088,amb:1.72,sun:0xffd08a,power:3.1,dir:[-17,10.6,-5],fog:0xf5cb9c,rim:0xffdca8,back:.5,shade:.88},
+    night:{sky:0x7488f8,earth:0x503a50,amb:1.1,sun:0xffc890,power:2.75,dir:[-5.5,11.5,7],fog:0x5a3f62,rim:0xa8baff,back:.9,shade:.6}},
+  {day:{sky:0xd1eeff,earth:0xb7ac83,amb:1.6,sun:0xffeabc,power:3.05,dir:[-17,10.4,6],fog:0xc3deef,rim:0xffe6c4,back:.64,shade:.88},
+    night:{sky:0x8499fe,earth:0x554762,amb:1.15,sun:0xffbf88,power:2.55,dir:[-5,11.5,8],fog:0x49396a,rim:0xd59fc9,back:.9,shade:.62}}]
 // The same for the Painted look: strong light over a violet shade, so that each form falls into clear tones.
 const flats=[
   {day:{sky:0xe9ddff,earth:0xe6b99a,amb:1.72,sun:0xffe3b0,power:2.35,dir:[-15,13.2,7.5],fog:0xf6d6a4,rim:0xffe0a0,back:.35,shade:.8},
     night:{sky:0x8a68ff,earth:0x6e3568,amb:1.3,sun:0xffbf74,power:2.15,dir:[-5,11.5,8],fog:0x4a2a80,rim:0xa77dff,back:1.1,shade:.62}},
   {day:{sky:0xf3e2ff,earth:0xf0b98a,amb:1.72,sun:0xffe0a6,power:2.3,dir:[-18.5,13,6],fog:0xffd79a,rim:0xffe0a0,back:.35,shade:.8},
     night:{sky:0x8a6cff,earth:0x6e3568,amb:1.3,sun:0xffbf74,power:2.1,dir:[-5.5,11.5,7],fog:0x6a3488,rim:0xa990ff,back:1.1,shade:.6}},
-  {day:{sky:0xe6e2ff,earth:0xd2c98a,amb:1.72,sun:0xffe3a8,power:2.4,dir:[-17,11.4,6],fog:0xffdf9e,rim:0xffe0a0,back:.35,shade:.8},
-    night:{sky:0x866cff,earth:0x553f70,amb:1.3,sun:0xffc67e,power:2.15,dir:[-5,11.5,8],fog:0x4c2c86,rim:0xa384ff,back:1.1,shade:.62}}]
+  {day:{sky:0xdaf4ff,earth:0xc0a685,amb:1.53,sun:0xfff2ce,power:2.85,dir:[-14,12,3],fog:0xc2e5f4,rim:0xffedbc,back:.63,shade:.8},
+    night:{sky:0x7679ed,earth:0x563b62,amb:1.3,sun:0xffbd86,power:2.15,dir:[-5,11.5,8],fog:0x563e80,rim:0xe396bf,back:1.1,shade:.62}}]
 // How far the change has come. It is kept when another pitch is loaded.
 let level=0
 export class Sky{

@@ -8,11 +8,14 @@ button svg,svg.icon{stroke:currentColor;fill:none;width:1.18em;height:1.18em;str
 [hidden]{display:none!important}
 #home,#cover,#game,#hud,#overlay,#loading{position:absolute;inset:0;width:100%;height:100%}
 #cover{background:url(COVER_ART) 62% 50%/cover no-repeat}
-/* The neighbourhood field has its own pictures, by day and by night, rendered by: node scene-sheet.mjs cover --venue=2 */
+/* The neighbourhood field and the riverbank have their own pictures, by day and by night, rendered by:
+   node scene-sheet.mjs cover --venue=2, and node bank-sheet.mjs cover */
 .field #cover{background-image:url(FIELD_DAY)}
 .field.night #cover{background-image:url(FIELD_NIGHT)}
-.field #cover:before,.field .dusk{display:none}
-.field #home #cover:after{background:linear-gradient(90deg,#021815c9 0%,#02181599 26%,#02181538 46%,transparent 62%),linear-gradient(0deg,#02141299,transparent 24%)}
+.river #cover{background-image:url(RIVER_DAY)}
+.river.night #cover{background-image:url(RIVER_NIGHT)}
+.field #cover:before,.field .dusk,.river #cover:before,.river .dusk{display:none}
+.field #home #cover:after,.river #home #cover:after{background:linear-gradient(90deg,#021815c9 0%,#02181599 26%,#02181538 46%,transparent 62%),linear-gradient(0deg,#02141299,transparent 24%)}
 #cover:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0218156b 0%,#02181521 34%,transparent 58%),linear-gradient(0deg,#02141244,transparent 15%)}
 .country,#tools,.venue,.front{position:absolute;display:flex;align-items:center}
 .country,.front,.venue{left:var(--x)}
@@ -94,6 +97,8 @@ kbd{border:1px solid #fff6e46b;font:700 16px var(--tall);padding:1px 6px 3px;bor
 #help{bottom:2.5vh;display:flex;gap:1.25em;align-items:center;padding:.6em 1.12em;border-radius:4px;background:#061915d6;font:700 clamp(13px,1vw,24px) var(--tall);letter-spacing:.05em}
 #help kbd{margin-right:.22em;font-size:1em;color:var(--yellow)}
 #help>span:first-child kbd{margin-left:.22em}
+#slideHint,#slideKey{color:#ffe17b}
+#mobile [data-key="lob"].slide-ready{background:#b54817eb;border-color:#ffdf88;box-shadow:0 0 0 3px #ffd96c38}
 body.live #tools{top:3.6vh;right:3vw}
 body.live .round{width:clamp(32px,3vw,60px)}
 #mobile{display:none;pointer-events:none}
@@ -118,7 +123,7 @@ body.live .round{width:clamp(32px,3vw,60px)}
  :root{--x:6vw;--y:4vh}
  #cover{background-size:auto 76%;background-position:79% top}
  #cover:after{background:linear-gradient(0deg,#031e1c 1%,#031e1c 24%,#031e1cba 32%,transparent 60%)}
- .field #home #cover:after{background:linear-gradient(0deg,#031e1c 1%,#031e1c 24%,#031e1cba 32%,transparent 60%)}
+ .field #home #cover:after,.river #home #cover:after{background:linear-gradient(0deg,#031e1c 1%,#031e1c 24%,#031e1cba 32%,transparent 60%)}
  .front{--unit:min(1.95vw,1.045vh);top:auto;bottom:14.5%;transform:none}
  .country{font-size:14px;text-shadow:0 1px 4px black}
  #tools{right:var(--x)}

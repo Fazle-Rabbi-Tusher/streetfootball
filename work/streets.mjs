@@ -1,9 +1,10 @@
 import * as T from 'three'
-import {photos} from './photos.mjs'
 import {weather,pools} from './ground.mjs'
 import {goal} from './goals.mjs'
 import {scenery} from './scenery.mjs'
 import {field} from './field.mjs'
+import {lane} from './lane.mjs'
+import {bank} from './bank.mjs'
 import {hang} from './life.mjs'
 import {PI,group,shape,box,tube,oval,line,canvas,batch,random,pick,pitch} from './art.mjs'
 import {K} from './physics.mjs'
@@ -11,10 +12,11 @@ import {photograph,groundLight,night} from './sky.mjs'
 import {look,toon} from './look.mjs'
 import {mural,groundArt,soil,barkArt} from './murals.mjs'
 
-// Map the photographic elevations to a stepped facade with recessed entrances,
+// Only the Painted look is built here: the Real one is in lane.mjs and bank.mjs.
+// Map the painted elevations to a stepped facade with recessed entrances,
 // projecting balconies, parapets and iron grilles. The ground and goals are separate.
 function surface(scene,photo,exposure=1){
-  const map=look.painted?mural(photo):new T.Texture(photos[photo])
+  const map=mural(photo)
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;map.needsUpdate=true
   const color=new T.Color().setScalar(exposure)
   const mat=new T.MeshBasicMaterial({map,color,side:T.DoubleSide})
@@ -198,6 +200,9 @@ function soften(scene,rural){
 // venue: 0 Old Dhaka, 1 riverbank, 2 the neighbourhood field, which is built in field.mjs.
 export function world(root,venue){
   if(venue===2)return field(root)
+  // The Real look of the other two pitches is modelled too, once lane.mjs and bank.mjs hold a scene.
+  if(!look.painted&&venue===0&&lane)return lane(root)
+  if(!look.painted&&venue===1&&bank)return bank(root)
   const rural=venue===1
   // The ground, buildings and their fittings grow with the pitch. Goals, people and vehicles keep their size.
   const scene=group(root);scene.scale.setScalar(K)

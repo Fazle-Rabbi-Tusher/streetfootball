@@ -60,7 +60,7 @@ export class View{
     // The painted heads are bigger, so what floats above a player floats a little higher.
     this.tall=art?.15:0
     const scene=this.scene=new T.Scene()
-    scene.fog=new T.FogExp2(0xffffff,[.007,.013,.0105][venue])
+    scene.fog=new T.FogExp2(0xffffff,[.007,.013,.0165][venue])
     // Colours, strengths, the direction of the light and the area of the shadow picture are set in sky.mjs.
     const hemi=new T.HemisphereLight(),sun=this.sun=new T.DirectionalLight()
     scene.add(hemi);sun.castShadow=true
@@ -98,8 +98,9 @@ export class View{
     this.draw(.001,t,wide);this.built=performance.now()-from
   }
   reset(){
-    this.cx=0;this.cz=0;this.bx=0;this.bz=0;this.zoom=1;this.pan=0;this.focusGoal=0;this.street=0;this.lift=0;this.star=null;this.cut=true
+    this.cx=0;this.cz=0;this.rollAxis=new T.Vector3();this.bx=0;this.bz=0;this.flying=false;this.zoom=1;this.pan=0;this.focusGoal=0;this.street=0;this.lift=0;this.star=null;this.cut=true
     this.live.reset()
+    if(this.sky){this.sky.petals.visible=false;this.sky.was=false;this.sky.joy=0}
     this.dirt?.reset();this.trail?.clear()
   }
   flash(e,p){
@@ -140,8 +141,18 @@ export class View{
       this.target.rotation.y=t*4.5
     }
     ball.position.set(b.x,b.y,b.z)
-    ball.rotateOnWorldAxis(new T.Vector3(1,0,0),(b.z-this.bz)/R)
-    ball.rotateOnWorldAxis(new T.Vector3(0,0,1),(this.bx-b.x)/R)
+    // No-slip rolling on the ground. In flight preserve launch rotation,
+    // independent of the distance travelled by a rising or descending ball.
+    const upNow=b.y>R+.003,axis=this.rollAxis
+    if(!upNow||!this.flying){
+      axis.set(b.z-this.bz,0,this.bx-b.x)
+      if(dt>0&&axis.length()<dt*45)axis.multiplyScalar(1/(dt*R))
+      else axis.set(0,0,0)
+      if(upNow)axis.multiplyScalar(.22)
+    }else axis.multiplyScalar(Math.exp(-dt*.32))
+    const rate=axis.length()
+    if(rate>0){axis.divideScalar(rate);ball.rotateOnWorldAxis(axis,rate*dt);axis.multiplyScalar(rate)}
+    this.flying=upNow
     ball.rotateY(dt*b.spin)
     this.bx=b.x;this.bz=b.z
     shade.position.set(b.x,.018,b.z);

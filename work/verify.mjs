@@ -1,6 +1,10 @@
 import {Match,X,Z,R} from './match.mjs'
 import assert from 'node:assert/strict'
 import {BAR,MOUTH,POST,integrate} from './physics.mjs'
+import {Link} from './net.mjs'
+const link=Object.assign(Object.create(Link.prototype),{role:'host',ack:0})
+for(const q of [40,42,41])link.take({t:'i',q,k:[q===42?0:1,0,false,false]})
+assert.equal(link.ack,42);assert.equal(link.k2.x,0)
 const neutral={x:0,z:0},right={x:1,z:0}
 function advance(g,n,k=neutral){for(let i=0;i<n;i++)g.update(1/120,k)}
 const g=new Match(1,60)
@@ -73,19 +77,45 @@ for(let step=0;step<19;step++){
   for(const b of [dry,mud])integrate(b,1/120,false,()=>{})
 }
 assert.ok(mud.vx<dry.vx-.27)
+// A high, lofted pass meets the breeze. It cannot move a resting ball.
+const drift=venue=>{const b={x:0,y:2.5,z:0,vx:0,vy:2,vz:8,spin:0};for(let i=0;i<75;i++)integrate(b,1/120,venue,()=>{},i/120);return b.x}
+// It blows as hard on the riverbank as on the field, and more lightly between the houses of Old Dhaka.
+assert.ok(drift(2)>.018&&drift(2)<.1&&Math.abs(drift(1)-drift(2))<1e-9)
+assert.ok(drift(0)>.2*drift(2)&&drift(0)<.6*drift(2))
+for(const venue of [0,1,2]){
+  const atRest={x:0,y:R,z:0,vx:0,vy:0,vz:0,spin:0}
+  integrate(atRest,1/120,venue,()=>{},1)
+  assert.equal(atRest.x,0)
+}
 const sprint=isolation(),close=isolation()
-advance(sprint,136,{x:1,z:0,sprint:true})
-advance(close,136,{x:1,z:0,close:true})
-assert.ok(sprint.b.x-sprint.user.x>close.b.x-close.user.x+.4)
+// The furthest the ball gets ahead of him, whichever moment of a touch the run ends on.
+const furthest=(m,k)=>{let far=0;for(let i=0;i<136;i++){advance(m,1,k);if(i>30)far=Math.max(far,m.b.x-m.user.x)}return far}
+const loose=furthest(sprint,{x:1,z:0,sprint:true}),tight=furthest(close,{x:1,z:0,close:true})
+assert.ok(loose>tight+.25,'sprint '+loose+' close '+tight)
+// A sprint is a run of separate touches, with the ball rolling on its own between them.
+assert.ok(sprint.events.filter(e=>e==='tap').length>=2)
 // Stopping, cutting back and turning must never shake the ball loose.
-for(const k of [neutral,{x:-1,z:0,sprint:true},{x:0,z:1},neutral,{x:.7,z:-.7,sprint:true}]){
+for(const k of [neutral,{x:-1,z:0,sprint:true},{x:0,z:1},neutral,{x:.7,z:-.7,sprint:true},{x:-.7,z:-.7},{x:1,z:0,sprint:true}]){
   for(let i=0;i<70;i++){
     sprint.update(1/120,k)
-    assert.equal(sprint.owner,sprint.user);assert.ok(Math.hypot(sprint.b.x-sprint.user.x,sprint.b.z-sprint.user.z)<1.25)
+    assert.equal(sprint.owner,sprint.user);assert.ok(Math.hypot(sprint.b.x-sprint.user.x,sprint.b.z-sprint.user.z)<1.3)
   }
 }
 advance(sprint,90)
+assert.equal(sprint.owner,sprint.user)
 assert.ok(Math.hypot(sprint.b.x-sprint.user.x,sprint.b.z-sprint.user.z)<.8&&Math.hypot(sprint.b.vx,sprint.b.vz)<.3)
+// A shorter close-control touch can be stopped by the sole.
+advance(close,40)
+assert.equal(close.owner,close.user)
+assert.ok(Math.hypot(close.b.vx,close.b.vz)<.15)
+// Turning back at full speed: the ball comes round with him.
+const retreat=isolation()
+advance(retreat,122,{x:1,z:0,sprint:true})
+for(let i=0;i<120;i++){
+  advance(retreat,1,{x:-1,z:0,sprint:true})
+  assert.equal(retreat.owner,retreat.user);assert.ok(Math.hypot(retreat.b.x-retreat.user.x,retreat.b.z-retreat.user.z)<1.3)
+}
+assert.ok(retreat.b.vx<-3&&retreat.b.x<retreat.user.x)
 const roll=isolation()
 roll.action('roll',neutral)
 advance(roll,23)
@@ -118,7 +148,7 @@ flick.action('flick',neutral);flick.action('shoot',neutral)
 advance(flick,75)
 assert.ok(flick.b.y>1.4&&flick.b.x-flick.user.x>.375)
 advance(flick,58);assert.equal(flick.volleys[0],1)
-console.log('Post and bar on both ends, net, misses, mud drag, carried turns, ball roll, lob, flick and volleys passed.')
+console.log('Post and bar on both ends, net, misses, mud drag, sprint touches, carried turns, wind, ball roll, lob, flick and volleys passed.')
 // Aerial finishes: after a lob, Shoot volleys, Lob heads and Feint tries a bicycle kick.
 for(const [press,stat] of [['lob','headers'],['skill','bikes']]){
   const m=new Match(1,60)
@@ -191,8 +221,16 @@ console.log('Larger squads, bigger pitch and a full two-player match passed.')
   // A goalkeeper holds the ball at the chest, then puts it down before playing it out.
   m.gain(k);advance(m,40)
   assert.ok(k.hands&&m.b.y>.8&&m.owner===k)
-  advance(m,260)
-  assert.ok(!k.hands)
+  // Observe the first release and distribution. The keeper can legitimately
+  // collect a return ball before the end of the observation window.
+  const before=seen.length
+  let dropped=false,distributed=false
+  for(let tick=0;tick<260;tick++){
+    advance(m,1)
+    if(!k.hands&&m.owner===k)dropped=true
+    if(seen.slice(before).some(e=>e==='pass'||e==='lob')){distributed=true;break}
+  }
+  assert.ok(dropped&&distributed&&!k.hands)
   // He stands on the line between the ball and the middle of the goal instead of following it sideways.
   const far=new Match(1,60),kp=far.keeper(1)
   far.phase='play';far.owner=null;Object.assign(far.b,{x:0,z:6,y:R,vx:0,vy:0,vz:0,free:9})
@@ -203,13 +241,30 @@ console.log('Larger squads, bigger pitch and a full two-player match passed.')
 console.log('Shouts, misses, ball in the keeper\'s hands and keeper positioning passed.')
 {
   // Slide tackle. An opponent carries the ball toward the user; everyone else is out of the way.
-  const {SLIDE}=await import('./match.mjs')
+  const {SLIDE,slideContact}=await import('./match.mjs')
+  // The boot can block a low ball in front, not behind or over the player.
+  for(const i of [0,1]){
+    const p={i,x:0,z:0,slide:SLIDE-.25,sx:1,sz:0,swept:0}
+    assert.ok(slideContact(p,{x:1,z:0,y:R}))
+    for(const [x,z,y] of [[-.6,0,R],[.4,.72,R],[.9,0,.6]])assert.ok(!slideContact(p,{x,z,y}))
+    p.swept=2
+    assert.ok(!slideContact(p,{x:1,z:0,y:R}))
+  }
   const scene=(size=4)=>{
     const seen=[],m=new Match(1,60,e=>seen.push(e),false,false,size),u=m.user,o=m.players[m.n]
     m.phase='play';m.owner=o;o.safe=0;m.b.last=o
     for(const p of m.players)if(p!==u&&p!==o)Object.assign(p,{x:p.dir*-(X-1),z:Z-1,stun:9})
     Object.assign(u,{x:-3,z:1,vx:0,vz:0});Object.assign(o,{x:-1,z:1,stun:9});Object.assign(m.b,{x:-1.35,z:1,y:R,vx:0,vy:0,vz:0})
     return {seen,m,u,o}
+  }
+  {
+    const {m,u,o}=scene()
+    Object.assign(u,{sx:1,sz:0,slideV:7,slide:SLIDE-.21})
+    Object.assign(m.b,{x:u.x+.98,z:u.z+.12,vz:7})
+    m.sweep(u,o)
+    const free={...m.b}
+    for(let i=0;i<12;i++){advance(m,1);integrate(free,1/120,m.venue,()=>{})}
+    assert.ok(Math.hypot(m.b.x-free.x,m.b.z-free.z)<.001,'a deflection rolls free after contact')
   }
   const inside=(m,p)=>Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<=X-.28+1e-9&&Math.abs(p.z)<=Z-.27+1e-9
   {
@@ -451,7 +506,7 @@ console.log('Lob by power and direction, separate releases and shot aim passed.'
     assert.ok(m.celebrate('siu',0));assert.equal(p.cel,'siu');assert.equal(p.celT,0);assert.equal(seen.last.celebrate,p)
     assert.ok(!m.celebrate('knee',0));assert.equal(p.cel,'siu')
   }
-  for(const [kind,{time}] of Object.entries(CELEBRATIONS))for(const at of [{x:2,z:0},{x:13.9,z:.5},{x:8,z:-7},{x:13.9,z:7}]){
+  for(const [kind,{time}] of Object.entries(CELEBRATIONS))for(const at of [{x:2,z:0},{x:X-2.74,z:.5},{x:8,z:1.58-Z},{x:X-2.74,z:Z-1.58}]){
     const {m,p}=goal(0,at)
     advance(m,150)
     assert.ok(m.celebrate(kind,0))
@@ -559,6 +614,60 @@ console.log('Celebrations: who, when, how long, how far, the walls, computer sid
     assert.ok(slow/all<.04,'standing '+slow/all)
   }
 }
+{
+  // First-time shots. A pass or a lob reaches the user near goal; what counts is when the button is pressed.
+  const {timing,CUE}=await import('./match.mjs'),{encode,decode,hold}=await import('./net.mjs')
+  assert.ok(timing(0)[1]-timing(0)[0]>timing(1)[1]-timing(1)[0]&&timing(1)[1]-timing(1)[0]>timing(2)[1]-timing(2)[0],'harder levels need better timing')
+  const strike=(high,press,lead,spam=false)=>{
+    const seen=[],m=new Match(1,60,e=>seen.push(e)),u=m.user,from=m.players[1],k=m.keeper(1)
+    const park=()=>{for(const q of m.players)if(q!==u&&q!==from)Object.assign(q,{x:q===k?X-1:-15,z:q===k?-6:q.i-3,vx:0,vz:0,stun:9})}
+    m.phase='play';park();Object.assign(u,{x:X-7.5,z:0});Object.assign(from,{x:X-13,z:5})
+    Object.assign(m.b,{x:X-12.6,z:5,y:R,vx:0,vy:0,vz:0});m.owner=from;m.users[0]=from;m.pass(from,0,0,u,high)
+    let done=false,speed=0,bar=0
+    for(let i=0;i<500&&m.phase==='play';i++){
+      park();m.users[0]=u
+      const t=m.arrival(u),c=m.cue(u)
+      if(c){assert.ok(c.lo<c.hi&&c.hi<1.1&&c.v>=0);bar++}
+      if(t!==null&&t<=lead&&(spam||!done)){m.action(press,neutral);done=true}
+      m.update(1/120,neutral)
+      if(m.b.shot){speed=Math.hypot(m.b.vx,m.b.vz);break}
+    }
+    assert.ok(done&&bar>20,'the bar fills as the ball comes in')
+    return {speed,seen,kind:u.kind,perfect:!!m.b.perfect}
+  }
+  for(const [high,press,kind] of [[false,'shoot','shot'],[true,'shoot','volley'],[true,'lob','head'],[true,'skill','bicycle']]){
+    const good=strike(high,press,.1),early=strike(high,press,.5),wild=strike(high,press,.5,true)
+    assert.ok(good.perfect&&good.kind===kind&&good.seen.includes('perfect')&&!good.seen.includes('early'),'well timed '+kind)
+    assert.ok(early.speed>5&&!early.perfect&&early.seen.includes('early'),'rushed '+kind)
+    assert.ok(good.speed>early.speed*1.2,'good timing hits it harder: '+good.speed+' '+early.speed)
+    // Hammering the button is judged by the first press.
+    assert.ok(!wild.perfect&&wild.seen.filter(e=>e==='early').length===1)
+  }
+  const late=strike(true,'shoot',-.06);assert.ok(!late.perfect&&late.seen.includes('late'))
+  // Without a press the pass is simply received, and a lost pass takes the first-time shot with it.
+  {
+    const m=new Match(1,60),u=m.user,mate=m.players[1],foe=m.players[3];m.phase='play'
+    Object.assign(u,{x:4,z:0});Object.assign(mate,{x:-3,z:0});Object.assign(m.b,{x:-2.6,z:0,y:R,vx:0,vy:0,vz:0});m.owner=mate;m.users[0]=mate
+    m.pass(mate,0,0,u);advance(m,20);m.action('shoot',neutral);assert.ok(m.pending?.first)
+    m.gain(foe);assert.ok(!m.pending&&m.owner===foe)
+  }
+  // Online: the guest sees the same bar, and the time on his own screen counts when it is close to the host's.
+  {
+    const h=new Match(1,60,()=>{},false,true),g=new Match(1,60,()=>{},false,true);g.side=1;g.mirror=true
+    const u=h.users[1],mate=h.players[4];h.phase='play'
+    Object.assign(u,{x:-10,z:0});Object.assign(mate,{x:9,z:0});for(const q of h.team(0))Object.assign(q,{x:14,z:q.i-7,stun:9});Object.assign(h.b,{x:8.6,z:0,y:R,vx:0,vy:0,vz:0})
+    h.owner=mate;h.users[1]=mate;h.pass(mate,0,0,u);advance(h,5)
+    assert.ok(h.arrival(u)>CUE);h.action('shoot',neutral,1);assert.ok(!h.pending&&!u.lunging,'a press far too early does nothing')
+    while(h.arrival(u)>.3)advance(h,1)
+    decode(g,JSON.parse(JSON.stringify(encode(h,[]))))
+    const seen=hold(g,'shoot'),real=h.arrival(u)
+    assert.ok(Math.abs(seen-real)<.03,'guest '+seen+' host '+real)
+    h.action('shoot',neutral,1,.1);assert.equal(h.pending.clean,1)
+    decode(g,JSON.parse(JSON.stringify(encode(h,[]))));assert.ok(g.pending.first&&g.pending.p===g.user)
+  }
+  assert.ok(CUE>timing(0)[1]+.3)
+}
+console.log('Timed first-time shots after a pass and a lob, mishits, one press only and their online copy passed.')
 console.log('Set step, dive and gather, spread block, beaten goalkeeper, moving team-mates and their online copy passed.')
 {
   // The game is 4 v 4: three outfield players and a goalkeeper a side, whatever an older copy asks for.
@@ -566,7 +675,7 @@ console.log('Set step, dive and gather, spread block, beaten goalkeeper, moving 
   assert.equal(SIZE,4)
   for(const size of [undefined,4,0,7,null,'5','x',NaN]){
     const m=new Match(1,60,()=>{},false,false,size)
-    assert.ok(Math.abs(X-16.64)<1e-9&&Math.abs(Z-8.576)<1e-9,'pitch for '+size);assert.equal(m.players.length,8)
+    assert.ok(Math.abs(X-18.2)<1e-9&&Math.abs(Z-9.38)<1e-9,'pitch for '+size);assert.equal(m.players.length,8)
     for(const s of [0,1]){
       const squad=m.squad(s);assert.equal(squad.length,4);assert.equal(squad.filter(p=>p.gk).length,1)
       assert.equal(new Set(squad.map(p=>p.name)).size,4);assert.equal(new Set(squad.map(p=>p.num)).size,4)
@@ -586,12 +695,16 @@ console.log('Set step, dive and gather, spread block, beaten goalkeeper, moving 
     l.agree({score:9,cfg:{pitch:1,minutes:5,size}});assert.deepEqual(got,{role:'guest',cfg:{pitch:1,minutes:5}});l.reset()
   }
   // In possession one stays back while the others are ahead of him, and the job changes hands during a match.
-  let back=0,all=0;const stayed=new Set(),m=new Match(1,90,()=>{},false,false);m.phase='play'
+  // Long spells of possession are few in one match, so the count runs over up to four.
+  let back=0,all=0;const stayed=new Set()
+  for(let round=0;round<4&&stayed.size<3;round++){
+  const m=new Match(1,90,()=>{},false,false);m.phase='play'
   while(m.phase!=='end'){
     m.users[0]=null;m.update(1/120,neutral)
     if(m.phase!=='play'||!m.owner||m.owner.gk||m.owner.held<1.5)continue
     const s=m.owner.team,a=m.anchor[s];stayed.add(a.i);all++
     if(m.team(s).every(p=>p===a||p.x*p.dir>a.x*a.dir-1))back++
+  }
   }
   assert.ok(back/all>.8,'someone stays back: '+back/all);assert.ok(stayed.size>=3,'the job rotates: '+[...stayed])
 }

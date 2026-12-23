@@ -46,7 +46,7 @@ try{
   // The keys survive a reload and drive the game.
   await page.reload()
   await page.click('#play');await page.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:40000})
-  assert.equal(await page.evaluate(()=>[...document.querySelectorAll('#help kbd')].map(k=>k.textContent).join('|')),'W A S D|Shift|↓|J|→|Q|↑|E')
+  assert.equal(await page.evaluate(()=>[...document.querySelectorAll('#help kbd')].map(k=>k.textContent).join('|')),'W A S D|Shift|↓|J|F|→|Q|↑|E')
   await page.screenshot({path:'snapshots/keys-game.jpg',type:'jpeg',quality:80})
   await page.keyboard.down('j');await page.waitForTimeout(200)
   assert.ok(await page.evaluate(()=>checkGame.game.ch[0].on),'J charges a shot')

@@ -1,6 +1,7 @@
 // The "Live" camera: low, close and moving with the play. It only does sums (no Three.js), so it
 // allocates nothing per frame. view.mjs reads x, y, z, yaw, pitch, fov and reach after each update.
 import {X,Z,K} from './physics.mjs'
+import {look} from './look.mjs'
 const clamp=(v,m,M)=>Math.max(m,Math.min(M,v))
 const ease=v=>{v=clamp(v,0,1);return v*v*(3-2*v)}
 const mix=(a,b,t)=>a+(b-a)*t
@@ -59,7 +60,9 @@ export class LiveCamera{
   update(dt,game,aspect,touch,lefty){
     const {b,user,air}=game,s=this.s,upright=aspect<1
     // Narrow screens open the lens, the rest comes from distance.
-    const lens=clamp(tan(LIVE.fov*Math.PI/360)*1.6/aspect,tan(LIVE.fov*Math.PI/360),tan(LIVE.tall*Math.PI/360))
+    // The two modelled pitches with open sky: the field, and the riverbank in the Real look.
+    const open=game.venue===2||game.venue===1&&!look.painted,fov=open?45:LIVE.fov
+    const lens=clamp(tan(fov*Math.PI/360)*1.6/aspect,tan(fov*Math.PI/360),tan(LIVE.tall*Math.PI/360))
     this.wide=lens*aspect
     const settle=this.settle=max(0,this.settle-dt/1.7)
     // The player being controlled can change in an instant, so the camera follows a point that glides over to the new one.
@@ -99,9 +102,10 @@ export class LiveCamera{
     q=this.hold(BALL,this.hold(USER,q,e),e)
     x=s[PX]=q*this.c+e*this.n;z=s[PZ]=q*this.n-e*this.c
     // Height and tilt. A high ball lifts the view, the feet of the nearest player hold it down.
-    const back=dist-LIVE.near,h=LIVE.height+back*.17+(upright?1.5:0)
+    const field=open&&!upright
+    const back=dist-LIVE.near,h=(field?3.56:LIVE.height)+back*.17+(upright?1.5:0)
     this.y=h;this.back=e
-    const base=atan((h-(upright?.2:1.15))/dist),half=atan(lens)
+    const base=atan((h-(upright?.2:field?1.98:1.15))/dist),half=atan(lens)
     const top=atan((upright?.6:.62)*lens),low=atan((upright?.38:.74)*lens)
     let tilt=min(base,this.down(b.x,b.y+.2,b.z)+top)
     tilt=clamp(tilt,this.down(ux,0,uz)-low,this.down(ux,2.2,uz)+top)
@@ -109,7 +113,7 @@ export class LiveCamera{
     // Never look over the top of the houses.
     // (The field has open sky above its trees.)
     const roof=(game.rural?6.6:9.5)*K
-    if(!air&&game.venue!==2)tilt=max(tilt,half-atan((roof-h)/(z+8.24*K)))
+    if(!air&&!open)tilt=max(tilt,half-atan((roof-h)/(z+8.24*K)))
     this.x=x;this.z=z;this.yaw=yaw;this.pitch=this.spring(PITCH,tilt,.3,dt)
     this.fov=2*half*180/Math.PI;this.reach=dist
     this.fresh=false

@@ -23,6 +23,7 @@ let html=read('index.html').replace(/@([a-z]+)/g,icon)
 const [,button,body]=read('install.html').split(/<!-- PART \d[^>]*-->/)
 html=html.replace('<!--INSTALL_BUTTON-->',()=>button.trim()).replace('<!--INSTALL_BODY-->',()=>body.trim())
 html=html.replace('/*CSS*/',()=>fonts+(read('ui.css')+read('install.css')).replaceAll('COVER_ART','data:image/jpeg;base64,'+base('assets/keyart.jpg')).replaceAll('FIELD_DAY','data:image/webp;base64,'+base('assets/field-day.webp')).replaceAll('FIELD_NIGHT','data:image/webp;base64,'+base('assets/field-night.webp'))
+  .replaceAll('RIVER_DAY','data:image/webp;base64,'+base('assets/river-day.webp')).replaceAll('RIVER_NIGHT','data:image/webp;base64,'+base('assets/river-night.webp'))
   .replace(/PAINTED_(STREET|RIVER|FIELD|TEAM)/g,(_,k)=>'data:image/webp;base64,'+base('assets/painted-'+k.toLowerCase()+'.webp')))
 html=html.replace('/*JS*/',()=>outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
 html+='\n<!-- Third party notices\n'+licenses.replaceAll('--','—')+'\n-->'

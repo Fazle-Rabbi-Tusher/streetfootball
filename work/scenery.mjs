@@ -25,27 +25,36 @@ export function person(parent,x,z,turn,{scale=1,sit=false,floor=false,run=false,
   // floor: cross-legged on the ground. run: legs that life.mjs can swing.
   const hip=floor?.13:sit?.46:.84
   if(floor)for(const s of [-1,1]){
-    box(g,legs,s*.17,.09,.15,.14,.14,.4).rotation.y=s*.62
-    box(g,legs,s*.1,.07,.32,.36,.11,.12).rotation.y=s*.35
+    line(g,legs,[s*.09,.14,0],[s*.27,.11,.28],.09,.065,8)
+    line(g,legs,[s*.27,.11,.28],[-s*.09,.063,.31],.069,.046,8)
   }else if(run)for(const s of [-1,1]){
     const part=[s<0?4:5,s*.09,hip]
-    box(g,legs,s*.09,hip*.5,0,.12,hip,.13).userData.part=part;box(g,0x2a2622,s*.09,.03,.04,.11,.06,.22).userData.part=part
+    tube(g,legs,s*.09,hip*.5,0,.077,.046,hip,8).userData.part=part;oval(g,0x2a2622,s*.09,.036,.04,.054,.043,.115,0).userData.part=part
   }else if(sit){
     for(const s of [-1,1]){
-      box(g,legs,s*.1,hip,.2,.13,.13,.42)
-      box(g,legs,s*.1,hip*.5,.4,.12,hip,.12)
+      line(g,legs,[s*.1,hip,0],[s*.1,hip,.4],.09,.07,8)
+      tube(g,legs,s*.1,hip*.5,.4,.064,.042,hip,8)
     }
-  }else if(lungi)box(g,legs,0,hip*.52,0,.3,hip*.96,.2)
-  else for(const s of [-1,1])box(g,legs,s*.09,hip*.5,0,.12,hip,.13)
-  if(!floor&&!run)for(const s of [-1,1])box(g,0x2a2622,s*.09,.03,sit?.44:.04,.11,.06,.22)
-  box(g,shirt,0,hip+.29,0,.37,.58,.21)
+  }else if(lungi){
+    tube(g,legs,0,hip*.55,0,.17,.195,hip*.92,11).scale.z=.68
+    for(const h of [.14,.18])tube(g,shirt,0,h,0,.196,.196,.016,11).scale.z=.69
+  }else for(const s of [-1,1])tube(g,legs,s*.09,hip*.5,0,.083,.042,hip,8)
+  if(!floor&&!run)for(const s of [-1,1])oval(g,0x2a2622,s*.09,.035,sit?.44:.04,.059,.044,.122,0)
+  tube(g,shirt,0,hip+.11,0,.153,.186,.27,11).scale.z=.69
+  tube(g,shirt,0,hip+.367,0,.196,.153,.268,11).scale.z=.67
+  oval(g,shirt,0,hip+.496,0,.227,.095,.123,1)
+  tube(g,skin,0,hip+.601,0,.057,.064,.105,8)
   const head=[1,0,0]
   oval(g,skin,0,hip+.72,0,.105,.125,.11,1).userData.part=head
-  oval(g,0x17130f,0,hip+.78,-.02,.115,.094,.12,0).userData.part=head
+  oval(g,0x17130f,0,hip+.778,-.026,.109,.088,.119,1).userData.part=head
+  oval(g,skin,0,hip+.702,.104,.018,.029,.023,0).userData.part=head
+  for(const side of [-1,1])oval(g,0x231c1a,side*.042,hip+.73,.099,.016,.009,.008,0).userData.part=head
   for(const s of [-1,1]){
     // arms: 0 hangs, .5 is folded forward
     const part=arms?undefined:[s<0?2:3,s*.2,hip+.52]
     const a=arms===.5?[s*.1,hip+.3,.2]:[s*.24,hip+.12,.03]
+    oval(g,shirt,s*.18,hip+.503,0,.069,.074,.072,0).userData.part=part
+    oval(g,skin,a[0],a[1],a[2],.041,.057,.041,0).userData.part=part
     line(g,shirt,[s*.2,hip+.52,0],[(s*.2+a[0])/2+s*.03,(hip+.52+a[1])/2,a[2]*.5],.055,.05,6).userData.part=part
     line(g,skin,[(s*.2+a[0])/2+s*.03,(hip+.52+a[1])/2,a[2]*.5],a,.045,.04,6).userData.part=part
   }

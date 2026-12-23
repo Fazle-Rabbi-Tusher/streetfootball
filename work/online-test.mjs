@@ -47,7 +47,7 @@ try{
   await host.keyboard.down('ArrowRight');await host.waitForTimeout(900);await host.keyboard.up('ArrowRight')
   await guest.bringToFront()
   const before=await guest.evaluate(()=>({x:checkGame.game.user.x,ball:checkGame.game.b.x,time:checkGame.game.time}))
-  await guest.keyboard.down('ArrowLeft');await guest.waitForTimeout(1200);await guest.keyboard.up('ArrowLeft')
+  await guest.keyboard.down('ArrowLeft');await guest.waitForFunction(t=>checkGame.game.time<t-1.2,before.time,{timeout:20000});await guest.keyboard.up('ArrowLeft')
   await guest.waitForTimeout(300)
   const after=await guest.evaluate(()=>({x:checkGame.game.user.x,ball:checkGame.game.b.x,time:checkGame.game.time,phase:checkGame.game.phase,ping:document.querySelector('#ping').textContent}))
   const onHost=await host.evaluate(()=>({x:checkGame.game.users[1].x,k2:checkGame.net.k2,time:checkGame.game.time}))

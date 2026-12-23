@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 import {wet,patches,venue,integrate,setField} from './physics.mjs'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 // ---- Rules: the field is dry everywhere and the ball rolls and bounces on it as on dry ground in Old Dhaka.
-setField(1.28)
+setField(1.4)
 for(const [v,want] of [[0,0],[1,1],[2,2],[true,1],[false,0],['2',2],[3,0],[-1,0],[undefined,0],[null,0],['x',0],[1.5,0]])assert.equal(venue(v),want,'pitch '+v)
 assert.equal(patches(2).length,0)
 for(let x=-16;x<=16;x+=.5)for(let z=-8;z<=8;z+=.5)assert.equal(wet(x,z,2),0)
@@ -29,11 +29,12 @@ const ready=p=>p.waitForFunction(()=>checkGame.game&&document.querySelector('#lo
 const cover=p=>p.evaluate(()=>getComputedStyle(document.querySelector('#cover')).backgroundImage.slice(0,120))
 try{
   // ---- The arrows go round all three pitches both ways, and the choice is kept.
+  // A new player starts on Para Field.
   let p=await make();const first=await cover(p),seen=[await name(p)]
-  for(let i=0;i<3;i++){await p.click('#next');seen.push(await name(p))}
-  assert.deepEqual(seen.map(s=>s.toLowerCase()),['old dhaka','riverbank','para field','old dhaka'])
-  await p.click('#prev');assert.match(await name(p),/para field/i);assert.equal(await p.innerText('#bn'),'পাড়ার মাঠ');assert.equal(await saved(p),2)
-  assert.notEqual(await cover(p),first,'the field has its own title picture')
+  for(let i=0;i<3;i++){await p.click('#next');seen.push(await name(p));if(!i)assert.notEqual(await cover(p),first,'the field has its own title picture')}
+  assert.deepEqual(seen.map(s=>s.toLowerCase()),['para field','old dhaka','riverbank','para field'])
+  await p.click('#prev');assert.match(await name(p),/riverbank/i);assert.equal(await saved(p),1)
+  await p.click('#next');assert.match(await name(p),/para field/i);assert.equal(await p.innerText('#bn'),'পাড়ার মাঠ');assert.equal(await saved(p),2)
   await p.keyboard.press('ArrowLeft');assert.match(await name(p),/riverbank/i);await p.keyboard.press('ArrowRight');assert.match(await name(p),/para field/i)
   await p.reload();assert.match(await name(p),/para field/i,'saved')
   await p.click('#lang');assert.equal(await name(p),'পাড়ার মাঠ');assert.ok(await p.isHidden('#bn'),'only the Bangla name in Bangla');await p.context().close()
@@ -59,7 +60,8 @@ try{
   console.log('Choosing, saving and playing on every pitch passed.')
   // ---- The look: Real unless chosen, changed at once from the pause menu on every pitch by day and by night,
   // without a new match, a jump of the camera or graphics memory that keeps growing. The choice is kept.
-  p=await make({prefs:{sound:0}})
+  // Start on Old Dhaka, so that the three pitches come in order.
+  p=await make({prefs:{sound:0,pitch:0}})
   const painted=()=>p.evaluate(()=>[document.body.classList.contains('painted'),!!checkGame.view?.painted,JSON.parse(localStorage['goli-prefs-1']).look])
   const settled=want=>p.waitForFunction(want=>document.querySelector('#loading').hidden&&checkGame.view.poses.every(q=>{let n=0;q.group.traverse(m=>{if(m.isSkinnedMesh&&m.material.isMeshToonMaterial)n++});return !!n===want}),want,{timeout:60000})
   assert.deepEqual(await painted(),[false,false,undefined],'Real is the default')

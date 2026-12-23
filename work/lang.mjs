@@ -56,6 +56,7 @@ const bn={
   'Move':'চলা','Run':'দৌড়','Sprint':'দৌড়','Pass':'পাস','Switch':'বদল','Shoot':'শট','Tackle':'ট্যাকল','Slide':'স্লাইড','Lob':'লব','Feint':'ডজ','Flick':'ফ্লিক','Roll':'রোল',
   'Volley':'ভলি','Header':'হেড','Bicycle':'বাইসাইকেল','Bicycle#button':'সাইকেল','Throw':'ছোড়ো','Drop':'নামাও','Kick':'কিক',
   'Put it down':'পায়ে নামাও','Long kick':'লম্বা কিক','Goalkeeper:':'গোলকিপার:','Your goalkeeper has the ball':'বল তোমার গোলকিপারের হাতে',
+  'Too early!':'একটু আগে!','Too late!':'একটু দেরি!',
   'Volley!':'ভলি!','Header!':'হেড!','Bicycle kick!':'বাইসাইকেল কিক!','Volley ready':'ভলি রেডি','Header ready':'হেড রেডি','Bicycle kick ready':'বাইসাইকেল কিক রেডি',
   // Dialogs
   'Close':'বন্ধ করো','Paused':'বিরতি','Match menu':'ম্যাচ মেনু','Full time':'খেলা শেষ','3D unavailable':'থ্রিডি চলছে না','Play online':'অনলাইনে খেলো','Match ended':'ম্যাচ শেষ','Full screen':'ফুল স্ক্রিন','Touch controls':'টাচ কন্ট্রোল',
@@ -86,6 +87,7 @@ const bn={
   'Without the ball the same key tackles: press it <strong>twice</strong> for a slide tackle.':'পায়ে বল না থাকলে শট বাটনেই ট্যাকল: স্লাইড ট্যাকল করতে <strong>দুইবার</strong> চাপো।',
   'Without the ball the same key tackles: press it <strong>twice</strong> for a slide tackle, or use the slide key.':'পায়ে বল না থাকলে শট বাটনেই ট্যাকল: স্লাইড ট্যাকল করতে <strong>দুইবার</strong> চাপো, বা স্লাইড বাটন চাপো।',
   '<strong>In the air</strong>, flick up or lob to a teammate, then press <strong>{shoot}</strong> for a volley, <strong>{lob}</strong> for a header or <strong>{feint}</strong> for a bicycle kick. The yellow circle marks the landing spot.':'<strong>শূন্যে বল:</strong> বল উপরে তোলো বা সতীর্থকে লব দাও, তারপর ভলির জন্য <strong>{shoot}</strong>, হেডের জন্য <strong>{lob}</strong> আর বাইসাইকেল কিকের জন্য <strong>{feint}</strong> চাপো। বল যেখানে পড়বে সেখানে হলুদ বৃত্ত দেখাবে।',
+  '<strong>First-time shots</strong>: when a pass or a lob reaches you near their goal, a bar fills as the ball comes in. Press <strong>{shoot}</strong> in the <strong>green band</strong> for a clean strike. Too early or too late and you mishit it.':'<strong>এক ছোঁয়ায় শট:</strong> ওদের গোলের কাছে পাস বা লব আসতে থাকলে একটা বার ভরে। বার <strong>সবুজ দাগের</strong> ভেতরে থাকতে <strong>{shoot}</strong> চাপলে জোরালো, নিখুঁত শট। আগে বা পরে চাপলে শট ঠিকমতো লাগবে না।',
   '<strong>When your goalkeeper holds the ball</strong>, <strong>{pass}</strong> throws it to a teammate, <strong>{shoot}</strong> puts it down at his feet and <strong>{lob}</strong> kicks it long.':'<strong>তোমার গোলকিপারের হাতে বল থাকলে</strong> <strong>{pass}</strong> চাপলে সতীর্থকে ছুড়ে দেবে, <strong>{shoot}</strong> চাপলে পায়ে নামাবে, আর <strong>{lob}</strong> চাপলে লম্বা কিক মারবে।',
   '<strong>After a goal</strong> choose a celebration.':'<strong>গোলের পর</strong> উদযাপন বেছে নাও।',
   '<strong>After a goal</strong> choose a celebration with <strong>{keys}</strong>.':'<strong>গোলের পর</strong> <strong>{keys}</strong> চেপে উদযাপন বেছে নাও।',

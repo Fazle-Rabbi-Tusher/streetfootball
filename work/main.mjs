@@ -11,7 +11,7 @@ import {DEFAULT_LOOK,look} from './look.mjs'
 import {t,num,who,lang,setLang,isLang,languages,dress} from './lang.mjs'
 const $=id=>document.getElementById(id), all=sel=>document.querySelectorAll(sel)
 const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
-const fx=new AudioFX(),voice=new Voice(VOICE_CLIPS),prefs={pitch:0,level:1,minutes:3,wide:3,sound:1,server:'',voice:2,lay:0,hand:0,padSize:1,keys:{}}
+const fx=new AudioFX(),voice=new Voice(VOICE_CLIPS),prefs={pitch:2,level:1,minutes:3,wide:3,sound:1,server:'',voice:2,lay:0,hand:0,padSize:1,keys:{}}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('goli-prefs-1')||'{}'))}catch{}
 // Every match is 4 v 4 now. Forget the team size an earlier version saved.
 delete prefs.size
@@ -69,7 +69,7 @@ const pad={x:0,z:0,buttons:[],active:false}
 function padHint(active,force=false){
   if(pad.active===active&&!force)return
   pad.active=active
-  const labels=active?[t('Stick'),'RT','A','B','X','Y','RB','LB']:[moveKeys(),...['sprint','pass','shoot','skill','lob','flick','roll'].map(a=>keyOf(a))]
+  const labels=active?[t('Stick'),'RT','A','B','LB','X','Y','RB','LB']:[moveKeys(),...['sprint','pass','shoot','slide','skill','lob','flick','roll'].map(a=>keyOf(a))]
   all('#help kbd').forEach((el,i)=>el.textContent=labels[i])
 }
 function readPad(){
@@ -108,7 +108,7 @@ function readPad(){
   if(pressed(3))action('lob')
   if(!pad.buttons[3]&&before[3])action('lobRelease')
   if(pressed(5))action('flick')
-  if(pressed(4))action('roll')
+  if(pressed(4))action(game?.owner===game?.user?'roll':'slide')
 }
 let polling=false
 function poll(){
@@ -133,7 +133,7 @@ function isNight(){
   const h=new Date().getHours();return !navigator.webdriver&&(h>=18||h<5)
 }
 // Real or Painted, for this player's screen only. Automatic tests see Real unless they choose.
-const isPainted=()=>prefs.look===0||prefs.look===1?prefs.look===1:DEFAULT_LOOK===1&&!navigator.webdriver
+const isPainted=()=>prefs.look===0||prefs.look===1?prefs.look===1:DEFAULT_LOOK===1
 function sync(){
   // In English the pitch shows both of its names, in Bangla only the Bangla one.
   $('venueTitle').textContent=pitchName(prefs.pitch);$('bn').textContent=names[prefs.pitch][1]
@@ -288,7 +288,7 @@ function open(id){
       }).join('')+'</div></div>'
       content+='</div>'
     }else{
-      const list=[['Move & aim','Left thumb','Left stick'],['Sprint','Run','RT'],['Close control','','LT'],['Pass / Switch player','Pass','A'],['Shoot / Tackle','Shoot','B'],['Slide tackle','Tackle twice, or Slide','B twice'],['Body feint','Feint','X'],['Lob pass','Lob','Y'],['Flick up','Flick','RB'],['Ball roll','Roll','LB'],['Volley (ball in the air)','Shoot','B'],['Header (ball in the air)','Lob','Y'],['Bicycle kick (ball in the air)','Feint','X'],['Camera','Pause menu','Pause menu'],['Pause','Ⅱ','Start']]
+      const list=[['Move & aim','Left thumb','Left stick'],['Sprint','Run','RT'],['Close control','','LT'],['Pass / Switch player','Pass','A'],['Shoot / Tackle','Shoot','B'],['Slide tackle','Tackle twice, or Slide','LB / B ×2'],['Body feint','Feint','X'],['Lob pass','Lob','Y'],['Flick up','Flick','RB'],['Ball roll','Roll','LB'],['Volley (ball in the air)','Shoot','B'],['Header (ball in the air)','Lob','Y'],['Bicycle kick (ball in the air)','Feint','X'],['Camera','Pause menu','Pause menu'],['Pause','Ⅱ','Start']]
       for(const [a,d,p] of list){
         if(touch&&!d)continue
         content+='<div class="control">'+t(a)+'<div><kbd>'+t(touch?d:p)+'</kbd></div></div>'
@@ -302,6 +302,7 @@ function open(id){
       'Hold <strong>{lob}</strong> the same way to lob: a tap finds the nearest teammate in that direction, a full hold the furthest.',
       touch?'Without the ball the same button tackles: press it <strong>twice</strong> for a slide tackle.':typing?'Without the ball the same key tackles: press it <strong>twice</strong> for a slide tackle, or use the slide key.':'Without the ball the same key tackles: press it <strong>twice</strong> for a slide tackle.',
       '<strong>In the air</strong>, flick up or lob to a teammate, then press <strong>{shoot}</strong> for a volley, <strong>{lob}</strong> for a header or <strong>{feint}</strong> for a bicycle kick. The yellow circle marks the landing spot.',
+      '<strong>First-time shots</strong>: when a pass or a lob reaches you near their goal, a bar fills as the ball comes in. Press <strong>{shoot}</strong> in the <strong>green band</strong> for a clean strike. Too early or too late and you mishit it.',
       '<strong>When your goalkeeper holds the ball</strong>, <strong>{pass}</strong> throws it to a teammate, <strong>{shoot}</strong> puts it down at his feet and <strong>{lob}</strong> kicks it long.',
       touch?'<strong>After a goal</strong> choose a celebration.':'<strong>After a goal</strong> choose a celebration with <strong>{keys}</strong>.',
       ...typing?['<strong>Esc</strong> pauses.']:[]
@@ -461,9 +462,13 @@ function input(){
   const d=Math.max(1,Math.hypot(x,z))
   return {x:x/d,z:z/d,sprint:!!down('sprint')||touchKeys.has('sprint')||pad.buttons[7],close:!!down('close')||pad.buttons[6]}
 }
+// A first-time shot on its way: the bar stays where it was when the button was pressed.
+const timed={bar:null,word:'',until:0},pressed=()=>!!game&&(game.volley?.p===game.user||!!game.pending?.first&&game.pending.p===game.user)
 function action(a){
   if(dialog||!game||!$('loading').hidden)return
   const k=input()
+  const bar=game.cue(game.user)
+  if(bar&&!pressed()&&(a==='shoot'||game.air&&['volley','lob','skill'].includes(a)))timed.bar=bar
   if(game.mirror){const v=hold(game,a);net.send({t:'a',a,k:{x:k.x,z:k.z},...(v===null?{}:{v})})}
   else game.action(a,k)
 }
@@ -643,6 +648,7 @@ function events(e,p){
     if(p===me)setTimeout(()=>{if(game?.phase==='goal')shout('cheer',null,true)},1100)
   }
   view?.flash(e,p)
+  if((e==='early'||e==='late')&&p.team===me)Object.assign(timed,{word:e==='early'?'Too early!':'Too late!',until:performance.now()+900})
   if(e==='perfect'){
     Object.assign(ace,{p,until:performance.now()+1000})
     // Hiding it first starts its animation again.
@@ -695,9 +701,12 @@ function hud(){
   if(talking){const [sx,sy]=view.project(bubble.p.x,2.12+view.tall,bubble.p.z);place('shout',sx,sy)}
   const [x,y]=view.project(user.x,1.84+view.tall,user.z)
   place('marker',x,y);set('name',who(user.name));$('energy').style.width=(100*user.energy)+'%'
-  $('power').hidden=!game.charging
-  if(game.charging){
-    const bar=$('power'),c=game.ch[game.side],v=c.v,sweet=c.kind==='shot'
+  // The bar shows the power of a held kick, or the timing of a first-time shot while a pass or a lob comes in.
+  const near=user.dir*user.x>3&&!game.charging,cue=near?pressed()?timed.bar:game.cue(user):null
+  if(!pressed()&&!cue)timed.bar=null
+  $('power').hidden=!game.charging&&!cue
+  if(game.charging||cue){
+    const bar=$('power'),c=cue||game.ch[game.side],v=c.v,sweet=!!cue||c.kind==='shot'
     // It stays on the screen even when the player is at the edge of the picture.
     const half=bar.offsetWidth/2+6
     place('power',clamp(x,half,innerWidth-half),Math.max(bar.offsetHeight+4,y-$('marker').offsetHeight-6))
@@ -711,6 +720,7 @@ function hud(){
     const [px,py]=view.project(ace.p.x,2.1+view.tall,ace.p.z),half=$('perfect').offsetWidth/2+8
     place('perfect',clamp(px,half,innerWidth-half),clamp(py-(ace.p===user?$('marker').offsetHeight:0),innerHeight*.3,innerHeight-20))
   }
+  const word=timed.until>performance.now()&&phase==='play'?timed.word:''
   $('announce').hidden=phase!=='goal'
   $('help').hidden=phase==='goal'
   $('mobile').hidden=phase==='goal'
@@ -726,20 +736,21 @@ function hud(){
   }
   $('prompt').hidden=phase!=='ready'||kickoff!==game.side
   const has=owner===user
-  const chance=!has&&(game.air&&game.receiver===user||b.y>.45&&Math.hypot(b.x-user.x,b.z-user.z)<2.1)
+  const coming=!has&&!game.air&&(pressed()||!!game.cue(user))
+  const chance=!has&&!coming&&(game.air&&game.receiver===user||b.y>.45&&Math.hypot(b.x-user.x,b.z-user.z)<2.1)
   const touch=document.body.classList.contains('touch')
   const assist=$('airHint')
   const doing=user.volley>.05?'Volley!':user.head>.05?'Header!':user.bike>.05?'Bicycle kick!':''
-  assist.hidden=!(game.air&&game.receiver===user)&&!doing
+  assist.hidden=!(game.air&&game.receiver===user)&&!doing&&!word
   if(!assist.hidden){
     const [a,b2,c]=touch?[t('Shoot'),t('Lob'),t('Feint')]:pad.active?['B','Y','X']:[keyOf('shoot'),keyOf('lob'),keyOf('skill')]
     const keysHint=a+'  '+t('Volley')+'  •  '+b2+'  '+t('Header')+'  •  '+c+'  '+t('Bicycle')
     const ready={volley:'Volley ready',head:'Header ready',bicycle:'Bicycle kick ready'}[game.volley?.p===user&&(game.volley.kind||'volley')]
-    set('airHint',doing||ready?t(doing||ready):keysHint)
+    set('airHint',word||doing||ready?t(word||doing||ready):keysHint)
   }
   // While your goalkeeper has the ball the three main buttons are his: throw it, put it down, or kick it long.
   const mine=game.players[2*game.n+game.side],keeper=owner===mine&&phase==='play'?mine.hands?2:1:0
-  const labels=keeper?{pass:keeper===2?'Throw':'Pass',shoot:keeper===2?'Drop':'Kick',lob:'Kick',skill:'Feint'}:{pass:has?'Pass':'Switch',shoot:has?'Shoot':chance?'Volley':'Tackle',lob:chance?'Header':'Lob',skill:chance?touch?'Bicycle#button':'Bicycle':'Feint'}
+  const labels=keeper?{pass:keeper===2?'Throw':'Pass',shoot:keeper===2?'Drop':'Kick',lob:'Kick',skill:'Feint'}:{pass:has?'Pass':'Switch',shoot:has||coming?'Shoot':chance?'Volley':'Tackle',lob:chance?'Header':'Lob',skill:chance?touch?'Bicycle#button':'Bicycle':'Feint'}
   for(const k in labels)labels[k]=t(labels[k])
   $('keeperHint').hidden=!keeper
   if(keeper){
@@ -748,16 +759,23 @@ function hud(){
   }
   set('passLabel',labels.pass);set('kickLabel',labels.shoot);set('lobLabel',labels.lob);set('skillLabel',labels.skill)
   // On a phone the Lob button has no use without the ball, so it becomes the slide tackle.
-  const sliding=user.slide>0
+  const sliding=user.slide>0,defending=!has&&!chance&&!coming&&!keeper
+  $('slideHint').hidden=!defending
+  $('feintHint').hidden=$('lobHint').hidden=defending
+  $('rollHint').hidden=$('flickHint').hidden=!has
+  set('slideLabel',t('Slide tackle'))
   for(const el of all('[data-key]')){
-    const text=el.dataset.key==='lob'&&!has&&!chance&&!keeper?t('Slide'):labels[el.dataset.key]
+    const text=el.dataset.key==='lob'&&defending?t('Slide'):labels[el.dataset.key]
     if(text&&el.textContent!==text)el.textContent=text
     if(el.dataset.key==='shoot'){
       const c=game.ch[game.side],on=c.on&&c.kind==='shot'
       el.style.setProperty('--lo',on?c.lo:0);el.style.setProperty('--hi',on?c.hi:0)
     }
     if(el.dataset.key==='shoot'||el.dataset.key==='lob')el.style.setProperty('--p',game.charging&&(game.ch[game.side].kind==='lob')===(el.dataset.key==='lob')?game.charge:0)
-    if(el.dataset.key==='lob')el.classList.toggle('dim',sliding)
+    if(el.dataset.key==='lob'){
+      el.classList.toggle('dim',sliding)
+      el.classList.toggle('slide-ready',defending&&!sliding)
+    }
     if(el.dataset.key==='flick'||el.dataset.key==='roll')el.classList.toggle('dim',!has)
     if(el.dataset.key==='skill')el.classList.toggle('dim',!has&&!chance)
   }

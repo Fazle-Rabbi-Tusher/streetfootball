@@ -110,7 +110,7 @@ try{
   const english=await words(p),drawn=await logo(p)
   assert.equal(await p.evaluate(()=>JSON.parse(localStorage['goli-prefs-1']).lang),undefined,'nothing is saved before a choice')
   await p.click('#lang')
-  assert.equal((await p.innerText('#play')).trim(),'খেলা শুরু');assert.equal(await p.innerText('#lang'),'EN');assert.equal(await p.innerText('#venueTitle'),'পুরান ঢাকা')
+  assert.equal((await p.innerText('#play')).trim(),'খেলা শুরু');assert.equal(await p.innerText('#lang'),'EN');assert.equal(await p.innerText('#venueTitle'),'পাড়ার মাঠ')
   assert.equal(await p.evaluate(()=>document.documentElement.lang+document.body.classList.contains('bn')),'bntrue')
   await p.waitForTimeout(100);assert.ok(differ(await logo(p),drawn)>10,'the logo changes too')
   await p.reload();await p.waitForTimeout(400);assert.equal((await p.innerText('#play')).trim(),'খেলা শুরু','the choice survives a reload')
