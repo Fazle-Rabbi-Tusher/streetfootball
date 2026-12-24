@@ -6,10 +6,12 @@
 import {X,Z,wet,clamp,venue} from './physics.mjs'
 import {CELEBRATIONS} from './celebrate.mjs'
 import {CHARGE} from './match.mjs'
+import {begin,clock} from './duel.mjs'
 const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','volley','scoop','roll','rollSide','burst','feint','lunging','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','head','bike','diveY','grab','hands','slide','set','block','beaten','call']
 const kinds=['','shot','pass','lob','flick','volley','head','bicycle']
 const parties=['',...Object.keys(CELEBRATIONS)]
 const r=v=>Math.round((+v||0)*1000)/1000
+const fights=['tackle','slide','shot'],grades=['','perfect','good','poor','miss'],outs=['','steal','past','hold','push','goal']
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 export function pack(g,arg){
   return arg===g.b?['b']:arg&&typeof arg==='object'?['p',arg.i]:['n',arg??0]
@@ -27,7 +29,33 @@ export function encode(g,ev){
     vol:g.volley?[g.volley.p.i,g.volley.kind||'volley']:0,
     rip:g.ripple?[g.ripple.x,g.ripple.y,g.ripple.z,g.ripple.time,g.ripple.power].map(r):0,
     st:g.phase==='end'?[g.stats,g.volleys,g.lobs,g.headers,g.bikes,g.saves]:0,
+    // A duel, and how fast the match runs. What the opponent pressed is not told before it is decided.
+    ...(g.duel?{du:fight(g,g.duel),sp:r(g.speed)}:{}),
     ev}
+}
+// The last number is only for a guest whose first-time shot opened the scene: he has pressed already, and this is how well.
+const fight=(g,u)=>{const over=u.done>=0;return [u.id,fights.indexOf(u.kind),u.a,u.d,r(u.x),r(u.z),u.from,r(u.t),+u.struck,u.at?[r(u.at.x),r(u.at.y),r(u.at.z)]:0,u.hand,over?[u.win,r(u.end-u.done),grades.indexOf(u.grade[0]),grades.indexOf(u.grade[1]),u.err[0]===null?9:r(u.err[0]),u.err[1]===null?9:r(u.err[1]),outs.indexOf(u.out),r(u.turn)]:0,+u.flip,r(u.beat[1]),u.pa?[u.nx,u.nz,u.pa.x1,u.pa.z1,u.pb.x1,u.pb.z1].map(r):0,u.from>=1&&u.err[0]!==null&&g.players[u.a].team===1?r(u.err[0]):9]}
+// The guest's copy runs on his own clock from the moment he first sees it; only the verdict comes from the host.
+function watch(g,s){
+  if(!Array.isArray(s)){g.duel=null;g.speed=1;return}
+  const [id,kind,a,d,x,z,from,t,struck,at,hand,over,flip,beat,line,own=9]=s
+  let u=g.duel
+  if(u?.id!==id){u=g.duel=begin(id,fights[kind]||'tackle',a,d,[true,true],x,z,from);u.t=t;if(own!==9)u.err[0]=own}
+  // A first picture that came late would leave his clock behind for the whole scene. It catches up before the ring starts.
+  else if(t>u.t&&u.t<u.beat[0]-u.lead)u.t=t
+  // The line between the two at the beat, and where the first of them and the ball will be: the moves are set to it.
+  if(line)Object.assign(u,{nx:line[0],nz:line[1],pa:{x1:line[2],z1:line[3]},pb:{x1:line[4],z1:line[5]}})
+  u.flip=!!flip;if(beat>0&&u.done<0&&u.err[1]===null)u.beat[1]=beat
+  u.struck=!!struck;u.at=at?{x:at[0],y:at[1],z:at[2]}:null;u.hand=hand
+  if(over&&u.done<0){
+    u.win=over[0];u.done=u.t;u.end=u.t+over[1];u.grade=[grades[over[2]],grades[over[3]]];u.err=[over[4],over[5]].map(v=>v===9?null:v);u.out=outs[over[6]];u.turn=over[7]
+  }
+}
+/** The press of this screen's player in an online match, on either side. Returns the message for the host, or null. */
+export function tap(g){
+  const u=g.duel
+  if(!u||!g.press(g.side)||!g.mirror)return null
+  return {t:'a',a:'press',v:r(u.err[g.players[u.a].team===g.side?0:1]),d:u.id}
 }
 // Apply a snapshot. Positions become targets that tick() eases toward.
 export function decode(g,s){
@@ -57,6 +85,7 @@ export function decode(g,s){
   g.pending=s.pend?{p:P(s.pend[0]),prep:s.pend[1],a:s.pend[2],first:!!s.pend[3]}:null
   g.volley=s.vol?{p:P(s.vol[0]),kind:s.vol[1]}:null
   g.ripple=s.rip?{x:s.rip[0],y:s.rip[1],z:s.rip[2],time:s.rip[3],power:s.rip[4]}:null
+  watch(g,s.du);if(g.duel)g.speed=s.sp>0?Math.min(1,s.sp):1
   if(s.st)[g.stats,g.volleys,g.lobs,g.headers,g.bikes,g.saves]=s.st
 }
 // Guest: his own power meter runs on his own screen from the moment he presses, instead of a round trip
@@ -95,6 +124,8 @@ export function tick(g,dt){
   const n=g.net
   if(!n?.bt)return
   n.age+=dt;n.clock=(n.clock||0)+dt
+  const u=g.duel
+  if(u){u.t+=clock(u,dt);if(u.kind==='shot'&&u.done<0)u.cut=+(u.t>u.beat[0]+.12)}
   const h=n.hold
   if(h){
     h.age+=dt
@@ -105,10 +136,12 @@ export function tick(g,dt){
     if(h.on&&!n.hold)Object.assign(g.ch[g.side],{on:false,v:0})
     meter(g)
   }
+  // Everything below belongs to the match, which runs slower in a duel.
+  const smooth=dt;dt*=g.speed
   if(g.phase==='play'||g.phase==='goal')for(const p of g.players)for(const f of timers)if(p[f]>0)p[f]=Math.max(0,p[f]-dt)
   // A celebration counts up instead.
   for(const p of g.players)if(p.cel)p.celT+=dt
-  const lead=Math.min(n.age,.12),k=1-Math.exp(-dt*22),live=g.phase==='play'||g.phase==='goal'
+  const lead=Math.min(n.age,.12)*g.speed,k=1-Math.exp(-smooth*22),live=g.phase==='play'||g.phase==='goal'
   for(const [i,p] of g.players.entries()){
     const t=n.pt[i]
     if(!t)continue
@@ -119,7 +152,7 @@ export function tick(g,dt){
     }
     p.x+=(t.x+(live?p.vx*lead:0)-p.x)*k;p.z+=(t.z+(live?p.vz*lead:0)-p.z)*k
     p.angle+=wrap(t.angle-p.angle)*k
-    p.phase+=(t.phase+t.rate*lead-p.phase)*k
+    p.phase+=(t.phase+t.rate*lead/g.speed-p.phase)*k
   }
   const b=g.b,t=n.bt,air=t.y>.15,e=n.be||(n.be={x:b.x,y:b.y,z:b.z})
   e.x+=(t.x+(live?b.vx*lead:0)-e.x)*k;e.z+=(t.z+(live?b.vz*lead:0)-e.z)*k
@@ -131,7 +164,7 @@ export function predict(g,dt,k){
   const n=g.net,p=g.user,t=n?.pt[p?.i]
   if(!n?.bt||!t)return
   // The host moves him by itself while he strikes, tumbles or runs onto a pass, so follow the host then.
-  const free=g.phase==='play'&&!(p.stun||p.lunging||p.slide||p.feint||p.roll||p.dive||p.kick||p.head||p.bike||p.volley||p.hands)&&g.pending?.p!==p&&g.receiver!==p
+  const free=g.phase==='play'&&!g.duel&&!(p.stun||p.lunging||p.slide||p.feint||p.roll||p.dive||p.kick||p.head||p.bike||p.volley||p.hands)&&g.pending?.p!==p&&g.receiver!==p
   if(n.me!==p.i||!free||!n.free){
     Object.assign(n,{me:p.i,free,px:p.x,pz:p.z,pvx:p.vx,pvz:p.vz,pa:p.angle,pp:p.phase,sx:p.x,sz:p.z,hist:[],carry:0})
     n.ox=(n.ox||0)*Math.exp(-dt*12);n.oz=(n.oz||0)*Math.exp(-dt*12)
@@ -174,6 +207,8 @@ export function settle(g,ack){
   n.px+=ex*f;n.pz+=ez*f
   for(const r of n.hist){r.x+=ex*f;r.z+=ez*f}
 }
+// The controls of the other player. Whatever arrives, he runs no faster than anybody else.
+export const stick=(x,z)=>{x=clamp(+x||0,-1,1);z=clamp(+z||0,-1,1);const d=Math.max(1,Math.hypot(x,z));return {x:x/d,z:z/d}}
 const parse=text=>{try{return JSON.parse(text)}catch{return null}}
 const servers=[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]
 // One connection to the other player: the room server's WebSocket, plus a direct link when it opens.
@@ -184,7 +219,7 @@ export class Link{
   }
   reset(){
     clearTimeout(this.wait);clearInterval(this.beat);this.drop()
-    Object.assign(this,{role:null,seat:null,agreed:null,k2:{x:0,z:0},ev:[],steps:0,seq:0,ack:0,seen:0,rtt:0,sent:new Map()})
+    Object.assign(this,{role:null,seat:null,agreed:null,k2:{x:0,z:0},ev:[],steps:0,seq:0,ack:0,seen:0,rtt:0,duels:false,sent:new Map()})
   }
   get live(){return this.ws?.readyState===1}
   open(url){
@@ -203,7 +238,7 @@ export class Link{
     if(m.t==='start'){
       // The server has paired two players. They now agree between themselves who hosts.
       this.reset();this.seat=m.role
-      this.relay({t:'hello',score:this.score,cfg:this.cfg})
+      this.relay({t:'hello',score:this.score,cfg:this.cfg,duels:1})
       // An opponent on an older copy of the game never answers: keep the server's choice.
       this.wait=setTimeout(()=>this.agree(null),6000)
       this.beat=setInterval(()=>this.relay({t:'k'}),10000)
@@ -215,8 +250,9 @@ export class Link{
     if(m.t==='k')return
     if(m.t==='i'){
       if(this.role!=='host'||m.q!=null&&m.q<=this.ack)return
-      const [x,z,sprint,close]=m.k
-      this.k2={x:+x||0,z:+z||0,sprint:!!sprint,close:!!close};this.ack=m.q|0;this.rtt=+m.r||0
+      if(!Array.isArray(m.k))return
+      const [x,z,sprint,close]=m.k,rtt=clamp(+m.r||0,0,2000)
+      this.k2={...stick(x,z),sprint:!!sprint,close:!!close,rtt};this.ack=m.q|0;this.rtt=rtt
       return
     }
     if(m.t==='s'){
@@ -226,7 +262,7 @@ export class Link{
       const at=this.sent.get(m.a)
       if(at){
         const ms=performance.now()-at
-        this.rtt=this.rtt?this.rtt+(ms-this.rtt)*.1:ms
+        if(ms<2000)this.rtt=this.rtt?this.rtt+(ms-this.rtt)*.1:ms
         for(const q of this.sent.keys()){if(q>m.a)break;this.sent.delete(q)}
       }
     }
@@ -236,6 +272,8 @@ export class Link{
   // The match settings are those of whoever the server seated as host: the player who made the room.
   agree(hello){
     clearTimeout(this.wait)
+    // A copy of the game from before the duels says nothing of them: with it the match is played without.
+    this.duels=!!hello?.duels
     const theirs=hello?+hello.score||0:this.score,mine=this.score
     this.role=mine>theirs?'host':mine<theirs?'guest':this.seat
     const c=this.seat==='host'||!hello?.cfg?this.cfg:hello.cfg
@@ -303,5 +341,7 @@ export class Link{
     this.send({t:'i',k:[Math.round(k.x*100)/100,Math.round(k.z*100)/100,+!!k.sprint,+!!k.close],q,r:Math.round(this.rtt)})
     return q
   }
+  /** The match stands still from now on. What was sent before is answered only after the pause, which must not count as delay. */
+  still(){this.sent.clear()}
   close(){const ws=this.ws;this.ws=null;this.reset();try{ws?.close()}catch{}}
 }

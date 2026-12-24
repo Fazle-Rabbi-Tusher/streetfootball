@@ -12,22 +12,24 @@ assert.ok(!/@[a-z]/.test(part1+part2),'no icon tokens in the fragment')
 const fonts=[['Anton','anton',400],['Condensed','barlow-condensed',700],['Barlow','barlow',600]]
 const files={
   '/install.mjs':['text/javascript',()=>read('install.mjs')],
-  '/cover.jpg':['image/jpeg',()=>fs.readFileSync('assets/keyart.jpg')],
-  '/style.css':['text/css',()=>fonts.map(([n,p,w])=>`@font-face{font-family:${n};src:url(/font/${p}-${w})}`).join('')+read('ui.css').replaceAll('COVER_ART','/cover.jpg')+read('install.css')]
+  '/style.css':['text/css',()=>fonts.map(([n,p,w])=>`@font-face{font-family:${n};src:url(/font/${p}-${w})}`).join('')+read('ui.css')+read('install.css')]
 }
 for(const [,p,w] of fonts)files[`/font/${p}-${w}`]=['font/woff2',()=>fs.readFileSync(`node_modules/@fontsource/${p}/files/${p}-latin-${w}-normal.woff2`)]
 files['/']=['text/html;charset=utf-8',()=>`<!DOCTYPE html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="/style.css"><body>
 <main id="home"><div id="cover"></div><div class="country">Bangladesh</div><div class="front"><h1><canvas id="logo" width="1260" height="885"></canvas></h1>
 <div class="meta"><span>3 MIN</span><i></i><span>4 v 4</span></div>
-<div class="row"><button id="play" class="big primary">Kick off</button><button id="online" class="outline">Online</button><button id="how" class="outline">Controls</button>${part1}</div></div></main>
+<div class="row"><button id="play" class="big primary">Kick off</button><button id="online" class="outline">Online</button><button id="how" class="outline">Controls</button>${part1}</div><div id="pitches">${[0,1,2,3].map(i=>`<button class="pitch${i?'':' on'}"><i></i><span>Old Dhaka</span></button>`).join('')}</div></div></main>
 <header id="tools"><button class="round">1</button><button class="round">2</button><button class="round">3</button></header>
 <div id="hud" class="lay-0" hidden><div id="score"><span class="green">Shobuj</span><b>0</b><time>3:00</time><b>0</b><span class="red">Lal</span></div>
-<div id="mobile"><div id="zone"></div><div id="stick"><div></div></div>${['sprint','skill','flick','roll','lob','pass','shoot'].map(k=>`<button data-key="${k}">${k}</button>`).join('')}</div><div id="rotate">Old note</div></div>
+<div id="mobile"><div id="zone"></div><div id="stick"><div></div></div>${['sprint','skill','flick','roll','lob','pass','shoot'].map(k=>`<button data-key="${k}">${k}</button>`).join('')}</div></div>
 <div id="overlay" hidden></div><div id="loading" hidden></div>${part2}
 <script type="module">
 import {setupInstall} from '/install.mjs'
 if(matchMedia('(pointer: coarse)').matches)document.body.classList.add('touch')
 const c=logo.getContext('2d');c.font='400 330px Anton';c.fillStyle='#fff4d9';document.fonts.load(c.font).then(()=>{c.fillText('GOLI',60,400);c.fillStyle='#ffce32';c.fillText('FOOTBALL',20,760)})
+// Where the picture ends and the page of buttons begins, as main.mjs measures it.
+const page=()=>{if(!home.hidden)document.documentElement.style.setProperty('--page',document.querySelector('.meta').getBoundingClientRect().top-10+'px')}
+document.fonts.ready.then(page);addEventListener('resize',page)
 let live=false
 window.match=on=>{live=on;document.body.classList.toggle('live',on);home.hidden=on;hud.hidden=!on}
 window.gameKeys=0;addEventListener('keydown',()=>gameKeys++)
@@ -136,7 +138,7 @@ try{
 
   // Rotate hint on the title screen: clear of everything, gone when the phone is turned.
   for(const [w,h] of [[390,844],[360,640],[320,568]]){
-    p=await page(w,h);assert.equal(await sees(p,'#turn'),true)
+    p=await page(w,h);assert.equal(await sees(p,'#turn'),true);await p.waitForTimeout(100)
     const chip=await box(p,'#turn');inside(chip,w,h,'chip')
     const others=await p.evaluate(()=>[...document.querySelectorAll('#home button,#tools button,.country,#logo')].filter(e=>e.offsetWidth).map(e=>{const r=e.getBoundingClientRect();return {id:e.id||e.className||e.textContent,l:r.left,t:r.top,r:r.right,b:r.bottom}}))
     assert.ok(others.length>=9)
@@ -149,7 +151,7 @@ try{
   const small=()=>p.evaluate(()=>document.querySelector('#turn').classList.contains('badge'))
   await p.evaluate(()=>{loading.hidden=false;match(true)});await p.waitForTimeout(4300);assert.equal(await small(),false,'the time does not run while loading')
   await p.evaluate(()=>{loading.hidden=true});await p.waitForTimeout(1200)
-  assert.ok((await box(p,'#turn')).w>200,'card');assert.equal(await sees(p,'#turn span'),true);assert.equal(await sees(p,'#rotate'),false,'old note gone');await shot(p,'card')
+  assert.ok((await box(p,'#turn')).w>200,'card');assert.equal(await sees(p,'#turn span'),true);await shot(p,'card')
   assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#turn')).pointerEvents),'none')
   const c=await box(p,'#turn');assert.equal(await p.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('#turn'),[(c.l+c.r)/2,(c.t+c.b)/2]),false,'touches go through')
   await p.waitForTimeout(2000);assert.equal(await small(),false,'still a card after 3.2 s')
@@ -159,7 +161,7 @@ try{
   await shot(p,'badge')
   await p.setViewportSize({width:844,height:390});await p.waitForTimeout(100);assert.equal(await sees(p,'#turn'),false);assert.equal(await small(),false)
   await p.setViewportSize({width:390,height:844});await p.waitForTimeout(100);assert.equal(await small(),false,'card again after a turn');await p.waitForTimeout(4200);assert.equal(await small(),true)
-  await p.evaluate(()=>match(false));await p.waitForTimeout(50);assert.equal(await small(),false);assert.ok((await box(p,'#turn')).t<150,'chip again')
+  await p.evaluate(()=>match(false));await p.waitForTimeout(50);assert.equal(await small(),false);assert.ok((await box(p,'#turn')).w>150&&!await p.evaluate(()=>document.body.classList.contains('live')),'chip again')
   await p.evaluate(()=>match(true));await p.waitForTimeout(50);assert.equal(await small(),false,'card again in the next match');await p.context().close()
   // Reduced motion: a still picture.
   p=await page(390,844,{motion:'reduce'});assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('.turnPhone')).animationName),'none');await p.context().close()

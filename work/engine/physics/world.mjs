@@ -1,0 +1,32 @@
+// What the ball meets at the edge of the pitch: the ruler boards, and two goals whose nets are cloth and whose posts shake.
+// The flight of the ball itself is worked out by the match (physics.mjs); here it only pushes the cloth about.
+import { FIELD, GOAL } from '../config.mjs';
+import { Net } from './net.mjs';
+
+/** The ruler boards: two long sides, four chamfered corners and two short pieces beside each goal. */
+function makeBoards() {
+  const { hx, hz, cut, boardH: h, boardT: ht } = FIELD, gz = GOAL.hw + 0.12, L = [];
+  const seg = (ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, nx = -uz, nz = ux, mx = (ax + bx) / 2, mz = (az + bz) / 2, o = nx * mx + nz * mz > 0 ? 1 : -1; L.push({ cx: mx + nx * ht * o, cz: mz + nz * ht * o, ux, uz, hl: l / 2, ht, h, nx: -nx * o, nz: -nz * o }); };
+  for (const s of [-1, 1]) {
+    seg(-(hx - cut), s * hz, hx - cut, s * hz);
+    for (const g of [-1, 1]) { seg(g * (hx - cut), s * hz, g * hx, s * (hz - cut)); seg(g * hx, s * (hz - cut), g * hx, s * gz); }
+  }
+  return L;
+}
+export const BOARDS = makeBoards();
+
+/** One goal. follow() lets the ball of the match, {x,y,z}, push the net; knock() makes the frame shake. */
+export class Goal {
+  constructor(side, x = FIELD.hx * side) { this.side = side; this.net = new Net(x, side); this.shake = 0; this.was = { x: 0, y: 0, z: 0 }; this.ball = { pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 }, r: 0.137, m: 2 }; }
+  /** About 240 steps a second. The ball is moved along its own way and is never pushed back by the cloth. */
+  follow(b, dt) {
+    const w = this.was, q = this.ball, dx = b.x - w.x, dy = b.y - w.y, dz = b.z - w.z; w.x = b.x; w.y = b.y; w.z = b.z; if (!(dt > 0)) return; this.shake *= Math.exp(-7 * dt);
+    if (dx * dx + dy * dy + dz * dz > 9) this.net.reset();      // put back for the kick-off
+    const n = Math.min(12, Math.max(1, Math.ceil(dt * 240 - 1e-3))), h = Math.min(dt, 0.05) / n;
+    for (let i = 1; i <= n; i++) { const k = i / n - 1; q.pos.x = b.x + dx * k; q.pos.y = b.y + dy * k; q.pos.z = b.z + dz * k; q.vel.x = q.vel.y = q.vel.z = 0; this.net.step(h, q); }
+  }
+  /** v = how hard the woodwork was struck, in m/s. The cloth hangs from the frame, so it trembles too. */
+  knock(v) { this.shake = Math.min(1, this.shake + v / 16); const N = this.net; for (let i = 0; i < N.n; i++) if (!N.pin[i]) N.v[i * 3] += (((i * 7919) % 13) / 6 - 1) * this.shake * 1.6; N.awake = Math.max(N.awake, 1.2); }
+  reset() { this.shake = 0; this.net.reset(); }
+}
+export class World { constructor() { this.goals = [new Goal(-1), new Goal(1)]; } }

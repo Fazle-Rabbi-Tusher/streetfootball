@@ -1,50 +1,17 @@
+import {C,dice,sticker,flower,leaf,peacock,grain} from './ink.mjs'
+/** The name of the game: letters cut out of paper on a crooked line, and a rickshaw peacock beside them. */
 export function lettering(bangla=false){
-  const c=document.querySelector('#logo').getContext('2d')
-  let seed=371
-  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
-  c.clearRect(0,0,1260,885)
-  c.save();c.translate(12,98);c.transform(1,-.069,-.129,1,0,0)
-  function word(s,x,y,w,h,color){
-    c.save();c.font='400 380px Anton'
-    const b=c.measureText(s)
-    c.translate(x,y);c.scale(w/b.width,h/b.actualBoundingBoxAscent)
-    c.fillStyle=color;c.fillText(s,0,0);c.restore()
-  }
-  // Bangla has marks above and below the line, so it is fitted by the whole height of its ink. The font
-  // is lighter than the English poster face; an outline in the same color brings it to the same weight.
-  function banglaWord(s,x,top,w,h,color){
-    c.save();c.font='700 300px Hind';c.lineJoin='round';c.lineWidth=13
-    const b=c.measureText(s),o=6.5,wide=b.actualBoundingBoxLeft+b.actualBoundingBoxRight+2*o,high=b.actualBoundingBoxAscent+b.actualBoundingBoxDescent+2*o
-    c.translate(x,top);c.scale(w/wide,h/high)
-    c.translate(b.actualBoundingBoxLeft+o,b.actualBoundingBoxAscent+o)
-    c.fillStyle=c.strokeStyle=color;c.fillText(s,0,0);c.strokeText(s,0,0);c.restore()
-  }
-  if(bangla){
-    banglaWord('গলি',71,-14,560,318,'#fff2d3')
-    banglaWord('ফুটবল',78,322,1150,330,'#ffcb29')
-  }else{
-    word('GOLI',71,310,811,318,'#fff2d3')
-    word('FOOTBALL',78,640,1197,295,'#ffcb29')
-  }
-  c.globalCompositeOperation='destination-out'
-  for(let i=0;i<18800;i++){
-    const x=rand()*1250,y=rand()*660,r=rand()**4*3+.33
-    c.globalAlpha=rand()*.81
-    c.fillRect(x,y,r,r*(rand()+.3))
-    if(i%17===0){
-      c.lineWidth=rand()*3;c.beginPath();c.moveTo(x,y);c.lineTo(x+rand()*25,y-rand()*9);c.stroke()
-    }
-  }
-  c.globalCompositeOperation='source-over'
-  c.globalAlpha=1
-  c.fillStyle='#fa3826';c.strokeStyle='#fa3826'
-  c.beginPath();c.moveTo(68,705);c.quadraticCurveTo(546,618,1258,699);c.quadraticCurveTo(601,674,92,750);c.fill()
-  for(let i=0;i<140;i++){
-    const x=rand()*105+45,y=rand()*57+696
-    c.lineWidth=rand()*4;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(562,626+rand()*46,1030+rand()*222,687+rand()*18);c.stroke()
-  }
-  for(let i=0;i<140;i++)c.fillRect(rand()*179+25,rand()*62+692,rand()*10,rand()*6)
-  c.restore()
+  const c=document.querySelector('#logo').getContext('2d'),r=dice(371);c.clearRect(0,0,1260,885)
+  // A word fitted into a place by its own ink.
+  const word=(text,size,fill,x,y,w,h,turn)=>{const s=sticker(text,size,fill,{bn:bangla,seed:9}),k=Math.min(w/s.width,h/s.height);c.save();c.translate(x+w/2,y+h/2);c.rotate(turn);c.drawImage(s,-s.width*k/2,-s.height*k/2,s.width*k,s.height*k);c.restore()}
+  // A swash of crayon runs under the words.
+  c.lineCap='round';for(let i=0;i<26;i++){const y=752+r()*44;c.strokeStyle=i%5?C.red:'#ff7a3c';c.globalAlpha=.55+r()*.4;c.lineWidth=5+r()*8;c.beginPath();c.moveTo(70+r()*60,y+18);c.quadraticCurveTo(620,y-54+r()*20,1110+r()*110,y-14);c.stroke()}c.globalAlpha=1
+  peacock(c,1000,322,262,-1)
+  for(const [x,y,a,l] of [[1130,322,-.5,82],[1130,330,.4,74],[872,330,-2.6,80],[868,342,2.7,66]])leaf(c,x,y,l,a)
+  flower(c,1128,322,46,C.pink,C.sun,7,.2);flower(c,876,336,40,C.red,C.sun,7);flower(c,1072,352,28,C.sun,C.red,6,.4)
+  if(bangla){word('গলি',300,'#fff3d6',10,-14,800,470,-.06);word('ফুটবল',300,C.sun,10,330,1240,520,-.035)}
+  else{word('GOLI',300,'#fff3d6',20,0,830,446,-.06);word('FOOTBALL',300,C.sun,4,356,1250,440,-.035)}
+  c.save();c.globalCompositeOperation='source-atop';c.fillStyle=c.createPattern(grain(),'repeat');c.fillRect(0,0,1260,885);c.restore()
 }
 // The sounds of the match: short public-domain recordings (assets/sounds/), with a little synthesized weight under the
 // kicks. Until the recordings are ready, or if a device cannot read them, every sound is made from noise and tones.
@@ -79,7 +46,7 @@ export class AudioFX{
     this.last['take '+name]=i
     const {buffer,at,peak}=list[i],a=this.ctx,t=a.currentTime+offset,n=a.createBufferSource(),v=a.createGain(),speed=rate*(1-vary+Math.random()*vary*2)
     const end=Math.min(length,(buffer.duration-at)/speed),g=amp/peak
-    n.buffer=buffer;n.playbackRate.value=speed;n.connect(v);v.connect(this.master)
+    n.buffer=buffer;n.playbackRate.value=speed;n.connect(v);v.connect(this.out)
     v.gain.setValueAtTime(rise?.0001:g,t);if(rise)v.gain.linearRampToValueAtTime(g,t+rise)
     v.gain.setValueAtTime(g,t+Math.max(rise,end-tail));v.gain.linearRampToValueAtTime(0,t+end)
     n.start(t,at);n.stop(t+end+.02);return true
@@ -89,6 +56,8 @@ export class AudioFX{
     if(!this.ctx){
       const a=this.ctx=ctx||new AudioContext()
       this.master=a.createGain();this.master.gain.value=this.loud
+      // Everything on the pitch goes through this filter, which closes in slow motion. The sounds of a duel go past it.
+      this.world=a.createGain();this.dull=a.createBiquadFilter();this.dull.type='lowpass';this.dull.frequency.value=2e4;this.world.connect(this.dull);this.dull.connect(this.master);this.out=this.world
       // Holds the loudest moments together, so a goal never crackles.
       const c=a.createWaveShaper(),n=1025;c.curve=Float32Array.from({length:n},(_,i)=>{const x=i/(n-1)*2-1,v=Math.abs(x);return Math.sign(x)*(v<.5?v:.5+.4*Math.tanh((v-.5)/.4))})
       this.master.connect(c);c.connect(a.destination)
@@ -110,7 +79,7 @@ export class AudioFX{
     const a=this.ctx,t=a.currentTime+offset,n=a.createOscillator(),v=a.createGain()
     n.type=type;n.frequency.setValueAtTime(freq,t);n.frequency.exponentialRampToValueAtTime(end,t+length)
     v.gain.setValueAtTime(.001,t);v.gain.exponentialRampToValueAtTime(amp,t+Math.min(.012,length*.1));v.gain.exponentialRampToValueAtTime(.001,t+length)
-    n.connect(v);v.connect(this.master);n.start(t);n.stop(t+length+.02)
+    n.connect(v);v.connect(this.out);n.start(t);n.stop(t+length+.02)
   }
   // Filtered noise. "rise" is how long it takes to swell, and "to" is where the filter slides.
   hiss(seconds,freq,amp,offset=0,{type='bandpass',q=.66,rise=seconds*.1,to=freq}={}){
@@ -118,7 +87,7 @@ export class AudioFX{
     const a=this.ctx,t=a.currentTime+offset,n=a.createBufferSource(),f=a.createBiquadFilter(),v=a.createGain()
     n.buffer=this.noise;n.loop=true;f.type=type;f.Q.value=q
     f.frequency.setValueAtTime(freq,t);f.frequency.exponentialRampToValueAtTime(to,t+seconds)
-    n.connect(f);f.connect(v);v.connect(this.master)
+    n.connect(f);f.connect(v);v.connect(this.out)
     v.gain.setValueAtTime(.001,t);v.gain.linearRampToValueAtTime(amp,t+rise);v.gain.exponentialRampToValueAtTime(.001,t+seconds)
     n.start(t,Math.random()*2.5);n.stop(t+seconds+.02)
   }
@@ -145,12 +114,12 @@ export class AudioFX{
       const v=a.createGain();v.gain.value=.16;n.connect(v);for(const b of out.parts)v.connect(b)
       n.start(t+late);n.stop(t+seconds+.02)
     }
-    out.connect(this.master)
+    out.connect(this.out)
   }
   claps(seconds,amp,offset=0){
     if(!this.on||!this.ctx)return
     const a=this.ctx,t=a.currentTime+offset,n=a.createBufferSource(),v=a.createGain()
-    n.buffer=this.applause;n.loop=true;n.connect(v);v.connect(this.master)
+    n.buffer=this.applause;n.loop=true;n.connect(v);v.connect(this.out)
     v.gain.setValueAtTime(.001,t);v.gain.linearRampToValueAtTime(amp,t+.12);v.gain.setValueAtTime(amp,t+seconds*.55);v.gain.exponentialRampToValueAtTime(.001,t+seconds)
     n.start(t,Math.random()*2.5);n.stop(t+seconds+.02)
   }
@@ -168,10 +137,10 @@ export class AudioFX{
     // Until the recording is ready the murmur is filtered noise, which then makes way for it.
     if(real&&this.hum&&!this.hum.real){this.hum.gain.cancelScheduledValues(t);this.hum.gain.setTargetAtTime(0,t,.3);for(const n of this.hum.parts)n.stop(t+2);this.hum=null}
     if(!this.hum&&real){
-      const v=this.hum=a.createGain(),n=a.createBufferSource();v.real=true;v.gain.value=0;n.buffer=real.buffer;n.loop=true;n.connect(v);v.connect(this.master);n.start(0,Math.random()*2)
+      const v=this.hum=a.createGain(),n=a.createBufferSource();v.real=true;v.gain.value=0;n.buffer=real.buffer;n.loop=true;n.connect(v);v.connect(this.world);n.start(0,Math.random()*2)
     }
     if(!this.hum){
-      const v=this.hum=a.createGain();v.gain.value=0;v.connect(this.master);v.parts=[]
+      const v=this.hum=a.createGain();v.gain.value=0;v.connect(this.world);v.parts=[]
       for(const [f,q,g,rate] of [[330,.9,1,.83],[680,1.1,.62,1],[1250,1.4,.2,1.13]]){
         const n=a.createBufferSource(),b=a.createBiquadFilter(),k=a.createGain(),w=a.createOscillator(),d=a.createGain()
         n.buffer=this.noise;n.loop=true;n.playbackRate.value=rate;b.type='bandpass';b.frequency.value=f;b.Q.value=q;k.gain.value=g
@@ -270,6 +239,39 @@ export class AudioFX{
       for(const [i,deep] of [[0,1],[1,0],[1.5,0],[2,1],[3,0],[3.5,1],[4,1],[5,0],[5.5,0],[6,1],[7,0],[7.5,0],[8,1]])this.dhol(.25+i*.19,deep,.75)
     }
   }
+  // ---- Duels: the world as if under water, a heart beating, and a rush of air that is loudest at the perfect moment.
+  muffle(on){
+    if(!this.ctx)return
+    const t=this.ctx.currentTime;this.dull.frequency.cancelScheduledValues(t);this.dull.frequency.setTargetAtTime(on?340:2e4,t,on?.05:.16);this.world.gain.setTargetAtTime(on?.6:1,t,.08)
+  }
+  // Runs f with its sounds sent past the filter.
+  near(f){if(!this.on||!this.ctx)return;this.out=this.master;try{f()}finally{this.out=this.world}}
+  duelStart(u){
+    this.muffle(true)
+    this.near(()=>{
+      const beats=[...new Set(u.beat)].map(b=>b-u.t).filter(b=>b>0),last=Math.max(...beats,0)
+      for(let at=.05;at<last;at+=.5){this.tone(74,38,.17,1.5,at);this.tone(66,34,.2,1.05,at+.16)}
+      for(const b of beats){
+        const l=Math.min(.95,b);this.hiss(l+.06,260,.34,b-l,{q:1.1,rise:l,to:3400})
+        this.tone(150,620,l,.1,b-l,'triangle');this.hiss(.05,5200,.12,b,{type:'highpass',rise:.001})
+      }
+    })
+  }
+  duelPress(grade){
+    this.near(()=>{
+      if(grade==='perfect')for(const [f,a,at] of [[1318,.62,0],[1976,.5,.045],[2637,.24,.09]])this.tone(f,f*.997,.62,a,at)
+      else if(grade==='good'){this.tone(880,874,.3,.5);this.tone(1318,1310,.22,.2,.03)}
+      else{this.tone(233,150,.16,.8,0,'triangle');this.hiss(.04,700,.5,0,{rise:.001})}
+    })
+  }
+  duelDone(won){
+    this.muffle(false)
+    this.near(()=>{
+      this.tone(104,34,.34,1.9);this.hiss(.07,420,1.1,0,{type:'lowpass',rise:.002})
+      if(won){for(const [at,deep] of [[.1,1],[.22,0],[.34,1]])this.dhol(at,deep,.6);if(!this.take('react',.6,{offset:.08,rise:.1,length:1.5,tail:.7}))this.voices(240,370,.8,1.1,.08)}
+      else{this.tone(294,247,.2,.36,.08,'triangle');this.tone(220,147,.42,.4,.26,'triangle')}
+    })
+  }
   // The pea inside is what makes a whistle shake.
   whistle(offset,length){
     if(!this.on||!this.ctx)return
@@ -277,6 +279,6 @@ export class AudioFX{
     pea.frequency.value=34;d.gain.value=70;pea.connect(d);pea.start(t);pea.stop(t+length+.05)
     v.gain.setValueAtTime(.001,t);v.gain.linearRampToValueAtTime(.2,t+.02);v.gain.setValueAtTime(.2,t+length*.8);v.gain.exponentialRampToValueAtTime(.001,t+length)
     for(const f of [2140,2290]){const n=a.createOscillator();n.frequency.value=f;d.connect(n.frequency);n.connect(v);n.start(t);n.stop(t+length+.02)}
-    v.connect(this.master);this.hiss(length,2300,.1,offset,{rise:.02})
+    v.connect(this.out);this.hiss(length,2300,.1,offset,{rise:.02})
   }
 }

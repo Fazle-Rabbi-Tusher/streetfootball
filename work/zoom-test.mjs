@@ -1,16 +1,18 @@
 // Phone: taps never zoom the page, fast taps still press buttons, and the title screen has no overlapping buttons.
+// One size alone: node zoom-test.mjs 844x390
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
+const sizes=list=>list.filter(([w,h])=>!process.argv[2]||process.argv[2]===w+'x'+h)
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
 try{
-  for(const [w,h] of [[844,390],[740,340],[667,375],[932,430],[568,320],[390,844]]){
+  for(const [w,h] of sizes([[844,390],[740,340],[667,375],[932,430],[568,320],[390,844]])){
     const ctx=await browser.newContext({viewport:{width:w,height:h},hasTouch:true,isMobile:true})
     const p=await ctx.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message))
     await p.goto(new URL('test.html',import.meta.url).href);await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(300)
     // No two buttons of the title screen overlap, and all are on screen.
-    const boxes=await p.evaluate(()=>[...document.querySelectorAll('#home button,#tools button')].filter(b=>!b.hidden&&b.offsetWidth).map(b=>{const r=b.getBoundingClientRect();return {id:b.id,l:r.left,t:r.top,r:r.right,b:r.bottom}}))
+    const boxes=await p.evaluate(()=>[...document.querySelectorAll('#home button,#tools button')].filter(b=>!b.hidden&&b.offsetWidth).map(b=>{const r=b.getBoundingClientRect();return {id:b.id||'pitch '+b.dataset.pitch,l:r.left,t:r.top,r:r.right,b:r.bottom}}))
     for(const a of boxes){
       assert.ok(a.l>=0&&a.t>=0&&a.r<=w+.5&&a.b<=h+.5,`${w}x${h}: ${a.id} is off screen`)
       for(const b of boxes)if(a!==b&&a.id<b.id)assert.ok(a.r<=b.l+2||b.r<=a.l+2||a.b<=b.t+2||b.b<=a.t+2,`${w}x${h}: ${a.id} and ${b.id} overlap`)
@@ -22,14 +24,17 @@ try{
     assert.ok(meta.l>=0&&meta.r<=w&&meta.b<=meta.next+1,`${w}x${h}: the line above Kick off does not fit ${JSON.stringify(meta)}`)
     await p.screenshot({path:`snapshots/four-title-en-${w}x${h}.jpg`,type:'jpeg',quality:80})
     if(w===740)await p.screenshot({path:'snapshots/home-land.jpg',type:'jpeg',quality:80})
-    // Two fast taps on the pitch arrow change the pitch twice (three taps in all go round the three pitches), and the second tap's own zoom gesture is stopped.
+    assert.equal(boxes.filter(b=>/pitch \d/.test(b.id)).length,4,'four pitches to choose from')
+    // Two fast taps on two of the pitch cards both count, and the second tap's own zoom gesture is stopped.
     await p.evaluate(()=>{window.stopped=0;window.seen=0;window.open=[];addEventListener('touchend',e=>{seen++;setTimeout(()=>{if(e.defaultPrevented)stopped++;else open.push(e.target.id||e.target.dataset?.key||e.target.className||e.target.tagName)},0)},{capture:true})})
-    const pitch=()=>p.textContent('#venueTitle')
-    const first=await pitch()
-    await p.tap('#next');await p.waitForTimeout(600);const second=await pitch()
-    assert.notEqual(second,first)
-    await p.tap('#next');await p.tap('#next');await p.waitForTimeout(100)
-    assert.equal(await pitch(),first,'both fast taps counted')
+    const pitch=()=>p.getAttribute('.pitch.on','data-pitch')
+    assert.equal(await pitch(),'2');await p.tap('[data-pitch="0"]');await p.waitForTimeout(600);assert.equal(await pitch(),'0')
+    // (On a busy computer the two can come too slowly to be a double tap: then once more.)
+    const cards=await p.evaluate(()=>[1,2].map(i=>{const r=document.querySelector('[data-pitch="'+i+'"]').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}))
+    for(let i=0;i<6&&!(i&&await p.evaluate(()=>stopped));i++){
+      await p.waitForTimeout(600);await p.evaluate(()=>{window.stopped=0});for(const [x,y] of cards)await p.touchscreen.tap(x,y);await p.waitForTimeout(100)
+      assert.equal(await pitch(),'2','both fast taps counted')
+    }
     assert.ok(await p.evaluate(()=>stopped)>=1,'the double tap was stopped')
     // In a match, every touch on the controls is stopped from reaching the browser, and still plays.
     await p.waitForTimeout(600);await p.tap('#play')
@@ -56,7 +61,7 @@ try{
   }
   // An iPhone that runs the game from the home screen: nothing sits under the status bar (59px here)
   // in portrait, or under the notch and home bar in landscape.
-  for(const [w,h,st,side,sb] of [[390,844,59,0,34],[844,390,0,59,21],[667,375,0,0,0]]){
+  for(const [w,h,st,side,sb] of sizes([[390,844,59,0,34],[844,390,0,59,21],[667,375,0,0,0]])){
     const ctx=await browser.newContext({viewport:{width:w,height:h},hasTouch:true,isMobile:true})
     const p=await ctx.newPage()
     await p.goto(new URL('test.html',import.meta.url).href);await p.evaluate(()=>document.fonts.ready)
@@ -69,14 +74,15 @@ try{
       return r
     }
     const apart=(a,b,what)=>assert.ok(a.r<=b.l+2||b.r<=a.l+2||a.b<=b.t+2||b.b<=a.t+2,`${w}x${h}: ${what} overlap`)
-    for(const sel of ['#sound','#settings','.country','#prev','#next','#play','#how'])await clear(sel,'title')
-    apart(await box('.country'),await box('#sound'),'the flag and the sound button')
+    for(const sel of ['#sound','#settings',...h>w?['.country']:[],'[data-pitch="0"]','[data-pitch="3"]','#play','#how'])await clear(sel,'title')
+    if(h>w)apart(await box('.country'),await box('#tools'),'the flag and the round buttons')
+    apart(await box('#logo'),await box('#tools'),'the logo and the round buttons')
     if(st)await p.screenshot({path:'snapshots/safe-port.jpg',type:'jpeg',quality:80})
-    await p.tap('#settings');await clear('#dialog','settings');await p.tap('#close')
+    await p.tap('#settings');await p.waitForTimeout(300);await clear('#dialog','settings');await p.tap('#close')
     await p.waitForTimeout(500);await p.tap('#play')
     await p.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:40000})
     const score=await clear('#score','match'),pause=await clear('#pause','match')
-    if(h>w)apart(score,await box('#rotate'),'the score and the turn-your-phone note')
+    if(h>w)apart(score,await box('#turn'),'the score and the turn-your-phone note')
     apart(score,pause,'the score and the pause button');apart(score,await box('#sound'),'the score and the sound button')
     if(st)await p.screenshot({path:'snapshots/safe-match.jpg',type:'jpeg',quality:80})
     await ctx.close()

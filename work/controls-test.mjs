@@ -12,7 +12,8 @@ const watch=page=>page.on('pageerror',e=>{errors.push(e.message);console.error('
 // An opponent stands still with the ball in front of the user, everyone else is out of the way.
 const scene=(page,x=-4.4)=>page.evaluate(x=>{
   const g=checkGame.game,u=g.user,o=g.players[g.n]
-  g.phase='play';g.owner=o;o.safe=0;g.b.last=o
+  // Here the slide itself is looked at, not the slow-motion scene that may come of it.
+  g.duels=false;g.phase='play';g.owner=o;o.safe=0;g.b.last=o
   for(const p of g.players)if(p!==u&&p!==o)Object.assign(p,{x:p.dir*-11,z:5,stun:30})
   Object.assign(u,{x,z:1,vx:0,vz:0,slide:0,slideWait:0,wait:0,again:0,stun:0});Object.assign(o,{x:-1,z:1,stun:30});Object.assign(g.b,{x:-1.35,z:1,y:.137,vx:0,vy:0,vz:0})
 },x)

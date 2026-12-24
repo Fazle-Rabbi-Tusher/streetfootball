@@ -1,6 +1,8 @@
 # Goli Football
 
-A 3D street football game set in Bangladesh, for one player against the computer or two players online. Every match is 4 v 4: three outfield players and a goalkeeper on each side. Choose Old Dhaka (পুরান ঢাকা), the riverbank (নদীর পাড়) or the neighbourhood field, Para Field (পাড়ার মাঠ), with the arrows at the bottom of the title screen. The pitch is 36.4 by 18.8 metres. The gear opens match length, difficulty and camera settings. A match lasts 1, 3 or 5 minutes of active play. Goal celebrations and restarts pause the clock.
+A 3D street football game set in Bangladesh, for one player against the computer or two players online. Every match is 4 v 4: three outfield players and a goalkeeper on each side. The players are the kids of the neighbourhood.
+
+There are four pitches, chosen with the picture cards on the title screen: a lane in Old Dhaka (পুরান ঢাকা), the riverbank (নদীর পাড়), the neighbourhood field, Para Field (পাড়ার মাঠ), and the Workbench (কাঠের মাঠ), a stadium of felt, wood and toys on a carpenter's table. Every pitch has day and night. The pitch is 36.4 by 18.8 metres. The gear opens match length, difficulty, duels and camera settings. A match lasts 1, 3 or 5 minutes of active play. Goal celebrations and restarts pause the clock.
 
 ## Play
 
@@ -36,6 +38,17 @@ Live never turns more than about 14 degrees, so up, down, left and right on the 
 Hold the shot button, aim up or down, then release. Use short taps for quick finishes. Let go inside the green band of the power bar for a perfect shot (see below). Hold the lob button in the same way: the direction picks who gets the ball and the power picks how far, so a tap goes to the nearest teammate in that direction and a full hold to the furthest. With no aim held, the lob goes the way your player faces. Aim toward a teammate and press pass to switch to the receiver. Use a feint just before a defender reaches the ball. When defending, switch to a player ahead of the attacker and time a tackle as the ball comes within reach.
 
 **Slide tackle** — When defending, aim toward the ball and press **F**, tap **Slide** on a phone, or press **LB** on a controller. A double tap on Tackle also works. Try to meet the ball with the extended boot. A clean tackle can leave it close enough to collect as you stand. A glancing hit can send it rolling free. The slide and recovery take 1.3 seconds, so a miss leaves space behind you.
+
+**Duels.** A tackle on the player with the ball and a shot at the goalkeeper become a short scene in slow motion. The camera goes in close, and each of the two sees a ring close round a circle. Press once, just as the ring meets the circle: any action key, Space, a click, a tap anywhere on the screen or a button of the controller. Whoever is nearer to the perfect moment wins the ball, gets past, scores or saves. Both sides have the same ring and the same time, whether you attack or defend, and the cards at the bottom show how far off each of you was.
+
+| Off by up to | Grade |
+| --- | --- |
+| 0.05 s | Perfect |
+| 0.13 s | Good |
+| 0.22 s | Early or late: it still counts, but the ball is hit or held badly |
+| more, or no press | Missed |
+
+If both are equally near, the player with the ball gets past, or the shot goes in. If both miss a tackle, he keeps the ball; if both miss a shot, the goalkeeper usually has it. The computer presses too, and it can be early or late like a person: by about 0.16 seconds on Easy, 0.11 on Normal and 0.08 on Hard. In a shot the shooter presses first, for the strike, and the goalkeeper when the ball arrives. Scenes that follow soon after each other are shorter. A tackle in the 4.5 seconds after a scene is settled at once, without a new one. The goalkeeper gets his scene all the same, for a shot and when you run the ball at him. A shot that would go wide, that a defender stands in the way of or that is struck within a metre of the goalkeeper stays an ordinary shot. The match clock runs slowly during a scene, so a match of three minutes takes about four. **Slow-motion duels** in the settings switches the scenes off; tackles and saves then work as described below.
 
 **Try a volley at kickoff.** Press W to flick up the ball and tap S while it is airborne. Your player will try to hit it as it drops. For a teammate's volley, aim at the teammate and hold and release Q to lob the ball. Tap S before it comes down and aim up or down to pick a side of the goal. The broken yellow ring predicts the landing spot.
 
@@ -89,23 +102,25 @@ The game page is a static file, so GitHub Pages or Vercel can serve it (`vercel.
 
 This project's room server runs on Render at `wss://goli-football-rooms.onrender.com`, and that address is set in `package.json`. On Render's free plan the server sleeps when idle, so the first connection after a quiet spell can take up to a minute. With an address built in, the Online dialog does not ask for one. To use another server, put its address in `"roomServer"` in `package.json` (for example `wss://your-app.onrender.com`) and rebuild. The **Online** dialog then uses it by default. A link ending in `?server=wss://your-app.onrender.com` does the same without a rebuild.
 
-## Bangla voices
+## Shouts
 
-Team-mates shout in Bangla, with the words in a bubble over whoever says them. An open team-mate ahead of you calls "পাস দে!" (pass it), one beside you calls "এইদিকে!" (over here) when you are under pressure, and in range of goal you are told "শুট কর!" (shoot). A goal gets "গোওওল!" and a cheer, a save gets its own call, and a shot off the frame or the end wall gets a street jeer. **Bangla voices** in settings switches between Off, Clean (no swearing) and Street.
+Team-mates shout in Bangla, in a bubble over whoever says it. An open team-mate ahead of you calls "পাস দে!" (pass it), one beside you calls "এইদিকে!" (over here) when you are under pressure, and in range of goal you are told "শুট কর!" (shoot). A save gets its own call, and a shot off the frame or the end wall gets a street jeer. **Shouts** in settings switches between Off, Clean (no swearing) and Street. The words are only written; nothing is spoken.
 
-**On a phone** the browser only lets a page speak after it has spoken once during a touch. The game does that silently on the first touch, and if the phone still refuses a shout it is said on the next button press, after which all shouts are heard. An iPhone has no Bangla voice, so it uses its Hindi one. Inside the Messenger or Facebook app on Android there is no speech voice at all: open the link in Chrome, or add recorded clips as described below. The phone's media volume must be up.
+## Engine and look
 
-The voice is the device's own speech voice: a Bangla one if the device has it, otherwise a Hindi voice reading the same words, otherwise the default voice. Most Android phones have a Bangla voice; many computers do not, and there the lines sound less natural. Recorded shouts sound best. Put clips in `assets/voice/` and rebuild, and each replaces the speech voice for its line: `pass`, `here`, `shoot`, `goal`, `cheer`, `conceded`, `miss`, `clean`, `saved` and `keeper`, as `.mp3`, `.ogg`, `.m4a` or `.wav`. Add a number for more than one take, as in `pass2.mp3`.
+**Drawing.** The game is drawn with Three.js. Every frame goes through the camera lens in `engine/render/stage.mjs`: depth of field, glow, a thin ink line round the figures, a film curve, vignette and grain. `engine/render/pace.mjs` watches the frame times and lowers the resolution when the graphics chip falls behind, so the match itself never slows down.
 
-## Movement and scenery
+**The painted pitches.** Old Dhaka, the riverbank and Para Field are modelled and painted in code; there are no photographs. They share one light (`paint.mjs`): a warm sun, a cool shade and a brushed edge between them. Ground, grass, leaves, walls, water, people and the ball all use it. One gust of wind moves grass, leaves, washing, bunting and sails, and the same wind carries a high lob. Feet and ball press the grass down. Puddles mirror the sky, slow the ball and splash.
 
-Each player has a weighted 3D mesh with a skeleton, clothing, a face texture and separate joints for the feet and hands. Running uses distance travelled to advance the stride. Foot placement uses leg length and the knee angle to keep the support foot stable through a step. Shoulder rotation, head movement and weight shifts blend into the turn and kick. A shot has a short wind-up, a strike and a follow-through. Players step behind a falling ball to make room for a volley.
+**The Workbench.** The felt pitch, the wooden stands with their toy crowd, the bench lamp and the workshop behind it come from Woodwork, by the same author.
 
-The simulation advances at 120 fixed steps per second. Dribbling uses separate touches that carry the ball on the player's heading. A defender in front can take it or interrupt the approach to a shot. The visible wet patches align with the areas that slow the ball. Photographs form the distant backdrop. In front of them the scenery is solid geometry: onlookers who jump when a goal goes in, a tea stall, a rickshaw, awnings, balconies and lamps in Old Dhaka, and boats, palms, a hut and drying nets on the riverbank. The neighbourhood field is grass, worn to earth in the goal mouths and the centre circle. It has no puddles, and the ball rolls and bounces as on dry ground in Old Dhaka; feet throw up bits of grass instead of dust. The goals are lashed bamboo. The players, ball, shadows, nets, puddles, dust and mud are rendered during play.
+**The players** (`kids.mjs`, `head.mjs`, `hair.mjs`) are eight kids with their own faces, hair and clothes. A head has a drawn face whose mood follows the match. A body (`bodies.mjs`) is one skin over a rig of 15 joints (`engine/doll/`).
 
-In the Real look Old Dhaka is a modelled lane, drawn in code in `lane.mjs` like the field: shop-houses with rooms, balconies and shutters, a yard with a tree and a mosque beyond it, drains, cables, washing and lit windows at night. Washing, bunting, weeds, leaves, blown scraps and the shade of the trees move with one gust, the same as on the field. The puddles are where they were. The Painted look keeps the older street in `streets.mjs`. `lane-sheet.mjs` takes its pictures and measurements.
+**Movement.** `actor.mjs` turns what the match says about a player into movement: the stride follows the distance he covers, a foot that is down stays where it is, and a boot, a head or a glove is brought to the ball at the moment of contact. The moves themselves are keyed clips: runs, kicks, headers and tricks in `engine/doll/clips.mjs`, goalkeeping in `moves-keeper.mjs`, duels in `moves-duel.mjs` and celebrations in `moves-party.mjs`. After a goal the team-mates run to the scorer and the other side walks off.
 
-The riverbank is modelled the same way in `bank.mjs`: cracked earth with wet patches that mirror the evening sky, a river drawn as one sheet of water, a jetty and boats, a tea stall under a rain tree, huts, palms, kash grass and a village on the far bank. By night lamps on bamboo poles light the pitch. The shade of palms and trees lies on the sand, and one gust, the one that carries a high ball, moves it together with the grass, leaves, bunting, nets, sails, kites and water. Its grass comes from `meadow.mjs`, which it shares with the neighbourhood field. The Painted look keeps the older riverbank. `bank-sheet.mjs` takes its pictures and measurements.
+**The match** (`match.mjs`) knows nothing about any of this. It advances at 120 fixed steps per second and can run without a screen, which is how the tests and the online host use it. In a duel (`duel.mjs`) it runs at about a fifth of the speed.
+
+**The nets** are cloth: a ball in the goal pushes them out, and they swing back.
 
 ## Edit and rebuild
 
@@ -121,80 +136,33 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 
 | File | What to change |
 | --- | --- |
-| match.mjs | Team names, movement, touches, shooting, goalkeepers, lob passes, volleys, headers, bicycle kicks and AI |
-| net.mjs | Online snapshots, guest smoothing and the connection |
-| voice.mjs | Bangla shouts: the lines, the speech voice and optional recorded clips |
-| server.mjs | Room server for online matches |
-| scenery.mjs | Onlookers, stalls, rickshaw, boats, palms and other solid scenery |
+| match.mjs | Team names, movement, touches, shooting, goalkeepers, lob passes, volleys, headers, bicycle kicks and the computer's play |
+| duel.mjs | Duels: the timing windows, how well the computer presses, how the scenes run and end |
 | physics.mjs | Pitch dimensions, rolling resistance, gravity and collisions |
-| field.mjs | The neighbourhood field: grass, chalk lines, painted walls, trees, club, school, houses and road |
-| goals.mjs | Bamboo goal frames and animated netting |
-| ground.mjs | Surface wear, water reflections, dust, footprints and mud spray |
-| celebrate.mjs | The goal celebrations: their names and how long each lasts |
-| lang.mjs | English and Bangla: the word list, Bengali digits, player names in Bangla |
-| player.mjs | Gait, foot placement, body rotation and shot animation |
-| body.mjs | The players: body, face, hair, clothes and skeleton, shared by both looks |
-| body-sheet.mjs | Pictures and measurements of the players (`snapshots/body-*.jpg`). Build its page first: `node build.mjs --test --out=test-d.html` |
-| athlete.mjs | The players in the Real look |
-| streets.mjs | Shops, signs, trees, rickshaws, boats and goals |
-| art.mjs | Ground textures, ball panels and mesh helpers |
-| view.mjs | The Street, Follow and Wide cameras, lighting and player selection |
-| camera.mjs | The Live camera |
-| camera-sheet.mjs | Pictures of the Live camera in `snapshots/camera-*.jpg`, and measurements: is the ball and player always in clear view, how smoothly it moves |
+| net.mjs, server.mjs | Online snapshots, guest smoothing and the connection; the room server |
 | main.mjs | Input, settings, pause, scoreboard and match flow |
-| index.html and ui.css | Menus, icons and responsive layout |
+| index.html, ui.css, ink.mjs | Menus and layout; the paper, ink and lettering of the interface, drawn in code |
+| duel-hud.mjs | Rings, bars, cards and words of a duel |
 | menu.mjs | Title lettering and the sounds of the match: short recordings from `assets/sounds/`, with a synthesized version of each as a spare |
-| photos.mjs and assets/ | Title image, face atlas, street, end wall, asphalt and riverbank |
-| art-direction.txt | Image generation prompts |
-| verify.mjs | Match simulation tests |
+| lang.mjs | English and Bangla: the word list, Bengali digits, player names in Bangla |
+| shouts.mjs | Bangla shouts for the bubbles over the players |
+| view.mjs, director.mjs, camera.mjs | What is drawn each frame; the cameras of duels and celebrations; the Live camera |
+| worlds.mjs | Which pitch is which, its light and its lens |
+| paint.mjs, sky.mjs | The painted light; day and night, the sky, lamps, birds and tree shade |
+| lane.mjs, lane-art.mjs | Old Dhaka: the street; its painted house fronts and signs |
+| bank.mjs, bank-art.mjs, water.mjs | The riverbank, its paintings and the river |
+| field.mjs, field-art.mjs, meadow.mjs | Para Field, its paintings and the grass |
+| nature.mjs, folk.mjs, life.mjs, scenery.mjs, murals.mjs | Trees and plants; spectators and how they move; stalls, rickshaws and other things; painted ornaments |
+| table.mjs, engine/render/ | The Workbench, and the renderer |
+| goals.mjs, football.mjs, ground.mjs, trail.mjs | Bamboo goals and nets, the ball, dust and footprints, the trail of a perfect shot |
+| kids.mjs, kid-kit.mjs, bodies.mjs, head.mjs, hair.mjs | The players: bodies and clothes, faces, hair |
+| actor.mjs, moves-*.mjs, engine/doll/ | How the players move |
+| celebrate.mjs | The goal celebrations: their names and how long each lasts |
+| assets/ | Title pictures, icons and sounds |
+| film.mjs | Pictures, film strips and videos of the running match, for looking at moves, cameras and pitches: `node film.mjs strip strip.jpg pitch=1 night=1` |
+| title.mjs | Draws the title pictures `assets/title-*.webp` from the game itself |
+| sound-sheet.mjs, sound-cut.mjs | Every sound of the match in one file, with checks; how the recordings were cut |
+| verify.mjs, duel-test.mjs | Tests of the match and of the duels, without a browser |
+| simulate.mjs | How hard the computer is to beat, from many simulated matches |
+| test.mjs, *-test.mjs, action-tests.mjs, mobile.mjs | Tests in a real browser. Each file says at the top which page to build first |
 | online-test.mjs and loadtest.mjs | Two-browser online match and server load check |
-| icon.mjs and assets/app/ | Draws the home-screen icon; the icons and app details served beside the page |
-| keeper-test.mjs | The player's goalkeeper: throw, put down and long kick on a computer and a phone |
-| celebrate-test.mjs | Celebration buttons on a computer, a controller and three phone screens, and the held lob. Build its page first: `node build.mjs --test --out=test-b.html` |
-| lang-test.mjs | The language switch, and every screen in Bangla on five screen sizes: no English left, nothing cut off. Build its page first: `node build.mjs --test --out=test-c.html` |
-| pitch-test.mjs | The three pitches: the arrows, the saved choice, a match on the field by day and night, and the pitch an online guest gets. Build its page first: `node build.mjs --test --out=test-e.html` |
-| zoom-test.mjs | Phone: double taps never zoom the page, fast taps still press buttons, no overlapping title buttons |
-| live-test.mjs | Live player count: the server's tally, the title screen, the Online menu, a player leaving, a stopped server |
-| install-test.mjs | The Install button on Android, iPhone and in-app browsers, and the rotate hint |
-| voice-test.mjs | Voices against stand-in phone speech engines, and the random names |
-| controls-test.mjs | Changing keys, the slide tackle in the browser, and every phone layout on three screen sizes |
-| trail.mjs | The bright trail and flash of a perfect shot |
-| perfect-sheet.mjs | Pictures of the 4 v 4 title screen and kick-off, the power bar and the perfect shot (`snapshots/four-*.jpg`, `snapshots/perfect-*.jpg`). Build its page first: `node build.mjs --test --out=test-d.html` |
-| slide-sheet.mjs | Renders the slide tackle frame by frame for checking the animation |
-| finish-sheet.mjs | Film strips of the bicycle kick, header, volley, first-time shot, ball roll and body feint under the real rules (`snapshots/finish-*.jpg`). Build its page first: `node build.mjs --test --out=test-c.html` |
-| sound-sheet.mjs | Plays every sound of the match into a file, or with `--synth` the spare versions (`snapshots/sounds.wav`) and checks that none is silent, too loud or left running |
-| sound-cut.mjs | Cuts the sounds in `assets/sounds/` out of the full recordings. All of them are public domain (CC0); `assets/sounds/CREDITS.md` lists where each one comes from |
-| move-sheet.mjs | Renders the goalkeeper's saves, shots, passes, runs, turns and receiving frame by frame (`snapshots/move-*.jpg`), and measures standing time, goals and joint speeds. Build its page first: `node build.mjs --test --out=test-d.html` |
-
-The reference photos guided the settings. The game uses original movement code and procedurally built 3D models. It includes no player likenesses or animation files from commercial football games. The built-in image generation tool created the title art and five other photographic textures. The faces are fictional. The animation is procedural. Three.js and Fontsource-provided font licenses appear at the end of the built HTML.
-
-## Two looks: Real and Painted
-
-Settings and the pause menu have a **Look** row. **Real** has soft natural light on fully modelled 3D pitches and players. **Painted** comes from Bangladesh's rickshaw art and hand-painted cinema banners: flat saturated colour in two or three tones, dark warm outlines, peacocks, lotuses, sunbursts and borders. The choice is saved in the browser and applied at once, also in the middle of a match. It changes only what is seen on this screen. In an online match each player sees his own choice.
-
-- **What a new player gets** is `DEFAULT_LOOK` at the top of `look.mjs`: 0 is Real, 1 is Painted. Automated browsers always start in Real. Real is the default.
-- **How it works:** `view.mjs` sets `look.painted` before it builds a street, and everything that is built reads it. A change builds the street again around the same match and leaves the camera where it is.
-- **Players** keep every bone length and joint of the Real look, so all animations and every touch of the ball are the same. Only the body around the bones is different.
-- **New code for the Painted look** uses its own random numbers (`dice` in `look.mjs`) and never `random` of `art.mjs` while the Real look is being built. Otherwise the Real pictures change.
-
-| File | What it holds |
-| --- | --- |
-| look.mjs | The default, the state, the tones of light, the outlines and the colour mixing |
-| figures.mjs | The players in the Painted look, and the crowd |
-| murals.mjs | The street, end walls and riverbank, the grounds, leaves, rickshaw plates and all ornaments, drawn in code |
-| assets/painted-*.webp | Title pictures: one of the players and one background for each pitch, drawn from the game by `node look-sheet.mjs cover` |
-| look-sheet.mjs | Saves Real and Painted side by side in `snapshots/look-*.jpg`. `perf` compares frame times, `switch` measures a change of look, `same --against=older-page.html` compares the Real look with an older build dot by dot. Build its page first: `node build.mjs --test --out=test-e.html` |
-
-## Day and night
-
-The sun or moon button at the top right, on the title screen and in a match, fades between day and night in about a second. **Time** in Match settings does the same. The choice is saved in the browser. Until you make one, the game follows your clock: night from 18:00 to 05:00, otherwise day. It changes only what you see, so in an online match each player has their own. Automatic tests start by day.
-
-By day a low sun throws long shadows, leaves shade the edges of the pitch, and there are kites and birds. By night Old Dhaka is lit by tube lights on bamboo poles, a string of bulbs, the street lamps, the shops and the windows, and a rickshaw passes the end of the side street now and then. The riverbank has two pole lights, hurricane lamps, a moon over the water and fireflies. The neighbourhood field has bulbs on bamboo poles, a lamp at the tea stall, lit windows, street lamps, and moths and fireflies near the trees; a rickshaw passes on the road and children run along the far side. The crowd watches the ball and throws paper and marigold petals at a goal.
-
-| File | What to change |
-| --- | --- |
-| sky.mjs | Where the lamps are, colours and strength of the light by day and night, sky, glows, insects, birds, contact shadows and confetti |
-| life.mjs | The crowd's movements, and cloth, flags and leaves in the wind |
-| scene-sheet.mjs | Saves pictures of the three pitches by day and night in `snapshots/scene-*.jpg` and measures frame times. `cams`, `corners` and `strip` show the four cameras, the corners and goals, and six seconds of play; `cover --venue=2` draws the field's title pictures into `assets/`. Build its page first: `node build.mjs --test --out=test-e.html` |
-
-One number, `night`, from 0 to 1, drives every change. There are three real lights and only one casts shadows; pools of light on the ground are painted into a light map, and glows are small squares that face the camera, drawn together.

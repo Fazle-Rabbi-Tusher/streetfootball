@@ -9,7 +9,7 @@ export function setLang(v){now=isLang(v)?v:'en'}
 // Digits: ০১২৩৪৫৬৭৮৯ in Bangla, unchanged in English.
 export const num=v=>now==='bn'?String(v).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]):String(v)
 export function t(text,values){
-  // 'Street#voice' reads "Street": the part after # only tells two uses of one English word apart.
+  // 'Street#shout' reads "Street": the part after # only tells two uses of one English word apart.
   const s=now==='bn'&&bn[text]||text.replace(/#\w+$/,'')
   return values?s.replace(/\{(\w+)\}/g,(all,k)=>k in values?typeof values[k]==='number'?num(values[k]):values[k]:all):s
 }
@@ -44,7 +44,7 @@ const bn={
   '{n} player online':'{n} জন অনলাইনে','{n} players online':'{n} জন অনলাইনে',
   '4 v 4':'৪ বনাম ৪',
   'Kick off':'খেলা শুরু','Online':'অনলাইন','Controls':'কন্ট্রোল','Install':'ইনস্টল',
-  'Previous pitch':'আগের মাঠ','Next pitch':'পরের মাঠ','Change pitch':'মাঠ বদলাও',
+  'Choose a pitch':'মাঠ বেছে নাও',
   'Sound':'সাউন্ড','Toggle sound':'সাউন্ড চালু বা বন্ধ','Mute sound':'সাউন্ড বন্ধ করো','Enable sound':'সাউন্ড চালু করো',
   'Match settings':'ম্যাচ সেটিংস','Fullscreen':'ফুল স্ক্রিন','Toggle fullscreen':'ফুল স্ক্রিন চালু বা বন্ধ','Pause (Esc)':'বিরতি (Esc)','Pause':'বিরতি',
   'Taking the pitch':'মাঠে নামছি',
@@ -58,14 +58,18 @@ const bn={
   'Put it down':'পায়ে নামাও','Long kick':'লম্বা কিক','Goalkeeper:':'গোলকিপার:','Your goalkeeper has the ball':'বল তোমার গোলকিপারের হাতে',
   'Beat him!':'কাটিয়ে দিলে!','Too early!':'একটু আগে!','Too late!':'একটু দেরি!',
   'Volley!':'ভলি!','Header!':'হেড!','Bicycle kick!':'বাইসাইকেল কিক!','Volley ready':'ভলি রেডি','Header ready':'হেড রেডি','Bicycle kick ready':'বাইসাইকেল কিক রেডি',
+  // Duels
+  'Tap!':'চাপো!','Press':'চাপো','Space':'Space','You':'তুমি','Get ready!':'তৈরি হও!','Press once, just as the ring meets the circle!':'বড় রিংটা গোল দাগে মিললেই একবার চাপো!',
+  'Good!':'ভালো!','Early!':'আগে!','Late!':'দেরি!','Missed!':'চাপোনি!','s#seconds':'সে.',
+  'Won the ball!':'বল কেড়ে নিলে!','He got past!':'কাটিয়ে গেল!','Skipped past!':'কাটিয়ে গেলে!','Lost the ball!':'বল হারালে!','Saved!#mine':'ঠেকিয়ে দিলে!','Saved!#theirs':'ঠেকিয়ে দিল!',
+  'Slow-motion duels':'স্লো মোশনে লড়াই','On':'চালু',
   // Dialogs
   'Close':'বন্ধ করো','Paused':'বিরতি','Match menu':'ম্যাচ মেনু','Full time':'খেলা শেষ','3D unavailable':'থ্রিডি চলছে না','Play online':'অনলাইনে খেলো','Match ended':'ম্যাচ শেষ','Full screen':'ফুল স্ক্রিন','Touch controls':'টাচ কন্ট্রোল',
   'Got it':'বুঝেছি','Done':'ঠিক আছে','OK':'ঠিক আছে','Back':'ফিরে যাও','Main menu':'মেইন মেনু','Resume':'খেলা চালাও','Restart match':'আবার শুরু করো','Button layout':'বাটন সাজাও',
   // Settings
   'Time':'সময়','Day':'দিন','Night':'রাত','Switch to night':'রাত করে দাও','Switch to day':'দিন করে দাও',
-  'Look':'চেহারা','Real':'বাস্তব','Painted':'আঁকা',
   'Language':'ভাষা','Match length':'ম্যাচের সময়','{n} min':'{n} মিনিট','Difficulty':'কতটা কঠিন','Easy':'সহজ','Normal':'মাঝারি','Hard':'কঠিন',
-  'Camera':'ক্যামেরা','Live':'লাইভ','Street':'নিচু','Follow':'উঁচু','Wide':'দূর','Bangla voices':'খেলোয়াড়দের ডাক','Off':'বন্ধ','Clean':'ভদ্র','Street#voice':'পাড়ার',
+  'Camera':'ক্যামেরা','Live':'লাইভ','Street':'নিচু','Follow':'উঁচু','Wide':'দূর','Shouts':'খেলোয়াড়দের ডাক','Off':'বন্ধ','Clean':'ভদ্র','Street#shout':'পাড়ার',
   // Touch layout
   'Layout':'সাজানো','Classic':'ক্লাসিক','Arc':'বাঁকা','Diamond':'ডায়মন্ড','Simple':'সহজ','Button size':'বাটনের সাইজ','Small':'ছোট','Large':'বড়','Buttons on the':'বাটন কোন পাশে','Right':'ডানে','Left':'বাঁয়ে',
   'Shoot in the corner, Pass beside it and the three tricks in a row on top.':'কোনায় শট, পাশে পাস, আর উপরে এক সারিতে তিনটা কৌশল।',
@@ -118,7 +122,7 @@ const bn={
   '<strong>iPhone:</strong> in Safari, tap Share, choose <strong>Add to Home Screen</strong>, then open Goli Football from its icon. It starts full screen.':'<strong>আইফোন:</strong> সাফারিতে শেয়ার চাপো, <strong>অ্যাড টু হোম স্ক্রিন</strong> বেছে নাও, তারপর আইকন থেকে গলি ফুটবল খোলো। ফুল স্ক্রিনেই চালু হবে।',
   '<strong>Inside another app</strong> such as Messenger or Facebook: open the link in Chrome or Safari first.':'<strong>অন্য অ্যাপের ভেতরে</strong> (যেমন মেসেঞ্জার বা ফেসবুক) থাকলে লিংকটা আগে ক্রোম বা সাফারিতে খোলো।',
   'This game needs WebGL 2. Enable graphics acceleration in Chrome or Edge, then reopen the game.':'গেমটা চালাতে ওয়েবজিএল ২ লাগে। ক্রোম বা এজে গ্রাফিক্স অ্যাক্সিলারেশন চালু করে গেমটা আবার খোলো।',
-  'Rotate your phone for the best experience':'ভালোভাবে খেলতে ফোনটা ঘোরাও','Turn your phone sideways for the best view':'ভালোভাবে দেখতে ফোনটা কাত করো',
+  'Rotate your phone for the best experience':'ভালোভাবে খেলতে ফোনটা ঘোরাও',
   'Add to home screen':'হোম স্ক্রিনে রাখো','Open in your browser':'ব্রাউজারে খোলো',
   'Open the game like an app, with the whole screen for the pitch.':'অ্যাপের মতো খোলো, পুরো স্ক্রিন জুড়ে মাঠ।',
   'Tap <b>Share</b> <span id="installWhere">at the bottom of Safari</span>':'<span id="installWhere">সাফারির নিচে</span> <b>শেয়ার</b> চাপো',

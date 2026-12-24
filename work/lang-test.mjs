@@ -1,5 +1,6 @@
 // The language switch, and every screen in Bangla: no English left, Bengali digits, nothing cut off.
 // Build the page first: node build.mjs --test --out=test-c.html
+// It is long. In parts: node lang-test.mjs switch|pc|land|small|port|narrow|rest
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -7,6 +8,7 @@ import {spawn} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 fs.mkdirSync('snapshots',{recursive:true})
+const runs=part=>!process.argv[2]||process.argv[2]===part
 const PORT=8793,url=new URL('test-c.html',import.meta.url).href,errors=[]
 const server=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT},stdio:'ignore'})
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
@@ -24,6 +26,8 @@ const press=(p,sel)=>p.evaluate(s=>document.querySelector(s).click(),sel)
 const checked=[]
 // Reads every visible text and looks at the box around it.
 async function check(p,name){
+  // A page that is still being laid down is not measured yet.
+  await p.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.target.closest('#overlay')&&a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))))
   const bad=await p.evaluate(()=>{
     const out=[],seen=new Set(),W=innerWidth,H=innerHeight
     // Allowed in Latin: key names, the button that names the other language, the link to copy, a room code.
@@ -56,7 +60,8 @@ async function check(p,name){
         const q=button.getBoundingClientRect()
         // Text boxes include empty room above and below the letters, so only the sides are compared here.
         if(b.left<q.left-1||b.right>q.right+1)out.push('sticks out of its button: '+n.data.trim()+' '+Math.round(b.width)+' in '+Math.round(q.width))
-        if((b.top+b.bottom)/2<q.top+q.height*.3||(b.top+b.bottom)/2>q.bottom-q.height*.3)out.push('not in the middle of its button: '+n.data.trim())
+        // The name of a pitch stands below its picture.
+        if(!button.matches('.pitch'))if((b.top+b.bottom)/2<q.top+q.height*.3||(b.top+b.bottom)/2>q.bottom-q.height*.3)out.push('not in the middle of its button: '+n.data.trim())
       }
       const scrolls=el.closest('#dialog,#installPanel'),moves=el.closest('#marker,#shout')
       if(!moves&&el.id!=='installUrl'&&(b.left<-1||b.right>W+1||!scrolls&&(b.top<-1||b.bottom>H+1)))out.push('off screen: '+n.data.trim())
@@ -77,7 +82,7 @@ async function check(p,name){
 }
 const problems=[]
 async function apart(p,sel,name){
-  const list=await p.evaluate(sel=>[...document.querySelectorAll(sel)].filter(b=>b.checkVisibility()&&b.offsetWidth).map(b=>{const r=b.getBoundingClientRect();return {id:b.id||b.dataset.key||b.dataset.party||b.className,round:getComputedStyle(b).borderRadius==='50%',l:r.left,t:r.top,r:r.right,b:r.bottom}}),sel)
+  const list=await p.evaluate(sel=>[...document.querySelectorAll(sel)].filter(b=>b.checkVisibility()&&b.offsetWidth).map(b=>{const r=b.getBoundingClientRect();return {id:b.id||b.dataset.key||b.dataset.party||b.dataset.pitch||b.className,round:getComputedStyle(b).borderRadius==='50%',l:r.left,t:r.top,r:r.right,b:r.bottom}}),sel)
   const {width:w,height:h}=p.viewportSize()
   for(const [i,a] of list.entries()){
     if(!(a.l>=0&&a.t>=0&&a.r<=w+.5&&a.b<=h+.5))problems.push(name+': '+a.id+' is off screen')
@@ -104,20 +109,21 @@ const logo=p=>p.evaluate(()=>{const c=document.createElement('canvas');c.width=6
 const differ=(a,b)=>a.reduce((n,v,i)=>n+Math.abs(v-b[i]),0)/a.length
 try{
   // ---- The switch
-  let p=await make(1280,720,{query:''})
+  let p;if(runs('switch')){
+  p=await make(1280,720,{query:''})
   assert.equal(await p.evaluate(()=>document.documentElement.lang+document.body.className.includes('bn')),'enfalse','English is the default here')
   assert.equal((await p.innerText('#play')).trim(),'KICK OFF');assert.equal(await p.innerText('#lang'),'বাং')
   const english=await words(p),drawn=await logo(p)
   assert.equal(await p.evaluate(()=>JSON.parse(localStorage['goli-prefs-1']).lang),undefined,'nothing is saved before a choice')
   await p.click('#lang')
-  assert.equal((await p.innerText('#play')).trim(),'খেলা শুরু');assert.equal(await p.innerText('#lang'),'EN');assert.equal(await p.innerText('#venueTitle'),'পাড়ার মাঠ')
+  assert.equal((await p.innerText('#play')).trim(),'খেলা শুরু');assert.equal(await p.innerText('#lang'),'EN');assert.equal(await p.innerText('.pitch.on'),'পাড়ার মাঠ')
   assert.equal(await p.evaluate(()=>document.documentElement.lang+document.body.classList.contains('bn')),'bntrue')
   await p.waitForTimeout(100);assert.ok(differ(await logo(p),drawn)>10,'the logo changes too')
   await p.reload();await p.waitForTimeout(400);assert.equal((await p.innerText('#play')).trim(),'খেলা শুরু','the choice survives a reload')
   await p.click('#lang');await p.waitForTimeout(100);assert.ok(await words(p)===english,'English comes back exactly');assert.ok(differ(await logo(p),drawn)<1,'and the English logo')
   // In the settings menu, while it is open.
   await p.click('#settings');await p.click('[data-lang=bn]');assert.equal(await p.innerText('#heading'),'ম্যাচ সেটিংস')
-  assert.deepEqual(await p.evaluate(()=>['0','1'].map(v=>document.querySelector('[data-opt=look][data-val="'+v+'"]').textContent.trim())),['বাস্তব','আঁকা'],'the look, Real or Painted');assert.match(await p.innerText('#dialog'),/চেহারা/)
+  assert.equal(await p.locator('[data-opt=duels]').count(),2,'slow-motion duels can be switched off')
   await p.click('[data-lang=en]');assert.match(await p.innerText('#heading'),/match settings/i);await p.click('#close')
   // In a running match, from the pause menu.
   await p.click('#play');await ready(p);await p.keyboard.press('Escape');await p.click('#langHere')
@@ -131,8 +137,9 @@ try{
     p=await make(1280,720,{locale,query});assert.equal(await p.evaluate(()=>document.documentElement.lang),want,locale+query);await p.context().close()
   }
   console.log('Default, switch button, settings, pause menu, ?lang= and reload passed.')
+  }
   // ---- Every screen, on five sizes
-  for(const [name,w,h,touch] of [['pc',1280,720,false],['land',844,390,true],['small',667,375,true],['port',390,844,true],['narrow',360,640,true]]){
+  for(const [name,w,h,touch] of [['pc',1280,720,false],['land',844,390,true],['small',667,375,true],['port',390,844,true],['narrow',360,640,true]])if(runs(name)){
     p=await make(w,h,{touch});const at=s=>name+' '+s
     await p.evaluate(()=>{document.querySelector('#loading').hidden=false});await p.waitForTimeout(60);await check(p,at('loading'));await shot(p,name+'-loading');await p.evaluate(()=>{document.querySelector('#loading').hidden=true})
     await check(p,at('title'));await apart(p,TITLE,at('title'));await shot(p,name+'-title')
@@ -190,6 +197,7 @@ try{
     await press(p,'#homeBtn');await p.context().close()
     console.log('Bangla on '+w+'x'+h+' looked at.')
   }
+  if(runs('rest')){
   // The gamepad's own hints.
   p=await make(1280,720);await p.evaluate(()=>{const pad={connected:true,mapping:'standard',axes:[0,0],buttons:Array.from({length:17},(_,i)=>({pressed:i===12}))};Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});dispatchEvent(new Event('gamepadconnected'));setTimeout(()=>{pad.buttons[12].pressed=false},200)})
   await p.waitForTimeout(350);await p.click('#how');await check(p,'gamepad controls');await p.context().close()
@@ -227,6 +235,7 @@ try{
   for(const q of [host,guest])await q.waitForFunction(()=>checkGame.dialog==='end',null,{timeout:15000})
   await check(host,'online full time');await check(guest,'guest full time')
   await host.context().close();await guest.waitForFunction(()=>checkGame.dialog==='gone',null,{timeout:9000});await check(guest,'match ended');await shot(guest,'gone');await guest.context().close()
+  }
   assert.deepEqual(errors,[]);assert.deepEqual(problems,[])
   console.log('Bangla: '+checked.length+' screens without English text, English digits or cut-off words.')
 }finally{await browser.close();server.kill()}

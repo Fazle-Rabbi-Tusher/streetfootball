@@ -1,103 +1,56 @@
+// The goals of the painted pitches: bamboo lashed together with coir rope, and the same net of real cloth as on the wooden
+// pitch. goal(root,side) builds one and returns update(game,t), to be called once a frame. It finds out by itself when the
+// ball is in the net and when it strikes the frame.
 import * as T from 'three'
 import {BAR,MOUTH,X,netDepth} from './physics.mjs'
-import {line,oval,group,PI} from './art.mjs'
-import {look} from './look.mjs'
-// A bamboo pole: tapering internodes in slightly different tones with a dark ring at every node.
-function bamboo(g,a,b,r=.066,n=10){
-  const len=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]),k=Math.max(1,Math.round(len/.33))
-  const at=t=>a.map((v,i)=>v+(b[i]-v)*t)
+import {repaint} from './paint.mjs'
+import {Goal} from './engine/physics/world.mjs'
+import {Cords} from './engine/render/cords.mjs'
+import {Geo,mat} from './engine/render/geo.mjs'
+
+const CANE=['#dcae4c','#e6bd62','#cfa040','#e0b455'],ROPE=['#8a6a3c','#6f5230'],DEEP=1.32,UP=new T.Vector3(0,1,0)
+const a=new T.Vector3(),d=new T.Vector3(),one=new T.Vector3(1,1,1),q=new T.Quaternion()
+const along=(from,to)=>{a.set(...from);d.set(...to).sub(a);const l=d.length();return [new T.Matrix4().compose(a,q.setFromUnitVectors(UP,d.divideScalar(l)),one),l]}
+/** A bamboo pole: internodes in slightly different tones, with a swollen dark ring where they meet. */
+function cane(b,from,to,r,seg=9){
+  const [m,l]=along(from,to),k=Math.max(1,Math.round(l/.34)),at=i=>r*(1-.12*i/k)
   for(let i=0;i<k;i++){
-    const r0=r*(1-.12*i/k),r1=r*(1-.12*(i+1)/k)
-    line(g,(look.painted?[0xffc83a,0xffd95c,0xf7b92e,0xffd24a]:[0xc9b566,0xd6c47a,0xbcab5c,0xcfbc6e])[i%4],at(i/k),at((i+1)/k),r0,r1,n)
-    if(i)line(g,look.painted?0xd8332b:0x7a6833,at(i/k-.013/len),at(i/k+.013/len),r0*1.13,r0*1.13,n)
+    const y=i*l/k,e=(i+1)*l/k
+    b.lathe([[at(i),y],[at(i+1),e]],{color:CANE[(i*3+k)%4],m,seg})
+    if(i)b.lathe([[at(i),y-.02],[at(i)*1.16,y-.004],[at(i),y+.012]],{color:'#a8772a',m,seg})
   }
-  for(const t of [0,1])line(g,0x8d7b45,at(t-.004/len),at(t+.004/len),r*.8,r*.8,n)
+  for(const [y,s] of [[0,-1],[l,1]])b.lathe(s<0?[[0,y],[r,y]]:[[at(k),y],[at(k)*.7,y],[0,y-.03]],{color:'#d8b878',m,seg})
 }
-// Coir rope wound round a joint.
-function lash(g,x,y,z,r,axis){
-  for(let i=-2;i<=2;i++){
-    const o=i*.021,a=[x,y,z],b=[x,y,z]
-    a[axis]+=o-.009;b[axis]+=o+.009
-    line(g,i%2?0x8a7450:0x6e5a3b,a,b,r,r,9)
-  }
+/** Rope wound n times round a joint. */
+function lash(b,at,dir,r,n=4){
+  const [m]=along(at,at.map((v,i)=>v+dir[i])),p=[],w=n*.024
+  for(let i=0;i<=n*9;i++){const t=i/(n*9),o=t*n*2*Math.PI;p.push([Math.sin(o)*r,(t-.5)*w,Math.cos(o)*r])}
+  b.tube(p,.0145,{color:ROPE[0],m,seg:4,up:[0,1,0]})
+  b.tube([[r*.7,-w*.7,r*.75],[r*.8,0,r*.9],[r*.55,w*.8,r*.95],[r*.75,w*1.9,r*1.1]],.011,{color:ROPE[1],m,seg:4})
 }
-// The back, roof and sides share a displacement field at their seams.
-export function goal(scene,props,sign,rural){
-  const f=group(props,X*sign,0,0)
-  const rope=0xb4ac9a
-  const points=[],index=[]
-  function panel(n,m,point){
-    const base=points.length/3
-    for(let y=0;y<=m;y++)for(let x=0;x<=n;x++){
-      const k=base+y*(n+1)+x
-      points.push(...point(x/n,y/m))
-      if(x)index.push(k-1,k)
-      if(y)index.push(k-n-1,k)
-    }
+function frame(s){
+  const b=new Geo(),top=netDepth(BAR)
+  for(const o of [-1,1]){
+    const z=MOUTH*o
+    cane(b,[0,0,z],[0,BAR+.2,z],.07,12);cane(b,[0,BAR,z],[s*top,BAR,z],.034);cane(b,[s*top,BAR+.05,z],[s*DEEP,.02,z],.037)
+    cane(b,[-.05*s,.042,z],[s*1.4,.042,z],.04);cane(b,[s*.04,1.02,z+o*.075],[s*.98,.03,z+o*.075],.03)
+    lash(b,[0,BAR-.095,z],[0,1,0],.082,4);lash(b,[0,BAR,z+o*.085],[0,0,1],.08,3);lash(b,[0,BAR,z-o*.085],[0,0,1],.08,3)
+    lash(b,[s*top,BAR,z],[0,0,1],.052,4);lash(b,[s*DEEP,.045,z],[0,0,1],.055,4);lash(b,[s*.045,1.0,z+o*.03],[0,1,0],.088,3)
+    // Two stones hold the foot.
+    b.ball(.13,{color:'#7d7668',m:mat(s*.02,.03,z+o*.16,0,1,0,1,.55,.85),rows:5,seg:9});b.ball(.09,{color:'#948b78',m:mat(-s*.09,.025,z-o*.03,0,2,0,1,.55,.9),rows:5,seg:9})
   }
-  const depth=netDepth(BAR)
-  for(const s of [-1,1]){
-    const z=MOUTH*s
-    bamboo(f,[0,0,z],[0,BAR+.19,z],.07,12)
-    bamboo(f,[0,BAR,z],[sign*depth,BAR,z],.034,8)
-    bamboo(f,[sign*depth,BAR+.05,z],[sign*1.32,.02,z],.037,8)
-    bamboo(f,[-.05*sign,.042,z],[sign*1.4,.042,z],.04,8)
-    // Diagonal brace and the rope lashings that hold the frame together.
-    bamboo(f,[sign*.04,1.02,z+s*.075],[sign*.98,.03,z+s*.075],.03,8)
-    lash(f,0,BAR,z,.078,1);lash(f,sign*depth,BAR,z,.046,0);lash(f,sign*1.32,.045,z,.05,0)
-    oval(f,0x6f6a5c,sign*.02,.03,z+s*.14,.13,.07,.11)
-    oval(f,0x857d6b,-sign*.09,.025,z-s*.02,.09,.05,.08)
-    panel(7,12,(u,v)=>[sign*u*netDepth(v*BAR),v*BAR,z])
+  cane(b,[0,BAR,-MOUTH-.27],[0,BAR,MOUTH+.27],.068,12);cane(b,[s*top,BAR,-MOUTH-.1],[s*top,BAR,MOUTH+.1],.034);cane(b,[s*DEEP,.042,-MOUTH-.1],[s*DEEP,.042,MOUTH+.1],.04)
+  const m=new T.Mesh(b.finish(false),repaint(new T.MeshLambertMaterial({vertexColors:true})));m.castShadow=m.receiveShadow=true;m.position.x=s*X;return m
+}
+export function goal(root,frames,side){
+  const own=new Goal(side,X*side),cords=new Cords(own.net,true),wood=frame(side),was={x:0,y:0,z:0};root.add(wood,cords.mesh);let last=0
+  function update(game,t){
+    const b=game.b,dt=Math.max(0,Math.min(.05,t-last))*(game.speed??1);last=t
+    // A sudden turn close to the frame can only be the post or the bar.
+    const jump=Math.hypot(b.vx-was.x,b.vy-was.y,b.vz-was.z);was.x=b.vx;was.y=b.vy;was.z=b.vz
+    if(jump>3&&Math.abs(b.x-side*X)<.45&&(Math.abs(Math.abs(b.z)-MOUTH)<.45&&b.y<BAR+.4||Math.abs(b.y-BAR)<.45&&Math.abs(b.z)<MOUTH+.4))own.knock(jump*.6)
+    own.follow(b,dt);cords.sync()
+    wood.rotation.z=-side*Math.sin(t*52)*own.shake*.022;wood.rotation.y=Math.sin(t*43)*own.shake*.013
   }
-  bamboo(f,[0,BAR,-MOUTH-.27],[0,BAR,MOUTH+.27],.068,12)
-  bamboo(f,[sign*depth,BAR,-MOUTH-.1],[sign*depth,BAR,MOUTH+.1],.034,8)
-  bamboo(f,[sign*1.32,.042,-MOUTH-.1],[sign*1.32,.042,MOUTH+.1],.04,8)
-  panel(25,12,(u,v)=>[sign*netDepth(v*BAR),v*BAR,(2*u-1)*MOUTH])
-  panel(25,7,(u,v)=>[sign*v*depth,BAR,(2*u-1)*MOUTH])
-  const geo=new T.BufferGeometry(),pos=new T.Float32BufferAttribute(points,3)
-  geo.setAttribute('position',pos);geo.setIndex(index)
-  const net=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xf1eede,opacity:.59,transparent:true}))
-  net.position.x=X*sign;net.frustumCulled=false
-  scene.add(net)
-  const cord=net.material.color.clone()
-  // The painted net is made of flat cords as thick as string, turned to the camera in the shader.
-  let cords
-  if(look.painted){
-    net.visible=false
-    const g=new T.InstancedBufferGeometry(),data=new T.InstancedInterleavedBuffer(new Float32Array(index.length*3),6)
-    data.setUsage(T.DynamicDrawUsage);g.setAttribute('position',new T.Float32BufferAttribute([0,-1,0,0,1,0,1,1,0,1,-1,0],3));g.setIndex([0,2,1,0,3,2])
-    g.setAttribute('a',new T.InterleavedBufferAttribute(data,3,0));g.setAttribute('b',new T.InterleavedBufferAttribute(data,3,3));g.instanceCount=index.length/2
-    cords=new T.Mesh(g,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{color:net.material},
-      vertexShader:`attribute vec3 a,b;void main(){
-        vec4 p=modelViewMatrix*vec4(a,1.),q=modelViewMatrix*vec4(b,1.);
-        vec3 d=normalize(q.xyz-p.xyz+1e-5),o=normalize(cross(d,p.xyz));vec4 v=mix(p,q,position.x);
-        v.xyz+=o*position.y*max(.0075,-v.z*.00072)+d*(position.x-.5)*.012;gl_Position=projectionMatrix*v;}`,
-      fragmentShader:`uniform vec3 color;void main(){gl_FragColor=vec4(color,1.);
-        #include <colorspace_fragment>
-      }`}))
-    cords.material.uniforms.color={value:net.material.color};cord.set(0xfffaf0)
-    cords.position.x=X*sign;cords.frustumCulled=false;cords.data=data;scene.add(cords)
-  }
-  function update(g,t){
-    const hit=g.ripple,impact=hit&&hit.x*sign>0&&g.phase==='goal'
-    const age=impact?hit.time-g.delay:0
-    for(let i=0;i<pos.count;i++){
-      const x=points[i*3],y=points[i*3+1],z=points[i*3+2]
-      const factor=Math.min(1,Math.abs(x)*1.67)*Math.max(0,Math.min(1,y*4.5))
-      let flex=.015*Math.sin(y*3+z*4+t*2)+.05*Math.sin(y*PI/BAR)
-      if(impact){
-        const r=Math.hypot(y-hit.y,z-hit.z)
-        const a=Math.max(0,age-.029*r)
-        flex+=hit.power*Math.exp(-r*r*.572-a*4.24)*Math.sin(a*22.3)*.94
-      }
-      pos.setXYZ(i,x+sign*factor*flex,y-.052*factor*Math.cos(z*.73)+.009*Math.sin(4*z+y)*factor,z)
-    }
-    if(cords){
-      const to=cords.data.array,from=pos.array
-      for(let i=0;i<index.length;i++){const k=index[i]*3;to[i*3]=from[k];to[i*3+1]=from[k+1];to[i*3+2]=from[k+2]}
-      cords.data.needsUpdate=true
-    }else pos.needsUpdate=true
-  }
-  update.night=k=>net.material.color.copy(cord).multiplyScalar(1-.42*k)
-  return update
+  update.night=()=>{};return update
 }

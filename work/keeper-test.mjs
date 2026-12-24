@@ -48,7 +48,8 @@ try{
   await hold(phone);await phone.waitForTimeout(500)
   const text=k=>phone.textContent(`[data-key=${k}]`)
   assert.deepEqual([await text('pass'),await text('shoot'),await text('lob')],['Throw','Drop','Kick'])
-  await phone.screenshot({path:'snapshots/keeper-phone.jpg',type:'jpeg',quality:82})
+  // The picture can take a while, and he only waits four seconds: so he is given the ball afresh.
+  await phone.screenshot({path:'snapshots/keeper-phone.jpg',type:'jpeg',quality:82});await hold(phone);await phone.waitForTimeout(300)
   await phone.tap('[data-key=shoot]');await phone.waitForTimeout(400)
   s=await state(phone);assert.ok(s.own&&!s.hands,'dropped on a phone')
   assert.deepEqual([await text('pass'),await text('shoot')],['Pass','Kick'])

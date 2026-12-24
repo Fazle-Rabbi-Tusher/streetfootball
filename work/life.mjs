@@ -1,25 +1,23 @@
 // Things that move in the wind and people who watch. Each kind is merged into one mesh and moved by
 // its vertex shader, so a whole crowd costs one draw call and no work per frame.
 import * as T from 'three'
-import {bake,batchMat,shape,group,brush} from './art.mjs'
-import {look,toon,outlined,areas} from './look.mjs'
+import {bake,batchMat,shape,group} from './art.mjs'
+import {folkPaint} from './folk.mjs'
 import {clock,cheer,ballAt} from './sky.mjs'
 
 // The same change is made to the material that is seen and to the one that draws the shadow.
-function moving(name,pars,body,normal='',of=batchMat,more){
+function moving(name,pars,body,of=batchMat){
   const patch=s=>{
     Object.assign(s.uniforms,{clock,cheer,ballAt})
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float clock,cheer;uniform vec3 ballAt;\n'+pars)
-      .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n'+normal)
       .replace('#include <begin_vertex>','#include <begin_vertex>\n'+body)
   }
   const seen=of.clone(),dark=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
+  delete seen.userData.painted
   for(const m of [seen,dark]){m.onBeforeCompile=patch;m.customProgramCacheKey=()=>name}
-  if(more){seen.onBeforeCompile=s=>{patch(s);more(s)};seen.customProgramCacheKey=()=>name+' painted'}
   return [seen,dark]
 }
-let windy,watching,windyArt,watchingArt
-const plain=()=>toon({vertexColors:true,map:brush()})
+let windy,watching
 function put(g,geo,[seen,dark]){
   const m=shape(g,geo,seen,0,0,0);m.customDepthMaterial=dark;m.frustumCulled=false;return m
 }
@@ -33,7 +31,6 @@ export function cloth(g){
     geom.setAttribute('sway',new T.BufferAttribute(a,1))
   },m=>m.userData.hang)
   if(!geo)return
-  if(look.painted)return put(g,geo,windyArt||=moving('windy','attribute float sway;',blow,'',plain(),s=>outlined(s)))
   windy||=moving('windy','attribute float sway;',blow)
   return put(g,geo,windy)
 }
@@ -42,61 +39,65 @@ const blow=`
     transformed.z+=sway*gust*(sin(ride)+.42*sin(ride*2.3+position.y*3.)+.5);
     transformed.x+=sway*gust*.5*sin(ride*.8+1.3);
     transformed.y+=sway*sway*gust*.6;`
-// The same wind for another material: the leaves of trees, which are pictures on small cards.
-export function breezy(material,more){
-  const [seen]=moving('breezy','attribute float sway;',blow,'',material),patch=seen.onBeforeCompile
-  seen.onBeforeCompile=s=>{patch(s);more(s)}
-  return seen
-}
-// People: what one does with himself. Heads always follow the ball.
-export const MOOD={stand:0,wave:1,clap:2,point:3,sit:4,run:5}
-const live=`
-attribute vec4 root,act;attribute vec2 mood;
+// People: what one does with himself. Heads always follow the ball, and everybody throws up his arms at a goal or a save.
+export const MOOD={stand:0,wave:1,clap:2,point:3,sit:4,run:5,fold:6,hips:7,tea:8}
+const LIVE=`
+attribute vec4 root,mood;attribute vec4 part;uniform float clock,cheer;uniform vec3 ballAt;
 vec2 turn(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(v.x*c+v.y*s,v.y*c-v.x*s);}
+vec3 fore(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(v.x,v.y*c+v.z*s,v.z*c-v.y*s);}
+vec3 wide(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(v.x*c-v.y*s,v.y*c+v.x*s,v.z);}
+vec3 roll(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(v.x*c-v.z*s,v.y,v.z*c+v.x*s);}
+bool is(float m){return abs(mood.x-m)<.5;}
+// root: where he stands and how he is turned. mood: what he does, his own beat, how keen he is, his size (as his arms have it).
 void live(inout vec3 p,inout vec3 n){
-  float part=act.x,seed=act.w,keen=mood.y,runs=step(4.5,mood.x),sits=step(3.5,mood.x)-runs;
-  vec2 d=ballAt.xz-root.xz;float look=atan(d.x,d.y)-root.w;look=atan(sin(look),cos(look))*(1.-runs);
-  look=clamp(look,-1.25,1.25)+.12*sin(clock*.6+seed*3.);
-  if(part>.5&&part<1.5){p.xz=turn(p.xz,look*.75);n.xz=turn(n.xz,look*.75);p.y+=.012*sin(clock*1.7+seed);}
-  if(part>3.5){
-    // The legs of a runner swing from the hip.
-    float a=.85*sin(clock*11.+seed+(part<4.5?0.:3.1416));vec2 q=vec2(p.y-act.z,p.z);
-    p.y=act.z+q.x*cos(a)+q.y*sin(a);p.z=q.y*cos(a)-q.x*sin(a);n.yz=vec2(n.y*cos(a)+n.z*sin(a),n.z*cos(a)-n.y*sin(a));
-  }else if(part>1.5){
-    float s=part<2.5?-1.:1.,a=.1+.07*sin(clock*.9+seed+s),close=0.;
-    if(mood.x>.5&&mood.x<1.5)a=2.7+.32*sin(clock*(1.7+keen)+seed+s*.8);
-    else if(mood.x>1.5&&mood.x<2.5){a=1.35;close=.3+.2*sin(clock*6.4+seed);}
-    else if(mood.x>2.5&&mood.x<3.5&&s>0.)a=1.5+.12*sin(clock*2.6+seed);
-    if(runs>.5)a=.2+.9*sin(clock*11.+seed+(s<0.?3.1416:0.));
-    a=mix(a,2.75+.3*sin(clock*9.+seed+s),cheer*step(.55,keen));close*=1.-cheer;
-    vec3 j=vec3(act.yz,0.),q=p-j;float reach=length(q);
-    q.yz=vec2(q.y*cos(a)+q.z*sin(a),q.z*cos(a)-q.y*sin(a));n.yz=vec2(n.y*cos(a)+n.z*sin(a),n.z*cos(a)-n.y*sin(a));
-    q.x-=s*close*reach;p=q+j;
+  float bone=part.x,seed=mood.y,keen=mood.z,size=mood.w,s=bone<2.5?-1.:1.;bool runs=is(5.),sits=is(4.);
+  float joy=runs?0.:clamp(cheer*1.5-.35*fract(seed*1.7),0.,1.)*step(.52,keen+.25*fract(seed*3.1));
+  vec2 d=ballAt.xz-root.xz;float look=atan(d.x,d.y)-root.w;look=runs?0.:clamp(atan(sin(look),cos(look)),-1.25,1.25)+.1*sin(clock*.6+seed*3.);
+  if(bone>.5&&bone<1.5){vec3 q=p-vec3(0.,part.z-.16*size,0.);q=fore(q,.05*sin(clock*.8+seed)-joy*.22);p=q+vec3(0.,part.z-.16*size+.008*sin(clock*1.7+seed),0.);p.xz=turn(p.xz,look*.75);n.xz=turn(n.xz,look*.75);}
+  else if(bone>3.5){
+    // The legs of a runner swing from the hip, the knee folds on the way forward.
+    float f=clock*11.+seed+(bone<4.5?0.:3.1416);vec3 j=vec3(part.y,part.z,0.),k=vec3(0.,-part.z*.5,0.),q=p-j-k;float b=-(.55-.55*sin(f+1.2))*part.w*1.6;
+    q=fore(q,b)+k;n=fore(n,b);float a=.8*sin(f)+.12;p=fore(q,a)+j;n=fore(n,a);
+  }else if(bone>1.5){
+    // An arm: forward, out to the side, turned inwards, bent at the elbow.
+    // The numbers put the hands where they belong for an elbow .30 below the shoulder: on the knees, on the hips, before the breast.
+    float w=sin(clock*(3.4+2.*keen)+seed),slow=sin(clock*.9+seed+s);vec4 o=vec4(.05+.04*slow,.11,.2,.24);
+    if(is(1.))o=s>0.==(fract(seed*2.3)>.5)?vec4(2.63,1.14+.12*w,1.23,1.33+.42*w):o;
+    else if(is(2.))o=mix(vec4(.21,.41,.50,1.80),vec4(.40,.29,.83,1.71),.5+.5*sin(clock*12.+seed));
+    else if(is(3.))o=s>0.?vec4(1.45+.06*slow,.10,.0,.12):vec4(-.36,.75,1.,1.58);
+    else if(sits)o=vec4(.21+.02*slow,.20,.62,1.02);
+    else if(runs)o=vec4(.15-.85*sin(clock*11.+seed+(s<0.?0.:3.1416)),.12,.25,1.55);
+    else if(is(6.))o=vec4(.42+.015*slow,.155,s>0.?1.35:1.47,s>0.?1.72:1.59);
+    else if(is(7.))o=vec4(-.36,.75,1.,1.58);
+    else if(is(8.)&&s>0.)o=mix(vec4(.12,.29,.57,1.77),vec4(.50,.29,.68,2.23),smoothstep(.55,.9,slow));
+    o=mix(o,vec4(-.19+.12*sin(clock*8.+seed+s),2.65,-1.51,.45+.25*sin(clock*9.+seed)),joy);
+    vec3 j=vec3(part.yz,0.),k=vec3(0.,-.30*size,0.),q=fore(p-j-k,o.w*part.w)+k;n=fore(n,o.w*part.w);
+    q=wide(roll(q,s*o.z),s*o.y);n=wide(roll(n,s*o.z),s*o.y);p=fore(q,o.x)+j;n=fore(n,o.x);
   }
   // Weight from one foot to the other, a slow lean, and the turn of the shoulders toward the play.
-  float up=max(0.,p.y-.5)*(1.-sits*.5),slow=clock*(.55+keen*.5)+seed;
-  p.xz+=up*vec2(.05*sin(slow)+.02*sin(slow*2.7),.035*sin(slow*.83+1.)+.05*cheer);
+  float up=max(0.,p.y-.5)*(sits?.5:1.),t=clock*(.55+keen*.5)+seed;
+  p.xz+=up*vec2(.05*sin(t)+.02*sin(t*2.7),.035*sin(t*.83+1.)+.04*joy+(is(2.)?.03:0.));
   float twist=look*.32*smoothstep(.5,1.,p.y);p.xz=turn(p.xz,twist);n.xz=turn(n.xz,twist);
-  p.y+=runs*.07*abs(sin(clock*11.+seed));
-  p.y+=cheer*(1.-runs)*abs(sin(clock*(5.2+keen*2.)+seed))*.32*keen*(1.-sits*.75);
+  p.y+=runs?.07*abs(sin(clock*11.+seed)):joy*abs(sin(clock*(5.+keen*1.8)+seed))*.3*keen*(sits?.12:1.);
   p.xz=turn(p.xz,root.w);n.xz=turn(n.xz,root.w);p+=root.xyz;
 }`
-const stir=['vec3 still=vec3(0.,1.,0.);live(transformed,still);','vec3 where=position;live(where,objectNormal);']
+/**
+ * Merges everybody in the list into one mesh in `scene`: {g: person(null,...), x,y,z, turn, mood, seed: his own beat, keen: 0 to 1}.
+ */
 export function people(scene,list){
-  const g=group(scene),holder=group(g)
-  for(const who of list){holder.add(who.g);who.g.traverse(m=>{m.userData.who=who})}
-  const geo=bake(g,true,(geom,m)=>{
-    const {x,y=0,z,turn,seed,keen,mood=0,g}=m.userData.who,n=geom.attributes.position.count,s=g.scale.x
-    const root=new Float32Array(n*4),act=new Float32Array(n*4),feel=new Float32Array(n*2),[part=0,jx=0,jy=0]=m.userData.part||[]
-    for(let i=0;i<n;i++){root.set([x,y,z,turn],i*4);act.set([part,jx*s,jy*s,seed],i*4);feel[i*2]=mood;feel[i*2+1]=keen}
-    if(look.painted&&m.userData.ink===0)geom.attributes.hull.array.fill(-1)
-    geom.setAttribute('root',new T.BufferAttribute(root,4));geom.setAttribute('act',new T.BufferAttribute(act,4));geom.setAttribute('mood',new T.BufferAttribute(feel,2))
+  const own={clock,cheer,ballAt},all={},idx=[],hold=group(scene);let from=0
+  for(const who of list)who.g.traverse(m=>{
+    if(!m.isMesh)return
+    const {x,y=0,z,turn,seed,keen,mood=0,g}=who,s=g.scale.x,a=m.geometry.attributes,n=a.position.count,add=(k,f)=>{const to=all[k]||=[];for(let i=0;i<n;i++)f(to,i)}
+    const does=mood===MOOD.stand&&g.userData.arms?[6,6,7,8][Math.floor(seed*7)%4]:mood,p=a.part.array
+    for(const k of ['position','normal','color','spot','stuff']){const q=a[k].array,f=k==='position'?s:1,to=all[k]||=[];for(const v of q)to.push(v*f)}
+    add('part',(to,i)=>to.push(p[i*4],p[i*4+1]*s,p[i*4+2]*s,p[i*4+3]));add('root',to=>to.push(x,y,z,turn));add('mood',to=>to.push(does,seed,keen,s*m.geometry.userData.elbow/.30))
+    for(const i of m.geometry.index.array)idx.push(i+from);from+=n;m.geometry.dispose()
   })
-  g.remove(holder)
-  if(look.painted)return areas(put(g,geo,watchingArt||=moving('watching',live,...stir,plain(),s=>{
-    // The way a corner moves is worked out once, with its normal, and used again for its place.
-    s.vertexShader=s.vertexShader.replace(stir[0],'transformed=where;');outlined(s,{shine:.35})
-  })),geo.attributes.root,1.9)
-  watching||=moving('watching',live,...stir)
-  return put(g,geo,watching)
+  const geo=new T.BufferGeometry();for(const k in all)geo.setAttribute(k,new T.BufferAttribute(new Float32Array(all[k]),all[k].length/from));geo.setIndex(idx)
+  // The same movement for the picture and for the shadow.
+  const dark=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});dark.customProgramCacheKey=()=>'folk shade'
+  dark.onBeforeCompile=s=>{Object.assign(s.uniforms,own);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+LIVE).replace('#include <begin_vertex>','vec3 transformed=position,flat3=vec3(0.,1.,0.);live(transformed,flat3);')}
+  watching||=folkPaint({uniforms:own,pars:LIVE,move:'live(where,objectNormal);',key:'crowd'})
+  return put(hold,geo,[watching,dark])
 }

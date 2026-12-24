@@ -11,7 +11,8 @@ try{
   page.on('console',m=>{if(['error','warning'].includes(m.type()))console.log(m.type(),m.text().slice(0,450))})
   await page.goto(new URL(prod?'dist/Goli Football.html':'test.html',import.meta.url).href)
   await page.evaluate(()=>document.fonts.ready)
-  if(!await page.evaluate(()=>document.body.classList.contains('field')&&getComputedStyle(document.getElementById('cover')).backgroundImage.includes('data:image/webp')))throw Error('Field cover art missing')
+  await page.waitForSelector('#cover .pic')
+  if(!await page.evaluate(()=>document.querySelector('.pitch.on').dataset.pitch==='2'))throw Error('A new player starts on Para Field')
   const shot=async name=>await page.screenshot({path:'snapshots/'+name+'.jpg',type:'jpeg',quality:95})
   const status=async()=>console.log(await page.evaluate(()=>{const g=window.checkGame?.game;return {status:document.querySelector('#dialog').innerText.slice(0,220),clock:document.querySelector('time').innerText,phase:g?.phase,pos:g?.user.x,owner:g?.owner?.name,draw:window.checkGame?.view?.renderer.info.render}}))
   await shot('title')
@@ -33,7 +34,7 @@ try{
   await page.click('[data-opt="wide"][data-val="3"]')
   await page.click('#again');await page.waitForSelector('#loading',{state:'hidden'})
   await page.keyboard.press('Escape');await page.click('#homeBtn')
-  await page.click('#next');await page.click('#play');await page.waitForSelector('#loading',{state:'hidden'})
+  await page.click('[data-pitch="0"]');await page.click('#play');await page.waitForSelector('#loading',{state:'hidden'})
   await shot('city');await status()
   if(!prod){
     await page.evaluate(()=>{window.checkGame.game.time=.08;window.checkGame.game.phase='play'})

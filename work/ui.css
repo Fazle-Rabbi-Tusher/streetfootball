@@ -1,407 +1,331 @@
+/* The interface is a school exercise book: ruled pages, tape, cut paper and rickshaw plates. The papers themselves
+   (--p-page, --p-red and so on) are drawn by ink.mjs and stretched between their corners with border-image. */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-:root{--ink:#081d19;--paper:#fff4d9;--yellow:#ffce32;--red:#f53829;--x:5.6vw;--y:5.5vh;--u:min(1vw,1.77vh);--font:Barlow,Arial,sans-serif;--tall:Condensed,Arial,sans-serif}
-html,body{margin:0;overflow:hidden;background:var(--ink);color:var(--paper);font:600 16px var(--font);user-select:none;touch-action:none;width:100%;height:100%}
-button{appearance:none;cursor:pointer;background:none;border:0;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:.46em;font:700 1em var(--tall);letter-spacing:.045em;text-transform:uppercase;transition:background .15s,color .15s,transform .15s,border-color .15s;padding:0}
-button:focus-visible{outline:3px solid #fff;outline-offset:5px}
-button:active{scale:.96}
-button svg,svg.icon{stroke:currentColor;fill:none;width:1.18em;height:1.18em;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;flex:none}
+:root{--ink:#24130f;--paper:#fff3d6;--yellow:#ffc928;--red:#e0302a;--green:#128a56;--blue:#1c6f9c;--orange:#e2761b;--edge:max(3.4vw,calc(var(--sl) + 8px));--edge2:max(3.4vw,calc(var(--sr) + 8px));--font:Barlow,Arial,sans-serif;--tall:Condensed,Arial,sans-serif;--poster:Anton,Condensed,sans-serif;--latin:Condensed,Arial,sans-serif;--drop:2px 3px 0 #24130f8c;
+ --rule:repeating-linear-gradient(#0000 0 25px,#7fb2d463 25px 26px);
+ /* iPhone: keep everything clear of the status bar, the notch and the home bar. A game saved to the home screen is drawn under
+    the status bar, and iOS blurs whatever sits there, so the top row starts well below it. */
+ --st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--top:max(2.6vh,10px,calc(var(--st) * 1.4))}
+html,body{margin:0;overflow:hidden;background:var(--ink);color:var(--ink);font:600 16px var(--font);width:100%;height:100%}
+/* No zoom on a double tap, no selection or call-out on a long press. */
+html,body,button,canvas,#hud,#home,#overlay{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{appearance:none;cursor:pointer;background:none;border:0;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:.46em;font:400 1em var(--poster);letter-spacing:.03em;text-transform:uppercase;transition:transform .12s,filter .12s;padding:0}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#home button:focus-visible,#hud button:focus-visible,#tools button:focus-visible{outline-color:#fff;box-shadow:0 0 0 8px var(--ink)}
+button:active{transform:translateY(2px) scale(.97)}
+button svg,svg.icon{stroke:currentColor;fill:none;width:1.18em;height:1.18em;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round;flex:none}
 [hidden]{display:none!important}
 #home,#cover,#game,#hud,#overlay,#loading{position:absolute;inset:0;width:100%;height:100%}
-#cover{background:url(COVER_ART) 62% 50%/cover no-repeat}
-/* The neighbourhood field and the riverbank have their own pictures, by day and by night, rendered by:
-   node scene-sheet.mjs cover --venue=2, and node bank-sheet.mjs cover */
-.field #cover{background-image:url(FIELD_DAY)}
-.field.night #cover{background-image:url(FIELD_NIGHT)}
-.river #cover{background-image:url(RIVER_DAY)}
-.river.night #cover{background-image:url(RIVER_NIGHT)}
-.field #cover:before,.field .dusk,.river #cover:before,.river .dusk{display:none}
-.field #home #cover:after,.river #home #cover:after{background:linear-gradient(90deg,#021815c9 0%,#02181599 26%,#02181538 46%,transparent 62%),linear-gradient(0deg,#02141299,transparent 24%)}
-#cover:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0218156b 0%,#02181521 34%,transparent 58%),linear-gradient(0deg,#02141244,transparent 15%)}
-.country,#tools,.venue,.front{position:absolute;display:flex;align-items:center}
-.country,.front,.venue{left:var(--x)}
-.country{font:700 clamp(16px,1.47vw,30px) var(--tall);gap:.72em;letter-spacing:.17em;text-transform:uppercase;top:var(--y);height:clamp(34px,3.25vw,62px)}
-.flag{width:2.22em;height:auto;transform:rotate(-3deg)}
-#tools{right:3.65vw;top:var(--y);gap:clamp(7px,.84vw,20px);z-index:3}
-.round,.small{border:1px solid #fff7db73;background:#061915ab;box-shadow:0 2px 14px #041b1533}
-.round{width:clamp(36px,3.44vw,66px);aspect-ratio:1;border-radius:50%;font-size:clamp(15px,1.36vw,26px);backdrop-filter:blur(7px)}
-.round svg{stroke-width:1.9}
-.front{top:49.7%;transform:translateY(-50%);flex-direction:column;align-items:flex-start;--unit:var(--u)}
+
+/* ---- Plates, slips and stickers */
+.primary,.outline,.dialogBtn,.choice button,#celebrate button,#prompt,.meta,#airHint,#keeperHint,#help,#ping,#turn,.country,#score>*{border:7px solid transparent;border-image:var(--p-pale,linear-gradient(var(--paper),var(--paper))) 32 fill/15px stretch}
+.primary{border-image-source:var(--p-red,linear-gradient(var(--red),var(--red)));color:var(--paper);text-shadow:0 2px 0 #24130fb0}
+/* A layer of its own is turned as one picture: otherwise hairlines show between the nine parts of a crooked paper. */
+.row button,.meta,.country,#score>*,#announce,#dialog .dialogBtn,#celebrate button{will-change:transform}
+.meta,#airHint,#keeperHint,#help,#ping,#turn,.country{border-image:var(--p-slip,linear-gradient(var(--paper),var(--paper))) 60 fill/22px round}
+.round{width:clamp(44px,3.4vw,64px);aspect-ratio:1;border-radius:50%;font-size:clamp(19px,1.5vw,28px);background:var(--paper);color:var(--ink);border:2.5px solid var(--ink);box-shadow:inset 0 0 0 2px #fff,var(--drop)}
+.round svg{stroke-width:2.4}
+@media(hover:hover){.primary:hover,.outline:hover,.dialogBtn:hover,.choice button:hover,#celebrate button:hover{transform:translateY(-2px) rotate(-.8deg);filter:brightness(1.06)}.round:hover{background:var(--yellow)}.pitch:hover{transform:translateY(-5px) rotate(0)}}
+
+/* ---- Title screen */
+#cover{overflow:hidden;background:#3aa0cf;pointer-events:none}
+.night #cover{background:#1b215a}
+/* The game's own players on every pitch, by day and by night. They stand in the right half, the lettering on the left. */
+.p0.light{background-image:url(assets/title-0-day.webp)}.p0.dark{background-image:url(assets/title-0-night.webp)}
+.p1.light{background-image:url(assets/title-1-day.webp)}.p1.dark{background-image:url(assets/title-1-night.webp)}
+.p2.light{background-image:url(assets/title-2-day.webp)}.p2.dark{background-image:url(assets/title-2-night.webp)}
+.p3.light{background-image:url(assets/title-3-day.webp)}.p3.dark{background-image:url(assets/title-3-night.webp)}
+#cover .pic{position:absolute;inset:0;background-size:cover;background-position:72% 60%;animation:show .6s,drift 24s .6s ease-in-out infinite alternate;transform-origin:72% 70%}
+@keyframes show{from{opacity:0}}@keyframes drift{to{transform:scale(1.035)}}
+.country,#tools,.front{position:absolute;display:flex;align-items:center}
+.country{left:var(--edge);top:var(--top);gap:.55em;height:44px;padding:0 9px;font:700 clamp(15px,1.3vw,24px) var(--tall);letter-spacing:.08em;text-transform:uppercase;rotate:-1deg}
+.flag{width:2em;height:auto}
+#tools{right:var(--edge2);top:var(--top);gap:clamp(6px,.7vw,16px);z-index:3}
+#tools .round:nth-child(odd) svg{rotate:-5deg}#tools .round:nth-child(even) svg{rotate:4deg}
+.front{left:var(--edge);bottom:max(3vh,calc(var(--sb) + 8px));flex-direction:column;align-items:flex-start;--unit:min(1vw,1.72vh);gap:calc(1.1 * var(--unit))}
 h1{padding:0;margin:0;line-height:0}
-#logo{width:calc(40.2 * var(--unit));height:auto;margin-left:calc(-1.04 * var(--unit));filter:drop-shadow(0 5px 2px #00151159)}
-.meta,.meta>span,.row,#pitch,.venue{display:flex;align-items:center}
-.meta{gap:1.1em;font:700 max(14px,calc(1.32 * var(--unit))) var(--tall);letter-spacing:.075em;margin:calc(1.4 * var(--unit)) 0 calc(1.9 * var(--unit)) .36em}
-.meta>span{gap:.5em;white-space:nowrap}
-.meta svg.icon{color:var(--yellow);width:1.13em;height:1.13em}
-i{height:.91em;width:1px;display:inline-block;background:#fff7d976;transform:skew(-11deg)}
-.row{gap:calc(1.15 * var(--unit));margin-left:.32em}
-.primary,.outline{height:calc(4.54 * var(--unit));min-height:42px;transform:skew(-8deg);border-radius:3px}
-.primary{background:var(--red);color:#fff9e6;font-size:max(19px,calc(1.99 * var(--unit)));box-shadow:0 4px #a61c17,0 8px 25px #061a174d;width:calc(15.8 * var(--unit));min-width:128px}
-.primary svg.icon{width:.91em;height:.91em;transform:skew(8deg)}
-.outline{font-size:max(15px,calc(1.47 * var(--unit)));border:1.5px solid #fff5d99e;background:#02191490;width:calc(12.74 * var(--unit));min-width:100px}
-.outline svg.icon{transform:skew(8deg)}
-.venue{bottom:var(--y);gap:clamp(6px,1vw,18px)}
-.small{width:clamp(29px,2.39vw,49px);aspect-ratio:1;border-radius:3px;font-size:clamp(13px,1vw,23px);background:#06191560}
-#prev svg{transform:rotate(180deg)}
-#pitch{font-size:clamp(16px,1.42vw,33px);gap:.57em;letter-spacing:.064em;padding:.3em}
-#pitch svg.icon{color:var(--yellow);width:1.04em}
-#bn{font:700 .84em Hind,sans-serif;letter-spacing:normal;color:#f7ebd4c9;padding-top:.19em}
-@media(hover:hover){.round:hover,.small:hover,.outline:hover,.dialogBtn:hover{background:var(--paper);color:var(--ink);border-color:var(--paper)}.primary:hover{background:#ff4933;transform:translateY(-3px) skew(-8deg)}#pitch:hover{color:var(--yellow)}}
-#loading,#overlay{background:#031613b0;backdrop-filter:blur(9px);display:grid;place-content:center;z-index:8}
-#loading{font:400 clamp(26px,4vw,80px) Anton;text-transform:uppercase;letter-spacing:.02em;color:var(--yellow)}
+#logo{width:calc(45 * var(--unit));height:auto;margin:0 0 calc(-1.2 * var(--unit)) calc(-.8 * var(--unit))}
+.meta{display:flex;align-items:center;flex-wrap:wrap;gap:.2em .85em;padding:.05em .8em;font:700 clamp(14px,calc(1.4 * var(--unit)),24px) var(--tall);letter-spacing:.05em;text-transform:uppercase;rotate:-.6deg}
+.meta>span{display:flex;align-items:center;gap:.4em;white-space:nowrap}
+.meta svg.icon{color:var(--red)}
+.meta i{width:5px;height:5px;border-radius:50%;background:var(--red)}
+.row{display:flex;flex-wrap:wrap;gap:10px calc(.9 * var(--unit));align-items:center}
+.primary,.outline{height:calc(5.4 * var(--unit));min-height:46px;font-size:clamp(17px,calc(1.75 * var(--unit)),32px);padding:0 .75em 3px;white-space:nowrap}
+.row .primary{font-size:clamp(22px,calc(2.6 * var(--unit)),46px);height:calc(6.2 * var(--unit));min-height:50px;rotate:-1.2deg}
+.row .outline:nth-child(odd){rotate:.8deg}.row .outline:nth-child(even){rotate:-.6deg}
+#pitches{display:flex;gap:calc(1.1 * var(--unit));margin-top:calc(.7 * var(--unit))}
+.pitch{position:relative;flex-direction:column;gap:0;width:calc(14.4 * var(--unit));padding:calc(.5 * var(--unit)) calc(.5 * var(--unit)) 0;background:var(--paper);border:2px solid var(--ink);box-shadow:var(--drop)}
+.pitch:nth-child(odd){rotate:-1.4deg}.pitch:nth-child(even){rotate:1.1deg}
+.pitch i{width:100%;aspect-ratio:5/3;border:1.5px solid var(--ink);background-color:#8fc6d6;background-size:auto 138%;background-position:80% 72%}
+.pitch span{padding:.18em 0 .24em;font-size:clamp(12px,calc(1.35 * var(--unit)),22px);line-height:1.2;white-space:nowrap;letter-spacing:.02em}
+.pitch.on{background:var(--yellow);translate:0 -6px;scale:1.05;z-index:1}
+/* A strip of tape holds the chosen one. */
+.pitch.on:before{content:'';position:absolute;top:-9px;left:32%;width:36%;height:16px;background:#ffe3a4e0;border:solid #b98a3c55;border-width:0 1px;rotate:-4deg}
+
+/* ---- Loading */
+#loading,#overlay{background:#24130f99;display:grid;place-content:center;z-index:8}
+#loading{background:var(--rule),var(--paper);color:var(--ink);font:400 clamp(28px,4.4vw,72px) var(--poster);text-transform:uppercase}
+#loading:before{content:'';position:absolute;top:0;bottom:0;left:max(9vw,34px);width:2px;background:#e0302a88}
 #loading span{animation:blink .6s infinite alternate}
-@keyframes blink{to{opacity:.1}}
-#dialog{position:relative;width:min(435px,92vw);padding:28px 32px 30px;border:1px solid #f5efd240;border-top:4px solid var(--yellow);border-radius:5px;background:linear-gradient(140deg,#143932,#081e1b 65%);box-shadow:0 25px 100px #0006;max-height:94dvh;overflow:auto;touch-action:pan-y}
-h2{font:400 40px Anton;letter-spacing:.025em;text-transform:uppercase;transform:skew(-6deg);margin:0 0 16px;color:var(--paper)}
-#close{position:absolute;right:21px;top:24px;width:34px;z-index:1}
-#dialog p{font-size:15px;line-height:1.45;color:#ebecd6;margin:9px 0 13px}
-#dialog strong{color:var(--yellow)}
-#dialog .dialogBtn{width:100%;font-size:19px;height:45px;margin-top:10px;min-height:40px}
-.dialogBtn:not(.primary){border:1px solid #fefff342;border-radius:3px}
-.choice{display:flex;gap:5px;margin-bottom:19px}
-.choice button{border:1px solid #fff3d639;flex:1;padding:10px 0;border-radius:2px}
-.choice button.on{color:var(--ink);background:var(--yellow)}
-label,.eyebrow{display:block;color:var(--yellow);font:700 15px var(--tall);letter-spacing:.15em;text-transform:uppercase;margin:0 0 7px}
-.control,.stat{border-bottom:1px solid #fff1c928;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0}
-.stat{font:700 22px var(--tall)}
-.stat span{font:600 16px var(--font);color:#ebecd6}
-.stat b{width:30%;text-align:center}
-.stat.head{color:var(--yellow);text-transform:uppercase;font-size:26px}
-kbd{border:1px solid #fff6e46b;font:700 16px var(--tall);padding:1px 6px 3px;border-radius:3px;display:inline-block;color:var(--paper);line-height:1.17}
-#hud{pointer-events:none;text-transform:uppercase;text-shadow:0 2px 5px #1029275c}
-#score,#help,#prompt,#announce{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
-#score{top:3.6vh;display:flex;font:700 clamp(16px,1.65vw,36px) var(--tall);box-shadow:0 4px 12px #051b1b45;transform:translateX(-50%) skew(-7deg);background:#081e1bf7;letter-spacing:.045em;overflow:hidden;border-radius:3px;align-items:center}
-#score>*{height:2em;display:grid;place-content:center}
-#score span{width:4.77em}
-#score time{width:3.54em;color:var(--yellow);font-variant-numeric:tabular-nums}
-#score b{font:400 1.06em Anton;background:var(--paper);color:var(--ink);height:1.89em;width:1.58em;text-shadow:none}
-.green{background:#007755}.red{background:#d23020}
-#marker,#power{position:absolute;display:flex;align-items:center;flex-direction:column;transform:translate(-50%,-100%);will-change:transform}
-#name{font:700 clamp(13px,1.12vw,24px) var(--tall);color:white;letter-spacing:.04em;padding:1px .52em 2px;background:#081b18d9;border-radius:3px 3px 0 0}
-.tip{border:6px solid transparent;border-top:9px solid var(--yellow);margin-top:4px}
-.meter,#power{background:#081b18;height:3px;width:100%}
-.meter div{height:100%;background:#48f1a1}
-/* The power of a held kick. The green band is the sweet spot of a shot: the bar turns green inside it and red past it. */
-#power{width:clamp(104px,9.4vw,176px);height:clamp(13px,1.1vw,20px);border:2px solid var(--ink);border-radius:3px;display:block;box-shadow:0 0 0 1.5px #fff4d9d9,0 2px 8px #0008}
-#power div{height:100%;width:calc(var(--v,0) * 100%);background:var(--yellow)}
-#power i{display:none;position:absolute;top:-5px;bottom:-5px;left:calc(var(--lo,0) * 100%);width:calc((var(--hi,0) - var(--lo,0)) * 100%);border:2px solid #fff;border-radius:3px;background:#1fce6bd9;transform:none;margin:0;box-shadow:0 0 0 1px var(--ink)}
-#power.aim i{display:block}
-#power.in div{background:#2fe57e}#power.in i{background:#5dffa3;box-shadow:0 0 0 1px var(--ink),0 0 12px 3px #5dffa3}
-#power.over div{background:#ff5a3c}
-#perfect{position:absolute;transform:translate(-50%,-100%);font:400 clamp(25px,3vw,52px) Anton,Hind,sans-serif;line-height:1.1;letter-spacing:.03em;white-space:nowrap;color:#5dffa3;-webkit-text-stroke:.17em var(--ink);paint-order:stroke fill;animation:perfect 1s ease-out both;will-change:transform,opacity}
-#perfect.foe{color:#ff9a7d}
-.bn #perfect{font-family:Hind,sans-serif;font-weight:700}
-@keyframes perfect{0%{opacity:0;scale:.5}14%{opacity:1;scale:1.18}26%{scale:1}72%{opacity:1;translate:0 -8px}100%{opacity:0;translate:0 -24px}}
-@media(prefers-reduced-motion:reduce){#perfect{animation:none}}
-#announce{top:42%;font:400 clamp(38px,6.5vw,115px) Anton;background:#061e1bea;color:var(--yellow);transform:translate(-50%,-50%) skew(-7deg) rotate(-3deg);padding:.05em .5em .08em;box-shadow:0 5px var(--red)}
-#prompt{bottom:16%;display:flex;align-items:center;gap:.5em;padding:7px 16px;border-radius:3px;color:#ffda43;background:#061e1bea;font:700 clamp(15px,1.34vw,28px) var(--tall);letter-spacing:.09em}
-#help{bottom:2.5vh;display:flex;gap:1.25em;align-items:center;padding:.6em 1.12em;border-radius:4px;background:#061915d6;font:700 clamp(13px,1vw,24px) var(--tall);letter-spacing:.05em}
-#help kbd{margin-right:.22em;font-size:1em;color:var(--yellow)}
-#help>span:first-child kbd{margin-left:.22em}
-#slideHint,#slideKey{color:#ffe17b}
-#mobile [data-key="lob"].slide-ready{background:#b54817eb;border-color:#ffdf88;box-shadow:0 0 0 3px #ffd96c38}
-body.live #tools{top:3.6vh;right:3vw}
-body.live .round{width:clamp(32px,3vw,60px)}
-#mobile{display:none;pointer-events:none}
-#mobile button,#stick{position:absolute;background:#091d1ab8;pointer-events:auto;color:white;border:2px solid #fff7dd96;border-radius:50%;font:700 clamp(13px,2.2vh,22px) var(--tall);--pad:clamp(50px,11vh,92px);width:var(--pad);height:var(--pad)}
-#mobile button.down{background:#ffcf32;color:var(--ink)}
-#mobile [data-key=shoot]{right:4vw;bottom:5vh;background:#e82f23d9}
-#mobile [data-key=pass]{right:calc(4vw + var(--pad) * 1.22);bottom:5vh}
-#mobile [data-key=sprint]{right:4vw;bottom:calc(5vh + var(--pad) * 1.22)}
-#mobile [data-key=skill]{right:calc(4vw + var(--pad) * 1.22);bottom:calc(5vh + var(--pad) * 1.22)}
-#stick{width:calc(2.22 * var(--pad));height:calc(2.22 * var(--pad));left:5vw;bottom:5vh;background:#09222260}
-#stick div{position:absolute;left:29%;top:29%;width:42%;height:42%;background:#fff9e5c4;border-radius:100%}
-.touch #help{display:none}.touch #mobile{display:block}
-@media(orientation:portrait){
- #mobile button,#stick{--pad:clamp(45px,15.5vw,78px);font-size:clamp(13px,3.5vw,18px)}
- #prompt{bottom:25.5%}
-}
-@media(max-aspect-ratio: 4/3){
- #cover{background-position:56% 50%}
- .front{--unit:1.13vw;top:52%}
-}
-@media(max-aspect-ratio: 9/10){
- :root{--x:6vw;--y:4vh}
- #cover{background-size:auto 76%;background-position:79% top}
- #cover:after{background:linear-gradient(0deg,#031e1c 1%,#031e1c 24%,#031e1cba 32%,transparent 60%)}
- .field #home #cover:after,.river #home #cover:after{background:linear-gradient(0deg,#031e1c 1%,#031e1c 24%,#031e1cba 32%,transparent 60%)}
- .front{--unit:min(1.95vw,1.045vh);top:auto;bottom:14.5%;transform:none}
- .country{font-size:14px;text-shadow:0 1px 4px black}
- #tools{right:var(--x)}
- .row{gap:12px}
- .primary{width:37vw}.outline{width:34vw}
- .meta{margin:2vw 0 3.5vw 1vw}
- #score{top:calc(4vh + 41px)}
- #help{font-size:11px;gap:.65em}
- #help>span:first-child{display:none}
-}
-@media(max-height:540px) and (orientation:landscape){
- :root{--y:4vh}
- .front{--unit:1.68vh;top:49.8%}
- .country{font-size:13px}
- .round{width:32px}
- .primary,.outline{min-height:34px;font-size:15px;min-width:96px}
- .outline{font-size:13px}
- .meta{font-size:12px}
- #pitch{font-size:14px}
- #dialog{padding:15px 25px}
- #close{top:12px}
- h2{font-size:28px;margin-bottom:8px}
- .control,.stat{padding:4px 0}
- #dialog p{font-size:13px}
- #dialog .dialogBtn{height:35px;min-height:34px;margin-top:6px}
- .choice{margin-bottom:9px}
- .choice button{padding:6px}
- #help{font-size:11px}
-}
-#airHint{position:absolute;left:50%;bottom:13%;transform:translateX(-50%) skew(-6deg);font:700 clamp(15px,1.47vw,28px) var(--tall);line-height:1.35;letter-spacing:.07em;background:#12201ced;color:#ffdf32;border-bottom:3px solid #ffda3e;padding:4px 15px;white-space:nowrap}
-#announce{top:18%;font-size:clamp(25px,3.57vw,70px);background:#09231fe8}
-#game{filter:saturate(.97) contrast(1.015)}
-#hud{box-shadow:inset 0 0 10vmin #2a0e0329}
-#mobile [data-key=lob]{right:calc(4vw + var(--pad) * 2.44);bottom:5vh}
-#mobile [data-key=flick]{right:calc(4vw + var(--pad) * 2.44);bottom:calc(5vh + var(--pad) * 1.22)}
-#mobile [data-key=roll]{right:4vw;bottom:calc(5vh + var(--pad) * 2.44)}
-#dialog:has(.control){padding:18px 27px}
-#dialog:has(.control) #close{top:17px}
-#dialog:has(.control) h2{font-size:32px;margin-bottom:8px}
-.control{padding:3px 0}
-#dialog:has(.control) p{margin:7px 0 8px;line-height:1.36}
-#dialog:has(.control) .dialogBtn{margin-top:5px}
-@media(max-height:660px) and (min-width:625px){
-  #dialog:has(.control){width:min(720px,94vw);max-height:95dvh}
-  #dialog:has(.control) .control{display:inline-flex;width:48%;font-size:14px;margin-right:2%;padding:2px 0}
-  #dialog:has(.control) .control kbd{font-size:13px}
-}
-@media(max-width:830px){
-  #help{font-size:12px;gap:.71em}
-  #help>span:first-child{display:none}
-}
-@media(max-width:570px){#help>span:nth-child(2),#help>span:last-child{display:none}}
-@media(orientation:portrait){
-  #mobile button,#stick{--pad:clamp(41px,13.4vw,72px)}
-  #announce{top:23%}#airHint{bottom:27%}
-  #mobile [data-key=roll]{right:calc(4vw + var(--pad) * 1.22)}
-}
-@media(max-height:480px){
-  #mobile button,#stick{--pad:clamp(39px,11.45vh,54px)}
-  #announce{top:21%}
-}
+#loading .road{position:relative;height:.9em;margin-top:.25em;border-bottom:5px solid var(--red);border-radius:2px 5px 3px 6px}
+#loading .road:after{content:'';position:absolute;inset:auto 0 -5px;height:5px;background:var(--paper);opacity:.72;transform-origin:right;transform:scaleX(calc(1 - var(--k,0)));transition:transform .25s}
+#loading .road div{position:absolute;inset:0;transform:translateX(calc(var(--k,0) * 100%));transition:transform .25s}
+#loading .road svg{position:absolute;left:-.4em;bottom:0;width:.8em;height:.8em;stroke-width:1.6;fill:#fff;animation:spin .9s linear infinite}
+@keyframes blink{to{opacity:.1}}@keyframes spin{to{transform:rotate(360deg)}}
 
-/* Touch layout: a floating stick for the left thumb and an arc of buttons under the right thumb. */
-#zone{position:absolute;left:0;top:15vh;bottom:0;width:46vw;pointer-events:auto}
-#stick{pointer-events:none!important;opacity:.5;transition:opacity .15s}
-#stick.on{opacity:1}
-#mobile button{display:grid;place-content:center;line-height:1;letter-spacing:.04em;padding:0;box-shadow:0 3px 12px #0006;width:calc(var(--pad) * var(--s,1));height:calc(var(--pad) * var(--s,1))}
-#mobile button.dim{opacity:.38}
-#mobile button[data-key=shoot]{--s:1.36;right:3.5vw;bottom:6vh;border-color:#fff1e2;background:conic-gradient(#0000 calc(var(--lo,0) * 1turn),#1fce6bd0 0 calc(var(--hi,0) * 1turn),#0000 0),conic-gradient(#ffd23e calc(var(--p,0) * 1turn),#0000 0),radial-gradient(circle at 50% 32%,#ff5d47,#bf2218)}
-#mobile button[data-key=pass]{--s:1.14;right:calc(3.5vw + var(--pad) * 1.52);bottom:4vh;background:#0b6b52e0}
-#mobile button[data-key=lob]{right:calc(3.5vw + var(--pad) * 1.42);bottom:calc(4vh + var(--pad) * 1.26);background:conic-gradient(#ffd23e calc(var(--p,0) * 1turn),#0000 0),#1f5f8ae0}
-#mobile button[data-key=sprint]{right:calc(3.5vw + var(--pad) * .16);bottom:calc(6vh + var(--pad) * 1.5);background:#091d1ac4}
-#mobile button[data-key=skill]{--s:.9;right:calc(3.5vw + var(--pad) * 2.78);bottom:calc(4vh + var(--pad) * .5);background:#8a5510e0}
-#rotate{display:none}
-#prompt.left svg{transform:rotate(180deg)}
-@media(orientation:portrait){
- body.live.touch #rotate{display:block;position:absolute;left:50%;top:calc(4vh + 92px);transform:translateX(-50%);white-space:nowrap;padding:6px 14px;border-radius:3px;background:#061e1bea;color:#ffda43;font:700 13px var(--tall);letter-spacing:.06em;animation:fade 5s forwards}
- #zone{top:40vh;width:50vw}
-}
-@keyframes fade{0%,70%{opacity:1}100%{opacity:0;visibility:hidden}}
-.row{flex-wrap:wrap}
-.field{box-sizing:border-box;width:100%;height:42px;margin:4px 0 12px;padding:0 12px;border:1px solid #f5efd266;border-radius:3px;background:#03161399;color:var(--paper);font:600 15px var(--font);user-select:text;touch-action:auto}
-.field:focus{outline:2px solid var(--yellow);outline-offset:1px}
-.join{display:flex;gap:10px;align-items:center;margin-top:12px}
-.join .field{width:42%;margin:0;text-transform:uppercase;letter-spacing:.3em;text-align:center;font:700 19px var(--tall)}
-#dialog .join .dialogBtn{margin:0;flex:1;width:auto}
-#netStatus{min-height:2.7em}
-@media(max-height:480px){#mobile button,#stick{--pad:clamp(46px,15vh,66px)}}
-
-/* A team-mate's shout, in Bangla, over the player who calls it */
-#shout{position:absolute;transform:translate(-50%,-100%);font:700 clamp(15px,1.5vw,26px) Hind,sans-serif;line-height:1.25;white-space:nowrap;background:var(--paper);color:var(--ink);padding:.18em .7em .08em;border-radius:.9em;box-shadow:0 2px 0 #0007;pointer-events:none;will-change:transform}
-#shout:after{content:'';position:absolute;left:50%;top:100%;margin-left:-.35em;border:.35em solid transparent;border-top-color:var(--paper);border-bottom:0}
-#shout.jeer{background:var(--red);color:#fff}#shout.jeer:after{border-top-color:var(--red)}
-#haltNote b{color:var(--yellow)}
-
-/* Every move has its own button on a phone: Feint, Flick and Roll sit in a row above the main four. */
-#mobile button[data-key=skill],#mobile button[data-key=flick],#mobile button[data-key=roll]{--s:.86;bottom:calc(6vh + var(--pad) * 2.68);background:#8a5510e0;font-size:clamp(12px,1.9vh,19px)}
-#mobile button[data-key=roll]{right:calc(3.5vw + var(--pad) * .1)}
-#mobile button[data-key=flick]{right:calc(3.5vw + var(--pad) * 1.08)}
-#mobile button[data-key=skill]{right:calc(3.5vw + var(--pad) * 2.06)}
-
-/* Online: how the two players are connected and the delay between them */
-#ping{position:absolute;left:3vw;top:3.6vh;font:700 clamp(11px,1vw,16px) var(--tall);letter-spacing:.08em;text-transform:uppercase;color:#fff4d9cc;background:#061e1b99;padding:3px 9px;border-radius:3px;pointer-events:none}
-
-/* Phone buttons. Each layout gives every button a place (--x, --y) and a size (--s) in button units,
-   measured from the bottom corner on the side of the playing hand. */
-#mobile,.pads{--mx:3.5vw;--my:5vh}
-#mobile button[data-key],.pads span{left:auto;right:calc(var(--mx) + var(--pad) * var(--k,1) * var(--x,0));bottom:calc(var(--my) + var(--pad) * var(--k,1) * var(--y,0));width:calc(var(--pad) * var(--k,1) * var(--s,1));height:calc(var(--pad) * var(--k,1) * var(--s,1))}
-.lefty #mobile button[data-key],.lefty .pads span{right:auto;left:calc(var(--mx) + var(--pad) * var(--k,1) * var(--x,0))}
-.lefty #zone{left:auto;right:0}
-.lefty #stick{left:auto;right:5vw}
-.pad-s{--k:.86}.pad-l{--k:1.15}
-.lay-0 #mobile [data-key=sprint],.lay-0 .pads [data-pad=sprint]{--x:0.16;--y:1.52;--s:1}
-.lay-0 #mobile [data-key=skill],.lay-0 .pads [data-pad=skill]{--x:2.06;--y:2.7;--s:0.86}
-.lay-0 #mobile [data-key=flick],.lay-0 .pads [data-pad=flick]{--x:1.08;--y:2.7;--s:0.86}
-.lay-0 #mobile [data-key=roll],.lay-0 .pads [data-pad=roll]{--x:0.1;--y:2.7;--s:0.86}
-.lay-0 #mobile [data-key=lob],.lay-0 .pads [data-pad=lob]{--x:1.42;--y:1.2;--s:1}
-.lay-0 #mobile [data-key=pass],.lay-0 .pads [data-pad=pass]{--x:1.52;--y:-0.06;--s:1.14}
-.lay-0 #mobile [data-key=shoot],.lay-0 .pads [data-pad=shoot]{--x:0;--y:0;--s:1.36}
-.lay-1 #mobile [data-key=sprint],.lay-1 .pads [data-pad=sprint]{--x:0;--y:2.1;--s:1.15}
-.lay-1 #mobile [data-key=skill],.lay-1 .pads [data-pad=skill]{--x:2.59;--y:1.34;--s:0.82}
-.lay-1 #mobile [data-key=flick],.lay-1 .pads [data-pad=flick]{--x:1.84;--y:2.19;--s:0.82}
-.lay-1 #mobile [data-key=roll],.lay-1 .pads [data-pad=roll]{--x:1.04;--y:2.89;--s:0.82}
-.lay-1 #mobile [data-key=lob],.lay-1 .pads [data-pad=lob]{--x:0.1;--y:0.1;--s:0.9}
-.lay-1 #mobile [data-key=pass],.lay-1 .pads [data-pad=pass]{--x:2.35;--y:0;--s:1.15}
-.lay-1 #mobile [data-key=shoot],.lay-1 .pads [data-pad=shoot]{--x:1;--y:0.75;--s:1.3}
-.lay-2 #mobile [data-key=sprint],.lay-2 .pads [data-pad=sprint]{--x:0.02;--y:2.72;--s:0.95}
-.lay-2 #mobile [data-key=skill],.lay-2 .pads [data-pad=skill]{--x:2.26;--y:1.16;--s:1.08}
-.lay-2 #mobile [data-key=flick],.lay-2 .pads [data-pad=flick]{--x:2.5;--y:2.6;--s:0.8}
-.lay-2 #mobile [data-key=roll],.lay-2 .pads [data-pad=roll]{--x:2.5;--y:0.1;--s:0.8}
-.lay-2 #mobile [data-key=lob],.lay-2 .pads [data-pad=lob]{--x:1.16;--y:2.26;--s:1.08}
-.lay-2 #mobile [data-key=pass],.lay-2 .pads [data-pad=pass]{--x:1.16;--y:0.06;--s:1.08}
-.lay-2 #mobile [data-key=shoot],.lay-2 .pads [data-pad=shoot]{--x:0.06;--y:1.16;--s:1.08}
-.lay-3 #mobile [data-key=sprint],.lay-3 .pads [data-pad=sprint]{--x:0.18;--y:1.64;--s:1.1}
-.lay-3 #mobile [data-key=skill],.lay-3 .pads [data-pad=skill]{--x:1.72;--y:1.42;--s:1}
-.lay-3 #mobile [data-key=flick],.lay-3 .pads [data-pad=flick]{display:none}
-.lay-3 #mobile [data-key=roll],.lay-3 .pads [data-pad=roll]{display:none}
-.lay-3 #mobile [data-key=lob],.lay-3 .pads [data-pad=lob]{display:none}
-.lay-3 #mobile [data-key=pass],.lay-3 .pads [data-pad=pass]{--x:1.62;--y:0;--s:1.25}
-.lay-3 #mobile [data-key=shoot],.lay-3 .pads [data-pad=shoot]{--x:0;--y:0;--s:1.45}
-/* The picture of the layout in the Touch controls menu */
-.pads{position:relative;height:120px;margin:2px 0 12px;border:1px solid #f5efd240;border-radius:9px;background:#03161399;overflow:hidden;--pad:24px;--mx:9px;--my:8px}
-.pads span{position:absolute;display:grid;place-content:center;border-radius:50%;border:1px solid #fff7dd96;background:#0b6b52;color:#fff;font:700 8px var(--tall);letter-spacing:.03em}
-.pads [data-pad=shoot]{background:#d3301f}.pads [data-pad=lob]{background:#1f5f8a}.pads [data-pad=sprint]{background:#091d1a}
-.pads [data-pad=skill],.pads [data-pad=flick],.pads [data-pad=roll]{background:#8a5510}
-.pads i{position:absolute;left:14px;bottom:12px;width:46px;height:46px;border-radius:50%;border:1px solid #fff7dd60;background:radial-gradient(#fff9e5a0 0 28%,#09222260 30%)}
-.lefty .pads i{left:auto;right:14px}
-.note{font-size:14px;opacity:.82;margin:6px 0 10px}
-/* Changing keys in the Controls menu */
-#dialog .key{min-width:2.5em;margin-left:5px;padding:2px 8px 4px;border:1px solid #fff6e46b;border-radius:3px;background:#03161399;color:var(--paper);font:700 15px var(--tall);line-height:1.17;cursor:pointer}
-#dialog .key.none{opacity:.4}
-#dialog .key.wait{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
-#dialog .key:focus-visible{outline:2px solid var(--yellow);outline-offset:1px}
-@media(hover:hover){#dialog .key:hover{border-color:var(--yellow);color:var(--yellow)}#dialog .key.wait:hover{color:var(--ink)}}
-#dialog .keys .control{display:flex;width:auto;margin-right:0;font-size:15px}
+/* ---- Pages: every menu */
+#overlay{overflow:hidden;padding:var(--st) var(--sr) var(--sb) var(--sl)}
+#dialog{--wide:calc(100vw - var(--sl) - var(--sr) - 12px);position:relative;width:min(470px,var(--wide));max-height:min(97dvh,calc(100dvh - var(--st) * 1.8 - var(--sb) - 6px));padding:14px 26px 14px 34px;border:18px solid transparent;border-image:var(--p-page,linear-gradient(var(--paper),var(--paper))) 60/30px round;overflow:auto;scrollbar-width:thin;scrollbar-color:#24130f66 #0000;background:linear-gradient(90deg,#0000 18px,#e0302a77 18px 20px,#0000 20px) padding-box,var(--rule) padding-box,linear-gradient(var(--paper),var(--paper)) padding-box;animation:open .2s ease-out}
+@keyframes open{from{transform:translateY(26px) rotate(1.6deg);opacity:0}}
+#dialog,#dialog *{touch-action:pan-y}
+h2{font:400 40px/1.12 var(--poster);letter-spacing:.015em;text-transform:uppercase;margin:0 52px 14px 0;color:var(--red)}
+#langHere~h2{margin-right:108px}
+h2:after{content:'';display:block;width:min(180px,80%);height:7px;margin-top:1px;border-radius:50% 60% 40% 70%/90% 40% 100% 60%;background:linear-gradient(177deg,#0000 22%,var(--ink) 26% 60%,#0000 66%)}
+#close,#langHere{position:absolute;right:6px;top:2px;width:44px;font-size:19px;z-index:1}
+#langHere{right:58px}
+#dialog p{font-size:15.5px;line-height:1.42;margin:8px 0 12px}
+#dialog strong,#haltNote b{color:#c2221d}
+.dialogBtn{height:50px}
+#dialog .dialogBtn{width:100%;font-size:20px;margin-top:8px}
+#dialog .dialogBtn:nth-of-type(odd){rotate:.4deg}#dialog .dialogBtn:nth-of-type(even){rotate:-.4deg}
+label,.eyebrow{display:block;font:700 15px var(--tall);letter-spacing:.07em;text-transform:uppercase;margin:0 0 3px}
+.eyebrow{color:var(--blue);font-size:18px;margin-bottom:8px}
+.choice{display:flex;gap:4px;margin:0 0 12px -4px}
+.choice button{flex:1;min-height:44px;padding:0 1px 3px;font-size:16px;line-height:1.1}
+.choice button.on{border-image-source:var(--p-sun,linear-gradient(var(--yellow),var(--yellow)))}
+.control,.stat{border-bottom:2px dotted #24130f44;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
+.stat{font:400 22px var(--poster);padding:5px 0}
+.stat span{font:600 16px var(--font);text-align:center}
+.stat b{width:30%;text-align:center;font-weight:400}
+.stat.head{text-transform:uppercase;font-size:28px}
+.stat.head b:first-child{color:var(--green)}.stat.head b:last-child{color:var(--red)}
+.stat.head.theirs b:first-child{color:var(--red)}.stat.head.theirs b:last-child{color:var(--green)}
+/* The verdict of the match is stamped on the page. */
+.stamp{position:relative;display:table;margin:2px auto 8px;padding:.02em .5em .1em;border:4px double currentColor;border-radius:9px;color:var(--red);font:400 34px/1.2 var(--poster);text-transform:uppercase;rotate:-4deg;animation:stamp .34s .15s cubic-bezier(.2,1.6,.4,1) both}
+.stamp.won{color:var(--green)}.stamp.even{color:var(--blue)}
+@keyframes stamp{from{opacity:0;scale:2.2}}
+kbd,#dialog .key{border:2px solid var(--ink);border-bottom-width:4px;border-radius:5px 7px 6px 4px;background:#fffdf5;color:var(--ink);font:700 15px/1.15 var(--tall);padding:1px 7px 2px;display:inline-block;letter-spacing:0;text-transform:none}
+.note{font-size:14.5px;margin:6px 0 10px}
+.field{width:100%;height:46px;margin:4px 0 12px;padding:0 12px;border:2.5px solid var(--ink);border-radius:6px 9px 5px 8px;background:#fffdf5;color:var(--ink);font:600 16px var(--font);user-select:text;-webkit-user-select:text}
+#dialog .field{touch-action:manipulation}
+.field:focus{outline:3px solid var(--yellow);outline-offset:0}
+.join{display:flex;gap:8px;align-items:center;margin-top:12px}
+.join .field{width:42%;margin:0;text-transform:uppercase;letter-spacing:.3em;text-align:center;font:700 20px var(--tall)}
+#dialog .join .dialogBtn{margin:0;flex:1;width:auto;padding:0 4px 3px}
+#netStatus{min-height:2.8em}
+/* Live player count: a green dot that pulses. */
+#live em,#liveNote em{display:inline-block;flex:none;width:.62em;height:.62em;border-radius:50%;background:#1faa55;animation:live 2s ease-out infinite}
+#liveNote em{margin-right:.55em}
+@keyframes live{0%{box-shadow:0 0 0 0 #1faa55b0}70%,100%{box-shadow:0 0 0 .55em #1faa5500}}
+/* Changing keys */
+#dialog .key{min-width:2.6em;min-height:30px;margin-left:5px;cursor:pointer}
+#dialog .key.none{opacity:.45}
+#dialog .key.wait{background:var(--yellow)}
+@media(hover:hover){#dialog .key:hover{background:#ffe9a8}}
 @media(min-width:700px){
-  #dialog:has(.keys){width:min(770px,94vw)}
-  .keys{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
+ #dialog:has(.keys){width:min(800px,var(--wide))}
+ .keys{display:grid;grid-template-columns:1fr 1fr;column-gap:30px}
+ #dialog:has(.touchGrid),#dialog.wide{width:min(760px,var(--wide))}
+ .touchGrid{display:grid;grid-template-columns:42% 1fr;column-gap:24px;align-items:start}
 }
-/* Touch controls menu: the picture beside the choices on a wide screen, above them on a narrow one */
-@media(min-width:620px){
-  #dialog:has(.touchGrid){width:min(740px,94vw);padding:18px 26px 20px}
-  #dialog:has(.touchGrid) h2{font-size:30px;margin-bottom:8px}
-  .touchGrid{display:grid;grid-template-columns:44% 1fr;column-gap:24px;align-items:start}
-  .touchGrid label:first-child{margin-top:0}
-  #dialog:has(.touchGrid) .dialogBtn{margin-top:10px}
-}
-/* What the goalkeeper can do while he has the ball */
-#keeperHint{position:absolute;left:50%;bottom:13%;transform:translateX(-50%) skew(-6deg);font:700 clamp(13px,1.25vw,24px) var(--tall);line-height:1.35;letter-spacing:.07em;background:#12201ced;color:#ffdf32;border-bottom:3px solid #ffda3e;padding:4px 15px;white-space:pre}
-@media(orientation:portrait){#keeperHint{bottom:27%}}
-/* Goal celebrations: one button each, in a row at the bottom. On a phone they are round and sit where
-   the match buttons were, on the side of the playing hand. */
+/* Touch controls: a small picture of the screen with the buttons where they will be */
+.pads{position:relative;height:132px;margin:4px 0 8px;border:3px solid var(--ink);border-radius:10px 13px 9px 12px;background:linear-gradient(#8fd0e4 38%,#6cbb45 38%);overflow:hidden;--mx:9px;--my:8px;--unit:24px}
+.pads span{position:absolute;display:grid;place-content:center;border-radius:50%;border:1.5px solid var(--ink);color:#fff;font:400 7.5px var(--poster)}
+.pads i{position:absolute;left:14px;bottom:12px;width:46px;height:46px;border-radius:50%;border:2px solid var(--ink);background:radial-gradient(var(--yellow) 0 34%,#fff3d699 37%)}
+.lefty .pads i{left:auto;right:14px}
+[data-pad=shoot]{background:var(--red)}[data-pad=pass]{background:var(--green)}[data-pad=lob]{background:var(--blue)}[data-pad=sprint]{background:#5b3a2b}[data-pad=skill],[data-pad=flick],[data-pad=roll]{background:var(--orange)}
+
+/* ---- The match */
+#hud{pointer-events:none;text-transform:uppercase}
+.night #hud{box-shadow:inset 0 0 14vmin #0b083a6b}
+#help,#prompt,#announce,#airHint,#keeperHint{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+#score{position:absolute;left:50%;top:var(--top);transform:translateX(-50%);display:flex;align-items:center;font:400 clamp(17px,1.75vw,36px) var(--poster);white-space:nowrap;--h:2.15em}
+#score>*{height:var(--h);display:grid;place-content:center;padding-bottom:.12em;line-height:1}
+#score span{min-width:4.6em;padding-inline:.35em;color:var(--paper);letter-spacing:.04em;text-shadow:0 1.5px 0 #24130f99}
+#score .green{border-image-source:var(--p-leaf,linear-gradient(var(--green),var(--green)));rotate:-1.6deg}
+#score .red{border-image-source:var(--p-lal,linear-gradient(var(--red),var(--red)));rotate:1.4deg}
+#score b{font-weight:400;font-size:1.3em;height:1.85em;min-width:1.7em;margin:0 -.22em;z-index:1}
+#score b:nth-of-type(1){rotate:1.5deg}#score b:nth-of-type(2){rotate:-2deg}
+#score time{min-width:3.7em;font-variant-numeric:tabular-nums;border-image-source:var(--p-sun,linear-gradient(var(--yellow),var(--yellow)))}
+#ping{position:absolute;left:var(--edge);top:var(--top);height:36px;padding:0 6px;display:flex;align-items:center;font:700 13px var(--tall);letter-spacing:.03em}
+#marker,#power,#shout,#perfect{left:0;top:0}
+#marker,#power{position:absolute;transform:translate(-50%,-100%);will-change:transform}
+#marker{display:flex;align-items:center;flex-direction:column;filter:drop-shadow(1px 2px 0 #24130f80)}
+#name{font:400 clamp(14px,1.15vw,24px) var(--poster);line-height:1.2;letter-spacing:.03em;padding:1px .55em 2px;background:var(--paper);border:2px solid var(--ink);rotate:-1.2deg}
+.meter{height:6px;width:100%;min-width:44px;margin-top:-2px;background:#fff3d6;border:2px solid var(--ink);border-top:0}
+.meter div{height:100%;background:#1faa55}
+.tip{width:24px;height:16px;margin-top:3px;background:var(--ink);clip-path:polygon(0 0,100% 8%,52% 100%)}
+.tip:after{content:'';display:block;height:100%;background:var(--yellow);clip-path:polygon(17% 13%,82% 18%,52% 79%)}
+/* The power of a held kick. The green band is the sweet spot of a shot: the bar turns green inside it and red past it. */
+#power{width:clamp(116px,10vw,190px);height:clamp(17px,1.4vw,25px);border:3px solid var(--ink);border-radius:4px 7px 5px 8px;background:var(--paper);box-shadow:0 0 0 2.5px var(--paper),3px 5px 0 1px #24130f80}
+#power div{height:100%;width:calc(var(--v,0) * 100%);background:repeating-linear-gradient(105deg,var(--yellow) 0 5px,#ffb91c 5px 9px)}
+#power i{display:none;position:absolute;top:-7px;bottom:-7px;left:calc(var(--lo,0) * 100%);width:calc((var(--hi,0) - var(--lo,0)) * 100%);border:3px solid var(--ink);border-radius:4px;background:#27c165c9}
+#power.aim i{display:block}
+#power.in div{background:#35d873}#power.in i{background:#7dffa9;box-shadow:0 0 0 3px #fff}
+#power.over div{background:var(--red)}
+/* Lettering over the pitch: paint, a paper edge would hide too much */
+#perfect{position:absolute;transform:translate(-50%,-100%);font:400 clamp(27px,3.2vw,56px)/1.1 var(--poster);white-space:nowrap;color:var(--yellow);rotate:-6deg;-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill;filter:drop-shadow(.07em .09em 0 var(--red));animation:perfect 1s ease-out both;will-change:transform,opacity}
+#perfect.foe{color:#ffb39a}
+@keyframes perfect{0%{opacity:0;transform:translate(-50%,-100%) scale(.5)}14%{opacity:1;transform:translate(-50%,-100%) scale(1.18)}26%{transform:translate(-50%,-100%)}72%{opacity:1;transform:translate(-50%,calc(-100% - 8px))}100%{opacity:0;transform:translate(-50%,calc(-100% - 24px))}}
+/* A goal: the plate from the back of a rickshaw. */
+#announce{top:calc(var(--top) + 9vh);border:clamp(20px,2.6vw,40px) solid transparent;border-image:var(--p-banner,linear-gradient(#1a3f8f,#1a3f8f)) 88 fill/clamp(30px,3.6vw,56px) round;font:400 clamp(27px,4.6vw,84px)/1.08 var(--poster);color:var(--yellow);-webkit-text-stroke:.13em var(--ink);paint-order:stroke fill;padding:0 .7em;rotate:-2deg;animation:slam .42s cubic-bezier(.2,1.5,.4,1);transform-origin:50% 0;transition:scale .35s}
+#announce.small{scale:.5}
+@keyframes slam{from{scale:.2;rotate:-14deg}}
+#prompt{bottom:16%;display:flex;align-items:center;gap:.5em;height:2.7em;padding:0 .7em 3px;font:400 clamp(17px,1.5vw,30px) var(--poster);border-image-source:var(--p-sun,linear-gradient(var(--yellow),var(--yellow)));animation:nudge .7s infinite alternate ease-in-out}
+#prompt.left svg{transform:rotate(180deg)}
+@keyframes nudge{to{translate:9px 0}}#prompt.left{animation-direction:alternate-reverse}
+#help{bottom:max(1.6vh,6px);display:flex;gap:1.15em;align-items:center;padding:.1em .7em;font:700 clamp(13px,1.05vw,22px) var(--tall);letter-spacing:.02em}
+#help kbd{font-size:.94em;margin-right:.15em}
+#help>span:first-child kbd{margin:0 0 0 .2em}
+#slideHint{color:#c2221d}
+#airHint,#keeperHint{bottom:max(13%,74px);padding:.1em .7em;font:700 clamp(15px,1.4vw,26px)/1.4 var(--tall);white-space:pre}
+/* A team-mate's shout, in Bangla, over the player who calls it */
+#shout{position:absolute;transform:translate(-50%,-100%);font:700 clamp(16px,1.55vw,28px)/1.25 Hind,sans-serif;white-space:nowrap;background:#fffdf5;color:var(--ink);padding:.18em .7em .06em;border:2.5px solid var(--ink);border-radius:1em 1.2em 1em 1.3em;box-shadow:var(--drop);will-change:transform}
+#shout:after{content:'';position:absolute;left:46%;top:calc(100% - 2px);width:14px;height:12px;background:var(--ink);clip-path:polygon(0 0,100% 0,20% 100%)}
+#shout.jeer{background:var(--red);color:#fff}
+/* Goal celebrations: one button each */
 #celebrate{position:absolute;left:50%;bottom:max(6vh,calc(var(--sb) + 10px));transform:translateX(-50%);display:flex;gap:clamp(8px,1vw,18px);pointer-events:auto}
-#celebrate button{height:clamp(44px,3.9vw,72px);padding:0 1.1em;border-radius:4px;border:2px solid var(--ink);background:var(--yellow);color:var(--ink);font:700 clamp(16px,1.5vw,30px) var(--tall);white-space:nowrap;text-shadow:none;box-shadow:0 4px #a87c00,0 8px 22px #0006}
-#celebrate button:active{background:var(--paper)}
-#celebrate kbd{color:inherit;border-color:#081d1980;font-size:.85em}
+#celebrate button{height:clamp(52px,4.4vw,80px);padding:0 1em 4px;font-size:clamp(18px,1.7vw,34px);white-space:nowrap;color:var(--paper);text-shadow:0 2px 0 #24130fb0;border-image-source:var(--p-red,linear-gradient(var(--red),var(--red)))}
+#celebrate button:nth-child(2){border-image-source:var(--p-leaf,linear-gradient(var(--green),var(--green)));rotate:1deg}#celebrate button:nth-child(3){border-image-source:var(--p-sky,linear-gradient(var(--blue),var(--blue)));rotate:-1deg}
+#celebrate kbd{text-shadow:none}
+
+/* ---- Touch: a stick under the left thumb, stickers under the right one. Each layout gives every button a place (--x, --y)
+   and a size (--s) in units, measured from the bottom corner on the side of the playing hand. No button is under 44px. */
+#mobile{display:none}
+.touch #help{display:none}.touch #mobile{display:block}
+#mobile{--mx:max(3vw,calc(var(--sr) + 4px));--my:max(4.4vh,calc(var(--sb) + 2px));--unit:clamp(55px,calc(17vh * var(--k,1)),104px)}
+.lefty #mobile{--mx:max(3vw,calc(var(--sl) + 4px))}
+.pad-s{--k:.84}.pad-l{--k:1.14}
+#zone{position:absolute;left:0;top:19vh;bottom:0;width:46vw;pointer-events:auto}
+#stick{position:absolute;left:max(4.5vw,calc(var(--sl) + 6px));bottom:max(5vh,calc(var(--sb) + 6px));width:calc(2.15 * var(--unit));height:calc(2.15 * var(--unit));border:3px solid var(--ink);border-radius:50%;background:#fff3d64d;box-shadow:inset 0 0 0 3px #fff3d6cc;opacity:.6;transition:opacity .15s}
+#stick.on{opacity:1}
+#stick div{position:absolute;left:29%;top:29%;width:42%;height:42%;border:3px solid var(--ink);border-radius:50%;background:var(--yellow);box-shadow:inset 0 0 0 2.5px #fff6}
+.lefty #zone,.lefty #stick{left:auto;right:0}.lefty #stick{right:max(4.5vw,calc(var(--sr) + 6px))}
+#mobile button,.pads span{right:calc(var(--mx) + var(--unit) * var(--x,0));bottom:calc(var(--my) + var(--unit) * var(--y,0));width:calc(var(--unit) * var(--s,1));height:calc(var(--unit) * var(--s,1))}
+.lefty #mobile button,.lefty .pads span{right:auto;left:calc(var(--mx) + var(--unit) * var(--x,0))}
+#mobile button{position:absolute;pointer-events:auto;display:grid;place-content:center;border:3px solid var(--ink);border-radius:50%;color:#fff;font-size:clamp(12.5px,calc(var(--unit) * var(--s,1) * .27),25px);line-height:1;letter-spacing:.02em;text-shadow:0 1.5px 0 #24130f,1px 0 0 #24130f,-1px 0 0 #24130f;box-shadow:inset 0 0 0 2.5px #fff3d6,2px 3px 0 #24130f80;opacity:.94;transition:opacity .15s}
+#mobile button.down{filter:brightness(1.25);transform:translate(1px,3px)}
+#mobile button.dim{opacity:.42}
+#mobile [data-key=shoot]{background:conic-gradient(#0000 calc(var(--lo,0) * 1turn),#1fce6bd0 0 calc(var(--hi,0) * 1turn),#0000 0),conic-gradient(var(--yellow) calc(var(--p,0) * 1turn),#0000 0),var(--red)}
+#mobile [data-key=pass]{background:var(--green)}
+#mobile [data-key=lob]{background:conic-gradient(var(--yellow) calc(var(--p,0) * 1turn),#0000 0),var(--blue)}
+#mobile [data-key=lob].slide-ready{background:#b3261e}
+#mobile [data-key=sprint]{background:#5b3a2b}
+#mobile [data-key=skill],#mobile [data-key=flick],#mobile [data-key=roll]{background:var(--orange)}
+.lay-0 :is([data-key=sprint],[data-pad=sprint]){--x:.16;--y:1.52;--s:1}
+.lay-0 :is([data-key=skill],[data-pad=skill]){--x:2.06;--y:2.7;--s:.86}
+.lay-0 :is([data-key=flick],[data-pad=flick]){--x:1.08;--y:2.7;--s:.86}
+.lay-0 :is([data-key=roll],[data-pad=roll]){--x:.1;--y:2.7;--s:.86}
+.lay-0 :is([data-key=lob],[data-pad=lob]){--x:1.42;--y:1.2;--s:1}
+.lay-0 :is([data-key=pass],[data-pad=pass]){--x:1.52;--y:-.06;--s:1.14}
+.lay-0 :is([data-key=shoot],[data-pad=shoot]){--s:1.36}
+.lay-1 :is([data-key=sprint],[data-pad=sprint]){--y:2.1;--s:1.15}
+.lay-1 :is([data-key=skill],[data-pad=skill]){--x:2.59;--y:1.34;--s:.82}
+.lay-1 :is([data-key=flick],[data-pad=flick]){--x:1.84;--y:2.19;--s:.82}
+.lay-1 :is([data-key=roll],[data-pad=roll]){--x:1.04;--y:2.89;--s:.82}
+.lay-1 :is([data-key=lob],[data-pad=lob]){--x:.1;--y:.1;--s:.9}
+.lay-1 :is([data-key=pass],[data-pad=pass]){--x:2.35;--s:1.15}
+.lay-1 :is([data-key=shoot],[data-pad=shoot]){--x:1;--y:.75;--s:1.3}
+.lay-2 :is([data-key=sprint],[data-pad=sprint]){--x:.02;--y:2.72;--s:.95}
+.lay-2 :is([data-key=skill],[data-pad=skill]){--x:2.26;--y:1.16;--s:1.08}
+.lay-2 :is([data-key=flick],[data-pad=flick]){--x:2.5;--y:2.6;--s:.81}
+.lay-2 :is([data-key=roll],[data-pad=roll]){--x:2.5;--y:.1;--s:.81}
+.lay-2 :is([data-key=lob],[data-pad=lob]){--x:1.16;--y:2.26;--s:1.08}
+.lay-2 :is([data-key=pass],[data-pad=pass]){--x:1.16;--y:.06;--s:1.08}
+.lay-2 :is([data-key=shoot],[data-pad=shoot]){--x:.06;--y:1.16;--s:1.08}
+.lay-3 :is([data-key=sprint],[data-pad=sprint]){--x:.18;--y:1.64;--s:1.1}
+.lay-3 :is([data-key=skill],[data-pad=skill]){--x:1.72;--y:1.42;--s:1}
+.lay-3 :is([data-key=pass],[data-pad=pass]){--x:1.62;--s:1.25}
+.lay-3 :is([data-key=shoot],[data-pad=shoot]){--s:1.45}
+.lay-3 :is([data-key=flick],[data-pad=flick],[data-key=roll],[data-pad=roll],[data-key=lob],[data-pad=lob]){display:none!important}
+/* On a phone the celebrations are round and sit where the match buttons were. */
 .touch #celebrate{left:auto;right:max(3.5vw,calc(var(--sr) + 8px));transform:none}
 .lefty.touch #celebrate{right:auto;left:max(3.5vw,calc(var(--sl) + 8px))}
 .touch #celebrate kbd{display:none}
-.touch #celebrate button{width:clamp(84px,25vh,104px);height:clamp(84px,25vh,104px);padding:0 .4em;border-radius:50%;white-space:normal;line-height:1.05;font-size:18px}
-@media(orientation:portrait){.touch #celebrate,.lefty.touch #celebrate{left:50%;right:auto;transform:translateX(-50%);bottom:max(9vh,calc(var(--sb) + 20px))}}
-/* Phones: no zoom on double tap, no text selection or call-out on a long press. An iPhone zooms in on
-   a text box whose letters are smaller than 16px and stays zoomed, so text boxes are at least that. */
-html,body,button,canvas,#hud,#home,#overlay{touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-#dialog,#dialog *{touch-action:pan-y}
-.field{font-size:16px;touch-action:manipulation;-webkit-user-select:text}
-/* Sideways on a phone the pitch chooser moves to the bottom right, clear of the Kick off row. */
-@media(max-height:540px) and (orientation:landscape){
- .venue{left:auto;right:var(--x);padding:3px 6px;border-radius:5px;background:#061e1bb8}
-}
-/* On the narrowest phones there is no room beside the Kick off row, so it sits under the top buttons. */
-@media(max-height:540px) and (orientation:landscape) and (max-width:700px){
- .venue{bottom:auto;top:54px}
-}
-/* Live player count: a green dot that pulses, on the title screen and in the Online menu */
-#live em,#liveNote em{display:inline-block;flex:none;width:.62em;height:.62em;border-radius:50%;background:#3fe07f;animation:live 2s ease-out infinite}
-#liveNote em{margin-right:.55em}
-#liveNote{color:#bff5d3;margin-top:-4px}
-@keyframes live{0%{box-shadow:0 0 0 0 #3fe07fb0}70%,100%{box-shadow:0 0 0 .55em #3fe07f00}}
-.meta{flex-wrap:wrap;row-gap:.35em}
-/* iPhone: keep everything clear of the status bar, the notch and the home bar. A game saved to the
-   home screen is drawn under the status bar, and iOS blurs whatever sits there, so the top row
-   starts well below it. In a browser tab these insets are zero and nothing moves. */
-:root{--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--top:max(var(--y),calc(var(--st) * 1.4));--live:max(3.6vh,calc(var(--st) * 1.4))}
-.country,#tools{top:var(--top)}
-.country,.front,.venue{left:max(var(--x),calc(var(--sl) + 6px))}
-#tools{right:max(3.65vw,calc(var(--sr) + 6px))}
-.venue{bottom:max(var(--y),calc(var(--sb) + 6px))}
-body.live #tools{top:var(--live);right:max(3vw,calc(var(--sr) + 6px))}
-#score,#ping{top:var(--live)}
-#ping{left:max(3vw,calc(var(--sl) + 6px))}
-#overlay{padding:var(--st) var(--sr) var(--sb) var(--sl)}
-@media(max-aspect-ratio:9/10){
- #tools{right:max(var(--x),calc(var(--sr) + 6px))}
- #score{top:calc(max(4vh,var(--st) * 1.4) + 41px)}
- body.live.touch #rotate{top:calc(max(4vh,var(--st) * 1.4) + 92px)}
-}
-@media(max-height:540px) and (orientation:landscape){
- .venue{left:auto;right:max(var(--x),calc(var(--sr) + 6px))}
-}
-@media(max-height:540px) and (orientation:landscape) and (max-width:700px){
- .venue{bottom:auto;top:calc(var(--top) + 41px)}
-}
+.touch #celebrate button{width:clamp(88px,26vh,112px);height:clamp(88px,26vh,112px);padding:0 .3em;border:3px solid var(--ink);border-image:none;border-radius:50%;background:var(--red);box-shadow:inset 0 0 0 3px var(--paper),var(--drop);white-space:normal;line-height:1.08;font-size:19px}
+.touch #celebrate button:nth-child(2){background:var(--green)}.touch #celebrate button:nth-child(3){background:var(--blue)}
 
-/* Language: a round button names the other language. In Bangla (body.bn) every text is set in Hind,
-   without letter-spacing, which would pull joined letters apart, and with room for the signs above
-   and below the line. Latin key names fall through to the usual fonts. */
-#lang,#langHere{font:700 clamp(14px,1.25vw,24px) Hind,Condensed,sans-serif;letter-spacing:0}
+/* ---- A duel: its own canvas over the match, and the ordinary display steps back. The whole screen is the button. */
+#duel{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#hud>*,#tools{transition:opacity .16s}
+.dueling #hud>*:not(#duel):not(#mobile),.dueling #tools,.dueling #turn,.dueling #mobile>*{opacity:0!important;pointer-events:none!important}
+.dueling #mobile #zone{pointer-events:auto!important}
+
+/* ---- Upright screens */
+@media(max-aspect-ratio:1/1){
+ /* The picture above, a page of the exercise book with everything to press below: main.mjs measures where it begins (--page). */
+ .front{--unit:min(1.95vw,1.12vh);right:var(--edge2);top:calc(var(--top) + 48px);align-items:center;gap:calc(1.5 * var(--unit))}
+ /* Like a film poster: the name across his legs, so that the face stays free. */
+ .front h1{margin:auto 0 58px}#logo{width:min(42 * var(--unit),34vh)}.meta{gap:.2em .6em;font-size:clamp(13px,calc(1.4 * var(--unit)),24px)}
+ #cover .pic{bottom:auto;height:calc(var(--page,66%) + 20px);background-position:85% 50%}
+ #cover:after{content:'';position:absolute;inset:calc(var(--page,66%) - 24px) -20px -24px;border:18px solid #0000;border-image:var(--p-slip,linear-gradient(var(--paper),var(--paper))) 60/30px round;background:var(--rule) padding-box,linear-gradient(var(--paper),var(--paper)) padding-box}
+ .country{font-size:0;padding:0 5px}.flag{width:34px}
+ .row{justify-content:center}
+ #pitches{gap:6px;width:100%;justify-content:center}
+ .pitch{width:min(23.4%,150px);padding:4px 4px 0}
+ #score{top:calc(var(--top) + 56px)}
+ #announce{top:23%}
+ #airHint,#keeperHint{bottom:27%}#prompt{bottom:25.5%}
+ .touch #airHint,.touch #keeperHint,.touch #prompt{bottom:calc(var(--my,5vh) + clamp(55px,calc(13.4vw * var(--k,1)),15vw) * 3.85 + 8px)}
+ #mobile{--unit:clamp(55px,calc(13.4vw * var(--k,1)),max(55px,15vw))}
+ #zone{top:40vh;width:50vw}
+ .touch #celebrate,.lefty.touch #celebrate{left:50%;right:auto;transform:translateX(-50%);bottom:max(9vh,calc(var(--sb) + 20px))}
+}
+/* ---- Short screens: a phone on its side */
+@media(max-height:560px) and (orientation:landscape){
+ .front{--unit:1.62vh;gap:5px;bottom:max(2.4vh,calc(var(--sb) + 4px))}
+ .country{display:none}
+ .front h1{margin-top:-6vh}
+ #logo{width:calc(41 * var(--unit))}
+ .meta{font-size:13px;padding:0 .4em;border-width:5px}
+ .row{gap:6px;flex-wrap:nowrap}
+ .row .primary{min-height:46px;font-size:21px}.row .outline{min-height:46px;font-size:15px;padding-inline:.4em}
+ .pitch{width:calc(16.5 * var(--unit));padding:3px 3px 0}.pitch.on{translate:none;scale:1.03}
+ .pitch span{font-size:12.5px;padding:.08em 0 .12em}
+ #dialog{padding:2px 14px 4px 30px;border-width:16px;width:min(560px,var(--wide))}
+ h2{font-size:28px;line-height:1.05;margin-bottom:5px}
+ #dialog p{font-size:14px;margin:5px 0 8px}
+ #dialog .dialogBtn{height:44px;margin-top:4px;font-size:18px}
+ .choice{margin-bottom:6px}.choice button{font-size:15px}
+ #dialog .buttons{position:sticky;bottom:-4px;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin-left:-4px;padding-bottom:6px;background:var(--paper)}
+ .stat{padding:1px 0;font-size:18px}.stat.head{font-size:22px}
+ .stamp{font-size:25px;margin-bottom:2px}
+ /* The score stands in the corner, clear of the round buttons in the other one. */
+ #score{left:var(--edge);transform:none;font-size:16px}
+ #ping{top:calc(var(--top) + 40px)}
+ #announce{top:calc(var(--top) + 46px)}
+ .touch #airHint,.touch #keeperHint{top:calc(var(--top) + 48px);bottom:auto}
+ #zone{top:26vh}
+}
+@media(min-width:620px) and (max-height:800px){
+ #dialog:has(.sheetGrid){width:min(790px,var(--wide))}
+ .sheetGrid{display:grid;grid-template-columns:1fr 1fr;column-gap:26px}
+ #dialog:has(.sheetGrid) .buttons{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;column-gap:10px}
+ #dialog:has(.control:not(.keys *)){width:min(790px,var(--wide))}
+ #dialog .control:not(.keys *){display:inline-flex;width:48%;font-size:14.5px;margin-right:2%}
+}
+@media(max-width:900px){#help{gap:.7em}#help>span:first-child{display:none}}
+@media(max-width:640px){#help>span:nth-child(2),#help>span:last-child{display:none}.stat b{width:32%}}
+
+/* ---- Bangla: every text in Hind, without letter-spacing, which would pull joined letters apart, and with room for the
+   signs above and below the line. Latin key names fall through to the usual fonts. */
+#lang,#langHere{font:700 clamp(16px,1.3vw,25px) Hind,Condensed,sans-serif;letter-spacing:0}
 #lang[lang=en],#langHere[lang=en]{font-family:var(--latin)}
-[data-lang=bn]{font-family:Hind,sans-serif;letter-spacing:0;line-height:1.2}
-#langHere{position:absolute;right:64px;top:24px;width:34px;z-index:1;font-size:14px}
-:root{--latin:Condensed,Arial,sans-serif}
-body.bn{--font:Hind,Barlow,Arial,sans-serif;--tall:Hind,Condensed,Arial,sans-serif;font-family:var(--font);font-weight:500}
+[data-lang=bn]{font-family:Hind,sans-serif;font-weight:700}
+[data-lang=en]{font-family:Anton,sans-serif}
+body.bn{--font:Hind,Barlow,Arial,sans-serif;--tall:Hind,Condensed,Arial,sans-serif;--poster:Hind,Anton,sans-serif;font-weight:500}
 .bn,.bn *{letter-spacing:0!important}
+.bn button,.bn h2,.bn #loading,.bn #score,.bn #name,.bn #prompt,.bn #announce,.bn #perfect,.bn .stat,.bn .stat b,.bn .stamp{font-weight:700}
+.bn button,.bn #name{line-height:1.3}.bn h2{font-size:35px;line-height:1.3}
+.bn .primary,.bn .outline,.bn .dialogBtn,.bn .choice button,.bn #celebrate button,.bn #prompt{padding-top:.18em}
+.bn #score>*{padding:.14em 0 0;font-size:.94em}.bn #score b{font-size:1.2em}
+.bn .choice button{line-height:1.12}
+.bn #announce{line-height:1.3;padding-top:.12em}
 .bn .join .field:not(:placeholder-shown){letter-spacing:.3em!important;font-family:var(--latin)}
-.bn button{line-height:1.3}
-.bn h2,.bn #loading,.bn #announce{font-family:Hind,Anton,sans-serif;font-weight:700;line-height:1.25}
-.bn h2{font-size:34px}
-.bn #score b{font-family:Hind,sans-serif;font-weight:700}
-.bn #dialog p,.bn #installPanel p,.bn #installPanel li,.bn .stat span{font-weight:500}
-/* The word for the bicycle kick is long, so on the three small buttons the letters follow the button size. */
-.bn #mobile button[data-key=skill],.bn #mobile button[data-key=flick],.bn #mobile button[data-key=roll]{font-size:max(10px,calc(var(--pad) * var(--k,1) * var(--s,1) * .255))}
+.bn #mobile button{line-height:1.15;padding-top:.16em;font-size:clamp(11.5px,calc(var(--unit) * var(--s,1) * .26),24px)}
+.bn .pads span{font-weight:700;padding-top:1px}
 .bn kbd,.bn #dialog .key{font-family:Condensed,Hind,sans-serif}
-.bn .stat{padding:7px 0;line-height:1.25}
-.bn .stat span{text-align:center}
-.bn #turn span{text-wrap:balance}
-.bn #installPanel li:before{content:counter(step,bengali);font-family:Hind,sans-serif;line-height:1}
-/* A phone held upright: the hints stay above the round buttons in every layout and size. */
-@media(orientation:portrait){.bn.touch #airHint,.bn.touch #keeperHint,.bn.touch #prompt{bottom:max(27%,calc(5vh + clamp(41px,13.4vw,72px) * var(--k,1) * 3.8))}}
-@media(max-width:700px) and (orientation:landscape){.bn #airHint{font-size:13px;padding:4px 9px}.bn.touch.pad-l #airHint{left:45%}.bn.touch.pad-l.lefty #airHint{left:55%}}
-@media(max-height:540px) and (orientation:landscape){#langHere{top:12px}.bn .stat{padding:3px 0}.bn h2{font-size:27px}}
-@media(max-aspect-ratio:9/10) and (max-width:380px){.country{font-size:13px;letter-spacing:.04em;gap:.5em}}
-/* Night on the title screen: the picture turns to dusk under a cool tint, and the shop side of the lane is lit. */
-#cover{transition:filter 1s;isolation:isolate;pointer-events:none}
-.dusk{position:absolute;inset:0;opacity:0;transition:opacity 1s;background:linear-gradient(200deg,#7a5cc4 0%,#6a63b8 40%,#4a4a8c 100%);mix-blend-mode:multiply}
-#cover:before{content:'';position:absolute;inset:0;z-index:1;opacity:0;transition:opacity 1s;mix-blend-mode:screen;background:radial-gradient(38vw 52vh at 97% 40%,#ff9c3f8c,#c4551f40 45%,transparent 72%),radial-gradient(16vw 30vh at 46% 33%,#ff8f3a66,transparent 70%),linear-gradient(180deg,#7a3f8f55,transparent 45%)}
-.night .dusk,.night #cover:before{opacity:1}
-.night #cover{filter:brightness(1.12) saturate(1.08)}
-.night #hud{box-shadow:inset 0 0 14vmin #0b083a6b}
-/* The Painted look has its own title pictures, rendered by: node look-sheet.mjs cover. By night they are tinted. */
-.painted #cover{background-image:var(--team),url(PAINTED_STREET);--team:url(PAINTED_TEAM)}.painted.river #cover{background-image:var(--team),url(PAINTED_RIVER)}.painted.field #cover{background-image:var(--team),url(PAINTED_FIELD)}
-.painted #home #cover:after{background:linear-gradient(90deg,#1c0a2466 0%,#1c0a2440 27%,#1c0a2414 46%,transparent 60%),linear-gradient(0deg,#1c0a2499,transparent 24%)}
-.painted #cover:before,.painted.field #cover:before,.painted .dusk,.painted.field .dusk{display:block}
-.painted .dusk{background:linear-gradient(200deg,#7c55d6 0%,#7a50b8 40%,#6a4590 100%)}
-.painted #cover:before{background:radial-gradient(34vw 46vh at 92% 18%,#ff9a3c70,transparent 72%),radial-gradient(22vw 34vh at 50% 20%,#ffae4a4a,transparent 72%)}
-@media(orientation:portrait){.painted #home #cover:after{background:linear-gradient(0deg,#1f0e28 1%,#1f0e28 24%,#1f0e28ba 32%,transparent 60%)}}
-/* Its words are lettered by hand: "Goal!" on a painted burst, "Perfect!" at a slant with a red shadow. */
-.painted #announce{background:none;box-shadow:none;color:#fff3cf;-webkit-text-stroke:.16em #2b1320;paint-order:stroke fill;filter:url(#hand);padding:.25em .9em}
-.painted #announce:before,.painted #announce:after{content:'';position:absolute;z-index:-1;inset:-.28em -.5em;background:#2b1320;clip-path:polygon(50% 0,57% 17%,69% 4%,71% 21%,87% 11%,83% 29%,99% 30%,88% 43%,100% 54%,86% 60%,95% 78%,79% 74%,79% 93%,66% 80%,58% 100%,50% 83%,41% 99%,35% 81%,21% 94%,21% 75%,4% 80%,14% 61%,0 53%,12% 42%,1% 28%,17% 29%,13% 9%,29% 21%,32% 3%,43% 17%)}
-.painted #announce:after{inset:-.17em -.37em;background:radial-gradient(closest-side,#ffc92e 0 58%,#ff7d2a 59% 78%,#e8322b 79%)}
-.painted #perfect{color:#ffd23e;rotate:-7deg;letter-spacing:.05em;filter:url(#hand) drop-shadow(.07em .09em 0 #e8322b)}
-.painted #perfect.foe{color:#ffb39a}
-/* Five round buttons beside the flag on a phone held upright. */
-@media(max-aspect-ratio:9/10) and (max-width:430px){#tools{gap:5px}#tools .round{width:33px;font-size:14px}.country{letter-spacing:.06em;gap:.5em}}
-@media(max-aspect-ratio:9/10) and (max-width:380px){.country{letter-spacing:.02em}}
-/* Match settings has six rows: closer together on an upright phone, and never under the phone's own bars. */
-#dialog{max-height:min(94dvh,calc(100dvh - var(--st) * 1.8 - var(--sb) - 8px))}
-@media(orientation:portrait) and (max-width:700px){#dialog .choice{margin-bottom:11px}#dialog:has(.choice){padding:20px 24px 20px}#dialog:has(.choice) #close{top:16px}}
-@media(min-height:541px) and (max-height:800px) and (orientation:landscape){#dialog .choice{margin-bottom:9px}#dialog .choice button{padding:8px 0}#dialog:has(.choice){padding:18px 30px 18px}#dialog:has(.choice) #close{top:15px}#dialog:has(.choice) h2{margin-bottom:9px}}
-/* The time button is a fourth one in the corner, so the score moves over to make room on the smallest phones. */
-@media(max-width:640px) and (orientation:landscape){#score{left:44%}body.live #tools{gap:5px}}
+.bn #dialog p,.bn .stat span{font-weight:500}
+@media(max-height:560px) and (orientation:landscape){.bn h2{font-size:26px}.bn #airHint{font-size:14px}.bn .stat span{font-size:14px}}
+
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}

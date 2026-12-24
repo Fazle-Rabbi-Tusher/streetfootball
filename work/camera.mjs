@@ -1,17 +1,16 @@
 // The "Live" camera: low, close and moving with the play. It only does sums (no Three.js), so it
 // allocates nothing per frame. view.mjs reads x, y, z, yaw, pitch, fov and reach after each update.
-import {X,Z,K} from './physics.mjs'
-import {look} from './look.mjs'
+import {X,Z} from './physics.mjs'
 const clamp=(v,m,M)=>Math.max(m,Math.min(M,v))
 const ease=v=>{v=clamp(v,0,1);return v*v*(3-2*v)}
 const mix=(a,b,t)=>a+(b-a)*t
 const {sin,cos,tan,atan,abs,sign,min,max,hypot}=Math
 export const LIVE={
-  height:3.6,           // metres above the ground at the closest distance
-  near:10.6,far:20,     // distance along the ground to the point it looks at
+  height:3.4,           // metres above the ground at the closest distance
+  near:7.2,far:17,      // distance along the ground to the point it looks at
   fov:36,tall:55,       // vertical field of view: landscape, and the most it opens to on an upright phone
   turn:.25,             // the furthest it turns toward a goal (14 degrees)
-  glide:.36,swing:.6,out:.4,in:.9,switch:.27, // smoothing times in seconds
+  glide:.34,swing:.6,out:.3,in:.9,switch:.2, // smoothing times in seconds
   speed:17              // fastest catch-up, m/s
 }
 // Springs, two numbers each (value, speed).
@@ -46,7 +45,7 @@ export class LiveCamera{
   room(e){
     const {q,l,r}=this
     // Nobody who matters stands right in front of the lens.
-    e=min(e,this.e[BALL]-6.5,this.e[USER]-6.5)
+    e=min(e,this.e[BALL]-5.9,this.e[USER]-5.9)
     for(let i=0;i<N;i++)for(let j=0;j<N;j++)e=min(e,(q[j]+l[j]*this.e[j]-q[i]+r[i]*this.e[i])/(l[j]+r[i]))
     return e
   }
@@ -60,8 +59,8 @@ export class LiveCamera{
   update(dt,game,aspect,touch,lefty){
     const {b,user,air}=game,s=this.s,upright=aspect<1
     // Narrow screens open the lens, the rest comes from distance.
-    // The two modelled pitches with open sky: the field, and the riverbank in the Real look.
-    const open=game.venue===2||game.venue===1&&!look.painted,fov=open?45:LIVE.fov
+    // The three pitches under the open sky show more of it. The workbench is filmed from the touchline with a longer lens.
+    const open=game.venue<3,fov=open?45:34,close=open?LIVE.near:11.5
     const lens=clamp(tan(fov*Math.PI/360)*1.6/aspect,tan(fov*Math.PI/360),tan(LIVE.tall*Math.PI/360))
     this.wide=lens*aspect
     const settle=this.settle=max(0,this.settle-dt/1.7)
@@ -72,7 +71,8 @@ export class LiveCamera{
     let fx=b.x*.68+ux*.32+lead,fz=b.z*.68+uz*.32+clamp(b.vz*.2,-1,1)
     if(air){fx=mix(b.x,air.tx,.5);fz=mix(b.z,air.tz,.5)}
     const end=X-2.4;fx=clamp(fx,-end,end)
-    const lookZ=max(Z*.6+3.4-LIVE.near,fz*.66)
+    // On the far side the camera comes in over the touchline, so that nobody gets small there.
+    const lookZ=max(open?-2:Z*.6+3.4-close,fz*.7)
     // Turn toward the goal being approached, a little less from the near corner so the end of the side wall stays out of the picture.
     const turn=LIVE.turn*ease((abs(fx)/X-.12)/.72)*sign(fx)*(1-.35*ease(fz/Z))
     this.c=cos(turn);this.n=sin(turn)
@@ -87,7 +87,7 @@ export class LiveCamera{
     this.point(GOAL,sign(ahead)*X,1.9,edge,edge)
     // Distance: closer in tight play, further for spread players, high balls and at the kick-off.
     const apart=hypot(b.x-user.x,b.z-user.z),apex=b.y+(b.vy>0?b.vy*b.vy/19.62:0)
-    let dist=LIVE.near+(upright?1.5:0)+clamp((apart-2)*.3,0,2.5)+clamp(apex-1,0,4)*.95+settle*settle*3.2+(air?.8:0)
+    let dist=close+(upright?1.5:0)+clamp((apart-2.5)*.2,0,1.8)+clamp(apex-1.4,0,4)*.85+clamp(hypot(b.vx,b.vz)-4,0,8)*.07+settle*settle*2+(air?.6:0)
     const q0=fx*this.c+lookZ*this.n,e0=fx*this.n-lookZ*this.c
     dist=clamp(max(dist,e0-this.room(e0-dist)),0,LIVE.far+(upright?6:0))
     dist=this.spring(DIST,dist,dist>s[DIST]?LIVE.out:LIVE.in,dt,14)
@@ -103,17 +103,13 @@ export class LiveCamera{
     x=s[PX]=q*this.c+e*this.n;z=s[PZ]=q*this.n-e*this.c
     // Height and tilt. A high ball lifts the view, the feet of the nearest player hold it down.
     const field=open&&!upright
-    const back=dist-LIVE.near,h=(field?3.56:LIVE.height)+back*.17+(upright?1.5:0)
+    const back=dist-close,h=(field?3.05:LIVE.height)+back*.17+(upright?1.5:0)
     this.y=h;this.back=e
     const base=atan((h-(upright?.2:field?1.98:1.15))/dist),half=atan(lens)
     const top=atan((upright?.6:.62)*lens),low=atan((upright?.38:.74)*lens)
     let tilt=min(base,this.down(b.x,b.y+.2,b.z)+top)
     tilt=clamp(tilt,this.down(ux,0,uz)-low,this.down(ux,2.2,uz)+top)
     tilt=clamp(tilt,this.down(b.x,max(0,b.y-.2),b.z)-low,this.down(b.x,b.y+.2,b.z)+top)
-    // Never look over the top of the houses.
-    // (The field has open sky above its trees.)
-    const roof=(game.rural?6.6:9.5)*K
-    if(!air&&!open)tilt=max(tilt,half-atan((roof-h)/(z+8.24*K)))
     this.x=x;this.z=z;this.yaw=yaw;this.pitch=this.spring(PITCH,tilt,.3,dt)
     this.fov=2*half*180/Math.PI;this.reach=dist
     this.fresh=false

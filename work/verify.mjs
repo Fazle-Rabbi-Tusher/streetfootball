@@ -546,6 +546,23 @@ console.log('Lob by power and direction, separate releases and shot aim passed.'
     assert.equal(m.phase,'ready');assert.ok(m.players.every(q=>q.cel===''&&q.celT===0))
   }
   {
+    // The scorer's team-mates come and stand round him, open to the camera, and nobody stands in another one. The beaten goalkeeper stays.
+    for(const kind of ['',...Object.keys(CELEBRATIONS)])for(const side of [0,1])for(const x of [-17.5,-6,9,17.5])for(const z of [-9,2,9]){
+      const m=new Match(1,60),s=m.players[side*m.n],b=m.b,apart=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z),what=[kind,side,x,z].join();m.phase='play';m.owner=null
+      for(const [i,p] of m.players.entries())if(!p.gk&&p!==s){p.x=Math.max(-17.9,Math.min(17.9,x+4*Math.cos(i*1.3)));p.z=Math.max(-9,Math.min(9,z+4*Math.sin(i*1.3)))}
+      Object.assign(s,{x,z,vx:s.dir*3});m.hit=s;Object.assign(b,{x:s.dir*(X-.1),z:1.1,y:.3,vx:s.dir*15,vy:0,vz:0,last:s,shot:true});while(m.phase==='play')m.update(1/120,{x:0,z:0})
+      const gk=m.keeper(1-side),at={x:gk.x,z:gk.z},mates=m.team(side).filter(p=>p!==s);m.joy=0;let n=0
+      while(m.delay>1/60){m.update(1/120,{x:0,z:0});if(kind&&!m.party&&m.since>.5)m.celebrate(kind,side);assert.ok(++n<900&&m.players.every(p=>Math.abs(p.x)<X&&Math.abs(p.z)<Z))}
+      for(const p of mates)assert.ok(apart(p,s)>.85&&apart(p,s)<1.5,'round the scorer '+apart(p,s)+' '+what)
+      for(const p of m.players)for(const q of m.players)if(p.i<q.i)assert.ok(apart(p,q)>.45,'nobody inside another one '+[p.i,q.i,apart(p,q)]+' '+what)
+      assert.ok(apart(gk,at)<.4,'the goalkeeper stays '+what)
+      for(const p of mates){
+        // The camera party() in director.mjs takes: from where he looks, but always from the open side, +z.
+        const front=Math.atan2(s.fx,Math.max(s.fz,.45)),way=kind?front+(front>0?-.3:.3):0,cx=Math.max(-X-1,Math.min(X+1,s.x+Math.sin(way)*4.4))-s.x,cz=Math.min(Z+1.5,s.z+Math.cos(way)*4.4)-s.z,dx=p.x-s.x,dz=p.z-s.z
+        assert.ok(dx*cx+dz*cz<0||Math.abs(dx*cz-dz*cx)/Math.hypot(cx,cz)>.28,'not between him and the camera '+what)
+      }
+      while(m.phase==='goal')m.update(1/120,{x:0,z:0});assert.equal(m.phase,'ready');assert.ok(m.players.every(p=>!p.vx&&!p.vz)&&!m.huddle)
+    }
     // The kick-off clears a celebration that is still going.
     const {m,p}=goal();m.celebrate('twerk',0);advance(m,30);m.restart(1);assert.ok(!p.cel&&!p.celT)
     // Who celebrates: the shooter when it goes in off the keeper, the human after an own goal.

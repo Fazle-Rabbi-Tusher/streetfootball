@@ -1,151 +1,94 @@
-// Solid scenery in front of the photographic backdrops: people, stalls, vehicles, boats and trees.
-// Everything static is added to the shared props group and merged into one draw call by the caller.
+// Things that stand about on all three pitches: rickshaw, stall, bicycles, benches, bunting, lamps, cables.
+// They are built of plain shapes in clear colours; the caller merges them into one draw call and the light of paint.mjs
+// does the rest. Only the painted plates of a rickshaw are a picture (one more draw call for each rickshaw).
 import * as T from 'three'
-import {PI,group,box,tube,oval,line,batch,canvas,random,pick} from './art.mjs'
+import {PI,group,shape,box,tube,oval,line,batch,canvas,random,pick} from './art.mjs'
 import {lamps,wires,along,night} from './sky.mjs'
-import {people,cloth as inWind,hang,MOOD} from './life.mjs'
-import {look} from './look.mjs'
-import {spectator} from './figures.mjs'
+import {hang} from './life.mjs'
+import {person} from './folk.mjs'
 import {plate} from './murals.mjs'
-const shirts=[0xc8412f,0x2f6f8f,0xe0b23a,0x3d7d4c,0xe9e2cf,0x7a3f8a,0xd9772b,0x2b3f6b,0xb7c4c9,0x8c2f3a]
-const cloth=[0x4a5d7a,0x6b4a3a,0x2f4d3f,0x7d6b4f,0x39424e,0x8a3b3b]
-const skins=[0x9a5a3c,0x8a4e33,0xa9684a,0x7c4429]
+export {person}
 export function bamboo(g,a,b,r=.035){
   const len=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]),k=Math.max(1,Math.round(len/.45))
   const at=t=>a.map((v,i)=>v+(b[i]-v)*t)
   for(let i=0;i<k;i++)line(g,[0xc4b062,0xb39f52,0xd0be74][i%3],at(i/k),at((i+1)/k),r,r*.94,7)
 }
-// A simple person about 1.65 m tall, facing +Z in its own space. The head and the arms are marked so that
-// life.mjs can move them; folded arms stay with the body.
-export function person(parent,x,z,turn,{scale=1,sit=false,floor=false,run=false,arms=0}={}){
-  if(look.painted)return spectator(parent,x,z,turn,{scale,sit,floor,run,arms})
-  const g=parent?group(parent,x,0,z):new T.Group()
-  g.rotation.y=turn;g.scale.setScalar(scale)
-  const shirt=pick(shirts),legs=pick(cloth),skin=pick(skins),lungi=random()<.4
-  // floor: cross-legged on the ground. run: legs that life.mjs can swing.
-  const hip=floor?.13:sit?.46:.84
-  if(floor)for(const s of [-1,1]){
-    line(g,legs,[s*.09,.14,0],[s*.27,.11,.28],.09,.065,8)
-    line(g,legs,[s*.27,.11,.28],[-s*.09,.063,.31],.069,.046,8)
-  }else if(run)for(const s of [-1,1]){
-    const part=[s<0?4:5,s*.09,hip]
-    tube(g,legs,s*.09,hip*.5,0,.077,.046,hip,8).userData.part=part;oval(g,0x2a2622,s*.09,.036,.04,.054,.043,.115,0).userData.part=part
-  }else if(sit){
-    for(const s of [-1,1]){
-      line(g,legs,[s*.1,hip,0],[s*.1,hip,.4],.09,.07,8)
-      tube(g,legs,s*.1,hip*.5,.4,.064,.042,hip,8)
-    }
-  }else if(lungi){
-    tube(g,legs,0,hip*.55,0,.17,.195,hip*.92,11).scale.z=.68
-    for(const h of [.14,.18])tube(g,shirt,0,h,0,.196,.196,.016,11).scale.z=.69
-  }else for(const s of [-1,1])tube(g,legs,s*.09,hip*.5,0,.083,.042,hip,8)
-  if(!floor&&!run)for(const s of [-1,1])oval(g,0x2a2622,s*.09,.035,sit?.44:.04,.059,.044,.122,0)
-  tube(g,shirt,0,hip+.11,0,.153,.186,.27,11).scale.z=.69
-  tube(g,shirt,0,hip+.367,0,.196,.153,.268,11).scale.z=.67
-  oval(g,shirt,0,hip+.496,0,.227,.095,.123,1)
-  tube(g,skin,0,hip+.601,0,.057,.064,.105,8)
-  const head=[1,0,0]
-  oval(g,skin,0,hip+.72,0,.105,.125,.11,1).userData.part=head
-  oval(g,0x17130f,0,hip+.778,-.026,.109,.088,.119,1).userData.part=head
-  oval(g,skin,0,hip+.702,.104,.018,.029,.023,0).userData.part=head
-  for(const side of [-1,1])oval(g,0x231c1a,side*.042,hip+.73,.099,.016,.009,.008,0).userData.part=head
-  for(const s of [-1,1]){
-    // arms: 0 hangs, .5 is folded forward
-    const part=arms?undefined:[s<0?2:3,s*.2,hip+.52]
-    const a=arms===.5?[s*.1,hip+.3,.2]:[s*.24,hip+.12,.03]
-    oval(g,shirt,s*.18,hip+.503,0,.069,.074,.072,0).userData.part=part
-    oval(g,skin,a[0],a[1],a[2],.041,.057,.041,0).userData.part=part
-    line(g,shirt,[s*.2,hip+.52,0],[(s*.2+a[0])/2+s*.03,(hip+.52+a[1])/2,a[2]*.5],.055,.05,6).userData.part=part
-    line(g,skin,[(s*.2+a[0])/2+s*.03,(hip+.52+a[1])/2,a[2]*.5],a,.045,.04,6).userData.part=part
-  }
-  return g
-}
+const ring=new Map()
+// A wheel one can see through: tyre, rim, spokes and hub.
 export function wheel(g,x,y,z,r){
-  const rim=tube(g,0x1d1d1d,x,y,z,r,r,.035,18);rim.rotation.x=PI/2
-  const hub=tube(g,0xb9b3a4,x,y,z+.001,r*.82,r*.82,.04,18);hub.rotation.x=PI/2
-  for(let i=0;i<6;i++){
-    const a=i*PI/6
-    line(g,0x8f8a7d,[x-Math.cos(a)*r*.8,y-Math.sin(a)*r*.8,z+.03],[x+Math.cos(a)*r*.8,y+Math.sin(a)*r*.8,z+.03],.008,.008,4)
-  }
-  tube(g,0x55514a,x,y,z+.03,.035,.035,.07,8).rotation.x=PI/2
+  const hoop=(k,w,c)=>{const id=r*k+','+w;if(!ring.has(id))ring.set(id,new T.TorusGeometry(r*k,w,4,18));shape(g,ring.get(id),c,x,y,z)}
+  hoop(.95,r*.055,0x25232a);hoop(.86,r*.03,0xc9c4b8)
+  for(let i=0;i<7;i++){const a=i*PI/7,u=Math.cos(a)*r*.86,v=Math.sin(a)*r*.86;line(g,0xb4aea2,[x-u,y-v,z],[x+u,y+v,z],.007,.007,3)}
+  tube(g,0x8a5a34,x,y,z,.04,.04,.11,7).rotation.x=PI/2
 }
+const HOOD=[0xd8322a,0xf0b42e,0x1f7f8a,0xf4ead0,0xc23a78]
 export function rickshaw(g,x,z){
-  const c=group(g,x,0,z)
-  wheel(c,-.55,.36,-.36,.36);wheel(c,-.55,.36,.36,.36);wheel(c,.95,.36,0,.36)
-  line(c,0x23457a,[-.55,.36,-.36],[-.55,.36,.36],.03)
-  line(c,0x23457a,[-.5,.4,0],[.55,.62,0],.03);line(c,0x23457a,[.55,.62,0],[.95,.36,0],.028)
-  line(c,0x23457a,[.75,.36,0],[.68,1.06,0],.026);line(c,0x1b1b1b,[.68,1.06,-.24],[.68,1.06,.24],.022)
-  box(c,0x1c1c1c,.36,.82,0,.26,.07,.2)
-  box(c,0xb5261e,-.55,.62,0,.62,.14,.74);box(c,0xd9b53a,-.55,.71,0,.56,.06,.68)
-  box(c,0xb5261e,-.84,.95,0,.08,.56,.74)
-  box(c,0x1e6b52,-.55,.5,0,.7,.1,.8)
-  // Folding hood made of painted hoops.
+  const c=group(g,x,0,z),blue=0x1f5f8f,gold=0xe8b63a
+  wheel(c,-.55,.36,-.42,.36);wheel(c,-.55,.36,.42,.36);wheel(c,.95,.36,0,.36)
+  line(c,0x3a3a40,[-.55,.36,-.42],[-.55,.36,.42],.026)
+  // Frame, chain, saddle, handlebar with its bell and tassels, and the mudguard in front.
+  for(const s of [-1,1])line(c,blue,[-.5,.4,s*.2],[.3,.44,0],.022,.022,5)
+  line(c,blue,[.3,.44,0],[.7,.92,0],.026);line(c,blue,[.3,.42,0],[.28,.86,0],.022);line(c,blue,[.3,.8,0],[.68,.86,0],.022)
+  line(c,blue,[.95,.36,.05],[.68,1.04,.02],.018);line(c,blue,[.95,.36,-.05],[.68,1.04,-.02],.018)
+  line(c,0xc9c4b8,[.66,1.06,-.27],[.66,1.06,.27],.017);for(const s of [-1,1]){line(c,0x25232a,[.66,1.06,s*.27],[.55,1.04,s*.3],.024,.024,5);for(let i=0;i<3;i++)line(c,HOOD[i],[.6,1.03,s*.3],[.57+i*.03,.84,s*.31],.008,.012,3)}
+  oval(c,0xd8d4c8,.69,1.11,.1,.04,.035,.04,1);oval(c,0x2a2226,.24,.9,0,.17,.05,.1,1)
+  for(let i=0;i<5;i++){const a=.5+i*.42;box(c,i%2?gold:0xd8322a,.95+Math.cos(a)*.42,.36+Math.sin(a)*.42,0,.18,.018,.1).rotation.z=a+PI/2}
+  // The body: painted tin with a gold edge, the seat, its back, and a step.
+  box(c,0x17736a,-.55,.56,0,.74,.2,.8);box(c,gold,-.55,.67,0,.78,.03,.84);box(c,gold,-.55,.46,0,.76,.025,.82);box(c,0xc22a26,-.5,.72,0,.6,.1,.74);box(c,0xe04a34,-.5,.78,0,.52,.04,.66)
+  box(c,0xc22a26,-.84,1.0,0,.09,.52,.76);box(c,gold,-.85,1.27,0,.12,.035,.8);box(c,0x5a4a3c,-.06,.36,0,.3,.03,.6)
+  // The hood: hoops with cloth of many colours sewn between them, scalloped along the front.
+  const at=(a,r=.8)=>[-.78+Math.cos(a)*r*.92,.92+Math.sin(a)*r]
   for(let i=0;i<5;i++){
-    const a=i/4*1.25+.25,r=.78
-    const px=-.86+Math.cos(a)*r*.9,py=.72+Math.sin(a)*r
-    line(c,0x1c1c1c,[px,py,-.4],[px,py,.4],.016)
-    if(i)for(const s of [-1,1]){
-      const b=(i-1)/4*1.25+.25
-      box(c,[0x1f4f8f,0xd43b2a,0xe2b93b,0x1e7a55][i%4],(px+(-.86+Math.cos(b)*r*.9))/2,(py+.72+Math.sin(b)*r)/2,s*.4,.3,.3,.012).rotation.z=a+PI/2-.3
-    }
+    const a=2.1-i*.3,b=a-.3,[x0,y0]=at(a),[x1,y1]=at(b),m=box(c,HOOD[i],(x0+x1)/2,(y0+y1)/2,0,Math.hypot(x1-x0,y1-y0)+.02,.022,.86);m.rotation.z=Math.atan2(y1-y0,x1-x0)
+    for(const s of [-1,1]){if(i<2){const [u,v]=at((a+b)/2,.62),q=box(c,HOOD[(i+2)%5],u,v,s*.42,.27,.36,.014);q.rotation.z=(a+b)/2+PI/2}line(c,0x2a2a30,[...at(b),s*.43],[-.8,.9,s*.43],.01,.01,3)}
+    line(c,gold,[x1,y1,-.44],[x1,y1,.44],.018,.018,5)
   }
-  for(const s of [-1,1])line(c,0x1c1c1c,[-.84,.72,s*.4],[-.86+Math.cos(1.5)*.7,.72+.78,s*.4],.014)
-  if(look.painted)plate(c)
-  return c
-}
-function awning(g,x,w,color,stripe){
-  const a=group(g,x,2.62,-7.82);a.rotation.x=.42
-  for(let i=0;i<6;i++)box(a,i%2?stripe:color,(i-2.5)*w/6,0,0,w/6,.03,.95)
-  box(a,stripe,0,-.05,.47,w,.12,.02)
-  for(const s of [-1,1])line(g,0x6d665a,[x+s*w*.47,0,-7.42],[x+s*w*.47,2.43,-7.42],.022)
-}
-function balcony(g,x,y,w){
-  box(g,0x8d8576,x,y,-7.86,w,.09,.72)
-  line(g,0x3b3d3a,[x-w/2,y+.78,-7.51],[x+w/2,y+.78,-7.51],.018)
-  for(let i=0;i<=Math.round(w/.16);i++)line(g,0x3b3d3a,[x-w/2+i*.16,y,-7.51],[x-w/2+i*.16,y+.78,-7.51],.01,.01,4)
-  for(const s of [-1,1])for(let i=0;i<4;i++)line(g,0x3b3d3a,[x+s*w/2,y,-7.52-i*.2],[x+s*w/2,y+.78,-7.52-i*.2],.01,.01,4)
-  // Washing on the rail and a few plants.
-  for(let i=0;i<3;i++)hang(box(g,pick(shirts),x-w*.3+i*w*.28,y+.5,-7.46,.3,.52,.015),{top:y+.76,k:.17})
-  oval(g,0x3f6b35,x+w*.38,y+.32,-7.72,.16,.2,.16,1);tube(g,0x9a5a3a,x+w*.38,y+.14,-7.72,.1,.075,.16,8)
+  const [fx,fy]=at(.6);for(let i=0;i<7;i++)oval(c,i%2?gold:0xd8322a,fx+.01,fy-.04,-.36+i*.12,.02,.06,.055,0)
+  for(const s of [-1,1])for(let i=0;i<3;i++)oval(c,[0xe8467c,gold,0xf4ead0][i],-.86,1.36+i*.03,s*(.28+i*.06),.045,.045,.045,0)
+  plate(c);return c
 }
 export function stall(g,x){
-  const z=-7.72
-  box(g,0x7a5a3c,x,.46,z,1.7,.92,.5);box(g,0x9b7a52,x,.94,z,1.8,.05,.6)
-  for(const s of [-1,1])for(const d of [-.3,.3])bamboo(g,[x+s*.86,0,z+d],[x+s*.86,2.25-d*.5,z+d],.03)
-  const roof=box(g,0x6f8791,x,2.28,z+.12,2.1,.035,1.2);roof.rotation.x=.24
-  for(let i=0;i<9;i++)box(g,0x5b727b,x-.92+i*.23,2.3,z+.12,.03,.03,1.2).rotation.x=.24
-  // Kettle, glasses, jars and a bunch of bananas.
-  oval(g,0xbfc3c4,x-.5,1.08,z,.13,.11,.13,1);line(g,0xbfc3c4,[x-.4,1.1,z],[x-.24,1.2,z],.02,.012,5)
-  for(let i=0;i<5;i++)tube(g,0xe7efe9,x-.05+i*.11,1.01,z+.14,.03,.025,.09,7)
-  for(let i=0;i<3;i++){tube(g,0xd9c79a,x+.45+i*.19,1.09,z-.05,.075,.075,.24,9);tube(g,0xc9412f,x+.45+i*.19,1.22,z-.05,.08,.08,.03,9)}
-  for(let i=0;i<7;i++)oval(g,0xe6c531,x+.72+Math.cos(i)*.05,1.78-i*.04,z+.3+Math.sin(i)*.05,.03,.09,.03,0)
-  line(g,0x6b5a3a,[x+.72,2.1,z+.3],[x+.72,1.8,z+.3],.008)
-  // Bench with two customers.
-  box(g,0x6d5237,x-.1,.42,-7.12,1.5,.05,.28)
-  for(const s of [-1,1])for(const d of [-.1,.1])box(g,0x5a422c,x-.1+s*.66,.21,-7.12+d,.05,.42,.05)
+  const z=-7.72,boards=[0x1f7f86,0x2a929a,0x1a6f78],roof=[0x8fa6ac,0x7b959d,0xa3b4b6,0x86766a]
+  // The counter of painted boards, its worn top, and a roof of tin sheets with one that has rusted.
+  for(let i=0;i<8;i++)box(g,boards[i%3],x-.75+i*.215,.48,z+.24,.205,.86,.03);for(const s of [-1,1])box(g,0x17636b,x+s*.85,.48,z,.03,.86,.5)
+  box(g,0xe8b63a,x,.14,z+.262,1.72,.05,.012);box(g,0xe8b63a,x,.84,z+.262,1.72,.05,.012);box(g,0x8a5a34,x,.94,z,1.86,.05,.62);box(g,0xb0784a,x,.97,z,1.82,.02,.58)
+  for(const s of [-1,1])for(const d of [-.3,.3])bamboo(g,[x+s*.88,0,z+d],[x+s*.88,2.3-d*.5,z+d],.03)
+  for(let i=0;i<14;i++){const m=box(g,i===9||i===10?0xa8643a:roof[i%3],x-1.04+i*.16,2.31+(i%2)*.016,z+.14,.165,.026,1.3);m.rotation.x=.24}
+  for(const d of [-.42,.7])bamboo(g,[x-1.1,2.27-d*.24,z+d],[x+1.1,2.27-d*.24,z+d],.022)
+  // A clay stove with the kettle on it, a tray of glasses, jars of biscuits, bananas and strings of packets.
+  tube(g,0xb0603a,x-.5,1.07,z,.14,.17,.17,9);oval(g,0xff9a3a,x-.5,1.07,z+.14,.05,.035,.03,0);oval(g,0xc4c8c6,x-.5,1.27,z,.15,.125,.15,2);tube(g,0x9aa0a0,x-.5,1.4,z,.03,.07,.05,8);line(g,0xc4c8c6,[x-.38,1.26,z],[x-.22,1.38,z],.024,.012,5);line(g,0x3a3438,[x-.61,1.36,z],[x-.39,1.36,z],.012,.012,4);for(const s of [-1,1])line(g,0x3a3438,[x+s*.11-.5,1.24,z],[x+s*.11-.5,1.37,z],.01,.01,3)
+  box(g,0xb8bcb8,x+.02,.99,z+.12,.46,.02,.26);for(let i=0;i<8;i++){const u=x-.14+(i%4)*.105,v=z+.06+(i>>2)*.12;tube(g,0xb8642e,u,1.03,v,.03,.025,.06,7);tube(g,0xf0ead8,u,1.075,v,.032,.03,.03,7)}
+  for(let i=0;i<3;i++){const u=x+.42+i*.19;tube(g,[0xe8c878,0xd8904a,0xf0dca8][i],u,1.09,z-.05,.075,.075,.2,9);tube(g,0xe6efe8,u,1.2,z-.05,.076,.076,.03,9);tube(g,[0xc9412f,0x1f7f86,0xe8b63a][i],u,1.23,z-.05,.08,.08,.035,9)}
+  for(let i=0;i<9;i++)oval(g,i%4?0xe8c42e:0xb8c03a,x+.74+Math.cos(i*2.1)*.05,1.84-(i/3|0)*.08,z+.32+Math.sin(i*2.1)*.05,.026,.085,.03,0);line(g,0x6b5a3a,[x+.74,2.2,z+.32],[x+.74,1.8,z+.32],.008,.008,3)
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++)hang(box(g,HOOD[(i+j)%5],x-.78+i*.13,1.94-j*.12,z+.36,.1,.1,.015),{top:2.02,k:.12})
+  // The bench for the customers.
+  bench(g,x-.1,-7.12,1.5)
 }
 export function bicycle(g,x,z){
-  const c=group(g,x,0,z);c.rotation.z=.12
+  const c=group(g,x,0,z),t=0x9c2f2c;c.rotation.z=.12
   wheel(c,-.5,.33,0,.33);wheel(c,.5,.33,0,.33)
-  for(const [a,b] of [[[-.5,.33,0],[-.12,.82,0]],[[-.12,.82,0],[.36,.84,0]],[[.36,.84,0],[.5,.33,0]],[[-.12,.82,0],[.05,.33,0]],[[.05,.33,0],[-.5,.33,0]],[[.36,.84,0],[.05,.33,0]]])line(c,0x25262a,a,b,.018)
-  box(c,0x1b1b1b,-.14,.9,0,.22,.05,.12);line(c,0x25262a,[.36,.84,-.22],[.36,.98,.22],.014)
+  for(const [a,b] of [[[-.5,.33,0],[-.12,.78,0]],[[-.1,.74,0],[.36,.8,0]],[[.32,.96,0],[.5,.33,0]],[[-.14,.88,0],[.0,.33,0]],[[0,.33,0],[-.5,.33,0]],[[.38,.72,0],[0,.33,0]]])line(c,t,a,b,.017,.017,5)
+  oval(c,0x2a2226,-.16,.92,0,.14,.04,.075,1);line(c,0xc9c4b8,[.32,.98,-.24],[.32,.98,.24],.013,.013,4);for(const s of [-1,1])line(c,0x2a2226,[.32,.98,s*.24],[.2,.96,s*.26],.02,.02,4)
+  tube(c,0xb8b2a4,0,.33,.03,.08,.08,.02,10).rotation.x=PI/2;line(c,0x3a3438,[0,.33,-.1],[.08,.24,-.1],.012);line(c,0x3a3438,[0,.33,.1],[-.08,.42,.1],.012)
+  box(c,0x3f4448,-.52,.72,0,.34,.02,.16);line(c,0x3f4448,[-.5,.33,.06],[-.62,.72,.07],.009,.009,3);for(const s of [-.5,.5])for(let i=0;i<4;i++){const a=.7+i*.42;box(c,0xd8d2c0,s+Math.cos(a)*.38,.33+Math.sin(a)*.38,0,.17,.012,.07).rotation.z=a+PI/2}
 }
+// An old street lamp of cast iron, with a tin shade on a curved arm.
 function lamp(g,x){
-  line(g,0x4b4d48,[x,0,-7.5],[x,4.3,-7.5],.05,.035,8)
-  line(g,0x4b4d48,[x,4.3,-7.5],[x,4.55,-6.75],.03,.025,6)
-  box(g,0x3a3c38,x,4.52,-6.62,.16,.07,.34);oval(g,0xfff2c2,x,4.47,-6.62,.06,.035,.13,1)
+  const c=0x2f4a4a,z=-7.5;tube(g,c,x,.16,z,.1,.15,.32,8);tube(g,c,x,.36,z,.06,.1,.1,8);line(g,c,[x,.4,z],[x,4.3,z],.05,.035,7);for(const y of [1.3,3.9])tube(g,c,x,y,z,.065,.065,.07,8)
+  let last=[x,4.26,z];for(let i=1;i<=5;i++){const a=i/5*PI*.62,p=[x,4.26+Math.sin(a)*.34,z+(1-Math.cos(a))*.64];line(g,c,last,p,.026,.024,5);last=p}
+  tube(g,c,x,4.53,-6.62,.05,.2,.13,10);oval(g,0xfff2c2,x,4.45,-6.62,.08,.07,.08,1)
 }
 export function drums(g,x,z){
   for(let i=0;i<3;i++){
-    tube(g,[0x2f66a8,0x2a5c9a,0xc85a2a][i],x+i*.52,.42,z+(i%2)*.1,.24,.24,.84,12)
-    tube(g,0x1f3f66,x+i*.52,.85,z+(i%2)*.1,.25,.25,.03,12)
+    const u=x+i*.54,v=z+(i%2)*.1;tube(g,[0x2f6fae,0xc85a2a,0x3f8a6a][i],u,.42,v,.24,.24,.84,14);tube(g,0x3a2f34,u,.846,v,.21,.21,.01,14)
+    for(const y of [.03,.3,.56,.83])tube(g,[0x245a92,0xa8481f,0x2f7056][i],u,y,v,.252,.252,.03,14)
   }
 }
 export function crates(g,x,z){
   for(let i=0;i<5;i++){
-    const y=.17+Math.floor(i/2)*.34
-    const c=box(g,pick([0xb8873f,0xa77936,0xc49648]),x+(i%2)*.52-(i===4?-.26:0),y,z,.5,.32,.38);c.rotation.y=(random()-.5)*.2
-    for(let j=0;j<4;j++)oval(g,pick([0xe07b1f,0xd8a51e,0x9fb533]),c.position.x-.16+j*.1,y+.17,z+(j%2)*.1-.05,.055,.05,.055,0)
+    const c=group(g,x+(i%2)*.54-(i===4?-.27:0),Math.floor(i/2)*.33,z);c.rotation.y=(random()-.5)*.2;box(c,0x4a3324,0,.14,0,.46,.24,.34)
+    for(const y of [.05,.15,.25])for(const s of [-1,1]){box(c,pick([0xc49450,0xb8873f,0xd0a462]),0,y,s*.18,.5,.075,.02);box(c,0xb07c3c,s*.24,y,0,.02,.075,.36)}
+    if(i>1)for(let j=0;j<9;j++)oval(c,pick([0xf0922a,0xf0b62e,0xb8b83a]),-.17+(j%3)*.16,.27+(j===4?.05:0),-.11+(j/3|0)*.11,.075,.065,.06,1)
   }
 }
 export function bunting(g,x0,x1,y,z,rural){
@@ -157,40 +100,6 @@ export function bunting(g,x0,x1,y,z,rural){
     f.rotation.z=(random()-.5)*.25;hang(f,{top:sag((t+u)/2)-.01,k:.42})
   }
 }
-function boat(g,x,z,turn){
-  const c=group(g,x,0,z);c.rotation.y=turn
-  for(let i=-14;i<=14;i++){
-    const t=i/14,y=.17+.5*Math.abs(t)**3,w=.92*(1-.86*t*t)+.06,tilt=1.05*t*Math.abs(t)
-    box(c,i%2?0x4c3726:0x57402e,t*2.6,y,0,.21,.3,w).rotation.z=tilt
-    box(c,0x8a6b45,t*2.6,y+.16,0,.21,.035,w+.05).rotation.z=tilt
-  }
-  // Arched mat shelter amidships.
-  for(let i=0;i<=8;i++){
-    const a=i/8*PI
-    const m=box(c,i%2?0xc2a25c:0xb3924d,-.2,.4+Math.sin(a)*.6,Math.cos(a)*.44,1.5,.03,.22);m.rotation.x=PI/2-a
-  }
-  line(c,0x9a8356,[1.2,.5,.2],[3.2,1.5,.9],.025)
-  box(c,0x9a8356,3.3,1.56,.93,.3,.03,.14)
-}
-function palm(g,x,z,h,bend){
-  let last=[x,0,z]
-  for(let i=1;i<=9;i++){
-    const t=i/9,pt=[x+bend*t*t,h*t,z+.15*t]
-    line(g,i%2?0x7c6a52:0x8a765c,last,pt,.17-.08*t,.165-.08*t,8)
-    last=pt
-  }
-  for(let i=0;i<11;i++){
-    const a=i/11*PI*2+random(),len=2.1+random()*.7,droop=.5+random()*.5
-    let prev=last
-    for(let j=1;j<=5;j++){
-      const t=j/5,pt=[last[0]+Math.cos(a)*len*t,last[1]+.5*t-droop*2.2*t*t,last[2]+Math.sin(a)*len*t*.55]
-      const leaf=line(g,j%2?0x3f6f2f:0x4d7d35,prev,pt,.2*(1-t)+.03,.2*(1-t*.8)+.03,5)
-      leaf.scale.z=.14;hang(leaf,{from:last,k:.055})
-      prev=pt
-    }
-  }
-  for(let i=0;i<5;i++)oval(g,0x6b7a2f,last[0]+Math.cos(i*1.3)*.16,last[1]-.16,last[2]+Math.sin(i*1.3)*.16,.11,.13,.11,1)
-}
 export function banana(g,x,z){
   line(g,0x7f9a4a,[x,0,z],[x+.05,1.5,z],.1,.07,7)
   for(let i=0;i<6;i++){
@@ -198,24 +107,6 @@ export function banana(g,x,z){
     const leaf=line(g,i%2?0x4c7a33:0x5a883a,[x+.05,1.45,z],[x+.05+Math.cos(a)*len*.8,1.9+random()*.5-len*.2,z+Math.sin(a)*len*.4],.05,.15,5)
     leaf.scale.z=.1;hang(leaf,{from:[x+.05,1.45,z],k:.075})
   }
-}
-function hut(g,x){
-  const z=-7.84
-  box(g,0xb89a62,x,.95,z,2.5,1.9,.7)
-  for(let i=0;i<9;i++)line(g,0x9c8250,[x-1.25+i*.31,0,z+.36],[x-1.25+i*.31,1.9,z+.36],.02,.02,4)
-  box(g,0x3a2c20,x-.4,.85,z+.36,.7,1.7,.03)
-  for(const s of [-1,1]){
-    const r=box(g,s>0?0xc9a55a:0xb8944e,x,2.3,z+s*.35,3,.09,1.05);r.rotation.x=s*.62
-  }
-  for(let i=0;i<14;i++)line(g,0xa8843f,[x-1.5+i*.23,1.98,z+.86],[x-1.5+i*.23+.03,1.78,z+.9],.03,.005,4)
-  for(let i=0;i<3;i++)oval(g,[0x9a4f2d,0x8a4326,0xa85a35][i],x+1.6+i*.34,.2,-7.4+(i%2)*.15,.18,.2,.18,1)
-}
-function nets(g,x){
-  const z=-7.55
-  for(const s of [-1,1])bamboo(g,[x+s*1.3,0,z],[x+s*1.3,1.9,z],.035)
-  bamboo(g,[x-1.45,1.82,z],[x+1.45,1.82,z],.03)
-  for(let i=0;i<14;i++)hang(line(g,0xd9d2bd,[x-1.25+i*.19,1.8,z],[x-1.25+i*.19+.08,.35,z+.02],.006,.006,3),{top:1.8,k:.05})
-  for(let j=0;j<7;j++)hang(line(g,0xd9d2bd,[x-1.25,1.6-j*.2,z],[x+1.3,1.6-j*.2-.05,z+.02],.006,.006,3),{top:1.8,k:.05})
 }
 // Lamps and their posts. Where they stand, and the light they give, is in sky.mjs.
 export function lighting(g,venue){
@@ -262,62 +153,8 @@ export function lighting(g,venue){
   }
 }
 export function bench(g,x,z,w){
-  box(g,0x7b5c3c,x,.43,z,w,.05,.3)
-  for(const s of [-1,1])for(const d of [-.11,.11])box(g,0x5a422c,x+s*(w/2-.1),.21,z+d,.05,.42,.05)
-}
-// "fixed" holds fittings that belong to the buildings and scale with them. "life" holds stalls and
-// vehicles, which keep their size and are moved out to the edge of a bigger pitch.
-export function scenery(scene,fixed,life,rural,k=1){
-  const deep=-8.24*(k-1),wall=group(life,0,0,deep),side=-6.7*(k-1),end=13*(k-1)
-  // Everyone who watches. They are merged into one moving mesh at the end.
-  const folk=[]
-  const add=(x,z,turn,mood,{y=0,...how}={})=>folk.push({g:person(null,0,0,0,{...how,sit:mood===MOOD.sit}),x,y,z,turn,mood,seed:random()*9,keen:.5+random()*.5})
-  lighting(fixed,rural)
-  if(rural){
-    boat(fixed,-6.6,-7.72,.05);boat(fixed,6.9,-7.78,PI-.08)
-    palm(fixed,-12.2,-7.9,6.4,.9);palm(fixed,1.4,-8,7.2,-.7);palm(fixed,11.6,-7.85,5.8,.5)
-    for(const x of [-9.8,-1.2,3.4,9.6])banana(fixed,x,-7.9)
-    hut(fixed,-3.1);nets(fixed,2.6)
-    bunting(fixed,-12.4,-5,3.3,-7.6,true)
-    bench(life,5.6*k,-7.06+side,1.5)
-    for(const [i,x] of [-.45,.35].entries())add(5.6*k+x,-7.02+side,.1-i*.2,MOOD.sit)
-  }else{
-    stall(wall,-8.6*k)
-    rickshaw(wall,6.4*k,-7.52).rotation.y=.06
-    awning(fixed,-3.1,2.6,0xb93a2a,0xe9dfc6);awning(fixed,1.2,2.3,0x1f5f8a,0xe9dfc6);awning(fixed,10.1,2.2,0x2f7a52,0xe6c95a)
-    balcony(fixed,-5.6,3.75,2.4);balcony(fixed,3.3,3.75,2.8);balcony(fixed,-11.3,3.75,2);balcony(fixed,8.9,6.1,2.4);balcony(fixed,-1.4,6.1,2.2)
-    drums(wall,-12*k,-7.7);crates(wall,2.9*k,-7.62);bicycle(wall,-5.2*k,-7.62)
-    bunting(fixed,-11.3,-.4,5.25,-7.4);bunting(fixed,-.4,11,5.25,-7.4)
-    bench(life,-3.4*k,-7.06+side,2)
-    for(const [i,x] of [-.7,0,.68].entries())add(-3.4*k+x,-7.02+side,.15-i*.15,MOOD.sit)
-    add(-8.9*k,-7.12+deep,.2,MOOD.sit);add(-8.2*k,-7.12+deep,-.15,MOOD.sit)
-  }
-  // Onlookers along the far touchline and behind both goals.
-  const count=Math.round(30*k),mood=[MOOD.stand,MOOD.wave,MOOD.stand,MOOD.clap,MOOD.stand,MOOD.stand]
-  const stand=(i,x,z,turn,scale)=>{
-    const child=scale<.8,m=child?i%2?MOOD.point:MOOD.wave:mood[i%6]
-    add(x,z,turn,m,{scale,arms:m===MOOD.stand&&i%3?0:m===MOOD.stand?.5:0})
-  }
-  let n=0
-  for(let i=0;i<count;i++){
-    const x=(-12.6+i*25.2/(count-1))*k+(random()-.5)*.5,base=x/k,scale=random()<.2?.66+random()*.12:.94+random()*.12
-    // Room for the stall, the rickshaw, the benches, the boats and the mouth of the side street.
-    if(!rural&&(Math.abs(x+8.6*k)<1.3||Math.abs(x-6.4*k)<1.5||Math.abs(x+3.4*k)<1.25||base>11.5)||rural&&(Math.abs(base+6.6)<2.6||Math.abs(base-6.9)<2.6||Math.abs(x-5.6*k)<1))continue
-    stand(n++,x,-7.12-random()*.2+side,(random()-.5)*.5,scale)
-  }
-  for(const s of [-1,1]){
-    box(life,rural?0x8d7350:0x8b8478,s*(15+end),.24,0,.34,.48,9.6*k)
-    const seats=Math.round(8*k)
-    for(let i=0;i<seats;i++){
-      const z=(-4.2+i*8.4/(seats-1))*k+(random()-.5)*.4
-      if(i%3)add(s*(14.86+end),z,-s*PI/2,MOOD.sit,{y:.02,scale:.93+random()*.1})
-      else stand(n++,s*(14.55+end),z,-s*PI/2,.96+random()*.08)
-    }
-  }
-  people(scene,folk);inWind(fixed);inWind(life)
-  if(rural)return ()=>{}
-  // Every now and then a rickshaw goes by at the end of the side street.
-  return traffic(scene,{z:-12.6*k,from:8*k,to:22*k,secs:6.5,every:15})
+  for(const d of [-1,1])box(g,d>0?0x9a6a40:0x8a5c36,x,.43,z+d*.08,w,.045,.15);box(g,0x5a3e2a,x,.2,z,w-.24,.05,.04)
+  for(const s of [-1,1]){box(g,0x5a3e2a,x+s*(w/2-.12),.39,z,.06,.05,.28);for(const d of [-.11,.11])box(g,0x6a4a30,x+s*(w/2-.12),.2,z+d,.05,.4,.05)}
 }
 // A rickshaw that rides from one side to the other and later back again, with a small lamp at night.
 export function traffic(scene,{z,from,to,secs,every}){

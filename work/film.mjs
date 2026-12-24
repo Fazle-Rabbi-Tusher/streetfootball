@@ -1,0 +1,111 @@
+// Pictures, film strips and videos of the running match, to look at moves, cameras and pitches.
+// Build the page first: node build.mjs --test
+//   node film.mjs still picture.jpg [option=value ...]
+//   node film.mjs strip strip.jpg   [option=value ...]    many moments on one sheet
+//   node film.mjs video clip.mp4    [option=value ...]    30 pictures a second
+// Options: pitch=0..3  night=1  lang=bn  size=1280x720  touch=1 (a phone)  play=0 (nobody plays for the person at the keyboard)
+//   frames=24  every=4 (steps of 1/60 s from one picture to the next)  cols=6  seed=1 (another number, another match)
+//   rate=4 (size of a video, in megabits a second)
+//   do='...'  JavaScript that sets the scene before the first picture, with g (the match), v (the view) and step(n). For example
+//             do='g.duelCount=3;g.phase="play";g.startDuel("tackle",0,4)' or, to park the camera,
+//             do='v.director.hold={at:[2,1.2,4],look:[0,.9,0],fov:34}'
+// A lone + begins another scene of the same video or strip. It has the options of the first one, but for those given after the +:
+//   node film.mjs video clip.mp4 pitch=0 frames=90 + pitch=1 night=1 + pitch=3 do='...'
+import fs from 'node:fs'
+import {chromium} from 'playwright-core'
+import {saveVideo} from './mp4.mjs'
+const [mode,out,...rest]=process.argv.slice(2),video=mode==='video'
+const o={pitch:2,night:0,lang:'en',size:'1280x720',touch:0,play:1,frames:mode==='still'?1:video?300:24,every:video?2:4,cols:6,seed:1,rate:4,do:''},scenes=[o]
+for(const a of rest){
+  if(a==='+'){scenes.push({...o});continue}
+  const i=a.indexOf('=');if(!(a.slice(0,i) in o))throw Error('Unknown option: '+a);scenes.at(-1)[a.slice(0,i)]=a.slice(i+1)
+}
+if(!['still','strip','video'].includes(mode)||!out)throw Error('node film.mjs still|strip|video file [option=value ...]')
+const [w,h]=o.size.split('x').map(Number),fps=30
+
+// Plays for the person at the keyboard: runs at the ball, dribbles, passes, shoots and presses in duels, not always on time.
+function autopilot(g){
+  const old=g.update.bind(g),X=18.2,off=()=>{let s=0;for(let i=0;i<12;i++)s+=Math.random();return (s-6)*.075}
+  const to=(x,z,sprint)=>{const m=Math.hypot(x,z)||1;return {x:x/m,z:z/m,sprint}}
+  let k={x:0,z:0},duel=null,plan=0,i=0,wait=0,aim=1
+  if(g.phase==='ready')g.action('pass',{x:0,z:1})
+  g.update=dt=>{
+    const p=g.user,b=g.b,u=g.duel,fast=i%600<360
+    if(u!==duel){duel=u;plan=off()}
+    if(u){const mine=g.players[u.a].team===0?0:1;if(u.err[mine]===null&&u.t>=u.beat[mine]+plan)g.press(0)}
+    else if(g.phase==='play'&&i%18===0){
+      if(g.owner===p){
+        const foe=g.closest(g.team(1),p),near=Math.hypot(foe.x-p.x,foe.z-p.z)
+        k=to(X-p.x,-p.z*.5+(near<2.6&&foe.x>p.x?(p.z>foe.z?1:-1)*6:0),fast)
+        if(g.charging){if(g.charge>wait)g.action('release',{x:1,z:aim})}
+        else if(X-b.x<8&&Math.abs(p.z)<6){aim=Math.random()<.5?-.8:.8;wait=.3+Math.random()*.5;g.action('shoot',k)}
+        else if(near<2.2&&Math.random()<.22||p.held>2.5&&Math.random()<.14)g.action('pass',{x:1,z:Math.random()*2-1})
+      }else{
+        k=to(b.x+b.vx*.2-p.x,b.z+b.vz*.2-p.z,fast)
+        if(g.owner?.team===1&&Math.hypot(b.x-p.x,b.z-p.z)<1.7&&Math.random()<.6)g.action(Math.random()<.2?'slide':'shoot',k)
+      }
+      if(g.owner===g.keeper(0)&&Math.random()<.1)g.action('pass',{x:1,z:0})
+    }
+    i++;return old(dt,k)
+  }
+}
+// Collects pictures and packs them as H.264 in the browser, which has the encoder.
+async function recorder([w,h,fps,rate]){
+  const text=a=>{let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
+  const S=window.film={n:0,list:[]},c=document.createElement('canvas');c.width=w;c.height=h;const d=c.getContext('2d',{alpha:false})
+  const enc=new VideoEncoder({error:e=>{S.error=e.message},output(ch,m){
+    if(m?.decoderConfig?.description)S.setup=text(new Uint8Array(m.decoderConfig.description))
+    const a=new Uint8Array(ch.byteLength);ch.copyTo(a);S.list.push({key:ch.type==='key',time:ch.timestamp,data:text(a)})
+  }})
+  // The high profile looks better at the same size. Where the encoder does not have it, the plainest does.
+  const how=codec=>({codec,width:w,height:h,bitrate:rate*1e6,framerate:fps,avc:{format:'avc'}}),high=how('avc1.640028')
+  enc.configure((await VideoEncoder.isConfigSupported(high)).supported?high:how('avc1.42001f'))
+  S.add=async list=>{for(const jpg of list){
+    d.drawImage(await createImageBitmap(await (await fetch('data:image/jpeg;base64,'+jpg)).blob()),0,0,w,h)
+    const f=new VideoFrame(c,{timestamp:Math.round(S.n*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(f,{keyFrame:S.n++%60===0});f.close()
+    if(enc.encodeQueueSize>6)await new Promise(r=>enc.addEventListener('dequeue',r,{once:true}))
+  }}
+  S.end=async()=>{await enc.flush();if(S.error)throw Error(S.error);return {setup:S.setup,list:S.list}}
+}
+
+const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--enable-gpu','--ignore-gpu-blocklist','--use-angle=d3d11']})
+const errors=[],shots=[]
+// Plays one scene and hands on its pictures. take() is called now and then, to empty the list of them.
+async function play(o,take){
+  const context=await browser.newContext({viewport:{width:w,height:h},...(+o.touch?{hasTouch:true,isMobile:true}:{})}),page=await context.newPage()
+  page.on('pageerror',e=>errors.push(String(e.stack||e)))
+  await page.addInitScript(([p,seed])=>{
+    localStorage.setItem('goli-prefs-1',p);let s=seed*7919;Math.random=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)
+  },[JSON.stringify({pitch:+o.pitch,time:+o.night,lang:o.lang,level:1,minutes:3,wide:3,cam:1,sound:0,taught:1}),+o.seed])
+  await page.goto(new URL('test.html',import.meta.url).href);await page.click('#play')
+  await page.waitForFunction(()=>window.checkGame?.game&&document.getElementById('loading').hidden,null,{timeout:120000})
+  await page.evaluate(async([script,pilot])=>{
+    const C=checkGame,go=n=>C.step(n);C.manual=true;go(20);if(pilot)(0,eval)('('+pilot+')')(C.game)
+    if(script)await new (Object.getPrototypeOf(async()=>{}).constructor)('g','v','step',script)(C.game,C.view,go)
+  },[o.do,+o.play?autopilot.toString():''])
+  const camera=await context.newCDPSession(page)
+  for(let i=0;i<+o.frames;i++){
+    await page.evaluate(n=>checkGame.step(n),+o.every)
+    shots.push((await camera.send('Page.captureScreenshot',{format:'jpeg',quality:90,optimizeForSpeed:true})).data)
+    if(shots.length>=12||i===+o.frames-1)await take()
+  }
+  await context.close()
+}
+try{
+  const sheet=await browser.newPage();await sheet.goto(new URL('index.html',import.meta.url).href)
+  if(video)await sheet.evaluate(recorder,[w&~1,h&~1,fps,+o.rate])
+  const take=async()=>{if(video)await sheet.evaluate(l=>film.add(l),shots.splice(0))}
+  for(const scene of scenes)await play(scene,take)
+  if(video){
+    const {setup,list}=await sheet.evaluate(()=>film.end())
+    saveVideo(out,Buffer.from(setup,'base64'),list.map(f=>({...f,data:Buffer.from(f.data,'base64')})),fps,w&~1,h&~1)
+  }else if(mode==='still')fs.writeFileSync(out,Buffer.from(shots[0],'base64'))
+  else{
+    const cell=Math.min(w,Math.floor(1800/o.cols));await sheet.setViewportSize({width:cell*o.cols,height:300})
+    await sheet.setContent('<body style="margin:0;background:#111;color:#fff;font:12px sans-serif;display:grid;gap:2px;grid-template-columns:repeat('+o.cols+',1fr)">'+
+      shots.map((s,i)=>'<div style="position:relative"><img style="display:block;width:100%" src="data:image/jpeg;base64,'+s+'"><b style="position:absolute;left:4px;top:3px">'+(i%o.frames*o.every/60).toFixed(2)+' s</b></div>').join(''))
+    await sheet.screenshot({path:out,type:'jpeg',quality:86,fullPage:true})
+  }
+  if(errors.length)throw Error(errors.join('\n'))
+  console.log(out,(fs.statSync(out).size/1024|0)+' KB')
+}finally{await browser.close()}

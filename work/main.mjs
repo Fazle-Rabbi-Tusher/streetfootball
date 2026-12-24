@@ -1,20 +1,23 @@
 import {setupInstall} from './install.mjs'
-import {photosReady} from './photos.mjs'
 import {View} from './view.mjs'
 import {Match,SIZE,X,clamp} from './match.mjs'
 import {lettering,AudioFX} from './menu.mjs'
-import {Link,encode,decode,tick,pack,predict,remember,settle,hold} from './net.mjs'
-import {Voice} from './voice.mjs'
+import {dressUp} from './ink.mjs'
+import {Link,encode,decode,tick,tap,pack,predict,remember,settle,hold,stick as push} from './net.mjs'
+import {line} from './shouts.mjs'
 import {venue} from './physics.mjs'
 import {CELEBRATIONS} from './celebrate.mjs'
-import {DEFAULT_LOOK,look} from './look.mjs'
+import {DuelHud,sideOf} from './duel-hud.mjs'
+import {grade} from './duel.mjs'
 import {t,num,who,lang,setLang,isLang,languages,dress} from './lang.mjs'
 const $=id=>document.getElementById(id), all=sel=>document.querySelectorAll(sel)
+dressUp()
 const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
-const fx=new AudioFX(SOUND_CLIPS),voice=new Voice(VOICE_CLIPS),prefs={pitch:2,level:1,minutes:3,wide:3,sound:1,server:'',voice:2,lay:0,hand:0,padSize:1,keys:{}}
+// voice: which shouts the bubbles show, see shouts.mjs.
+const fx=new AudioFX(SOUND_CLIPS),prefs={pitch:2,level:1,minutes:3,wide:3,sound:1,server:'',voice:2,lay:0,hand:0,padSize:1,duels:1,keys:{}}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('goli-prefs-1')||'{}'))}catch{}
 // Every match is 4 v 4 now. Forget the team size an earlier version saved.
-delete prefs.size
+delete prefs.size;delete prefs.look;delete prefs.cast
 // The Live camera came later than the others: a player who chose before it existed starts on it once. A choice made since is kept.
 if(!prefs.cam){prefs.cam=1;prefs.wide=3}
 // Language: ?lang=bn or ?lang=en in the address comes first, then the player's saved choice, then the browser's own.
@@ -100,6 +103,7 @@ function readPad(){
     return
   }
   if(pressed(9)){open('pause');return}
+  if(dueling()){if([0,1,2,3,4,5].some(pressed))duelPress();return}
   if(picking())for(const [i,n] of [2,3,1].entries())if(pressed(n)){celebrate(i);return}
   if(pressed(0))action('pass')
   if(pressed(1))action('shoot')
@@ -119,9 +123,10 @@ addEventListener('gamepadconnected',()=>{if(!polling){polling=true;poll()}})
 addEventListener('gamepaddisconnected',()=>{
   if(!Array.from(navigator.getGamepads()).some(Boolean)){polling=false;readPad();autoPause()}
 })
-const names=[['Old Dhaka','পুরান ঢাকা'],['Riverbank','নদীর পাড়'],['Para Field','পাড়ার মাঠ']]
+const names=[['Old Dhaka','পুরান ঢাকা'],['Riverbank','নদীর পাড়'],['Para Field','পাড়ার মাঠ'],['Workbench','কাঠের মাঠ']]
 // Anything else that was saved, by hand or by another version, starts in Old Dhaka.
 prefs.pitch=venue(prefs.pitch)
+$('pitches').innerHTML=names.map((_,i)=>'<button class="pitch" data-pitch="'+i+'"><i></i><span></span></button>').join('')
 const fonts=Promise.all([document.fonts.load('400 120px Anton'),document.fonts.load('700 42px Hind','বাংলাদেশ'),document.fonts.load('700 20px Condensed')]).catch(()=>{})
 const drawLogo=()=>lettering(lang()==='bn')
 fonts.then(drawLogo)
@@ -132,12 +137,9 @@ function isNight(){
   if(prefs.time===0||prefs.time===1)return prefs.time===1
   const h=new Date().getHours();return !navigator.webdriver&&(h>=18||h<5)
 }
-// Real or Painted, for this player's screen only. Automatic tests see Real unless they choose.
-const isPainted=()=>prefs.look===0||prefs.look===1?prefs.look===1:DEFAULT_LOOK===1
+// Who plays: 0 whoever suits the pitch, 1 the kids, 2 the wooden dolls. For this player's screen only.
 function sync(){
-  // In English the pitch shows both of its names, in Bangla only the Bangla one.
-  $('venueTitle').textContent=pitchName(prefs.pitch);$('bn').textContent=names[prefs.pitch][1]
-  $('bn').hidden=$('bn').previousElementSibling.hidden=lang()==='bn'
+  for(const el of all('.pitch')){const i=+el.dataset.pitch,on=i===prefs.pitch;el.classList.toggle('on',on);el.setAttribute('aria-pressed',on);el.lastChild.textContent=pitchName(i)}
   $('length').textContent=t('{n} MIN',{n:prefs.minutes})
   // Phone buttons: one of four layouts, on either side, in three sizes.
   const cl=document.body.classList
@@ -145,22 +147,32 @@ function sync(){
   for(let i=0;i<4;i++)cl.toggle('lay-'+i,prefs.lay===i)
   cl.toggle('lefty',prefs.hand===1);cl.toggle('pad-s',prefs.padSize===0);cl.toggle('pad-l',prefs.padSize===2)
   fx.on=!!prefs.sound
-  voice.on=fx.on;voice.mode=prefs.voice
-  if(!fx.on)voice.stop()
   if(fx.master)fx.master.gain.value=fx.on?fx.loud:0
   // Day or night. The button shows what it switches to.
-  const dark=isNight();cl.toggle('night',dark);cl.toggle('field',prefs.pitch===2);cl.toggle('river',prefs.pitch===1);view?.setNight(dark)
-  cl.toggle('painted',isPainted());if(view)view.painted=isPainted()
+  const dark=isNight();cl.toggle('night',dark);view?.setNight(dark);paintTitle()
   $('time').innerHTML=icon(dark?'sun':'moon');$('time').title=t(dark?'Switch to day':'Switch to night');$('time').setAttribute('aria-label',$('time').title)
   $('sound').innerHTML=icon(fx.on?'vol':'mute')
   $('sound').title=t(fx.on?'Mute sound':'Enable sound')
   try{localStorage.setItem('goli-prefs-1',JSON.stringify(prefs))}catch{}
 }
+// The title picture: the chosen pitch at the chosen hour, laid over the one before, which goes when it is covered.
+// The style sheet knows the pictures by these two classes. Upright, the picture ends where the page of buttons begins.
+function paintTitle(){
+  if(screen!=='home')return
+  const time=isNight()?'dark':'light',cover=$('cover'),want='pic p'+prefs.pitch+' '+time,last=cover.lastElementChild
+  document.documentElement.style.setProperty('--page',$('home').querySelector('.meta').getBoundingClientRect().top-10+'px')
+  for(const el of all('.pitch i'))el.className='pic p'+el.parentElement.dataset.pitch+' '+time
+  if(last?.className===want)return
+  const el=document.createElement('div');el.className=want;cover.append(el)
+  setTimeout(()=>{while(cover.firstChild!==el&&el.parentNode)cover.firstChild.remove()},last?700:0)
+}
+// The lines above the page's edge grow and shrink with the language, the letters and the Install button.
+const grown=new ResizeObserver(paintTitle);for(const el of all('.meta,.row,#pitches'))grown.observe(el)
 sync();padHint(false,true)
-function press(){fx.init();voice.init();fx.play('tick')}
+function press(){fx.init();fx.play('tick')}
 // Phones allow sound only after a touch. The match buttons do not go through press(), so every
-// touch and key press also gives the voices and the sound effects their chance to start.
-for(const type of ['touchend','click','keydown'])addEventListener(type,()=>{if(prefs.sound){fx.init();voice.init()}},{capture:true,passive:true})
+// touch and key press also gives the sound effects their chance to start.
+for(const type of ['touchend','click','keydown'])addEventListener(type,()=>{if(prefs.sound)fx.init()},{capture:true,passive:true})
 // Online pause: either player can stop the match for both, for up to 30 seconds, twice a game.
 const PAUSE=30,halt={until:0,mine:false,left:2,theirs:2}
 const halted=()=>halt.until>performance.now()
@@ -176,7 +188,7 @@ function resume(tell){
   if(dialog==='pause'){fromPause=false;close()}
 }
 function swap(step=1){press();prefs.pitch=(prefs.pitch+step+names.length)%names.length;sync()}
-for(const [id,step] of [['pitch',1],['prev',-1],['next',1]])$(id).onclick=()=>swap(step)
+for(const el of all('.pitch'))el.onclick=()=>swap(el.dataset.pitch-prefs.pitch)
 $('time').onclick=()=>{prefs.time=isNight()?0:1;sync();press()}
 $('sound').onclick=()=>{prefs.sound=1-prefs.sound;sync();press()}
 // Full screen. iPhones and in-app browsers cannot do it from a page, so there the button explains how.
@@ -209,11 +221,11 @@ $('online').onclick=()=>{press();open('online')}
 $('pause').onclick=()=>{press();open('pause')}
 function setScreen(s){
   screen=s;const match=s==='game'
-  document.body.classList.toggle('live',match)
+  document.body.classList.toggle('live',match);duelHud.stop();document.body.classList.remove('dueling');lesson=0
   $('home').hidden=match;$('game').hidden=$('hud').hidden=!match
   // In a match the language is changed from the pause menu.
   $('settings').hidden=$('lang').hidden=match;$('pause').hidden=!match
-  $('full').hidden=noFull()
+  $('full').hidden=noFull();if(!match)paintTitle()
 }
 function close(){
   listen=null;dialog='';$('overlay').hidden=true;$('dialog').replaceChildren()
@@ -254,19 +266,11 @@ function back(){
 }
 // 3 is the default for new players. A saved choice keeps its number, so nobody's camera changes by itself.
 const cameraChoice=()=>choice('Camera','wide',[[3,'Live'],[2,'Street'],[0,'Follow'],[1,'Wide']])
-const lookChoice=()=>choice('Look','look',[[0,'Real'],[1,'Painted']],+isPainted())
-// A change of look in the middle of a match: the street is built again behind the loading note.
-async function relook(){
-  if(!game||!view?.scene||!$('loading').hidden||look.painted===isPainted())return
-  $('loading').hidden=false
-  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
-  try{while(game&&look.painted!==isPainted())await view.repaint(performance.now()/1000,prefs.wide)}finally{$('loading').hidden=true;old=performance.now()}
-}
 function open(id){
   if(id==='pause'&&(game?.phase==='end'||screen!=='game'))return
   if(id!=='online'&&dialog==='online'&&!game)net.close()
   if(id==='pause'&&net.role&&game&&!dialog&&!halted()&&halt.left>0){
-    halt.left--;halt.mine=true;halt.until=performance.now()+PAUSE*1000;net.send({t:'pause'})
+    halt.left--;halt.mine=true;halt.until=performance.now()+PAUSE*1000;net.still();net.send({t:'pause'})
   }
   if(id==='pause')fromPause=true
   clearKeys();if(id==='online'&&dialog!==id)said=null
@@ -317,7 +321,7 @@ function open(id){
       choice('Button size','padSize',[[0,'Small'],[1,'Normal'],[2,'Large']])+choice('Buttons on the','hand',[[0,'Right'],[1,'Left']])+'</div></div>'+btn('okay',t('Done'),true)
   }
   if(id==='settings'){
-    content=choice('Match length','minutes',[1,3,5].map(n=>[n,'{n} min']))+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+lookChoice()+cameraChoice()+choice('Time','time',[[0,'Day'],[1,'Night']],isNight()?1:0)+choice('Bangla voices','voice',[[0,'Off'],[1,'Clean'],[2,'Street#voice']])+langChoice()+btn('okay',t('Done'),true)+layoutBtn()
+    content='<div class="sheetGrid"><div>'+choice('Match length','minutes',[1,3,5].map(n=>[n,'{n} min']))+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+choice('Slow-motion duels','duels',[[1,'On'],[0,'Off']])+'</div><div>'+cameraChoice()+choice('Time','time',[[0,'Day'],[1,'Night']],isNight()?1:0)+choice('Shouts','voice',[[0,'Off'],[1,'Clean'],[2,'Street#shout']])+langChoice()+'</div></div><div class="buttons">'+btn('okay',t('Done'),true)+layoutBtn()+'</div>'
   }
   if(id==='online'){
     content='<p id="netStatus">'+t('Play a friend, each on your own device. One of you creates a room and shares the four-letter code.')+'</p>'+
@@ -328,16 +332,16 @@ function open(id){
   }
   if(id==='gone')content='<p>'+(fromPause?'':t('Your opponent left or the connection dropped.'))+'</p>'+btn('okay',t('Main menu'),true)
   if(id==='pause'&&net.role){
-    content='<div class="eyebrow">'+t('Online match')+' &nbsp; / &nbsp; '+$('clock').textContent+'</div><p id="haltNote">'+haltNote()+'</p>'+cameraChoice()+lookChoice()+(halted()&&!halt.mine?'':btn('okay',icon('play')+' '+t(halted()?'Resume now':'Back to match'),true))+btn('instructions',icon('pad')+' '+t('Controls'))+layoutBtn()+btn('homeBtn',t('Leave match'))
+    content='<div class="eyebrow">'+t('Online match')+' &nbsp;·&nbsp; '+$('clock').textContent+'</div><p id="haltNote">'+haltNote()+'</p>'+cameraChoice()+(halted()&&!halt.mine?'':btn('okay',icon('play')+' '+t(halted()?'Resume now':'Back to match'),true))+btn('instructions',icon('pad')+' '+t('Controls'))+layoutBtn()+btn('homeBtn',t('Leave match'))
   }else if(id==='pause'){
-    content='<div class="eyebrow">'+pitchName(prefs.pitch)+' &nbsp; / &nbsp; '+$('clock').textContent+'</div>'+cameraChoice()+lookChoice()+btn('okay',icon('play')+' '+t('Resume'),true)+btn('instructions',icon('pad')+' '+t('Controls'))+layoutBtn()+btn('again',t('Restart match'))+btn('homeBtn',t('Main menu'))
+    content='<div class="eyebrow">'+pitchName(prefs.pitch)+' &nbsp;·&nbsp; '+$('clock').textContent+'</div>'+cameraChoice()+btn('okay',icon('play')+' '+t('Resume'),true)+btn('instructions',icon('pad')+' '+t('Controls'))+layoutBtn()+btn('again',t('Restart match'))+btn('homeBtn',t('Main menu'))
   }
   if(id==='end'){
     const me=game.side,[a,b]=[game.points[me],game.points[1-me]],[m,n]=[game.stats[me],game.stats[1-me]]
     const mine=x=>x[me],theirs=x=>x[1-me],sides=[t('Shobuj'),t('Lal')]
     const pct=Math.round(100*m.hold/(m.hold+n.hold||1))
-    const row=(v,title,r,head=false)=>'<div class="stat '+(head?'head':'')+'"><b>'+num(v)+'</b><span>'+t(title)+'</span><b>'+num(r)+'</b></div>'
-    content='<div class="eyebrow">'+(a===b?t('Draw'):a>b?t('You win!'):t('{team} wins',{team:sides[1-me]}))+' &nbsp; / &nbsp; '+pitchName(game.venue)+'</div>'+row(sides[me],'vs',sides[1-me],true)+row(a,'Goals',b,true)+row(m.shots,'Shots',n.shots)+row(mine(game.saves),'Saves',theirs(game.saves))+row(mine(game.volleys),'Volleys',theirs(game.volleys))+row(mine(game.headers),'Headers',theirs(game.headers))+row(mine(game.bikes),'Bicycle kicks',theirs(game.bikes))+row(m.passes,'Pass attempts',n.passes)+row(pct+'%','Possession',100-pct+'%')+(game.mirror?'<p>'+t('Waiting for the host to start a rematch.')+'</p>':btn('again',t(net.role?'Rematch':'Play again'),true))+btn('homeBtn',t('Main menu'))
+    const row=(v,title,r,head=false)=>'<div class="stat'+(head?' head'+(me?' theirs':''):'')+'"><b>'+num(v)+'</b><span>'+t(title)+'</span><b>'+num(r)+'</b></div>'
+    content='<div class="eyebrow">'+pitchName(game.venue)+'</div><div class="stamp '+(a===b?'even':a>b?'won':'')+'">'+(a===b?t('Draw'):a>b?t('You win!'):t('{team} wins',{team:sides[1-me]}))+'</div>'+row(sides[me],'vs',sides[1-me],true)+row(a,'Goals',b,true)+row(m.shots,'Shots',n.shots)+row(mine(game.saves),'Saves',theirs(game.saves))+row(mine(game.volleys),'Volleys',theirs(game.volleys))+row(mine(game.headers),'Headers',theirs(game.headers))+row(mine(game.bikes),'Bicycle kicks',theirs(game.bikes))+row(m.passes,'Pass attempts',n.passes)+row(pct+'%','Possession',100-pct+'%')+'<div class="buttons">'+(game.mirror?'<p>'+t('Waiting for the host to start a rematch.')+'</p>':btn('again',t(net.role?'Rematch':'Play again'),true))+btn('homeBtn',t('Main menu'))+'</div>'
   }
   if(id==='fullscreen')content='<p>'+['This browser cannot switch a page to full screen.','<strong>iPhone:</strong> in Safari, tap Share, choose <strong>Add to Home Screen</strong>, then open Goli Football from its icon. It starts full screen.','<strong>Inside another app</strong> such as Messenger or Facebook: open the link in Chrome or Safari first.'].map(s=>t(s)).join('</p><p>')+'</p>'+btn('okay',t('OK'),true)
   if(id==='oops')content='<p>'+t('This game needs WebGL 2. Enable graphics acceleration in Chrome or Edge, then reopen the game.')+'</p>'+btn('okay',t('Back'),true)
@@ -351,14 +355,14 @@ function open(id){
   for(const [name,fn] of Object.entries(hooks))if($(name))$(name).onclick=fn
   for(const el of all('[data-opt]'))el.onclick=()=>{
     prefs[el.dataset.opt]=+el.dataset.val;sync();press()
-    if(el.dataset.opt==='look')relook()
+    if(el.dataset.opt==='duels'&&game&&!net.role)game.duels=!!prefs.duels
     for(const b of el.parentElement.children)b.classList.toggle('on',b===el)
     if($('layNote'))$('layNote').textContent=t(layNotes[prefs.lay])
   }
   ;(listen&&document.querySelector('#dialog .key.wait')||$('okay')||$('again')||$('quick')||$('instructions')||$('close')).focus({preventScroll:true})
 }
 $('overlay').onclick=e=>{if(e.target===$('overlay'))back()}
-function goHome(){cancelAnimationFrame(anim);net.close();halt.until=0;voice.stop();close();clearKeys();setScreen('home');game=null}
+function goHome(){cancelAnimationFrame(anim);net.close();halt.until=0;close();clearKeys();setScreen('home');game=null}
 // ---- Online play
 // The room server comes from a ?server= link, or is the one built into this copy. Only a copy built
 // without one asks for an address.
@@ -437,12 +441,15 @@ function onNet(t,m){
   if((t==='s'||t==='e')&&game?.mirror)for(const [e,kind,v] of m.ev||[])events(e,kind==='b'?game.b:kind==='p'?game.players[v]:v)
   if(t==='pause'&&game&&halt.theirs>0){
     halt.theirs--
+    net.still()
     if(!halted()){halt.mine=false;halt.until=performance.now()+PAUSE*1000;fromPause=false;dialog='';open('pause')}
   }
   if(t==='resume'&&game)resume(false)
   if(t==='a'&&net.role==='host'&&game&&!halted()&&['pass','shoot','release','skill','lob','lobRelease','flick','volley','roll','slide'].includes(m.a)){
-    game.action(m.a,{x:+m.k?.x||0,z:+m.k?.z||0},1,typeof m.v==='number'?m.v:null)
+    game.action(m.a,push(m.k?.x,m.k?.z),1,typeof m.v==='number'?m.v:null)
   }
+  // Also during a pause: he pressed before he heard of it, and the clock of the duel stands still.
+  if(t==='a'&&m.a==='press'&&net.role==='host'&&game)game.press(1,m.v,m.d??null)
   if(t==='a'&&m.a==='celebrate'&&net.role==='host'&&game&&!halted())game.celebrate(String(m.c),1)
   if(t==='left'||t==='closed'&&m){
     if(game){fromPause=false;halt.until=0;cancelAnimationFrame(anim);net.close();clearKeys();setScreen('home');game=null;open('gone')}
@@ -466,7 +473,7 @@ function input(){
 // A first-time shot on its way: the bar stays where it was when the button was pressed.
 const timed={bar:null,word:'',until:0},pressed=()=>!!game&&(game.volley?.p===game.user||!!game.pending?.first&&game.pending.p===game.user)
 function action(a){
-  if(dialog||!game||!$('loading').hidden)return
+  if(dialog||!game||game.duel||!$('loading').hidden)return
   const k=input()
   const bar=game.cue(game.user)
   if(bar&&!pressed()&&(a==='shoot'||game.air&&['volley','lob','skill'].includes(a)))timed.bar=bar
@@ -492,6 +499,38 @@ for(const [i,el] of [...all('[data-party]')].entries()){
   el.onclick=()=>celebrate(i)
   el.oncontextmenu=e=>e.preventDefault()
 }
+// ---- Duels: any action key, a click, a tap anywhere or a face button is the one press. Nothing else happens with it,
+// and a button that was already down when the duel began does not count, because only the moment of pressing does.
+let lesson=0
+const dueling=()=>!!game?.duel&&!dialog&&$('loading').hidden,buzz=v=>{try{navigator.vibrate?.(v)}catch{}}
+const duelHud=new DuelHud($('duel'),{
+  start(u){
+    document.body.classList.add('dueling');fx.duelStart(u);buzz(18)
+    // A kick that was being held is given up.
+    if(game.net)game.net.hold=null
+    if(!game.mirror){game.charging=false;game.charge=0}
+    duelHud.lesson=!prefs.taught
+    // The first time ever the match waits while he reads what to do. Nobody can wait for one player online, or for a test.
+    if(!prefs.taught){prefs.taught=1;sync();lesson=net.role||navigator.webdriver?0:-1}
+  },
+  press(g){fx.duelPress(g);buzz(g==='perfect'?[30,30,45]:g==='good'?28:12)},
+  done(won){fx.duelDone(won);buzz(won?[40,40,90]:70)},
+  end(){fx.muffle(false)}
+},()=>document.body.classList.contains('touch')?'':pad.active?'A':t('Space'))
+function duelPress(){
+  const u=game.duel;if(!u||halted())return
+  if(lesson>0){lesson=0;return}
+  const i=sideOf(game,u);if(u.err[i]!==null)return
+  // The guest is judged by the ring on his own screen; the host is told by how much he missed it.
+  const m=tap(game);if(m)net.send(m)
+  if(u.err[i]!==null)duelHud.hear.press(grade(u.err[i]))
+}
+addEventListener('pointerdown',e=>{
+  if(!dueling()||e.pointerType==='mouse'&&e.button)return
+  duelPress()
+  // A thumb that lands on its half of the screen may go on steering. Everything else ends here.
+  if(e.target!==$('zone')){e.preventDefault();e.stopImmediatePropagation()}
+},{capture:true})
 function handleKey(e){
   const k=e.code
   if(listen&&dialog==='controls'){
@@ -531,6 +570,7 @@ function handleKey(e){
   const pick=/^(?:Digit|Numpad)([1-9])$/.exec(k)
   if(pick&&picking()&&parties[pick[1]-1]){e.preventDefault();if(!e.repeat)celebrate(pick[1]-1);return}
   const a=bound.get(k)
+  if(dueling()&&(k==='Space'||k==='Enter'||a&&a!=='camera'&&!holds.includes(a))){e.preventDefault();if(!e.repeat)duelPress();return}
   if(!a)return
   e.preventDefault();if(e.repeat)return
   if(a==='camera'){prefs.wide=({3:2,2:0,0:1})[prefs.wide]??3;sync();return}
@@ -547,7 +587,7 @@ addEventListener('keyup',e=>{
 function autoPause(){if(game&&!dialog&&!net.role&&$('loading').hidden)open('pause');clearKeys()}
 addEventListener('blur',autoPause)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)autoPause()})
-addEventListener('resize',()=>{view?.resize();$('full').hidden=noFull()})
+addEventListener('resize',()=>{paintTitle();view?.resize();duelHud.resize();$('full').hidden=noFull()})
 // Phones must never zoom the page: fast taps on the match buttons read as a double tap, and two
 // thumbs on the screen read as a pinch. iPhones ignore the page's request not to zoom, so every
 // gesture that could start one is stopped here.
@@ -623,11 +663,10 @@ for(const el of all('[data-key]')){
   }
   el.oncontextmenu=e=>e.preventDefault()
 }
-// Bangla shouts for the side this player is on, with a bubble over whoever says it.
+// Bangla shouts of the side this player is on, in a bubble over whoever says it.
 const calls={callPass:'pass',callHere:'here',callShoot:'shoot'},bubble={p:null,until:0}
-function shout(key,p,urgent=false){
-  const text=voice.say(key,urgent,p?.i||0)
-  if(!text||!p)return
+function shout(key,p){
+  const text=line(key,prefs.voice);if(!text)return
   Object.assign(bubble,{p,until:performance.now()+1500})
   $('shout').textContent=text;$('shout').classList.toggle('jeer',key==='miss')
 }
@@ -642,12 +681,8 @@ function events(e,p){
   fx.play(e,{speed:game?Math.hypot(game.b.vx,game.b.vy,game.b.vz):10})
   const me=game?.side||0
   if(game&&calls[e]){if(p.team===me)shout(calls[e],p)}
-  else if(game&&e==='miss'){if(p.team===me)shout('miss',p,true)}
-  else if(game&&e==='save')shout(p.team===me?'keeper':'saved',p,true)
-  else if(game&&e==='goal'){
-    shout(p===me?'goal':'conceded',null,true)
-    if(p===me)setTimeout(()=>{if(game?.phase==='goal')shout('cheer',null,true)},1100)
-  }
+  else if(game&&e==='miss'){if(p.team===me)shout('miss',p)}
+  else if(game&&e==='save')shout(p.team===me?'keeper':'saved',p)
   view?.flash(e,p)
   if((e==='early'||e==='late')&&p.team===me)Object.assign(timed,{word:e==='early'?'Too early!':'Too late!',until:performance.now()+900})
   if(e==='beaten'&&p.team===me)Object.assign(timed,{word:'Beat him!',until:performance.now()+900})
@@ -668,18 +703,23 @@ async function start(mode='',cfg=null){
   if(isTouch()&&canFull&&!isFull()&&!installed()&&Math.min(innerWidth,innerHeight)<700)fullscreen(true)
   $('loading').hidden=false
   document.activeElement?.blur()
-  await fonts;await photosReady;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+  await fonts;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
   try{
     if(!view)view=new View($('game'))
-    view.setNight(isNight());view.painted=isPainted()
+    view.setNight(isNight())
     const pitch=venue(cfg?cfg.pitch:prefs.pitch),minutes=cfg?cfg.minutes:prefs.minutes
     Object.assign(halt,{until:0,mine:false,left:2,theirs:2});bubble.until=ace.until=0
     game=null
     const match=new Match(prefs.level,minutes*60,mode==='guest'?()=>{}:events,pitch,!!mode,SIZE,cfg?.names)
     if(mode==='guest'){match.side=1;match.mirror=true}
-    game=match;net.ev=[];net.steps=0
+    // The host decides. With an opponent whose copy of the game is older there are none.
+    game=match;match.duels=mode!=='guest'&&prefs.duels!==0&&(!mode||net.duels);net.ev=[];net.steps=0
     if(mode==='host')net.send({t:'cfg',pitch,minutes,names:match.names})
-    view.load(game,pitch);setScreen('game')
+    view.load(game,pitch)
+    const road=n=>$('loading').style.setProperty('--k',n);road(0);await view.warm?.(road)
+    // An online opponent can leave while the pitch is being prepared.
+    if(game!==match)return
+    setScreen('game')
     promptText()
     $('prompt').classList.toggle('left',mode==='guest')
     view.draw(0,0,prefs.wide);hud()
@@ -690,23 +730,27 @@ async function start(mode='',cfg=null){
   }finally{$('loading').hidden=true}
 }
 const set=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v}
-function place(id,x,y){$(id).style.left=x+'px';$(id).style.top=y+'px'}
-function hud(){
+// Only what has changed is touched: every change makes the browser work out the styles anew.
+const hide=(id,off)=>{const e=$(id);if(e.hidden!==!!off)e.hidden=!!off}
+function place(id,x,y){$(id).style.translate=x.toFixed(1)+'px '+y.toFixed(1)+'px'}
+function hud(now=performance.now()/1000){
+  // The bars and the verdict stay a moment longer, but the buttons are back at once.
+  const bars=duelHud.draw(game,view,now);document.body.classList.toggle('dueling',bars&&!!game.duel)
   const {user,b,time,phase,owner,points,kickoff}=game
   const secs=Math.ceil(time)
   set('clock',num(Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')));set('our',num(points[0]));set('their',num(points[1]))
   if(net.role)set('ping',t(net.direct?'Direct':'Via server')+(net.rtt?' · '+num(Math.round(net.rtt))+' '+t('ms'):''))
-  $('ping').hidden=!net.role
-  $('marker').hidden=phase==='goal'
+  hide('ping',!net.role)
+  hide('marker',phase==='goal')
   const talking=bubble.until>performance.now()&&phase==='play'
-  $('shout').hidden=!talking
+  hide('shout',!talking)
   if(talking){const [sx,sy]=view.project(bubble.p.x,2.12+view.tall,bubble.p.z);place('shout',sx,sy)}
   const [x,y]=view.project(user.x,1.84+view.tall,user.z)
   place('marker',x,y);set('name',who(user.name));$('energy').style.width=(100*user.energy)+'%'
   // The bar shows the power of a held kick, or the timing of a first-time shot while a pass or a lob comes in.
   const near=user.dir*user.x>3&&!game.charging,cue=near?pressed()?timed.bar:game.cue(user):null
   if(!pressed()&&!cue)timed.bar=null
-  $('power').hidden=!game.charging&&!cue
+  hide('power',!game.charging&&!cue)
   if(game.charging||cue){
     const bar=$('power'),c=cue||game.ch[game.side],v=c.v,sweet=!!cue||c.kind==='shot'
     // It stays on the screen even when the player is at the edge of the picture.
@@ -716,34 +760,37 @@ function hud(){
     bar.style.setProperty('--v',v);bar.style.setProperty('--lo',c.lo);bar.style.setProperty('--hi',c.hi)
   }
   const flash=ace.until>performance.now()
-  $('perfect').hidden=!flash
+  hide('perfect',!flash)
   if(flash){
     set('perfect',t('Perfect!'))
-    const [px,py]=view.project(ace.p.x,2.1+view.tall,ace.p.z),half=$('perfect').offsetWidth/2+8
-    place('perfect',clamp(px,half,innerWidth-half),clamp(py-(ace.p===user?$('marker').offsetHeight:0),innerHeight*.3,innerHeight-20))
+    // Room for the word at its largest, as it pops up.
+    const [px,py]=view.project(ace.p.x,2.1+view.tall,ace.p.z),word=$('perfect'),half=word.offsetWidth*.6+8
+    place('perfect',clamp(px,half,innerWidth-half),clamp(py-(ace.p===user?$('marker').offsetHeight:0),innerHeight*.3,innerHeight-20-word.offsetHeight*.35))
   }
   const word=timed.until>performance.now()&&phase==='play'?timed.word:''
-  $('announce').hidden=phase!=='goal'
-  $('help').hidden=phase==='goal'
-  $('mobile').hidden=phase==='goal'
+  hide('announce',phase!=='goal')
+  hide('help',phase==='goal')
+  hide('mobile',phase==='goal')
   // Celebrations: open shortly after our goal, close when one is chosen or play goes on.
   if(phase!=='goal'){party.open=0;party.done=false}
   else if(!party.open)party.open=performance.now()+350
+  // The plate makes room for whoever celebrates.
   if(game.players.some(p=>p.cel))party.done=true
+  $('announce').classList.toggle('small',party.done)
   const offer=picking()
-  $('celebrate').hidden=!offer
+  hide('celebrate',!offer)
   if(offer)for(const [i,el] of [...all('#celebrate kbd')].entries()){
     const text=pad.active?['X','Y','B'][i]:String(i+1)
     if(el.textContent!==text)el.textContent=text
   }
-  $('prompt').hidden=phase!=='ready'||kickoff!==game.side
+  hide('prompt',phase!=='ready'||kickoff!==game.side)
   const has=owner===user
   const coming=!has&&!game.air&&(pressed()||!!game.cue(user))
   const chance=!has&&!coming&&(game.air&&game.receiver===user||b.y>.45&&Math.hypot(b.x-user.x,b.z-user.z)<2.1)
   const touch=document.body.classList.contains('touch')
   const assist=$('airHint')
   const doing=user.volley>.05?'Volley!':user.head>.05?'Header!':user.bike>.05?'Bicycle kick!':''
-  assist.hidden=!(game.air&&game.receiver===user)&&!doing&&!word
+  hide('airHint',!(game.air&&game.receiver===user)&&!doing&&!word)
   if(!assist.hidden){
     const [a,b2,c]=touch?[t('Shoot'),t('Lob'),t('Feint')]:pad.active?['B','Y','X']:[keyOf('shoot'),keyOf('lob'),keyOf('skill')]
     const keysHint=a+'  '+t('Volley')+'  •  '+b2+'  '+t('Header')+'  •  '+c+'  '+t('Bicycle')
@@ -754,7 +801,7 @@ function hud(){
   const mine=game.players[2*game.n+game.side],keeper=owner===mine&&phase==='play'?mine.hands?2:1:0
   const labels=keeper?{pass:keeper===2?'Throw':'Pass',shoot:keeper===2?'Drop':'Kick',lob:'Kick',skill:'Feint'}:{pass:has?'Pass':'Switch',shoot:has||coming?'Shoot':chance?'Volley':'Tackle',lob:chance?'Header':'Lob',skill:chance?touch?'Bicycle#button':'Bicycle':'Feint'}
   for(const k in labels)labels[k]=t(labels[k])
-  $('keeperHint').hidden=!keeper
+  hide('keeperHint',!keeper)
   if(keeper){
     const [a,b2,c]=touch?[]:pad.active?['A','B','Y']:[keyOf('pass'),keyOf('shoot'),keyOf('lob')]
     set('keeperHint',touch?t('Your goalkeeper has the ball'):t('Goalkeeper:')+'  '+a+'  '+t(keeper===2?'Throw':'Pass')+'  •  '+b2+'  '+t(keeper===2?'Put it down':'Long kick')+'  •  '+c+'  '+t('Long kick'))
@@ -762,9 +809,9 @@ function hud(){
   set('passLabel',labels.pass);set('kickLabel',labels.shoot);set('lobLabel',labels.lob);set('skillLabel',labels.skill)
   // On a phone the Lob button has no use without the ball, so it becomes the slide tackle.
   const sliding=user.slide>0,defending=!has&&!chance&&!coming&&!keeper
-  $('slideHint').hidden=!defending
-  $('feintHint').hidden=$('lobHint').hidden=defending
-  $('rollHint').hidden=$('flickHint').hidden=!has
+  hide('slideHint',!defending)
+  hide('feintHint',defending);hide('lobHint',defending)
+  hide('rollHint',!has);hide('flickHint',!has)
   set('slideLabel',t('Slide tackle'))
   for(const el of all('[data-key]')){
     const text=el.dataset.key==='lob'&&defending?t('Slide'):labels[el.dataset.key]
@@ -793,20 +840,24 @@ function crowd(ts){
 }
 function frame(ts){
   if(!game)return
+  if(DIAGNOSTIC&&window.checkGame.manual){old=ts;anim=requestAnimationFrame(frame);return}
   const delta=(ts-old)/1000,dt=clamp(delta,0,.1);old=ts
+  // Online both clocks go on through a slow picture, or the two screens would no longer agree on the beat of a duel.
+  const run=net.role?clamp(delta,0,.5):dt
   // A shared online pause ends by itself; the host tells the guest so both restart together.
   const stop=halted()
   if(halt.until&&!stop)resume(net.role==='host')
   if(stop&&$('haltNote')&&$('haltNote').innerHTML!==haltNote())$('haltNote').innerHTML=haltNote()
   if(!dialog||net.role){
-    if(delta>.037)slow++;else slow=Math.max(0,slow-1)
-    if(slow>30&&view.quality>.7){view.quality=view.quality>.87?.84:.69;view.resize();slow=0}
+    view.adapt(delta)
     // Fixed simulation interval keeps touches and shot power independent of refresh rate.
-    acc+=dt
+    acc+=run
     const k=input()
+    if(lesson<0&&game.duel?.t>.35)lesson=ts+3e3
+    if(lesson>0){if(game.duel&&ts<lesson)acc=0;else lesson=0}
     if(game.mirror){
       // Guest: follow the host's match and send this player's controls 30 times a second.
-      if(!stop){tick(game,dt);predict(game,dt,dialog?idleKeys:k)}
+      if(!stop){tick(game,run);predict(game,run,dialog?idleKeys:k)}
       acc=0;netClock+=dt
       if(netClock>=1/30&&!stop){netClock=0;remember(game,net.input(k))}
     }else if(stop)acc=0
@@ -815,10 +866,13 @@ function frame(ts){
       if(net.role==='host'&&++net.steps%4===0){net.state(encode(game,[]),net.ev);net.ev=[]}
     }
     if(!game)return
-    view.draw(dt,ts/1000,prefs.wide);hud()
+    view.draw(dt,ts/1000,prefs.wide);hud(ts/1000)
     if(!stop&&!dialog)crowd(ts)
   }
   anim=requestAnimationFrame(frame)
 }
 const relabelInstall=setupInstall({isLive:()=>screen==='game',t})
-if(DIAGNOSTIC)window.checkGame={pingLive,get live(){return live},get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},net,halt,voice,fx}
+// step(n): n frames of a sixtieth of a second, with the picture. See window.checkGame.manual in frame().
+function step(n=1,k=idleKeys,shown=true){for(let i=0;i<n&&game;i++){game.update(1/120,k,net.k2);game.update(1/120,k,net.k2);if(shown||i===n-1){stepped+=1/60;view.draw(1/60,stepped,prefs.wide);hud(stepped)}}}
+let stepped=0
+if(DIAGNOSTIC)window.checkGame={manual:false,step,pingLive,get live(){return live},duelHud,get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},net,halt,fx}
