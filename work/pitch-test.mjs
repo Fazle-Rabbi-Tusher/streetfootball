@@ -18,11 +18,13 @@ assert.deepEqual(kick(2),kick(0))
 const PORT=8791,url=new URL('test-e.html',import.meta.url).href,errors=[]
 const server=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT},stdio:'ignore'})
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
+// The title page shows itself when its letters and papers are there: the ball that bounces until then (#boot) is gone.
+const shown=p=>p.waitForSelector('#boot',{state:'detached'})
 async function make({query='?lang=en',prefs}={}){
   const ctx=await browser.newContext({viewport:{width:960,height:540}}),p=await ctx.newPage()
   p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'||m.type()==='warning'&&/THREE|shader|GL_|WebGL/.test(m.text())&&!/ReadPixels/.test(m.text()))errors.push(m.text().slice(0,300))})
   if(prefs)await p.addInitScript(v=>{if(!sessionStorage.seen){sessionStorage.seen=1;localStorage['goli-prefs-1']=JSON.stringify(v)}},prefs)
-  await p.goto(url+query);await p.evaluate(()=>document.fonts.ready);return p
+  await p.goto(url+query);await shown(p);return p
 }
 const name=p=>p.innerText('.pitch.on'),saved=p=>p.evaluate(()=>JSON.parse(localStorage['goli-prefs-1']).pitch)
 const ready=p=>p.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:60000})
@@ -40,13 +42,13 @@ try{
   assert.ok(pictures.every(s=>s.endsWith('true')),pictures.join());assert.equal(new Set(await p.evaluate(()=>[...document.querySelectorAll('.pitch .pic')].map(i=>getComputedStyle(i).backgroundImage))).size,4)
   await p.keyboard.press('ArrowRight');assert.match(await name(p),/old dhaka/i);await p.keyboard.press('ArrowLeft');assert.match(await name(p),/workbench/i);await p.keyboard.press('ArrowLeft');assert.match(await name(p),/para field/i)
   const day=await cover(p);await p.click('#time');assert.notEqual(await cover(p),day,'and another one at night');await p.click('#time')
-  await p.reload();assert.match(await name(p),/para field/i,'saved')
+  await p.reload();await shown(p);assert.match(await name(p),/para field/i,'saved')
   await p.click('#lang');assert.equal((await name(p)).trim(),'পাড়ার মাঠ');await p.context().close()
   // Anything else that was saved falls back to Old Dhaka.
   for(const pitch of [7,-1,'river',null]){p=await make({prefs:{pitch}});assert.match(await name(p),/old dhaka/i,'saved '+pitch);await p.context().close()}
   // ---- A match on the field by day and by night, then on the other two pitches and back.
   for(const time of [0,1]){
-    p=await make({prefs:{pitch:2,time,sound:0}});await p.click('#play');await ready(p)
+    p=await make({prefs:{pitch:2,time,sound:0,theme:0}});await p.click('#play');await ready(p)
     for(let i=0;i<4;i++){await p.keyboard.press('b');await p.waitForTimeout(250)}
     // A pass, a slide and running feet throw up grass, never mud.
     await p.keyboard.down('ArrowRight');await p.waitForTimeout(500);await p.keyboard.up('ArrowRight')

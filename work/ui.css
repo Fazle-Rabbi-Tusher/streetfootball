@@ -6,7 +6,7 @@
  /* iPhone: keep everything clear of the status bar, the notch and the home bar. A game saved to the home screen is drawn under
     the status bar, and iOS blurs whatever sits there, so the top row starts well below it. */
  --st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--top:max(2.6vh,10px,calc(var(--st) * 1.4))}
-html,body{margin:0;overflow:hidden;background:var(--ink);color:var(--ink);font:600 16px var(--font);width:100%;height:100%}
+html,body{margin:0;overflow:hidden;background:#081e1b;color:var(--ink);font:600 16px var(--font);width:100%;height:100%}
 /* No zoom on a double tap, no selection or call-out on a long press. */
 html,body,button,canvas,#hud,#home,#overlay{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 button{appearance:none;cursor:pointer;background:none;border:0;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:.46em;font:400 1em var(--poster);letter-spacing:.03em;text-transform:uppercase;transition:transform .12s,filter .12s;padding:0}

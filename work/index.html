@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#24130f">
+<meta name="theme-color" content="#081e1b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -11,8 +11,16 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <title>Goli Football — Bangladesh</title>
+<style>
+/* A ball bounces while the rest of this large page (pictures, letters, sounds, the game) is on its way. main.mjs takes it away. */
+html{background:#081e1b}
+#boot{position:fixed;left:50%;top:50%;width:64px;margin:-32px;animation:boot .5s cubic-bezier(.3,0,.8,.6) infinite alternate}
+@keyframes boot{from{transform:translateY(-46px)}to{transform:translateY(16px) rotate(40deg)}}
+.wait>:not(#boot){visibility:hidden}
+</style>
+<body class="chuti wait">
+<svg id="boot" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#fffaf0" stroke="#ffb41c" stroke-width="3"/><path fill="#14202b" d="m24 15 8.6 6.2-3.3 10.1H18.7l-3.3-10.1zM19.5 4.6h9L24 8.5zM42 16.500l2.700 8.700-4.500-2.500zM35.300 38.600l-6.900 5 .9-5.500zM12.700 38.600l6 -.5.9 5.500zM6 16.500l1.800 6.200-4.500 2.500z"/></svg>
 <style>/*CSS*/</style>
-<body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 4 5.7 9H2.5v6h3.2l5.3 5zM16 9l6 6m0-6-6 6"/></symbol>
  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M11 4 5.7 9H2.5v6h3.2l5.3 5zM15.4 8a5.5 5.5 0 0 1 0 8m3-11a9.5 9.5 0 0 1 0 14"/></symbol>
@@ -73,5 +81,5 @@
 </div>
 <div id="overlay" hidden><section id="dialog" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
 <!--INSTALL_BODY-->
-<div id="loading" hidden><div>Taking the pitch<span>...</span><div class="road"><div>@ball</div></div></div></div>
+<div id="loading" hidden><i id="snap"></i><div>Taking the pitch<span>...</span><div class="road"><div>@ball</div></div></div></div>
 <script>/*JS*/</script></body></html>

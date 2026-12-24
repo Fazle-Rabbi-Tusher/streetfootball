@@ -1,4 +1,5 @@
 // Phone helpers: the rotate hint and the Install button, on a small copy of the page served over HTTP.
+// In the Chuti look, which a new player gets. LOOK=painted node install-test.mjs: in the painted one.
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import http from 'node:http'
@@ -9,13 +10,15 @@ const read=f=>fs.readFileSync(f,'utf8')
 const [part1,part2]=read('install.html').split(/<!-- PART 2.*?-->/)
 assert.ok(part2,'install.html has two parts')
 assert.ok(!/@[a-z]/.test(part1+part2),'no icon tokens in the fragment')
-const fonts=[['Anton','anton',400],['Condensed','barlow-condensed',700],['Barlow','barlow',600]]
+const CHUTI=process.env.LOOK!=='painted'
+const fonts=[['Anton','anton',400],['Condensed','barlow-condensed',700],['Barlow','barlow',600],...CHUTI?[['Alkatra','alkatra',700],['Baloo Da 2','baloo-da-2',500],['Kalam','kalam',700]]:[]]
 const files={
   '/install.mjs':['text/javascript',()=>read('install.mjs')],
-  '/style.css':['text/css',()=>fonts.map(([n,p,w])=>`@font-face{font-family:${n};src:url(/font/${p}-${w})}`).join('')+read('ui.css')+read('install.css')]
+  '/style.css':['text/css',()=>fonts.map(([n,p,w])=>`@font-face{font-family:"${n}";src:url(/font/${p}-${w})}`).join('')+read('ui.css')+read('install.css')+read('chuti/skin.css')]
 }
+for(const f of ['ink','chuti/skin','chuti/gg','chuti/util','chuti/paint'])files[`/${f}.mjs`]=['text/javascript',()=>read(f+'.mjs')]
 for(const [,p,w] of fonts)files[`/font/${p}-${w}`]=['font/woff2',()=>fs.readFileSync(`node_modules/@fontsource/${p}/files/${p}-latin-${w}-normal.woff2`)]
-files['/']=['text/html;charset=utf-8',()=>`<!DOCTYPE html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="/style.css"><body>
+files['/']=['text/html;charset=utf-8',()=>`<!DOCTYPE html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="/style.css"><body${CHUTI?' class="chuti"':''}>
 <main id="home"><div id="cover"></div><div class="country">Bangladesh</div><div class="front"><h1><canvas id="logo" width="1260" height="885"></canvas></h1>
 <div class="meta"><span>3 MIN</span><i></i><span>4 v 4</span></div>
 <div class="row"><button id="play" class="big primary">Kick off</button><button id="online" class="outline">Online</button><button id="how" class="outline">Controls</button>${part1}</div><div id="pitches">${[0,1,2,3].map(i=>`<button class="pitch${i?'':' on'}"><i></i><span>Old Dhaka</span></button>`).join('')}</div></div></main>
@@ -25,6 +28,7 @@ files['/']=['text/html;charset=utf-8',()=>`<!DOCTYPE html><html lang="en"><meta 
 <div id="overlay" hidden></div><div id="loading" hidden></div>${part2}
 <script type="module">
 import {setupInstall} from '/install.mjs'
+${CHUTI?"import {dressChuti} from '/chuti/skin.mjs'\nawait dressChuti()":''}
 if(matchMedia('(pointer: coarse)').matches)document.body.classList.add('touch')
 const c=logo.getContext('2d');c.font='400 330px Anton';c.fillStyle='#fff4d9';document.fonts.load(c.font).then(()=>{c.fillText('GOLI',60,400);c.fillStyle='#ffce32';c.fillText('FOOTBALL',20,760)})
 // Where the picture ends and the page of buttons begins, as main.mjs measures it.

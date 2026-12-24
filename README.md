@@ -2,6 +2,8 @@
 
 Play four-a-side football in Bangladesh against the computer or a friend online. The players are the kids of the neighbourhood: three in the field and one in goal on each side. Play on the grass of Para Field, in a lane in Old Dhaka, on the sandy riverbank or on the Workbench, a stadium of felt and toys on a carpenter's table. Every pitch has day and night.
 
+The game comes in two looks. The one it starts with is taken from ছুটি (Chuti), a street football game by the same author: flat bright paint, a dark line round everything, hand-painted shop signs and menus out of an exercise book. **Look** in the settings changes to the softer painted one.
+
 Every tackle on the player with the ball and every shot at the goalkeeper turns into a duel in slow motion. Each of the two sees a ring close round a circle, and whoever presses nearer to the perfect moment wins the ball, gets past, scores or saves. Attacker and defender always have the same chance. Running the ball straight at the goalkeeper is such a duel too.
 
 **[Download the offline game](https://github.com/Fazle-Rabbi-Tusher/streetfootball/raw/refs/heads/main/outputs/Goli%20Football.html)** · [Watch a preview](outputs/Footwork.mp4) · [Controls and development guide](work/README.md)
@@ -42,4 +44,4 @@ npm run build
 
 Open `work/dist/Goli Football.html` from the repository root to try your build. The checked-in game in `outputs/` is the standalone release. To refresh it after a successful build, copy the new HTML file into `outputs/`.
 
-The [source guide](work/README.md) describes the engine, the duels, the pitches and the tests. All pitches, players and title pictures are drawn in code; the engine and the Workbench pitch come from Woodwork, by the same author. Where the recorded sounds come from is in [CREDITS.md](work/assets/sounds/CREDITS.md).
+The [source guide](work/README.md) describes the engine, the duels, the pitches and the tests. All pitches, players and title pictures are drawn in code; the engine and the Workbench pitch come from Woodwork, and the Chuti look from ছুটি, both by the same author. Where the recorded sounds come from is in [CREDITS.md](work/assets/sounds/CREDITS.md).

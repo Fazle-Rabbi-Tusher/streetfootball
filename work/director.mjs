@@ -7,6 +7,8 @@ import {LiveCamera} from './camera.mjs'
 const {sin,cos,abs,sign,hypot,exp,min,max}=Math
 const ease=(a,b,v)=>{const k=clamp((v-a)/(b-a),0,1);return k*k*(3-2*k)},mix=(a,b,k)=>a+(b-a)*k
 const IN=.17,OUT=.5 // seconds from the play into a scene, and back
+/** How far from the middle the camera of a scene may go: to both ends, to the far and to the open side. Asked for when a pitch is loaded: its size is not known before the match. */
+export const roomy=()=>({x:X+1.05,far:Z+.2,near:Z+1.5})
 export class Director{
   constructor(stage){
     this.stage=stage;this.camera=stage.camera;this.live=new LiveCamera();this.look=new T.Vector3()
@@ -14,7 +16,8 @@ export class Director{
     this.at=new T.Vector3();this.to=new T.Vector3();this.fov=34;this.roll=0;this.sharpAt=9;this.soft=.4
     this.calm=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
     // boards: {x,z,h}, where the pitch has some round it (view.mjs): how far out they stand and how high they are.
-    this.boards=null;this.reset()
+    // room: see above. A pitch with walls near the lines has its own.
+    this.boards=null;this.room=roomy();this.reset()
   }
   reset(){
     this.cx=this.cz=this.pan=this.focusGoal=this.street=this.lift=0;this.zoom=1;this.star=null;this.cut=true;this.blend=0;this.live.reset()
@@ -72,8 +75,8 @@ export class Director{
     const wide=max(1,1.35/this.camera.aspect);s.t+=dt;s.x+=(p.x-s.x)*f;s.z+=(p.z-s.z)*f
     this.k=clamp(this.k+dt/.45,0,1)
     // Near the goal line it turns to the side of him rather than leave the pitch.
-    const far=mix(5.3,4.5,ease(0,2.4,s.t))*wide,edge=this.boards?X-.35:X+.8,a=Math.asin(clamp(sin(s.way),clamp((-edge-s.x)/far,-1,0),clamp((edge-s.x)/far,0,1)))
-    this.at.set(s.x+sin(a)*far,mix(1.05,.66,ease(0,2.4,s.t)),clamp(s.z+cos(a)*far,-Z,Z+1.5));this.to.set(s.x,1.16,s.z);this.fov=37;this.roll=0;this.soft=.32;this.over()
+    const far=mix(5.3,4.5,ease(0,2.4,s.t))*wide,edge=this.boards?X-.35:min(X+.8,this.room.x-.1),a=Math.asin(clamp(sin(s.way),clamp((-edge-s.x)/far,-1,0),clamp((edge-s.x)/far,0,1)))
+    this.at.set(s.x+sin(a)*far,mix(1.05,.66,ease(0,2.4,s.t)),clamp(s.z+cos(a)*far,.2-this.room.far,this.room.near));this.to.set(s.x,1.16,s.z);this.fov=37;this.roll=0;this.soft=.32;this.over()
     this.sharpAt=this.at.distanceTo(this.to);return true
   }
   // From outside the boards the camera looks over them, as low as it can while it still sees his feet.
@@ -99,7 +102,7 @@ export class Director{
   }
   open(u,game){
     const c=this.camera.position
-    this.scene={u,part:-1,sx:0,sz:0,px:c.x,pz:c.z,mx:0,mz:0}
+    this.scene={u,part:-1,sx:0,sz:0,px:c.x,pz:c.z,mx:0,mz:0,flank:0,need:0}
   }
   // Works out where the camera wants to be at this moment of the duel.
   frame(u,game,dt){
@@ -111,10 +114,14 @@ export class Director{
     if(u.kind==='shot')this.shot(u,game,a,d,b,me,part,cut,wide,dt)
     else this.tackle(u,a,d,b,me,part,cut,wide,dt)
     // Never through the ground, the wall behind or the stands in front.
-    const p=this.at;p.x=clamp(p.x,-X-1.05,X+1.05);p.z=clamp(p.z,-Z-.2,Z+1.5);p.y=max(.22,p.y);this.over()
+    const p=this.at,r=this.room;p.x=clamp(p.x,-r.x,r.x);p.z=clamp(p.z,-r.far,r.near);p.y=max(.22,p.y);this.over()
     // Sharp is what the scene is about: the one with the ball, then the glove and the ball, or the player's own goalkeeper.
     const q=u.kind!=='shot'?this.to:part===0?a:me?d:this.to;this.sharpAt=hypot(p.x-q.x,p.y-.8,p.z-q.z)
   }
+  /** How far outside of its room the camera would be at this place, in metres. */
+  outside(x,z){const r=this.room;return max(0,abs(x)-r.x)+max(0,-r.far-z)+max(0,z-r.near)}
+  /** 1, or -1 when the other side of (x,z) has the room that this one (dx,dz: the way to the camera) lacks. */
+  side(x,z,dx,dz){return this.outside(x+dx,z+dz)>this.outside(x-dx,z-dz)+.9?-1:1}
   // Two kids and the ball: from the side, so that both and the ball between them are seen, nearer to the one the player controls.
   tackle(u,a,d,b,me,part,cut,wide,dt){
     const s=this.scene
@@ -123,7 +130,7 @@ export class Director{
     if(part<2){
       let ux=d.x-a.x,uz=d.z-a.z;const l=hypot(ux,uz)||1;ux/=l;uz/=l
       // Of the two sides take the one the camera is on already. It is chosen once.
-      if(cut){const nx=-uz,nz=ux;s.sx=sign(nx*(s.px-u.x)+nz*(s.pz-u.z))||1;s.ax=ux;s.az=uz;s.cx=(a.x+d.x)/2;s.cz=(a.z+d.z)/2}
+      if(cut){const nx=-uz,nz=ux;s.sx=sign(nx*(s.px-u.x)+nz*(s.pz-u.z))||1;s.sx*=this.side(u.x,u.z,nx*s.sx*4.4*wide,nz*s.sx*4.4*wide);s.ax=ux;s.az=uz;s.cx=(a.x+d.x)/2;s.cz=(a.z+d.z)/2}
       const f=1-exp(-dt*7);s.ax+=(ux-s.ax)*f;s.az+=(uz-s.az)*f;s.cx+=((a.x+d.x)/2-s.cx)*f;s.cz+=((a.z+d.z)/2-s.cz)*f
       const m=hypot(s.ax,s.az)||1,ex=s.ax/m,ez=s.az/m,nx=-ez*s.sx,nz=ex*s.sx
       // A slow push in while the rings close, drifting past the shoulder of the player's man.
@@ -138,6 +145,7 @@ export class Director{
     if(cut){
       let lx=o.x-w.x,lz=o.z-w.z,l=hypot(lx,lz);const f=hypot(w.fx,w.fz)||1,fx=w.fx/f,fz=w.fz/f;if(l<.3){lx=fx;lz=fz;l=1}
       let nx=-lz/l,nz=lx/l;if(nx*(this.at.x-w.x)+nz*(this.at.z-w.z)+1.6*(nx*fx+nz*fz)<0){nx=-nx;nz=-nz}
+      const k=this.side(w.x,w.z,nx*4*wide,nz*4*wide);nx*=k;nz*=k
       s.mx=nx*.9+fx*.43;s.mz=nz*.9+fz*.43;l=hypot(s.mx,s.mz)||1;s.mx/=l;s.mz/=l;s.cx=w.x;s.cz=w.z
     }
     const f=1-exp(-dt*9);s.cx+=(mix(w.x,o.x,.3)-s.cx)*f;s.cz+=(mix(w.z,o.z,.3)-s.cz)*f
@@ -148,14 +156,18 @@ export class Director{
     const s=this.scene,gx=a.dir*X // the goal he shoots at
     if(part===0){
       let ux=gx-a.x,uz=-a.z*.8;const l=hypot(ux,uz)||1;ux/=l;uz/=l
-      if(cut){const nx=-uz,nz=ux;s.sx=sign(nx*(s.px-a.x)+nz*(s.pz-a.z))||1;s.cx=a.x;s.cz=a.z}
+      if(cut){const nx=-uz,nz=ux;s.sx=sign(nx*(s.px-a.x)+nz*(s.pz-a.z))||1;s.sx*=this.side(a.x,a.z,nx*s.sx*2.4,nz*s.sx*2.4);s.cx=a.x;s.cz=a.z}
       const f=1-exp(-dt*9),nx=-uz*s.sx,nz=ux*s.sx,go=clamp((u.t-u.from)/(u.beat[0]-u.from||1),0,1.2);s.cx+=(a.x-s.cx)*f;s.cz+=(a.z-s.cz)*f
       if(me===0){
         // Behind his own shooter, low, with the goal in front of him.
         const back=mix(3.5,2.8,go)*wide;this.at.set(s.cx-ux*back+nx*1.2,mix(1.45,1.08,go),s.cz-uz*back+nz*1.2);this.to.set(s.cx+ux*2.6,.88,s.cz+uz*2.6);this.soft=.13;this.fov=41;this.roll=-.03*s.sx
       }else{
-        // The other one winds up: from the front, from below.
-        const front=mix(4.3,3.65,go)*wide;this.at.set(s.cx+ux*front+nx*1.5,mix(.6,.38,go),s.cz+uz*front+nz*1.5);this.to.set(s.cx,.95,s.cz);this.fov=36;this.roll=.06*s.sx
+        // The other one winds up: from the front, from below. So near to the goal that there is no room in front of him, from the side: that of the nearer post.
+        if(cut)s.flank=abs(a.x+(ux*3.65-uz*s.sx*1.5)*wide)>this.room.x+.3?sign(a.z)||s.sx:0
+        const front=mix(4.3,3.65,go)*wide,out=min(2.3*wide,max(.3,this.room.x-abs(s.cx)))
+        if(s.flank)this.at.set(s.cx+a.dir*out,mix(.6,.38,go),s.cz+s.flank*Math.sqrt(max(1,front*front-out*out)))
+        else this.at.set(s.cx+ux*front+nx*1.5,mix(.6,.38,go),s.cz+uz*front+nz*1.5)
+        this.to.set(s.cx,.95,s.cz);this.fov=36;this.roll=.06*(s.flank?-s.flank*a.dir:s.sx)
       }
       return
     }
@@ -165,6 +177,9 @@ export class Director{
     if(me===1){
       // From in front of the post he dives to: his face, the gloves and the ball that comes in between, the net behind him.
       this.at.set(gx-a.dir*mix(3.1,2.6,go)*wide,mix(.92,.7,go),m.z+s.sx*mix(2,1.6,go));this.to.set(mix(m.x,d.x,.5),mix(.85,m.y,.45),mix(m.z,d.z,.45));this.fov=43;this.roll=.05*s.sx*a.dir;this.soft=.26
+      // While he stands it keeps further away from him, so that his head is in the picture.
+      const need=mix(2.4,3.35,ease(1.1,1.75,this.top?this.top(u.d):1.9))*wide;s.need=s.need?s.need+(need-s.need)*(1-exp(-dt*6)):need
+      const dx=this.at.x-d.x,dz=this.at.z-d.z,l=hypot(dx,dz)||1,back=max(0,s.need/l-1);this.at.x+=dx*back;this.at.z+=dz*back
     }else{
       // After the ball: it flies away from the lens to the glove, the net behind it.
       const back=mix(5,3.9,go)*wide;this.at.set(m.x-a.dir*back,mix(.95,.7,go),mix(m.z,0,.35)-s.sx*1.15);this.to.set(m.x,mix(.8,m.y,.45),mix(m.z,d.z,.45));this.fov=36;this.roll=.04*s.sx*a.dir

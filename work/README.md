@@ -2,7 +2,7 @@
 
 A 3D street football game set in Bangladesh, for one player against the computer or two players online. Every match is 4 v 4: three outfield players and a goalkeeper on each side. The players are the kids of the neighbourhood.
 
-There are four pitches, chosen with the picture cards on the title screen: a lane in Old Dhaka (পুরান ঢাকা), the riverbank (নদীর পাড়), the neighbourhood field, Para Field (পাড়ার মাঠ), and the Workbench (কাঠের মাঠ), a stadium of felt, wood and toys on a carpenter's table. Every pitch has day and night. The pitch is 36.4 by 18.8 metres. The gear opens match length, difficulty, duels and camera settings. A match lasts 1, 3 or 5 minutes of active play. Goal celebrations and restarts pause the clock.
+There are four pitches, chosen with the picture cards on the title screen: a lane in Old Dhaka (পুরান ঢাকা), the riverbank (নদীর পাড়), the neighbourhood field, Para Field (পাড়ার মাঠ), and the Workbench (কাঠের মাঠ), a stadium of felt, wood and toys on a carpenter's table. Every pitch has day and night. The pitch is 36.4 by 18.8 metres. The gear opens match length, difficulty, duels, look and camera settings. A match lasts 1, 3 or 5 minutes of active play. Goal celebrations and restarts pause the clock.
 
 ## Play
 
@@ -108,9 +108,13 @@ Team-mates shout in Bangla, in a bubble over whoever says it. An open team-mate 
 
 ## Engine and look
 
-**Drawing.** The game is drawn with Three.js. Every frame goes through the camera lens in `engine/render/stage.mjs`: depth of field, glow, a thin ink line round the figures, a film curve, vignette and grain. `engine/render/pace.mjs` watches the frame times and lowers the resolution when the graphics chip falls behind, so the match itself never slows down.
+**Drawing.** The game is drawn with Three.js. `engine/render/pace.mjs` watches the frame times and lowers the resolution when the graphics chip falls behind, and `view.mjs` then goes to a plainer picture (high, mid, low, mini), so the match itself never slows down.
 
-**The painted pitches.** Old Dhaka, the riverbank and Para Field are modelled and painted in code; there are no photographs. They share one light (`paint.mjs`): a warm sun, a cool shade and a brushed edge between them. Ground, grass, leaves, walls, water, people and the ball all use it. One gust of wind moves grass, leaves, washing, bunting and sails, and the same wind carries a high lob. Feet and ball press the grass down. Puddles mirror the sky, slow the ball and splash.
+**Two looks.** The street pitches, the players, the menus and the score come in two looks. **Look** in the match settings changes between them, and the choice is saved in the browser. *Chuti* is the one everybody starts with. *Painted* is the softer one, and the only one the Workbench has. The rules, the pitch and the ball are the same in both, so two players online can each have their own. A device that cannot draw the Chuti look gets the painted one by itself.
+
+**The Chuti look** (`chuti/`) comes from ছুটি (Chuti), a street football game by the same author: flat paint with a hard edge between light and shade, a thin dark line round everything, hand-painted shop signs, an exercise book for the menus and a blackboard for the score. Its modules share one object, `GG` (`gg.mjs`), as they do in Chuti. Before every frame `pitch.mjs` tells them about the match in the words they know, and `stage.mjs` draws them with passes of their own (`gfx.mjs`): focus, glow, colour, and the mirror in the puddles. A pitch is built in small steps the first time somebody goes there, while the ball rolls along the loading page.
+
+**The painted look.** Every frame goes through the camera lens in `engine/render/stage.mjs`: depth of field, glow, a thin ink line round the figures, a film curve, vignette and grain. Old Dhaka, the riverbank and Para Field are modelled and painted in code; there are no photographs. They share one light (`paint.mjs`): a warm sun, a cool shade and a brushed edge between them. Ground, grass, leaves, walls, water, people and the ball all use it. One gust of wind moves grass, leaves, washing, bunting and sails, and the same wind carries a high lob. Feet and ball press the grass down. Puddles mirror the sky, slow the ball and splash.
 
 **The Workbench.** The felt pitch, the wooden stands with their toy crowd, the bench lamp and the workshop behind it come from Woodwork, by the same author.
 
@@ -141,13 +145,21 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | physics.mjs | Pitch dimensions, rolling resistance, gravity and collisions |
 | net.mjs, server.mjs | Online snapshots, guest smoothing and the connection; the room server |
 | main.mjs | Input, settings, pause, scoreboard and match flow |
-| index.html, ui.css, ink.mjs | Menus and layout; the paper, ink and lettering of the interface, drawn in code |
-| duel-hud.mjs | Rings, bars, cards and words of a duel |
+| index.html, ui.css, ink.mjs | Menus and layout; the paper, ink and lettering of the interface in the painted look, drawn in code |
+| chuti/skin.css, chuti/skin.mjs, chuti/paint.mjs | The menus in the Chuti look; the brush, chalk, tape and torn paper they are drawn with |
+| chuti/hud.css, chuti/hud.mjs | The score, the hints and the touch buttons in the Chuti look |
+| duel-hud.mjs, chuti/duel.mjs | Rings, bars, cards and words of a duel; how they look in the Chuti look |
 | menu.mjs | Title lettering and the sounds of the match: short recordings from `assets/sounds/`, with a synthesized version of each as a spare |
 | lang.mjs | English and Bangla: the word list, Bengali digits, player names in Bangla |
 | shouts.mjs | Bangla shouts for the bubbles over the players |
-| view.mjs, director.mjs, camera.mjs | What is drawn each frame; the cameras of duels and celebrations; the Live camera |
-| worlds.mjs | Which pitch is which, its light and its lens |
+| view.mjs, director.mjs, camera.mjs | What is drawn each frame and which look draws it; the cameras of duels and celebrations; the Live camera |
+| chuti/pitch.mjs, chuti/stage.mjs, chuti/gg.mjs, chuti/index.mjs | Between the match and the Chuti look: what it is told about the match, its passes, the object its modules share, the order they are loaded in |
+| chuti/ground.mjs, chuti/set.mjs, chuti/life.mjs, chuti/flora.mjs | The Chuti look: the ground and the grass; Para Field, the goals and the nets; the people; trees and plants |
+| chuti/fields.mjs, chuti/field-goli.mjs, chuti/field-balu.mjs | The Chuti look: which pitch is which; Old Dhaka and the riverbank |
+| chuti/kid.mjs, chuti/kids.mjs, chuti/body.mjs, chuti/chars.mjs | The Chuti look: the players |
+| chuti/sky.mjs, chuti/world.mjs, chuti/wfx.mjs, chuti/fx.mjs | The Chuti look: day, night and light; weather and puddles; the ball, rain, dust and the marks on the ground |
+| chuti/gfx.mjs, chuti/toon.mjs, chuti/geo.mjs, chuti/tex.mjs, chuti/util.mjs | The Chuti look: passes and quality levels, the paint, how shapes and painted surfaces are made |
+| worlds.mjs | The painted look: which pitch is which, its light and its lens |
 | paint.mjs, sky.mjs | The painted light; day and night, the sky, lamps, birds and tree shade |
 | lane.mjs, lane-art.mjs | Old Dhaka: the street; its painted house fronts and signs |
 | bank.mjs, bank-art.mjs, water.mjs | The riverbank, its paintings and the river |
@@ -160,7 +172,7 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | celebrate.mjs | The goal celebrations: their names and how long each lasts |
 | assets/ | Title pictures, icons and sounds |
 | film.mjs | Pictures, film strips and videos of the running match, for looking at moves, cameras and pitches: `node film.mjs strip strip.jpg pitch=1 night=1` |
-| title.mjs | Draws the title pictures `assets/title-*.webp` from the game itself |
+| title.mjs | Draws the title pictures `assets/title-*.webp` and `assets/chuti-*.webp` from the game itself |
 | sound-sheet.mjs, sound-cut.mjs | Every sound of the match in one file, with checks; how the recordings were cut |
 | verify.mjs, duel-test.mjs | Tests of the match and of the duels, without a browser |
 | simulate.mjs | How hard the computer is to beat, from many simulated matches |

@@ -69,9 +69,19 @@ function rim(c,x,y,w,h,shake,seed,step=9){
   c.beginPath();const cut=[2+r()*3,2+r()*3,2+r()*3,2+r()*3]
   side(x+cut[0],y,x+w-cut[1],y);side(x+w,y+cut[1],x+w,y+h-cut[2]);side(x+w-cut[2],y+h,x+cut[3],y+h);side(x,y+h-cut[3],x,y+cut[0]);c.closePath()
 }
-const sheet=(s,f)=>{const el=board(s*2,s*2),c=el.getContext('2d');c.scale(2,2);c.lineJoin='round';f(c,s);return 'url('+el.toDataURL()+')'}
-/** Draws the papers of the interface and gives them to the style sheet as --page, --red-plate and so on. */
-export function dressUp(style=document.documentElement.style){
+const sheet=(s,f)=>{const el=board(s*2,s*2),c=el.getContext('2d');c.scale(2,2);c.lineJoin='round';f(c,s);return el}
+/** Gives drawings to the style sheet, all at once: {red: a canvas} becomes --p-red. By short addresses, because the browser reads the
+    whole text of a variable again whenever it works out a style, which is every frame. Resolves when they can be seen. */
+export async function give(prefix,drawings){
+  const list=await Promise.all(Object.entries(drawings).map(([name,el])=>new Promise(go=>el.toBlob(b=>{
+    const url=b?URL.createObjectURL(b):el.toDataURL(),img=new Image();img.onload=img.onerror=()=>go([prefix+name,'url('+url+')']);img.src=url
+  }))))
+  for(const [name,url] of list)document.documentElement.style.setProperty(name,url)
+}
+let dressed
+/** Draws the papers of the painted look, once, and gives them to the style sheet as --p-page, --p-red and so on. */
+export const dressUp=()=>dressed||=give('--p-',papers())
+function papers(){
   // A page of an exercise book, torn off, held by two strips of tape.
   const page=(tape,color=C.paper)=>sheet(120,(c,s)=>{
     c.save();c.translate(3,4);rim(c,9,9,s-18,s-18,2.6,3,5);c.fillStyle='#24130f66';c.fill();c.restore();rim(c,8,8,s-16,s-16,2.6,3,5);c.fillStyle='#fffaf0';c.fill();rim(c,10,10,s-20,s-20,2.2,5,5);c.fillStyle=color;c.fill()
@@ -87,5 +97,5 @@ export function dressUp(style=document.documentElement.style){
     c.fillStyle='#fff3d6';for(let i=0;i<11;i++)for(const [x,y] of [[45+i*9,17.6],[45+i*9,s-20.6],[17.6,45+i*9],[s-17.6,45+i*9]]){c.beginPath();c.arc(x,y,1.7,0,TAU);c.fill()}
     for(const [x,y,a] of [[27,27,0],[s-27,27,Math.PI/2],[s-27,s-30,Math.PI],[27,s-30,-Math.PI/2]]){leaf(c,x,y,25,a-.16);leaf(c,x,y,25,a+Math.PI/2+.16);flower(c,x,y,17,C.red,C.sun,7,.3)}
   })
-  for(const [k,v] of Object.entries({page:page(true),slip:page(false),red:plate(C.red,'#ffd98a',3),sun:plate(C.sun,'#b8480f66',5),pale:plate(C.paper,'',7),leaf:plate('#128a56','#ffe9a8',9),sky:plate('#1c6f9c','#ffe9a8',11),lal:plate(C.lal,'#ffd98a',13),night:plate('#3a221b','#ffc92877',15),banner}))style.setProperty('--p-'+k,v)
+  return {page:page(true),slip:page(false),red:plate(C.red,'#ffd98a',3),sun:plate(C.sun,'#b8480f66',5),pale:plate(C.paper,'',7),leaf:plate('#128a56','#ffe9a8',9),sky:plate('#1c6f9c','#ffe9a8',11),lal:plate(C.lal,'#ffd98a',13),night:plate('#3a221b','#ffc92877',15),banner}
 }

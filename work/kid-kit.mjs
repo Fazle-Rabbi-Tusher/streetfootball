@@ -187,7 +187,7 @@ export function waistcloth(m,c){
 
 // ---- The print on the shirt: number, name, badge. Left half: the front. Right half: the back. ----
 export const bangla=n=>String(n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d])
-const NAMES={Tusher:'তুষার',Tazbi:'তাজবি',Papon:'পাপন',Dip:'দীপ',Abdur:'আবদুর',Omar:'ওমর',Rizvy:'রিজভী',Farhan:'ফারহান',Adnan:'আদনান',Ayon:'অয়ন',Anik:'অনীক',Humayun:'হুমায়ুন'}
+export const NAMES={Tusher:'তুষার',Tazbi:'তাজবি',Papon:'পাপন',Dip:'দীপ',Abdur:'আবদুর',Omar:'ওমর',Rizvy:'রিজভী',Farhan:'ফারহান',Adnan:'আদনান',Ayon:'অয়ন',Anik:'অনীক',Humayun:'হুমায়ুন'}
 /** Red: the print. Green: its dark edge. Blue: stripes and badge ground. So one small picture serves every colour. */
 export function print(c,who){
   const cv=document.createElement('canvas');cv.width=1024;cv.height=512;const g=cv.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,1024,512);g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.globalCompositeOperation='lighter'

@@ -1,0 +1,165 @@
+
+/* ==== The Chuti look of the pages: the exercise book, the pen and the paint brush of ছুটি. Everything here counts only while the body
+   has the class "chuti". The papers (--m-paper, --m-red and so on) and the pages behind the dialogs are drawn by skin.mjs.
+   The display of a match has its own styles. */
+body:not(.chuti) .page,body:not(.chuti) #snap{display:none}
+body.chuti :is(#home,#overlay,#loading,#installSheet,#turn),body.chuti:not(.live) #tools{--ink:#14202b;--paper:#fff6dc;--yellow:#ffe04a;--red:#dc2333;--green:#0c7a55;--blue:#21459f;--orange:#bb5410;--pencil:#48505a;--deep:#0a2321;--rust:#b8182a;
+ --font:"Baloo Da 2",Hind,Arial,sans-serif;--tall:Kalam,"Baloo Da 2",Hind,sans-serif;--poster:Alkatra,"Baloo Da 2",Hind,sans-serif;--latin:Kalam,sans-serif;--drop:0 3px 0 var(--deep);--rule:repeating-linear-gradient(#0000 0 25px,#468cc45c 25px 26px);color:var(--ink);font-family:var(--font);font-weight:500}
+body.chuti :is(#home,#overlay,#installSheet) button{letter-spacing:0;text-transform:none;font-weight:700}
+body.chuti:not(.live) #tools .round,body.chuti :is(#close,#langHere,#installClose){background:#fffef8;border:2.5px solid var(--ink);box-shadow:0 3px 0 var(--ink),0 6px 9px #08181e66;font-weight:700}
+@media(hover:hover){body.chuti:not(.live) #tools .round:hover,body.chuti :is(#close,#langHere,#installClose):hover{background:var(--yellow)}}
+
+/* ---- Title */
+body.chuti .p0.light{background-image:url(assets/chuti-0-day.webp)}body.chuti .p0.dark{background-image:url(assets/chuti-0-night.webp)}
+body.chuti .p1.light{background-image:url(assets/chuti-1-day.webp)}body.chuti .p1.dark{background-image:url(assets/chuti-1-night.webp)}
+body.chuti .p2.light{background-image:url(assets/chuti-2-day.webp)}body.chuti .p2.dark{background-image:url(assets/chuti-2-night.webp)}
+body.chuti #cover{background:#0a2321}
+/* A wide window cuts off above or below: never the ball, which lies on the ground on the first two and flies on the third */
+body.chuti #cover :is(.p0,.p1){background-position:72% 80%}body.chuti #cover .p2{background-position:72% 0;transform-origin:72% 0}
+body.chuti:not(.wait) #logo{animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.6) rotate(-6deg);opacity:0}}
+/* Slips of paper: the country, the facts of a match, the smaller buttons. */
+body.chuti :is(.country,.meta,.row .outline){border:12px solid transparent;border-image:var(--m-paper) 40 fill/20px round;color:var(--ink)}
+body.chuti .country{padding:0 4px;height:52px;font:700 clamp(15px,1.25vw,23px) Alkatra,"Baloo Da 2",sans-serif;letter-spacing:.02em;text-transform:none}
+body.chuti .country:after{content:'';position:absolute;left:50%;top:-20px;width:62px;height:20px;margin-left:-31px;background:var(--m-tape) center/100% 100%;rotate:3deg}
+body.chuti .meta{padding:0 .3em;font-family:Kalam,"Baloo Da 2",sans-serif;letter-spacing:0;text-transform:none}
+body.chuti .meta svg.icon{color:var(--blue)}
+/* The main thing to press is one pull of a fat brush, lettered like a comic. */
+body.chuti .primary{border:solid transparent;border-width:0 14px;border-image:none;background:var(--m-green) center/100% 100% no-repeat border-box;color:#fffaf0;font-family:Alkatra,"Baloo Da 2",sans-serif;text-shadow:none;-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill;stroke-linejoin:round}
+body.chuti .primary svg{color:var(--yellow);overflow:visible;stroke:var(--ink);stroke-width:4;paint-order:stroke}
+body.chuti #home .row .primary{border-width:0 20px 0 14px;margin:-4px 0 -4px -6px;padding:0 .7em 0 .5em;min-height:58px;text-transform:uppercase;background-image:var(--m-red)}
+body.chuti .row .outline{color:var(--blue);padding:0 .25em;min-width:0}
+body.chuti .row .outline svg{color:var(--red)}
+/* The pitches: snapshots with a strip of tape. */
+body.chuti .pitch{background:#fffaf0;border:0;padding-bottom:calc(.15 * var(--unit));box-shadow:0 1px 2px #08181e80,2px 7px 12px #08181e70}
+body.chuti .pitch i{border:1.5px solid var(--ink)}
+body.chuti .pitch span{align-self:stretch;margin-top:.12em;padding:.1em 0 .12em;color:var(--blue);font-size:clamp(13px,calc(1.45 * var(--unit)),24px)}
+body.chuti .pitch:before{content:'';position:absolute;z-index:1;top:-9px;left:32%;width:36%;height:17px;border:0;background:var(--m-tape) center/100% 100%;rotate:-4deg}
+body.chuti .pitch.on{background:#fffaf0}
+body.chuti .pitch.on span{color:var(--ink);background:var(--m-mark) center/100% 100% no-repeat}
+body.chuti .pitch.on:after{content:'';position:absolute;z-index:1;right:-12px;top:-14px;width:34px;height:34px;background:var(--m-ball) center/contain}
+
+/* ---- Loading: a snapshot of the pitch on the wall, the ball rolls along its line */
+body.chuti #loading{overflow:hidden;background:#17464e;color:#fff6dc;font-family:Alkatra,"Baloo Da 2",sans-serif;font-weight:700;font-size:clamp(26px,3.2vw,50px);text-transform:none;text-align:center;justify-items:center}
+body.chuti #loading:before{left:-4%;right:-4%;top:14%;bottom:20%;width:auto;background:var(--m-band) center/100% 100% no-repeat;rotate:-2deg}
+body.chuti #snap{position:relative;isolation:isolate;display:flex;align-items:flex-end;justify-content:center;width:min(80vw,88vh,640px);aspect-ratio:3/2;border:solid #fffaf0;border-width:12px 12px 0;box-shadow:0 1px 2px #08181e80,4px 12px 24px #08181e80;background-size:cover;background-position:70% 40%;color:var(--red);font:700 clamp(21px,2.4vw,36px)/1.5 Alkatra,"Baloo Da 2",sans-serif;rotate:-1.4deg}
+body.chuti #snap:before{content:'';position:absolute;z-index:-1;inset:auto -1px 0;height:1.55em;background:#fffaf0}
+body.chuti #snap:after{content:'';position:absolute;left:50%;top:-28px;width:110px;height:30px;margin-left:-55px;background:var(--m-tape) center/100% 100%;rotate:2deg}
+body.chuti #loading>div{position:relative;margin-top:.7em}
+body.chuti #loading .road{height:1em;margin-top:.1em;border:0}
+body.chuti #loading .road:before,body.chuti #loading .road:after{content:'';position:absolute;inset:auto 0 0;height:6px;border-radius:3px;background:#fff6dc59;opacity:1;transform:none}
+body.chuti #loading .road:after{background:#ffb41c;transform-origin:left;transform:scaleX(var(--k,0))}
+body.chuti #loading .road svg{display:none}
+body.chuti #loading .road div:before{content:'';position:absolute;left:-.45em;bottom:4px;width:.9em;height:.9em;background:var(--m-ball) center/contain;animation:spin .9s linear infinite}
+
+/* ---- Pages */
+body.chuti :is(#overlay,#installSheet) button:focus-visible{outline:3px solid var(--blue);outline-offset:4px;border-radius:12px}
+body.chuti .round:focus-visible{border-radius:50%!important;outline-offset:1px!important}
+body.chuti #home button:focus-visible{border-radius:12px}
+body.chuti :is(#overlay,#installSheet){overflow:hidden;background:#0a232185}
+body.chuti .page{position:absolute;z-index:-1;pointer-events:none;animation:open .2s ease-out}
+body.chuti :is(#dialog,#installPanel){--margin:48;border:solid transparent;border-width:16px 14px 14px;border-image:none;background:none;scrollbar-color:#21459f80 #0000}
+body.chuti #dialog{padding:16px 18px 14px 50px}
+body.chuti h2{color:var(--red);font:700 42px/1.1 Alkatra,"Baloo Da 2",sans-serif;letter-spacing:0;text-transform:none;margin-bottom:12px;margin-left:-4px}
+body.chuti h2:after{width:min(230px,86%);height:11px;margin-top:0;border-radius:0;background:var(--m-under) left/100% 100% no-repeat}
+body.chuti :is(#dialog,#installPanel) p{font-size:16.5px;line-height:1.42}
+body.chuti :is(#dialog strong,#haltNote b,#installPanel b){color:var(--rust);font-weight:700}
+body.chuti .eyebrow{color:var(--blue);font:700 21px/1.2 Kalam,"Baloo Da 2",sans-serif;letter-spacing:0;text-transform:none}
+body.chuti label{color:var(--ink);font:700 17px/1.3 Kalam,"Baloo Da 2",sans-serif;letter-spacing:0;text-transform:none}
+/* A drawing in the margin of every page. */
+body.chuti h2{position:relative}
+@media(min-width:460px) and (min-height:561px){
+ body.chuti h2:before{content:'';position:absolute;right:14px;top:-6px;width:62px;height:62px;background:var(--m-cup) center/contain no-repeat}
+ body.chuti #langHere~h2:before{right:4px}
+ body.chuti [data-page=settings] h2:before{background-image:var(--m-fish)}body.chuti [data-page=controls] h2:before{background-image:var(--m-kid)}
+ body.chuti [data-page=online] h2:before{background-image:var(--m-plane)}body.chuti [data-page=pause] h2:before{background-image:var(--m-tea)}
+ body.chuti [data-page=touch] h2:before{background-image:var(--m-mango)}body.chuti [data-page=fullscreen] h2:before,body.chuti #installPanel h2:before{background-image:var(--m-kite)}
+ body.chuti [data-page=gone] h2:before{background-image:var(--m-umbrella)}body.chuti [data-page=oops] h2:before,body.chuti.bn [data-page=online] h2:before{display:none}
+}
+@media(min-height:801px){body.chuti [data-page=settings] h2:before{display:none}}
+/* A choice is a box drawn with the ball pen. The chosen one is marked with the highlighter and a football. */
+body.chuti .choice{gap:12px;margin:0 0 12px}
+body.chuti .choice button{position:relative;border:8px solid transparent;border-image:var(--m-box) 24/12px stretch;padding:0;color:var(--blue);font:700 17px/1.1 Alkatra,"Baloo Da 2",sans-serif}
+body.chuti .choice button.on{border-image:none;background:var(--m-mark) center/100% 100% no-repeat border-box;color:var(--ink);padding-left:8px}
+body.chuti .choice button.on:after{content:'';position:absolute;left:-14px;top:50%;width:24px;height:24px;margin-top:-12px;background:var(--m-ball) center/contain}
+body.chuti #dialog .dialogBtn{font-family:Alkatra,"Baloo Da 2",sans-serif;font-size:21px}
+body.chuti .dialogBtn:not(.primary){border:12px solid transparent;border-image:var(--m-blue) 40 fill/20px round;color:var(--blue)}
+body.chuti .dialogBtn:not(.primary) svg{color:var(--red)}
+body.chuti #dialog .dialogBtn.primary{height:58px;margin-top:4px;font-size:24px}
+body.chuti :is(.control,.stat){border:0;background:var(--m-line) bottom/100% 4px no-repeat;padding-bottom:6px}
+body.chuti .control{font-weight:500;font-size:16.5px}
+body.chuti .stat{padding:3px 0 5px;line-height:1.2;font-family:Alkatra,"Baloo Da 2",sans-serif;font-weight:700;color:var(--blue)}
+body.chuti .stat b{font-weight:700}
+body.chuti .stat span{font:500 17px/1.3 "Baloo Da 2",sans-serif;color:var(--ink)}
+body.chuti .stat.head{text-transform:none}
+body.chuti #dialog :is(kbd,.key){border:2px solid var(--ink);border-bottom-width:5px;border-radius:8px;background:#fffef8;color:var(--ink);font:700 16px/1.15 Atma,"Baloo Da 2",sans-serif;padding:2px 8px 1px}
+body.chuti #dialog .key.none{color:var(--pencil);border-style:dashed;border-bottom-width:2px;background:none}
+body.chuti #dialog .key.wait{background:var(--yellow)}
+body.chuti #netStatus{font-weight:500}
+body.chuti .note{color:var(--pencil);font:400 16px/1.4 Kalam,"Baloo Da 2",sans-serif}
+body.chuti .field{border:2px solid var(--blue);border-radius:9px 12px 8px 13px;background:#fffef8;color:var(--blue);font:700 17px var(--font)}
+body.chuti .field:focus{outline-color:#21459f}
+body.chuti .join .field{font:800 22px "Baloo Da 2",sans-serif}
+/* The verdict: a rubber stamp, unevenly inked. */
+body.chuti .stamp{padding:.06em .7em .02em;border:4px solid;border-radius:11px;font:700 40px/1.2 Atma,"Baloo Da 2",sans-serif;text-transform:none;-webkit-mask:var(--m-worn);mask:var(--m-worn);mix-blend-mode:multiply}
+body.chuti .stamp:before{content:'';position:absolute;inset:3px;border:1.5px solid;border-radius:6px}
+body.chuti .pads{border:2.5px solid var(--ink);background:linear-gradient(#5cc4f2 38%,#5fae3c 38%)}
+/* the same glass buttons as in the match (hud.css) */
+body.chuti .pads span{font-family:Alkatra,"Baloo Da 2",sans-serif;font-weight:700;background:#10262bb8;border-color:#10262b;box-shadow:inset 0 0 0 1px #fff8e4b8;color:#fff6dc}
+body.chuti .pads [data-pad=shoot]{background:#c81f2ee0}
+body.chuti .pads i{border-color:#10262b;background:radial-gradient(#fff6dc 0 36%,#10262b 38% 43%,#10262b38 45%);box-shadow:inset 0 0 0 1.5px #fff8e4b8}
+
+@media(min-width:620px) and (max-height:800px){
+ body.chuti .sheetGrid>div:first-child{display:flex;flex-direction:column}
+ body.chuti .sheetGrid>div:first-child:after{content:'';flex:1;background:var(--m-boat) 12% 50%/96px no-repeat,var(--m-sun) 72% 30%/76px no-repeat}
+}
+
+/* ---- The hint to turn the phone, and the page that puts the game on the home screen */
+body.chuti #turn{font:700 clamp(12px,3.5vw,14px)/1.2 "Baloo Da 2",sans-serif}
+@media(orientation:portrait){
+ body.chuti.touch #turn{gap:6px;border:10px solid transparent;border-image:var(--m-note) 40 fill/20px round;padding:0}
+ body.chuti.touch.live #turn{border:16px solid transparent;border-image:var(--m-paper) 40 fill/20px round;padding:14px 12px 10px;font:700 24px/1.25 Alkatra,"Baloo Da 2",sans-serif;color:var(--red)}
+ body.chuti.touch.live #turn.badge{border:2.5px solid var(--ink);border-image:none;padding:0;background:#fffef8;box-shadow:0 3px 0 var(--ink)}
+}
+body.chuti #installPanel{padding:8px 8px 6px 46px}
+body.chuti #installPanel h2{font-size:32px}
+body.chuti #installClose{right:6px;top:4px}
+body.chuti #installPanel li{font-size:16.5px;font-weight:500}
+body.chuti #installPanel li>svg{border:2px solid var(--blue);border-radius:9px 12px 8px 13px;background:#fffef8}
+body.chuti #installPanel li:before{left:-9px;top:-8px;width:25px;height:25px;border:0;background:var(--red);font:700 15px/1 Alkatra,"Baloo Da 2",sans-serif}
+body.chuti #installPanel .small-print{font:400 15px/1.4 Kalam,"Baloo Da 2",sans-serif;color:var(--pencil)}
+body.chuti #installUrl{border:2px solid var(--blue);background:#fffef8}
+body.chuti #installPanel #installCopy{width:auto;margin:0 6px;font-size:18px}
+@media(max-height:560px) and (orientation:landscape){
+ body.chuti #installPanel h2{font-size:27px}
+}
+
+/* ---- Narrow: less of a margin */
+@media(max-width:480px){
+ body.chuti :is(#dialog,#installPanel){--margin:27}
+ body.chuti #dialog{padding:12px 8px 10px 26px}body.chuti #installPanel{padding-left:26px}
+ body.chuti h2{font-size:35px;margin-bottom:9px}
+ body.chuti .choice{gap:9px;margin-bottom:8px}
+ body.chuti #dialog .choice button{font-size:16px}
+ body.chuti #dialog .dialogBtn{margin-top:5px}body.chuti #dialog .dialogBtn.primary{height:52px;margin-top:0}
+}
+/* ---- A phone on its side */
+@media(max-height:560px) and (orientation:landscape){
+ body.chuti #home .row .primary{min-height:50px;font-size:21px}
+ body.chuti h2{font-size:31px;margin-bottom:6px}
+ body.chuti #dialog{padding:6px 14px 8px 46px}
+ body.chuti #dialog .buttons button:focus-visible{outline-offset:1px}body.chuti #dialog .touchGrid~.primary:focus-visible{outline-offset:-3px}body.chuti .touchGrid .choice{margin-bottom:3px}
+ body.chuti :is(#dialog,#installPanel) p{font-size:15px}
+ body.chuti #dialog .dialogBtn{font-size:19px}body.chuti #dialog .dialogBtn.primary{height:50px;font-size:21px}
+ body.chuti #dialog .buttons{bottom:-20px;margin:0 -8px -3px -10px;padding:0;border:solid transparent;border-width:12px 12px 20px;border-image:var(--m-paper) 40 fill/20px round;background:none}
+ body.chuti .eyebrow{font-size:18px;margin-bottom:4px}
+ body.chuti .stat{padding:1px 0 4px}body.chuti .stamp{font-size:27px}
+}
+
+/* ---- Upright: the page under the picture */
+@media(max-aspect-ratio:1/1){
+ body.chuti .country{padding:0 2px;font-size:0}
+ body.chuti #snap{aspect-ratio:1;background-position:82% 50%}
+ body.chuti #cover .pic{background-position:85% 50%}
+ body.chuti #cover:after{border:0;border-image:none;inset:calc(var(--page,66%) - 24px) 0 0;background:var(--m-edge) 0 0/480px 40px repeat-x,linear-gradient(90deg,#0000 30px,#de405a99 30px 31px,#0000 31px 34px,#de405a99 34px 35px,#0000 35px) 0 40px/100% 100% no-repeat,var(--rule) 0 40px no-repeat,linear-gradient(#f8efd5,#f8efd5) 0 39px no-repeat}
+}

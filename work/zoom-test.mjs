@@ -10,7 +10,7 @@ try{
   for(const [w,h] of sizes([[844,390],[740,340],[667,375],[932,430],[568,320],[390,844]])){
     const ctx=await browser.newContext({viewport:{width:w,height:h},hasTouch:true,isMobile:true})
     const p=await ctx.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message))
-    await p.goto(new URL('test.html',import.meta.url).href);await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(300)
+    await p.goto(new URL('test.html',import.meta.url).href);await p.waitForSelector('#boot',{state:'detached'});await p.waitForTimeout(300)
     // No two buttons of the title screen overlap, and all are on screen.
     const boxes=await p.evaluate(()=>[...document.querySelectorAll('#home button,#tools button')].filter(b=>!b.hidden&&b.offsetWidth).map(b=>{const r=b.getBoundingClientRect();return {id:b.id||'pitch '+b.dataset.pitch,l:r.left,t:r.top,r:r.right,b:r.bottom}}))
     for(const a of boxes){
@@ -64,7 +64,7 @@ try{
   for(const [w,h,st,side,sb] of sizes([[390,844,59,0,34],[844,390,0,59,21],[667,375,0,0,0]])){
     const ctx=await browser.newContext({viewport:{width:w,height:h},hasTouch:true,isMobile:true})
     const p=await ctx.newPage()
-    await p.goto(new URL('test.html',import.meta.url).href);await p.evaluate(()=>document.fonts.ready)
+    await p.goto(new URL('test.html',import.meta.url).href);await p.waitForSelector('#boot',{state:'detached'})
     await p.evaluate(([st,side,sb])=>{const r=document.documentElement.style;r.setProperty('--st',st+'px');r.setProperty('--sl',side+'px');r.setProperty('--sr',side+'px');r.setProperty('--sb',sb+'px')},[st,side,sb])
     await p.waitForTimeout(200)
     const box=sel=>p.evaluate(sel=>{const r=document.querySelector(sel).getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom}},sel)

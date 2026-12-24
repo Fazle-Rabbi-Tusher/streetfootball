@@ -4,7 +4,8 @@ import { feltTexture, noiseTexture } from './textures.mjs';
 import { tShade, LAMPREADER } from './shade.mjs';
 
 export const G = { uTime: { value: 0 }, tNoise: { value: null }, tFelt: { value: null }, uLamps: { value: [0, 1, 2].map(() => new THREE.Vector4()) } };
-export function initTextures() { G.tNoise.value = noiseTexture(); G.tFelt.value = feltTexture(); }
+/** Once, before the first pitch that uses them is built. */
+export function initTextures() { G.tNoise.value ||= noiseTexture(); G.tFelt.value ||= feltTexture(); }
 
 /** What the lamps on the table add to the things round them. xyz = where, w = how bright. Much cheaper than real lights. */
 const LAMPLIGHT = `{ vec3 lit=vec3(0.); for(int i=0;i<3;i++){ vec3 d=uLamps[i].xyz-vWP; float q=dot(d,d); lit+=uLamps[i].w*(.3+.7*max(0.,dot(normal,normalize((viewMatrix*vec4(d,0.)).xyz))))/(1.+q*.09); } totalEmissiveRadiance+=diffuseColor.rgb*lit*vec3(1.,.55,.2); }`;

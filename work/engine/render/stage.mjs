@@ -67,6 +67,8 @@ export class Stage {
     const rt = (w2, h2, o = {}) => { const t = new THREE.WebGLRenderTarget(Math.max(2, w2 | 0), Math.max(2, h2 | 0), { type: THREE.HalfFloatType, depthBuffer: false, ...o }); t.texture.generateMipmaps = false; return t; };
     this.main = rt(W, H, { samples: Math.min(this.grade.samples, this.most), depthBuffer: true, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) }); this.pre = rt(W / 2, H / 2); this.dof = rt(W / 2, H / 2); this.gl = [4, 8, 16, 32, 64].map((k) => rt(W / k, H / k)); this.rts = [this.main, this.pre, this.dof, ...this.gl];
   }
+  /** The picture sheets leave the graphics chip while another stage draws (chuti/stage.mjs). The next resize() makes them again. */
+  release() { for (const t of this.rts || []) t.dispose(); this.rts = []; this.W = this.H = 0; }
   draw(mat, target, clear = false) { this.tri.material = mat; this.r.setRenderTarget(target); this.r.autoClear = clear; this.r.render(this.sc, this.cam0); this.r.autoClear = true; }
   /** Keep the frame rate up on slower machines by lowering the internal resolution, never the game speed. */
   adapt(dt) { if (this.auto && this.pace.step(dt)) this.resize(); }

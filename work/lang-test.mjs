@@ -14,10 +14,13 @@ const server=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT},st
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
 const IPHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
 const FACEBOOK=IPHONE.replace(/Version.*/,'Mobile/15E148 [FBAN/FBIOS;FBAV/465.0.0.38.103]')
+// LOOK=painted node lang-test.mjs: the pages of the painted look, not those of the Chuti look, which a new player gets.
+const shown=p=>p.waitForSelector('#boot',{state:'detached'})
+const inLook=ctx=>process.env.LOOK==='painted'?ctx.addInitScript(()=>{const p=JSON.parse(localStorage['goli-prefs-1']||'{}');p.theme??=0;localStorage['goli-prefs-1']=JSON.stringify(p)}):null
 async function make(w,h,{touch=false,query='?lang=bn',...more}={}){
-  const ctx=await browser.newContext({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch,...more}),p=await ctx.newPage()
+  const ctx=await browser.newContext({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch,...more});await inLook(ctx);const p=await ctx.newPage()
   p.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message)})
-  await p.goto(url+query);await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(150)
+  await p.goto(url+query);await shown(p);await p.waitForTimeout(150)
   return p
 }
 const shot=(p,name)=>p.screenshot({path:'snapshots/lang-'+name+'.jpg',type:'jpeg',quality:88})
@@ -26,8 +29,8 @@ const press=(p,sel)=>p.evaluate(s=>document.querySelector(s).click(),sel)
 const checked=[]
 // Reads every visible text and looks at the box around it.
 async function check(p,name){
-  // A page that is still being laid down is not measured yet.
-  await p.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.target.closest('#overlay')&&a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))))
+  // A page that is still being laid down and a word that is still flying in are not measured yet.
+  await p.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.target.closest('#overlay,#announce')&&!a.effect.pseudoElement&&a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))))
   const bad=await p.evaluate(()=>{
     const out=[],seen=new Set(),W=innerWidth,H=innerHeight
     // Allowed in Latin: key names, the button that names the other language, the link to copy, a room code.
@@ -53,7 +56,9 @@ async function check(p,name){
       let box=el;while(getComputedStyle(box).display.startsWith('inline')&&!/flex|grid|block/.test(getComputedStyle(box).display))box=box.parentElement
       if(!seen.has(box)&&!(el.id==='installUrl')){
         seen.add(box)
-        if(box.clientWidth&&box.scrollWidth>box.clientWidth+1)out.push('wider than its box: '+n.data.trim()+' '+box.scrollWidth+'>'+box.clientWidth)
+        // A ring or a stroke of the brush round the box may stick out, so what is in the box is measured too.
+        const all=document.createRange();all.selectNodeContents(box);const c=all.getBoundingClientRect(),f=box.getBoundingClientRect()
+        if(box.clientWidth&&box.scrollWidth>box.clientWidth+1&&(c.left<f.left-1||c.right>f.right+1))out.push('wider than its box: '+n.data.trim()+' '+Math.round(c.width)+'>'+Math.round(f.width))
       }
       const button=el.closest('button,kbd,#score>*,.pads span')
       if(button){
@@ -112,14 +117,14 @@ try{
   let p;if(runs('switch')){
   p=await make(1280,720,{query:''})
   assert.equal(await p.evaluate(()=>document.documentElement.lang+document.body.className.includes('bn')),'enfalse','English is the default here')
-  assert.equal((await p.innerText('#play')).trim(),'KICK OFF');assert.equal(await p.innerText('#lang'),'বাং')
+  assert.match(await p.innerText('#play'),/^\s*kick off\s*$/i);assert.equal(await p.innerText('#lang'),'বাং')
   const english=await words(p),drawn=await logo(p)
   assert.equal(await p.evaluate(()=>JSON.parse(localStorage['goli-prefs-1']).lang),undefined,'nothing is saved before a choice')
   await p.click('#lang')
   assert.equal((await p.innerText('#play')).trim(),'খেলা শুরু');assert.equal(await p.innerText('#lang'),'EN');assert.equal(await p.innerText('.pitch.on'),'পাড়ার মাঠ')
   assert.equal(await p.evaluate(()=>document.documentElement.lang+document.body.classList.contains('bn')),'bntrue')
   await p.waitForTimeout(100);assert.ok(differ(await logo(p),drawn)>10,'the logo changes too')
-  await p.reload();await p.waitForTimeout(400);assert.equal((await p.innerText('#play')).trim(),'খেলা শুরু','the choice survives a reload')
+  await p.reload();await shown(p);await p.waitForTimeout(400);assert.equal((await p.innerText('#play')).trim(),'খেলা শুরু','the choice survives a reload')
   await p.click('#lang');await p.waitForTimeout(100);assert.ok(await words(p)===english,'English comes back exactly');assert.ok(differ(await logo(p),drawn)<1,'and the English logo')
   // In the settings menu, while it is open.
   await p.click('#settings');await p.click('[data-lang=bn]');assert.equal(await p.innerText('#heading'),'ম্যাচ সেটিংস')
@@ -128,11 +133,11 @@ try{
   // In a running match, from the pause menu.
   await p.click('#play');await ready(p);await p.keyboard.press('Escape');await p.click('#langHere')
   assert.equal(await p.innerText('#heading'),'বিরতি');assert.match(await p.innerText('#score'),/সবুজ[^]*৩:০০/);await check(p,'pause after a switch')
-  await p.click('#langHere');assert.match(await p.innerText('#score'),/SHOBUJ[^]*3:00/);await p.context().close()
+  await p.click('#langHere');assert.match(await p.innerText('#score'),/shobuj[^]*3:00/i);await p.context().close()
   // The address: ?lang= comes first and is not saved; a choice made on that page replaces it.
   p=await make(1280,720);assert.equal((await p.innerText('#play')).trim(),'খেলা শুরু','?lang=bn')
   assert.equal(await p.evaluate(()=>JSON.parse(localStorage['goli-prefs-1']).lang),undefined)
-  await p.click('#lang');assert.ok(!p.url().includes('lang='));await p.reload();assert.equal((await p.innerText('#play')).trim(),'KICK OFF');await p.context().close()
+  await p.click('#lang');assert.ok(!p.url().includes('lang='));await p.reload();await shown(p);assert.match(await p.innerText('#play'),/^\s*kick off\s*$/i);await p.context().close()
   for(const [locale,query,want] of [['bn-BD','','bn'],['bn-BD','?lang=en','en'],['en-US','?lang=xx','en']]){
     p=await make(1280,720,{locale,query});assert.equal(await p.evaluate(()=>document.documentElement.lang),want,locale+query);await p.context().close()
   }
@@ -208,7 +213,7 @@ try{
     await p.context().close()
   }
   // The rotate card at the start of a match, and the full-screen help on a phone that cannot do it.
-  p=await make(390,844,{touch:true});await p.addInitScript(()=>{delete Element.prototype.requestFullscreen;delete Element.prototype.webkitRequestFullscreen});await p.reload();await p.waitForTimeout(300)
+  p=await make(390,844,{touch:true});await p.addInitScript(()=>{delete Element.prototype.requestFullscreen;delete Element.prototype.webkitRequestFullscreen});await p.reload();await shown(p);await p.waitForTimeout(300)
   await p.tap('#full');await check(p,'full-screen help');await shot(p,'fullscreen');await p.tap('#close')
   await p.waitForTimeout(500);await p.tap('#play');await ready(p);await p.waitForTimeout(400);assert.ok(await p.isVisible('#turn span'));await check(p,'rotate card');await shot(p,'rotate');await p.context().close()
   // ---- Online: two players, both in Bangla, on a computer and a phone

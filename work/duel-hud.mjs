@@ -3,6 +3,7 @@
 import {PERFECT,GOOD,POOR,grade} from './duel.mjs'
 import {C,board,loop,sticker,face,dice} from './ink.mjs'
 import {t,num,who,lang} from './lang.mjs'
+import {duelArt} from './chuti/duel.mjs'
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,ease=(a,b,v)=>{const k=clamp((v-a)/(b-a),0,1);return k*k*(3-2*k)}
 // The ring closes at an even pace: this many times the size of the circle in a second.
 const PACE=3.1
@@ -17,13 +18,15 @@ export function outcome(u,me){
 export const sideOf=(game,u)=>game.players[u.a].team===game.side?0:1
 export class DuelHud{
   /** hear: {start, press(grade), done(won), end} for sound and vibration. keyName(): what to press here, '' on a touch screen. */
-  constructor(canvas,hear,keyName){Object.assign(this,{canvas,hear,keyName,c:canvas.getContext('2d'),u:null,made:new Map()});this.resize()}
+  constructor(canvas,hear,keyName){Object.assign(this,{canvas,hear,keyName,pace:PACE,c:canvas.getContext('2d'),u:null,made:new Map(),art:null});this.resize()}
   resize(){
     const s=getComputedStyle(document.documentElement),px=k=>parseFloat(s.getPropertyValue(k))||0
     const w=this.w=innerWidth,h=this.h=innerHeight,ratio=this.ratio=Math.min(devicePixelRatio||1,w*h>5e5?1.5:2)
     this.canvas.width=Math.round(w*ratio);this.canvas.height=Math.round(h*ratio);this.still=matchMedia('(prefers-reduced-motion:reduce)').matches;this.safe=[px('--st'),px('--sr'),px('--sb'),px('--sl')]
     this.r=clamp(Math.min(w,h)*.112,43,80);this.bar=h>w?h*.13:Math.max(46,h*.118);this.made.clear();this.edge=null
   }
+  /** The look: with art its drawings stand in for the ones of the same name below, without it these are back. */
+  dress(art){for(const k in this.art)delete this[k];this.art=art;Object.assign(this,art);this.made.clear();this.edge=null}
   /** The words are drawn once and then only stamped. */
   word(text,size,fill,tilt=0){
     if(lang()==='bn')size*=1.12;else text=text.toUpperCase()
@@ -59,6 +62,7 @@ export class DuelHud{
       if(this.gone>.55||game.phase==='ready'||game.phase==='end'){this.stop();return false}
     }else return false
     this.canvas.hidden=false
+    const art=document.body.classList.contains('chuti')?duelArt:null;if(art!==this.art)this.dress(art)
     const {w,h,bar,safe,me,ratio}=this,d=old,T=d.t+this.gone,out=ease(0,.4,this.gone),on=ease(0,.2,d.t)*(1-out),mine=d.err[me],over=d.done>=0
     c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,w,h)
     // Bars.
@@ -149,7 +153,7 @@ export class DuelHud{
   }
   // The two slips in the lower bar: who, how he did and by how much. His stays closed until mine is written.
   cards(d,show,on,dy){
-    const c=this.c,{w,h,bar,me,safe}=this,bn=lang()==='bn',ch=clamp(bar*.72,34,62),size=ch*.42,cw=Math.min(ch*5.4,(w-safe[1]-safe[3]-54)/2),y=h-safe[2]-(bar-safe[2])/2+dy-1
+    const c=this.c,{w,h,bar,me,safe}=this,bn=lang()==='bn',ch=clamp(bar*.72,34,62),size=ch*.42,cw=Math.min(ch*5.4,(w-safe[1]-safe[3]-54)/2),x0=ch*.34-cw/2,x1=cw/2-ch*.18,y=h-safe[2]-(bar-safe[2])/2+dy-1
     for(const s of [0,1]){
       const i=s?1-me:me,e=d.err[i],past=d.done>=0||!s&&d.t>d.beat[i]+POOR,open=show&&(e!==null||past),won=d.win===i
       c.save();c.translate(w/2+(s?1:-1)*(cw/2+15),y);c.rotate(s?.012:-.014);c.globalAlpha=on
@@ -157,12 +161,13 @@ export class DuelHud{
       c.fillStyle=d.done>=0&&!won?'#d9cbae':C.paper;c.beginPath();c.moveTo(-cw/2,-ch/2+2);c.lineTo(cw/2-2,-ch/2);c.lineTo(cw/2,ch/2-2);c.lineTo(-cw/2+3,ch/2);c.fill()
       c.fillStyle=this.teams[i]?C.lal:C.shobuj;c.fillRect(-cw/2,-ch/2+1,ch*.2,ch-2)
       c.textBaseline='middle';c.textAlign='left';c.fillStyle=C.ink;const fit=(text,sz,max,b=bn)=>{c.font=face(sz,b);const m=c.measureText(text).width;if(m>max)c.font=face(sz*max/m,b)}
-      const name=s?who(this.names[i]):t('You');fit(name,size,cw*.4);c.fillText(name,-cw/2+ch*.34,1)
+      // On an upright phone the slips are short: the name and the verdict share what there is, with a gap between them.
+      const name=s?who(this.names[i]):t('You');fit(name,size,(x1-x0)*.43);c.fillText(name,x0,1)
       c.textAlign='right'
       if(open){
-        const [word,color]=verdict(e);fit(t(word),size*.82,cw*.42);c.fillStyle=color===C.sun?'#b87400':color===tones.perfect?'#147a3c':'#bd2620'
-        const both=e!==null;c.fillText(t(word),cw/2-ch*.18,both?-ch*.2:1)
-        if(both){c.fillStyle=C.ink;const text=(Math.abs(e)<.005?'':e<0?'−':'+')+num(Math.abs(e).toFixed(2))+' '+t('s#seconds');fit(text,size*.72,cw*.42);c.fillText(text,cw/2-ch*.18,ch*.22)}
+        const [word,color]=verdict(e);fit(t(word),size*.82,(x1-x0)*.52);c.fillStyle=color===C.sun?'#b87400':color===tones.perfect?'#147a3c':'#bd2620'
+        const both=e!==null;c.fillText(t(word),x1,both?-ch*.2:1)
+        if(both){c.fillStyle=C.ink;const text=(Math.abs(e)<.005?'':e<0?'−':'+')+num(Math.abs(e).toFixed(2))+' '+t('s#seconds');fit(text,size*.72,(x1-x0)*.52);c.fillText(text,x1,ch*.22)}
       }else{c.fillStyle='#a48f72';c.font=face(size);c.fillText('?',cw/2-ch*.3,1)}
       c.restore()
     }
