@@ -9,5 +9,5 @@ const calm=navigator.webdriver||matchMedia('(prefers-reduced-motion: reduce)').m
 if(ask==='2'||!ask&&!calm){
   const film=window.openingFilm=new Film(el)
   // Round and round until the page is there. menu-scene.mjs goes on with it.
-  film.roll(title({look:prefs.theme===0?'painted':'chuti',pitch:prefs.pitch,night:darkAt(prefs.time)}),0,true).then(ok=>{if(ok)document.body.classList.add('rolling')})
+  film.roll(title(darkAt(prefs.time)),0,true).then(ok=>{if(ok)document.body.classList.add('rolling')})
 }

@@ -1,6 +1,5 @@
 // Puts a match on the screen: the pitch, the players, the ball, the marks on the ground, the camera and the lens.
-// There are two looks. Chuti (chuti/): the street pitches as in the game ছুটি. Painted (worlds.mjs): the other one, and always the Workbench.
-// Each has its own stage. What a pitch does not bring itself (its ball, its players, the marks on the ground) is drawn here.
+// What a pitch (worlds.mjs) does not bring itself (its ball, its players, the marks on the ground) is drawn here.
 // It only reads the match. In slow motion (game.speed below 1) everything that belongs to the match slows down with it.
 import * as T from 'three'
 import {R} from './match.mjs'
@@ -15,11 +14,9 @@ import {build} from './worlds.mjs'
 import {Director,roomy} from './director.mjs'
 import {Trail} from './trail.mjs'
 import {phone} from './engine/core/device.mjs'
-import {ChutiStage} from './chuti/stage.mjs'
-import {chutiPitch} from './chuti/pitch.mjs'
 import {atOnce,inPieces} from './pieces.mjs'
 
-const LEVELS=['high','mid','low','mini'],NONE={}
+const LEVELS=['high','mid','low'],NONE={}
 const ring=(inner,outer,color,y)=>{
   const m=new T.Mesh(new T.RingGeometry(inner,outer,56),new T.MeshBasicMaterial({color,side:T.DoubleSide,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=y;m.renderOrder=3;return m
 }
@@ -28,9 +25,8 @@ export class View{
   /** graphics: 0 the game chooses, 1 low, 2 medium, 3 high (see setGraphics). */
   constructor(canvas,graphics=0){
     // plain: a few phones cannot run the lens and show black. They get the picture without it (see draw).
-    // unable: those that cannot run the Chuti look get the painted one.
-    let plain=false;this.unable=false;try{plain=localStorage.getItem('goli-plain')==='1';this.unable=localStorage.getItem('goli-painted')==='1'}catch{}
-    this.theme='chuti';this.first=this.stage=new Stage(canvas,plain);this.renderer=this.stage.r;this.camera=this.stage.camera
+    let plain=false;try{plain=localStorage.getItem('goli-plain')==='1'}catch{}
+    this.stage=new Stage(canvas,plain);this.renderer=this.stage.r;this.camera=this.stage.camera
     this.director=new Director(this.stage);this.director.top=i=>this.actors[i].rig.p[P.head*3+1]+.36*SIZE;this.tmp=new T.Vector3()
     // tall: how much what floats above a player is raised.
     this.tall=.16;this.dark=0;this.actors=[]
@@ -43,63 +39,38 @@ export class View{
     this.graphics=n;this.level=n?3-n:this.found;this.show()
   }
   show(same){this.grade(same);this.world?.shade?.()}
-  grade(same){const s=this.stage;s.quality(LEVELS[Math.min(this.level,s.last)],same)}
+  grade(same){this.stage.quality(LEVELS[this.level],same)}
   resize(){this.w=innerWidth;this.h=innerHeight;this.stage.resize()}
   /** Fewer pixels when the graphics chip falls behind, then a simpler picture, never a slower game. A picture that the player
-   *  has chosen stays: only its pixels become fewer. Below Low there is one more, for machines that cannot do even that. */
+   *  has chosen stays: only its pixels become fewer. */
   adapt(dt){
     const s=this.stage;s.adapt(dt)
-    if(!s.pace.spent||this.level>=s.last||this.graphics>1)return
-    this.level++;if(!this.graphics)this.found=this.level;this.show(true)
+    if(!s.pace.spent||this.graphics||this.level>=LEVELS.length-1)return
+    this.found=++this.level;this.show(true)
   }
-  /** chuti or painted: how the pitch will look that is loaded next. */
-  setTheme(name){this.theme=name}
-  look(venue){return this.theme==='chuti'&&venue<3&&!this.first.plain&&!this.unable?'chuti':'painted'}
   /** Builds the pitch and the players of a match bit by bit, so that the page goes on. how: see inPieces (pieces.mjs). Call load after it. */
   async prepare(game,venue,how){
-    const chuti=this.look(venue)==='chuti'
-    try{await this.making;await (this.making=inPieces(()=>this.raise(game,venue),how).finally(()=>{this.making=null}))}catch(e){if(!chuti)throw e;this.drop(e)}
-  }
-  /** The Chuti look does not work on this device: the painted one it is, until the page is opened again. */
-  drop(e){console.warn('Playing in the painted look.',e);this.unable=true;this.use('painted')}
-  /** Which stage draws. The other one leaves the graphics chip. */
-  use(look){
-    let s=this.first
-    if(look==='chuti'){if(!this.second){this.second=new ChutiStage(s);this.found=Math.max(this.found,LEVELS.indexOf(this.second.guess()));if(!this.graphics)this.level=this.found}s=this.second}
-    if(s===this.stage)return
-    this.stage.release();this.stage=this.director.stage=s;this.grade();s.resize()
+    await this.making;await (this.making=inPieces(()=>this.raise(game,venue),how).finally(()=>{this.making=null}))
   }
   /** Gets everything ready to be drawn. how: {say,rest}, see warm.mjs. */
-  async warm(how){
-    const go=()=>{this.world.shade?.();return this.stage.warm(how)}
-    try{await go()}catch(e){
-      if(this.shows!=='chuti')throw e
-      const {game,venue}=this;this.drop(e);await this.prepare(game,venue,how);this.load(game,venue);await go()
-    }
-  }
+  warm(how){this.world.shade?.();return this.stage.warm(how)}
   get quality(){return this.stage.scale}
   get poses(){return this.actors}
   /** Shows a match on a pitch. What is not there yet is built at once. */
   load(game,venue){atOnce(()=>this.raise(game,venue));this.game=game;this.reset()}
   // Builds the pitch, unless it is there, and dresses the players, unless they are the same. A job that can be interrupted (pieces.mjs).
   *raise(game,venue){
-    const names=game.players.map(p=>p.name).join(),look=this.look(venue)
-    if(!this.scene||venue!==this.venue||look!==this.shows){
-      let scene;this.clear();this.venue=venue;this.shows=look;this.use(look);yield
-      if(look==='chuti'){
-        // Its scene stays for the next match. What is ours in it goes into a group that can be thrown away.
-        scene=new T.Group();this.stage.scene.add(scene);this.world=yield* chutiPitch(venue,{view:this})
-        this.ball=this.world.ball();this.trail=this.wake=this.contacts=this.sel=this.target=null
-      }else{
-        yield* initTextures();yield
-        // Nobody knows how far it is, only that it goes on.
-        let n=0;scene=this.stage.scene=new T.Scene();const job=build(venue,{scene,stage:this.stage,renderer:this.renderer,venue})
-        for(let v=job.next();;v=job.next()){if(v.done){this.world=v.value;break}yield .9*++n/(n+30)}
-        this.contacts=new Contacts(96);scene.add(this.contacts.mesh)
-        this.ball=this.world.ball?this.world.ball(scene):football(scene);this.trail=new Trail(scene);this.wake=new Trail(scene);this.wake.wide=.2
-        this.sel=new T.Group();this.sel.add(ring(.42,.58,0x2b1320,.018),ring(.45,.55,0xffd21f,.024));scene.add(this.sel)
-        this.target=new T.Group();this.target.add(ring(.33,.45,0xffe95d,.032));scene.add(this.target)
-      }
+    const names=game.players.map(p=>p.name).join()
+    if(!this.scene||venue!==this.venue){
+      this.clear();this.venue=venue;yield
+      yield* initTextures();yield
+      // Nobody knows how far it is, only that it goes on.
+      let n=0;const scene=this.stage.scene=new T.Scene(),job=build(venue,{scene,stage:this.stage,renderer:this.renderer,venue})
+      for(let v=job.next();;v=job.next()){if(v.done){this.world=v.value;break}yield .9*++n/(n+30)}
+      this.contacts=new Contacts(96);scene.add(this.contacts.mesh)
+      this.ball=football(scene);this.trail=new Trail(scene);this.wake=new Trail(scene);this.wake.wide=.2
+      this.sel=new T.Group();this.sel.add(ring(.42,.58,0x2b1320,.018),ring(.45,.55,0xffd21f,.024));scene.add(this.sel)
+      this.target=new T.Group();this.target.add(ring(.33,.45,0xffe95d,.032));scene.add(this.target)
       this.director.boards=this.world.boards||null;this.director.room=this.world.room||roomy();this.names='';this.scene=scene;yield
     }
     if(names!==this.names){
@@ -134,6 +105,8 @@ export class View{
   }
   setNight(on){this.dark=on?1:0}
   project(x,y,z){const p=this.tmp.set(x,y,z).project(this.camera);return [(1+p.x)*this.w/2,(1-p.y)*this.h/2]}
+  /** A point just over somebody's hair, wherever his head is. */
+  crown(p){const r=this.actors[p.i]?.rig;return r?this.tmp.set(r.p[6],r.p[7]+.42,r.p[8]):null}
   draw(dt,t,wide){
     const {game,world,stage}=this,{b,user}=game,g=dt*(game.speed??1)
     this.hour=world.fade(this.dark,dt);Object.assign(this.shown||={},{hour:this.hour});this.lens(world.lens(this.hour))
@@ -146,15 +119,12 @@ export class View{
       body.mesh.visible=!this.director.blocks(p,i)
     }
     this.moveBall(g,b)
-    if(this.shows==='chuti'){this.director.update(dt,t,game,wide);world.update(dt,t,game,this.camera)} // it draws only what this camera sees
-    else{
-      this.marks(t,game,user,b);this.shade();world.update(dt,t,game,this.camera)
-      this.director.update(dt,t,game,wide);this.trail.update(g,b,this.camera)
-      // Whoever runs faster for a while (burst) draws the same strokes behind his heels.
-      const q=game.owner,fast=q?.burst>0&&Math.hypot(q.vx,q.vz)>3&&!game.duel;this.wake.update(g,fast?{x:q.x,y:.24,z:q.z,shot:true,perfect:true}:NONE,this.camera)
-    }
+    this.marks(t,game,user,b);this.shade();world.update(dt,t,game,this.camera)
+    this.director.update(dt,t,game,wide);this.trail.update(g,b,this.camera)
+    // Whoever runs faster for a while (burst) draws the same strokes behind his heels.
+    const q=game.owner,fast=q?.burst>0&&Math.hypot(q.vx,q.vz)>3&&!game.duel;this.wake.update(g,fast?{x:q.x,y:.24,z:q.z,shot:true,perfect:true}:NONE,this.camera)
     stage.render(dt,t)
-    if(!this.seen&&!stage.plain&&dt){this.seen=true;if(stage.dark())try{localStorage.setItem(this.shows==='chuti'?'goli-painted':'goli-plain','1');location.reload()}catch{}}
+    if(!this.seen&&!stage.plain&&dt){this.seen=true;if(stage.dark())try{localStorage.setItem('goli-plain','1');location.reload()}catch{}}
   }
   lens(l){
     const s=this.stage;s.aperture=l.aperture;s.bloom=l.bloom;s.exposure=l.exposure;s.vignette=l.vignette;s.sat=l.sat;s.contrast=l.contrast;s.ink=l.ink;s.tint.set(...l.tint);s.shadowTint.set(...l.shade)
@@ -174,7 +144,7 @@ export class View{
   }
   marks(t,game,user){
     this.target.visible=!!game.air;if(game.air){this.target.position.set(game.air.tx,0,game.air.tz);this.target.scale.setScalar(1+.08*Math.sin(t*9))}
-    this.sel.position.set(user.x,0,user.z);this.sel.visible=game.phase!=='goal'&&!game.duel
+    this.sel.position.set(user.x,0,user.z);this.sel.visible=game.phase!=='goal'&&game.phase!=='end'&&!game.duel
   }
   // Soft contact shadows under everybody and under the ball.
   shade(){

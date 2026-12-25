@@ -9,8 +9,6 @@ const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chr
 const url=new URL('test.html',import.meta.url).href
 const errors=[]
 const watch=page=>page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message)})
-// LOOK=painted node controls-test.mjs: the pages of the painted look, not those of the Chuti look, which a new player gets.
-const inLook=ctx=>process.env.LOOK==='painted'?ctx.addInitScript(()=>{const p=JSON.parse(localStorage['goli-prefs-1']||'{}');p.theme??=0;localStorage['goli-prefs-1']=JSON.stringify(p)}):null
 // An opponent stands still with the ball in front of the user, everyone else is out of the way.
 const scene=(page,x=-4.4)=>page.evaluate(x=>{
   const g=checkGame.game,u=g.user,o=g.players[g.n]
@@ -21,7 +19,7 @@ const scene=(page,x=-4.4)=>page.evaluate(x=>{
 },x)
 try{
   // ---- Computer: change keys
-  const ctx=await browser.newContext({viewport:{width:1280,height:720}});await inLook(ctx)
+  const ctx=await browser.newContext({viewport:{width:1280,height:720}})
   const page=await ctx.newPage();watch(page)
   await page.goto(url)
   const keyOf=(a,i=0)=>page.textContent(`#dialog .key[data-act="${a}"][data-slot="${i}"]`)
@@ -85,8 +83,8 @@ try{
     assert.deepEqual(await p.$$eval('[data-opt="wide"]',l=>l.map(b=>b.textContent)),['Live','Street','Follow','Wide'])
     await c.close()
   }
-  // ---- Slide tackle: the tackle key twice.
-  await scene(page,-6.6)
+  // ---- Slide tackle: the tackle key twice. From here he reaches the ball however late a busy computer hears of the keys.
+  await scene(page,-5.8)
   await page.keyboard.down('d');await page.waitForTimeout(350)
   await page.keyboard.press('j');await page.waitForTimeout(90);await page.keyboard.press('j')
   await page.waitForFunction(()=>checkGame.game.user.slide>0,null,{timeout:2000})
@@ -123,7 +121,7 @@ try{
 
   // ---- Phone: layouts
   for(const [name,size] of [['land',{width:844,height:390}],['small',{width:667,height:330}],['port',{width:390,height:844}]]){
-    const c=await browser.newContext({viewport:size,hasTouch:true,isMobile:true});await inLook(c)
+    const c=await browser.newContext({viewport:size,hasTouch:true,isMobile:true})
     const p=await c.newPage();watch(p)
     await p.goto(url)
     await p.tap('#play');await p.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:40000})

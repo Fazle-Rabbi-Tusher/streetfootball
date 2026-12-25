@@ -13,19 +13,19 @@ import {X,MOUTH} from './physics.mjs'
 const {sin,cos,abs,atan2,hypot,PI}=Math
 /** Who plays, by the numbers of the players in the match: the hero of the title pictures, a boy of the other side and its goalkeeper. */
 export const WALKER=0,FRIEND=4,KEEPER=7
-/** His shoes in the two looks, from the ankle to the end of the heel and to the tip, and how thick a post is at its foot. scene-test.mjs measures the shoes again. */
-export const SHOE={chuti:{heel:.1017,toe:.2255,post:.0713},painted:{heel:.0948,toe:.1874,post:.07}}
+/** His shoes, from the ankle to the end of the heel and to the tip, and how thick a post is at its foot. scene-test.mjs measures the shoes again. */
+export const SHOE={heel:.0948,toe:.1874,post:.07}
 // Seconds: from step to step, how long a foot is in the air, and how long he fights for his balance.
 const STEP=.56,SWING=.38,TOTTER=1.25
 /** What happens when. land[k] is the moment foot k comes down, n: so many feet fit between the posts. */
-export function script(look){
-  const {heel,toe,post}=SHOE[look],from=post-MOUTH,wide=2*(MOUTH-post);let long=heel+toe,n=Math.round(wide/long)
+export function script(){
+  const {heel,toe,post}=SHOE,from=post-MOUTH,wide=2*(MOUTH-post);let long=heel+toe,n=Math.round(wide/long)
   // What is left at the end he bridges with the tip of his shoe. Less than a millimetre a step nobody sees.
   if(abs(wide/n-long)<.001)long=wide/n;else n=Math.floor(wide/long)
   // He loses his balance once, before he is beside the goalkeeper.
   const land=[0,.5],trip=Math.round(n*.7);for(let k=2;k<=n;k++)land[k]=land[k-1]+STEP+(k===trip?TOTTER:0)
   const there=land[n],taps=[there+.5,there+.84],tell=there+1.3,test=tell+1.5,clap=test+1.55
-  return {look,heel,toe,from,long,n,rest:wide-n*long,land,trip,taps,tell,test,clap,end:clap+1.5,cuts:[0,land[n-6]+.32,land[n-2]+.3]}
+  return {heel,toe,from,long,n,rest:wide-n*long,land,trip,taps,tell,test,clap,end:clap+1.5,cuts:[0,land[n-6]+.32,land[n-2]+.3]}
 }
 
 const pose=new Float32Array(NC),A={},B={},L={},R={},ankle=DIM.ankle*S

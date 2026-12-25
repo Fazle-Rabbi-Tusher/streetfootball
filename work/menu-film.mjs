@@ -1,6 +1,6 @@
 // The film that opens the title page: one round of the scene behind the menu (menu-scene.mjs), recorded with "node film.mjs menu". It plays
 // from the first moment on, long before the game itself has arrived and a pitch can be built.
-// There are eight of it: in both looks, by day and by night, for wide and for upright windows. A visitor loads only the one that fits.
+// There are four of it: by day and by night, for wide and for upright windows. A visitor loads only the one that fits. All show Para Field.
 //
 // first.mjs, which comes with the first lines of the page, starts it. menu-scene.mjs says what follows it and writes the words on it.
 import {clamp,lerp} from './engine/core/math.mjs'
@@ -11,8 +11,8 @@ export function darkAt(time){
   if(time===0||time===1)return time===1
   const h=new Date().getHours();return !navigator.webdriver&&(h>=18||h<5)
 }
-/** The name of the film that fits. The Workbench is painted in both looks. */
-export const title=({look,pitch,night})=>['menu',pitch===3?'painted':look,night?'night':'day',matchMedia('(max-aspect-ratio:1/1)').matches?'tall':'wide'].join('-')
+/** The name of the film that fits. */
+export const title=night=>['menu',night?'night':'day',matchMedia('(max-aspect-ratio:1/1)').matches?'tall':'wide'].join('-')
 
 // The films lie beside the page. A page opened from a folder of the project finds them among the pictures.
 const SHELVES=location.protocol==='file:'?['','assets/app/','../work/assets/app/']:['']
@@ -21,8 +21,8 @@ export class Film{
   constructor(el){
     Object.assign(this,{el,name:'',on:false,ready:null,take:0,s:1,x:0,y:0,seen:0});const look=(_,f)=>{this.seen=f.mediaTime;el.requestVideoFrameCallback(look)};el.requestVideoFrameCallback?.(look)
   }
-  get look(){return this.name.split('-')[1]}
-  get shape(){return this.name.split('-')[3]}
+  /** wide or tall. */
+  get shape(){return this.name.split('-')[2]}
   /** Where it is, in seconds. */
   get time(){return this.el.currentTime}
   /** The number of the picture that is to be seen, thirty of them a second. On a busy device it can be behind the time. */

@@ -4,12 +4,14 @@
 // The two browsers talk directly (WebRTC) when their networks allow it, and through the room server
 // otherwise. The faster device is made the host.
 import {X,Z,wet,clamp,venue} from './physics.mjs'
-import {CELEBRATIONS} from './celebrate.mjs'
+import {CELEBRATIONS,keyOf} from './celebrate.mjs'
 import {CHARGE} from './match.mjs'
 import {begin,clock} from './duel.mjs'
 const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','volley','scoop','roll','rollSide','burst','feint','lunging','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','head','bike','diveY','grab','hands','slide','set','block','beaten','call']
 const kinds=['','shot','pass','lob','flick','volley','head','bicycle']
-const parties=['',...Object.keys(CELEBRATIONS)]
+// How a player celebrates, as one number: that of the celebration, or 100 and his part in the one of a friend; below zero the other way round.
+// They begin at 4, because earlier versions of the page had others at 1 to 3. A page shows nothing for a number that it does not know.
+const joy=p=>(p.cel?CELEBRATIONS[p.cel].id:p.part?100+p.part:0)*(p.turn<0?-1:1)
 const r=v=>Math.round((+v||0)*1000)/1000
 const fights=['tackle','slide','shot'],grades=['','perfect','good','poor','miss'],outs=['','steal','past','hold','push','goal']
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -23,7 +25,7 @@ export function encode(g,ev){
     g:[g.phase,r(g.time),g.delay===Infinity?99:r(g.delay),g.kickoff,g.goalTeam??-1,g.points[0],g.points[1],idx(g.owner),idx(g.receiver),idx(g.users[0]),idx(g.users[1]),held(c[0]),r(c[0].v),held(c[1]),r(c[1].v),r(g.elapsed)],
     touch:g.owner?[r(g.owner.touchWait),g.owner.stepSide]:null,
     b:[b.x,b.y,b.z,b.vx,b.vy,b.vz,b.spin].map(r).concat(b.shot?b.perfect?2:1:0),
-    p:g.players.map(p=>PF.map(f=>r(p[f])).concat(kinds.indexOf(p.kind),Math.max(0,parties.indexOf(p.cel)),r(p.celT))),
+    p:g.players.map(p=>PF.map(f=>r(p[f])).concat(kinds.indexOf(p.kind),joy(p),r(p.celT))),
     air:g.air?[g.air.type,r(g.air.tx),r(g.air.tz)]:0,
     pend:g.pending?[g.pending.p.i,r(g.pending.prep),g.pending.a,g.pending.first?1:0]:0,
     vol:g.volley?[g.volley.p.i,g.volley.kind||'volley']:0,
@@ -33,19 +35,21 @@ export function encode(g,ev){
     ...(g.duel?{du:fight(g,g.duel),sp:r(g.speed)}:{}),
     ev}
 }
-// The last but one is only for a guest whose first-time shot opened the scene: he has pressed already, and this is how well. The last: how wide the shooter's green field is.
-const fight=(g,u)=>{const over=u.done>=0;return [u.id,fights.indexOf(u.kind),u.a,u.d,r(u.x),r(u.z),u.from,r(u.t),+u.struck,u.at?[r(u.at.x),r(u.at.y),r(u.at.z)]:0,u.hand,over?[u.win,r(u.end-u.done),grades.indexOf(u.grade[0]),grades.indexOf(u.grade[1]),u.err[0]===null?9:r(u.err[0]),u.err[1]===null?9:r(u.err[1]),outs.indexOf(u.out),r(u.turn)]:0,+u.flip,r(u.beat[1]),u.pa?[u.nx,u.nz,u.pa.x1,u.pa.z1,u.pb.x1,u.pb.z1].map(r):0,u.from>=1&&u.err[0]!==null&&g.players[u.a].team===1?r(u.err[0]):9,u.gate[0]]}
+// Near the end, only for a guest whose first-time shot opened the scene: he has pressed already, and this is how well. After it: how wide the shooter's
+// field for a perfect press is, and what the wheel and the waits follow from.
+const fight=(g,u)=>{const over=u.done>=0;return [u.id,fights.indexOf(u.kind),u.a,u.d,r(u.x),r(u.z),u.from,r(u.t),+u.struck,u.at?[r(u.at.x),r(u.at.y),r(u.at.z)]:0,u.hand,over?[u.win,r(u.end-u.done),grades.indexOf(u.grade[0]),grades.indexOf(u.grade[1]),u.err[0]===null?9:r(u.err[0]),u.err[1]===null?9:r(u.err[1]),outs.indexOf(u.out),r(u.turn)]:0,+u.flip,r(u.beat[1]),u.pa?[u.nx,u.nz,u.pa.x1,u.pa.z1,u.pb.x1,u.pb.z1].map(r):0,u.from>=1&&u.err[0]!==null&&g.players[u.a].team===1?r(u.err[0]):9,u.gate[0],[r(u.wait[0]),r(u.wait[1]),u.seed]]}
 // The guest's copy runs on his own clock from the moment he first sees it; only the verdict comes from the host.
 function watch(g,s){
   // seen, duelled: this match has scenes, and when the last one ended (see chance in match.mjs).
   if(!Array.isArray(s)){if(g.duel){g.seen=true;g.duelled=g.elapsed}g.duel=null;g.speed=1;return}
-  const [id,kind,a,d,x,z,from,t,struck,at,hand,over,flip,beat,line,own=9,gate=1]=s
+  const [id,kind,a,d,x,z,from,t,struck,at,hand,over,flip,beat,line,own=9,gate=1,more]=s
   let u=g.duel
   if(u?.id!==id){u=g.duel=begin(id,fights[kind]||'tackle',a,d,[true,true],x,z,from);u.t=t;if(own!==9)u.err[0]=own;u.gate[0]=clamp(+gate||1,1,2)}
   // A first picture that came late would leave his clock behind for the whole scene. It catches up before a press counts.
   else if(t>u.t&&u.t<u.beat[0]-u.lead)u.t=t
   // The line between the two at the beat, and where the first of them and the ball will be: the moves are set to it.
   if(line)Object.assign(u,{nx:line[0],nz:line[1],pa:{x1:line[2],z1:line[3]},pb:{x1:line[4],z1:line[5]}})
+  if(Array.isArray(more)&&u.done<0){u.wait=[clamp(+more[0]||0,0,2),clamp(+more[1]||0,0,2)];u.seed=more[2]|0}
   u.flip=!!flip;if(beat>0&&u.done<0&&u.err[1]===null)u.beat[1]=beat
   u.struck=!!struck;u.at=at?{x:at[0],y:at[1],z:at[2]}:null;u.hand=hand
   if(over&&u.done<0){
@@ -79,7 +83,7 @@ export function decode(g,s){
     t.rate=old?Math.max(0,t.phase-old.phase)/n.gap:0
     n.pt[i]=t
     for(const [j,f] of PF.entries())if(j>1&&j!==4&&j!==5)p[f]=row[j]
-    p.kind=kinds[row[PF.length]]||'';p.cel=parties[row[PF.length+1]]||'';p.celT=row[PF.length+2]||0
+    p.kind=kinds[row[PF.length]]||'';const c=row[PF.length+1]|0,m=Math.abs(c);p.cel=m<100?keyOf(m):'';p.part=m>100&&m<130?m-100:0;p.turn=c<0?-1:1;p.celT=row[PF.length+2]||0
     if(jump||Math.hypot(t.x-p.x,t.z-p.z)>2.5)Object.assign(p,{x:t.x,z:t.z,angle:t.angle,phase:t.phase})
   }
   g.air=s.air?{type:s.air[0],tx:s.air[1],tz:s.air[2]}:null
@@ -124,7 +128,7 @@ const timers=['burst','kick','volley','scoop','roll','feint','lunging','stun','t
 export function tick(g,dt){
   const n=g.net
   if(!n?.bt)return
-  n.age+=dt;n.clock=(n.clock||0)+dt
+  n.age+=dt;n.clock=(n.clock||0)+dt;g.since=g.phase==='goal'?g.since+dt:0
   const u=g.duel
   if(u){u.t+=clock(u,dt);if(u.kind==='shot'&&u.done<0)u.cut=+(u.t>u.beat[0]+.12)}
   const h=n.hold
@@ -141,7 +145,7 @@ export function tick(g,dt){
   const smooth=dt;dt*=g.speed
   if(g.phase==='play'||g.phase==='goal')for(const p of g.players)for(const f of timers)if(p[f]>0)p[f]=Math.max(0,p[f]-dt)
   // A celebration counts up instead.
-  for(const p of g.players)if(p.cel)p.celT+=dt
+  for(const p of g.players)if(p.cel||p.part)p.celT+=dt
   const lead=Math.min(n.age,.12)*g.speed,k=1-Math.exp(-smooth*22),live=g.phase==='play'||g.phase==='goal'
   for(const [i,p] of g.players.entries()){
     const t=n.pt[i]
@@ -220,7 +224,7 @@ export class Link{
   }
   reset(){
     clearTimeout(this.wait);clearInterval(this.beat);this.drop()
-    Object.assign(this,{role:null,seat:null,agreed:null,k2:{x:0,z:0},ev:[],steps:0,seq:0,ack:0,seen:0,rtt:0,duels:false,sent:new Map()})
+    Object.assign(this,{role:null,seat:null,agreed:null,k2:{x:0,z:0},ev:[],steps:0,seq:0,ack:0,seen:0,rtt:0,duels:0,sent:new Map()})
   }
   get live(){return this.ws?.readyState===1}
   open(url){
@@ -239,7 +243,7 @@ export class Link{
     if(m.t==='start'){
       // The server has paired two players. They now agree between themselves who hosts.
       this.reset();this.seat=m.role
-      this.relay({t:'hello',score:this.score,cfg:this.cfg,duels:1})
+      this.relay({t:'hello',score:this.score,cfg:this.cfg,duels:2})
       // An opponent on an older copy of the game never answers: keep the server's choice.
       this.wait=setTimeout(()=>this.agree(null),6000)
       this.beat=setInterval(()=>this.relay({t:'k'}),10000)
@@ -274,7 +278,8 @@ export class Link{
   agree(hello){
     clearTimeout(this.wait)
     // A copy of the game from before the duels says nothing of them: with it the match is played without.
-    this.duels=!!hello?.duels
+    // One from before the wheel says 1: his duels keep their fixed beat.
+    this.duels=+hello?.duels||0
     const theirs=hello?+hello.score||0:this.score,mine=this.score
     this.role=mine>theirs?'host':mine<theirs?'guest':this.seat
     const c=this.seat==='host'||!hello?.cfg?this.cfg:hello.cfg

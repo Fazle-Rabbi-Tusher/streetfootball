@@ -14,11 +14,9 @@ const server=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT},st
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
 const IPHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
 const FACEBOOK=IPHONE.replace(/Version.*/,'Mobile/15E148 [FBAN/FBIOS;FBAV/465.0.0.38.103]')
-// LOOK=painted node lang-test.mjs: the pages of the painted look, not those of the Chuti look, which a new player gets.
 const shown=p=>p.waitForSelector('#boot',{state:'detached'})
-const inLook=ctx=>process.env.LOOK==='painted'?ctx.addInitScript(()=>{const p=JSON.parse(localStorage['goli-prefs-1']||'{}');p.theme??=0;localStorage['goli-prefs-1']=JSON.stringify(p)}):null
 async function make(w,h,{touch=false,query='?lang=bn',...more}={}){
-  const ctx=await browser.newContext({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch,...more});await inLook(ctx);const p=await ctx.newPage()
+  const ctx=await browser.newContext({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch,...more}),p=await ctx.newPage()
   p.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message)})
   await p.goto(url+query);await shown(p);await p.waitForTimeout(150)
   return p
@@ -35,7 +33,7 @@ async function check(p,name){
     const out=[],seen=new Set(),W=innerWidth,H=innerHeight
     // Allowed in Latin: key names, the button that names the other language, the link to copy, a room code.
     const free='kbd,.key,#lang,#langHere,[data-lang=en],#installUrl,script,style'
-    const keys=/(?<![A-Za-z0-9])(?:[A-Z]|[1-3]|RT|LT|RB|LB|Esc|Space|Shift|Start)(?![A-Za-z0-9])/g
+    const keys=/(?<![A-Za-z0-9])(?:[A-Z]|[1-5]|RT|LT|RB|LB|Esc|Space|Shift|Start)(?![A-Za-z0-9])/g
     const read=(text,where)=>{
       const hint=where.closest('#airHint,#keeperHint,strong')||where.closest('.control')
       let s=text;if(hint)s=s.replace(keys,'')
@@ -191,7 +189,7 @@ try{
     await p.evaluate(()=>{checkGame.game.players[2*checkGame.game.n].hands=0});await p.waitForTimeout(60);await check(p,at('keeper, ball down'))
     // A goal for us, with the celebrations, and one against us.
     await freeze(p,false);await score(p);await p.waitForFunction(()=>checkGame.game.phase==='goal');await p.waitForSelector('#celebrate',{state:'visible',timeout:4000});await freeze(p)
-    await check(p,at('goal'));await apart(p,'#celebrate button,#tools button,#announce',at('goal'));await shot(p,name+'-goal')
+    assert.equal(await p.$$eval('#celebrate button',l=>l.filter(b=>/[\u0980-\u09ff]/.test(b.textContent)).length),5);await check(p,at('goal'));await apart(p,'#celebrate button,#tools button,#announce',at('goal'));await shot(p,name+'-goal')
     await freeze(p,false);await score(p,1);await p.waitForFunction(()=>checkGame.game.phase==='goal'&&checkGame.game.goalTeam===1);await p.waitForTimeout(60);await check(p,at('goal against us'))
     await p.waitForFunction(()=>checkGame.game.phase==='ready',null,{timeout:8000});await freeze(p)
     // Pause, and full time with a long score.

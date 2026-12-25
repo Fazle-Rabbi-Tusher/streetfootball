@@ -36,7 +36,7 @@ try{
   for(const key of ['ArrowRight','Shift','c','b']){await duel(p);await p.keyboard.press(key);assert.equal(await err(p),null,key+' is no press')}
   // One press only: the second changes nothing.
   await duel(p,.95);await p.keyboard.press('a');const once=await err(p);await p.evaluate(()=>checkGame.step(6));await p.keyboard.press('a');assert.equal(await err(p),once)
-  // Long before the ball gets to the green nothing counts, and it costs nothing.
+  // Long before the needle gets to the green nothing counts, and it costs nothing.
   await duel(p,.2);await p.keyboard.press('a');assert.equal(await err(p),null)
   // A key that was down before the duel does not press, and letting it go does not kick.
   await p.evaluate(()=>{const g=checkGame.game;g.duel=null;g.phase='play';checkGame.step(60)})
@@ -45,8 +45,18 @@ try{
   // The mouse, anywhere, also where the pause button is.
   for(const [x,y] of [[480,270],[20,20],[930,30],[700,520]]){await duel(p);await p.mouse.click(x,y);await hit(p,'a click at '+x+','+y);assert.equal(await p.evaluate(()=>checkGame.dialog),'')}
   await duel(p);await p.mouse.click(400,200,{button:'right'});assert.equal(await err(p),null)
-  // As the goalkeeper: only the second ball on the track is his.
-  await duel(p,1,'shot',3,6);await p.keyboard.press('a');assert.equal(await err(p,1),null,'not his turn yet');await p.evaluate(()=>{const u=checkGame.game.duel;while(u.t<u.beat[1]-.004)checkGame.step(1,undefined,false)});await p.keyboard.press('a');await hit(p,'the save',1)
+  // As the goalkeeper: his turn, and his wheel, only come when the ball is on its way.
+  await duel(p,1,'shot',3,6);await p.keyboard.press('a');assert.equal(await err(p,1),null,'not his turn yet');assert.equal(await p.evaluate(()=>!!checkGame.duelHud.wheel),false,'nor his wheel');await p.evaluate(()=>{const u=checkGame.game.duel;while(u.t<u.beat[1]-.004)checkGame.step(1,undefined,false)});await p.keyboard.press('a');await hit(p,'the save',1)
+  // He is told how his own press was and what came of it, and nothing of the other one's timing.
+  const said=(p,mine,other)=>p.evaluate(([mine,other])=>{
+    const H=checkGame.duelHud,g=checkGame.game,said=new Set();g.phase='play';g.duel=null;checkGame.step(60)
+    H.word=function(t,...a){said.add(t);return Object.getPrototypeOf(H).word.call(H,t,...a)};g.phase='play';g.startDuel('tackle',0,4);const u=g.duel;u.plan=[9,other];let turns=0
+    for(let i=0;i<600&&g.duel===u;i++){if(mine!==null&&u.err[0]===null&&u.t>=u.beat[0]+mine-.004)g.press(0);checkGame.step(1);turns=Math.max(turns,+!!H.wheel)}
+    delete H.word;return {said:[...said].sort(),turns,man:g.players[4].name}
+  },[mine,other])
+  for(const [mine,other,want] of [[.1,.06,['Good!','Lost the ball!','{name} was even closer!']],[0,.02,['Full energy and a speed boost!','Perfect!','Skipped past!']],[-.19,.02,['Early!','Lost the ball!']],[.19,.3,['Late!','Skipped past!']],[null,.05,['Lost the ball!','Missed!']]]){
+    const r=await said(p,mine,other);assert.deepEqual(r.said,want.map(w=>w.replace('{name}',r.man)).sort(),'his own timing only: '+mine);assert.equal(r.turns,1)
+  }
   // ---- Signs in play. When a press would start a scene his display says so; soon after it is over the sign goes.
   await p.evaluate(()=>{checkGame.game.duel=null;checkGame.step(60)});await put(p,false);assert.equal(await shown(p,'#chanceWord'),'Tackle!');assert.equal(await shown(p,'#chanceKey'),'S')
   await put(p,true,10.2);await p.waitForTimeout(300);await put(p,true,10.2);assert.equal(await shown(p,'#chanceWord'),'Shoot!');await put(p,true,-3);await p.waitForTimeout(300);await put(p,true,-3);assert.equal(await shown(p,'#chance'),null,'too far away')
@@ -86,8 +96,17 @@ try{
   // ---- The setting: off, and kept.
   const ctx=await browser.newContext(),q=await ctx.newPage();q.on('pageerror',e=>errors.push(e.message));await q.goto(url);await q.click('#settings');assert.match(await q.getAttribute('[data-opt=duels][data-val="1"]','class'),/on/);await q.click('[data-opt=duels][data-val="0"]');await q.click('#close')
   await q.click('#play');await q.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:60000});assert.equal(await q.evaluate(()=>checkGame.game.duels),false)
-  // The lesson: once to everybody, also to those who know the older display.
-  for(const [was,want] of [[0,true],[1,true],[2,false]]){await q.goto(url);await q.evaluate(was=>{localStorage['goli-prefs-1']=JSON.stringify({sound:0,taught:was})},was);await q.reload();await q.click('#play');await q.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:60000});assert.deepEqual(await q.evaluate(()=>{checkGame.manual=true;const g=checkGame.game;g.phase='play';g.startDuel('tackle',0,4);checkGame.step(2);const first=checkGame.duelHud.lesson;return [first,JSON.parse(localStorage['goli-prefs-1']).taught]}),[want,2],'lesson '+was)}
+  // The lesson: with his first three wheels, which are simple ones, also for those who know an older display.
+  await q.goto(url);await q.evaluate(()=>{localStorage['goli-prefs-1']=JSON.stringify({sound:0,taught:1})});await q.reload();await q.click('#play');await q.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:60000})
+  for(const want of [[true,true,3],[true,true,4],[true,true,5],[false,false,5],[false,false,5]])assert.deepEqual(await q.evaluate(()=>{
+    checkGame.manual=true;const g=checkGame.game,H=checkGame.duelHud;g.phase='play';g.duel=null;g.startDuel('tackle',0,4);checkGame.step(4);if(H.plain&&H.wheel.trick!=='steady')return 'not a simple one'
+    return [H.lesson,H.plain,JSON.parse(localStorage['goli-prefs-1']).taught]}),want)
+  // The very first time the match waits with the wheel until he has read it. The press that sends it off is not the one of the duel.
+  const fresh=await browser.newContext(),f=await fresh.newPage();f.on('pageerror',e=>errors.push(e.message));await f.addInitScript(()=>{Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>false});localStorage['goli-prefs-1']=JSON.stringify({sound:0})})
+  await f.goto(url);await f.click('#play');await f.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:60000})
+  await f.evaluate(()=>{const g=checkGame.game;g.phase='play';g.startDuel('tackle',0,4);g.duel.plan=[9,9]});await f.waitForFunction(()=>checkGame.duelHud.up,null,{timeout:20000});await f.waitForTimeout(200)
+  const at=()=>f.evaluate(()=>checkGame.game.duel?.t),stood=await at();await f.waitForTimeout(700);assert.equal(await at(),stood,'it waits');await f.keyboard.press('a');assert.equal(await err(f),null,'no press yet')
+  await f.waitForFunction(t=>checkGame.game.duel?.t>t+.1,stood,{timeout:9000});await f.evaluate(()=>{const u=checkGame.game.duel;checkGame.manual=true;while(u.t<u.beat[0]-.004)checkGame.step(1,undefined,false)});await f.keyboard.press('a');assert.ok(Math.abs(await err(f))<.03,'now it counts');await fresh.close()
   assert.deepEqual(errors,[])
   console.log('Duels: keys, mouse, taps, gamepad, held buttons, the guest\'s message, the signs in play, the lesson and the setting passed.')
 }finally{await browser.close()}

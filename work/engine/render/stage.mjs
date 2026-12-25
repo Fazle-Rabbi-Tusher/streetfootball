@@ -57,8 +57,6 @@ export class Stage {
     this.resize();
   }
   get scale() { return this.pace.scale; }
-  /** The plainest picture there is: low (its place in LEVELS, view.mjs). */
-  get last() { return 2; }
   get fps() { return this.pace.fps; }
   /** high, mid or low; same keeps as many pixels as now. */
   quality(name, same) { const g = GRADES[name]; if (g === this.grade) return; const n = this.W * this.H; this.grade = g; this.mDof.uniforms.uTaps.value = g.taps; const [w, h, d] = this.size(); this.pace.reset(same ? Math.sqrt(n / (w * h)) / d : 1); this.W = 0; this.resize(); }
@@ -70,15 +68,13 @@ export class Stage {
     const rt = (w2, h2, o = {}) => { const t = new THREE.WebGLRenderTarget(Math.max(2, w2 | 0), Math.max(2, h2 | 0), { type: THREE.HalfFloatType, depthBuffer: false, ...o }); t.texture.generateMipmaps = false; return t; };
     this.main = rt(W, H, { samples: Math.min(this.grade.samples, this.most), depthBuffer: true, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) }); this.pre = rt(W / 2, H / 2); this.dof = rt(W / 2, H / 2); this.gl = [4, 8, 16, 32, 64].map((k) => rt(W / k, H / k)); this.rts = [this.main, this.pre, this.dof, ...this.gl];
   }
-  /** The picture sheets leave the graphics chip while another stage draws (chuti/stage.mjs). The next resize() makes them again. */
-  release() { for (const t of this.rts || []) t.dispose(); this.rts = []; this.W = this.H = 0; }
   draw(mat, target, clear = false) { this.tri.material = mat; this.r.setRenderTarget(target); this.r.autoClear = clear; this.r.render(this.sc, this.cam0); this.r.autoClear = true; }
   /** Keep the frame rate up on slower machines by lowering the internal resolution, never the game speed. */
   adapt(dt) { if (this.auto && this.pace.step(dt)) this.resize(); }
   /** Builds every shader the scene needs and draws all of it once (warm.mjs). say(k) hears how far it is, 0 to 1. rest(): in small pieces. */
   async warm({ say, rest } = {}) {
     const passes = (f) => { for (const m of [this.mPre, this.mDof, this.mDown, this.mUp, this.mOut]) { this.tri.material = m; f(this.sc, this.cam0); } };
-    // Without one shader something is missing in the picture. There is no plainer look to go to, so the match goes on.
+    // Without one shader something is missing in the picture. The match goes on all the same.
     await warmUp(this.r, { scene: this.scene, camera: this.camera, target: this.plain ? null : this.main, passes: this.plain ? null : passes, draw: () => this.rehearse(), fail: (text) => console.warn(text), say, rest });
   }
   /** A dress rehearsal behind the curtain: everything is drawn once, in view or not, so that no shadow shader is built and no texture sent to the chip in the middle of a match. */

@@ -15,10 +15,9 @@ import {places} from './menu-words.mjs'
 import {phone} from './engine/core/device.mjs'
 import {clamp,lerp} from './engine/core/math.mjs'
 import {t,num} from './lang.mjs'
-import {inPieces} from './pieces.mjs'
 
-// Milliseconds the page must have been left alone before the building begins, CALM where that is hard work. Seconds between two pictures.
-const QUIET=700,CALM=1300,BEAT=1/30
+// Milliseconds the page must have been left alone before the building begins. Seconds between two pictures.
+const QUIET=1300,BEAT=1/30
 // Slower than this for so many seconds, although the picture has been made simpler: the device cannot do it. Standing still counts twice.
 const LAME=1/19,PATIENCE=7
 // Seconds the still picture has to itself after a round. Milliseconds until a film is given up that has not begun (at the first visit, and
@@ -39,14 +38,14 @@ const SHOTS=[
 ]
 export class MenuScene{
   /** canvas: of the match. cover: the still pictures. film: the one that is playing already, or nothing. view(): the one View of the page,
-   *  made when it is first asked for. want(): {pitch,night,look}. free(): nobody plays and no menu is open. ready: resolves when the letters
-   *  are there. dress(): the papers of the look. */
+   *  made when it is first asked for. want(): {pitch,night}. free(): nobody plays and no menu is open. ready: resolves when the letters
+   *  are there. */
   constructor(o){
     Object.assign(this,o);const ask=new URLSearchParams(location.search).get('scene')
     // Automatic tests see the still picture unless they ask for more: ?scene=1 the living picture without the film, ?scene=2 everything.
     // A phone with very little memory keeps it for the match.
     this.off=ask==='0'||(!ask&&(!!navigator.webdriver||matchMedia('(prefers-reduced-motion: reduce)').matches||navigator.deviceMemory<=2))
-    this.state=this.off?'off':'still';this.run=0;this.busy=null;this.timer=0;this.built=new Set();this.say=null;this.times={};this.lost=0;this.calm=0
+    this.state=this.off?'off':'still';this.run=0;this.busy=null;this.timer=0;this.say=null;this.times={};this.lost=0;this.calm=0
     // What is to be seen: film, picture or scene. turn: the clock of a still picture that has its turn, 0 when it only stands in.
     // take: every film has another number. away: a match has been played since.
     this.front='picture';this.turn=this.fade=this.take=0;this.away=false
@@ -59,37 +58,36 @@ export class MenuScene{
     this.canvas.addEventListener('webglcontextlost',()=>{if(++this.lost>1)this.quit('The graphics chip was lost');else this.leave()})
     this.canvas.addEventListener('webglcontextrestored',()=>{if(!this.off&&this.free())this.changed()})
   }
-  // Whole picture sheets of the painted pitches are painted on the graphics chip. A phone would stand still for too long: no living picture.
-  get heavy(){const {pitch,look}=this.want();return look==='painted'||pitch===3}
-  get none(){return this.off||phone()&&this.heavy}
+  // Whole picture sheets of a pitch are painted on the graphics chip. A phone would stand still for too long: no living picture.
+  get none(){return this.off||phone()}
   /** The title page has been drawn again: another pitch or hour, another size, or somebody has come home from a match. */
   changed(){
-    const want=this.want(),key=want.pitch+want.look,{film}=this
+    const {pitch,night}=this.want(),{film}=this
     // Home again: from the beginning. Until the film is there the page stays dark, or the still picture would be the first to be seen.
     if(this.away&&this.free()){this.away=false;if(film){document.body.classList.add('rolling');this.play()}}
     if(this.front==='film'){
-      const name=title(want),same=a=>a.replace(/\w+$/,'')
-      // Another pitch or look: its picture, at once.
-      if(key!==this.asked)this.picture()
+      const name=title(night),same=a=>a.replace(/\w+$/,'')
+      // Another pitch: its picture, at once.
+      if(pitch!==this.asked)this.picture()
       else if(name===film.name){if(this.size)this.measure()}
       // Another hour or a phone that has been turned. The living picture can show that at once. Without it a turned phone gets the film
       // in the other shape, and another hour its still picture.
-      else if(this.state==='live'&&this.m.look===film.look)this.attempt(()=>this.enter(film.time))
+      else if(this.state==='live')this.attempt(()=>this.enter(film.time))
       else if(same(name)===same(film.name))this.play(film.time)
       else this.picture()
     }
     // Without a living picture the film comes back after a while.
     if(this.off){if(this.film&&this.front==='picture'&&!this.turn)this.wake();return}
     // Only the hour has changed: that is to be seen at once.
-    if(this.state==='live'&&key===this.key){if(this.front==='scene'){this.fit();this.calm=0}return}
+    if(this.state==='live'&&pitch===this.pitch){if(this.front==='scene'){this.fit();this.calm=0}return}
     // The same pitch is being built already.
-    if(this.state==='build'&&key===this.key)return
+    if(this.state==='build'&&pitch===this.pitch)return
     this.leave();this.wait()
     if(this.none&&this.film&&this.front==='picture')this.wake()
   }
   wait(){
     clearTimeout(this.timer);this.timer=0;if(this.none)return
-    this.timer=setTimeout(()=>{this.timer=0;this.go()},phone()||this.heavy?CALM:QUIET)
+    this.timer=setTimeout(()=>{this.timer=0;this.go()},QUIET)
   }
   /** Somebody wants to play. Resolves when the canvas is free. say(k) hears how far the pitch is that was being built, 0 to 1. */
   async stop(say){
@@ -97,12 +95,18 @@ export class MenuScene{
   }
   // ---- What is to be seen
   /** The film, from the beginning or from at seconds on. What is in front stays there until it can be seen. */
-  play(at=0){this.film.roll(title(this.want()),at);this.follow(LATE[1])}
+  play(at=0){this.film.roll(title(this.want().night),at);this.follow(LATE[1])}
   // Goes along with the film that has just been started: the words on it, and what comes after it.
   follow(late){
-    const {film}=this,page=document.body.classList,take=++this.take,gone=()=>take!==this.take,want=this.want(),story=script(film.look),place=places[film.look+'-'+film.shape]
-    clearTimeout(this.turn);this.turn=0;this.front='film';this.asked=want.pitch+want.look;this.hush()
-    Promise.race([film.ready,breath(late)]).then(ok=>{if(gone())return;if(ok)page.add('rolling');else this.picture()})
+    const {film}=this,page=document.body.classList,take=++this.take,gone=()=>take!==this.take,story=script(),place=places[film.shape]
+    clearTimeout(this.turn);this.turn=0;this.front='film';this.asked=this.want().pitch;this.hush()
+    Promise.race([film.ready,breath(late)]).then(ok=>{
+      if(gone())return;if(ok)return page.add('rolling')
+      // Not there yet, on a slow line: the still picture stands in. Where no living one will follow, the film goes on loading behind it and
+      // begins as soon as it can be seen.
+      const slow=ok===undefined&&this.none;this.picture(false,slow);const own=this.take
+      if(slow)film.ready.then(ok=>{if(ok&&own===this.take){film.hold(true);this.wake(0)}})
+    })
     let last=-1,moved=0
     const tick=()=>{
       if(gone())return
@@ -116,17 +120,18 @@ export class MenuScene{
       const at=film.time,now=performance.now(),shot=story.cuts.filter(c=>at>=c).length-1
       if(at>last||!moved)moved=now;else if(now-moved>STUCK)return this.state==='live'?this.attempt(()=>this.enter(at)):this.picture()
       // Only a picture that is as good as the film may do that. A plainer one waits until the film is over.
-      if(this.state==='live'&&this.m.look===film.look&&!this.view().level&&story.cuts.some(c=>c>last&&c<=at))return this.attempt(()=>this.enter(at))
+      if(this.state==='live'&&!this.view().level&&story.cuts.some(c=>c>last&&c<=at))return this.attempt(()=>this.enter(at))
       // The shoes stand at the lower edge of the free place. On an upright phone the faces stand at its upper edge.
       last=at;film.aim(this.size,!shot&&this.above||this.room,place.room,this.upright?shot?0:.8:shot?.5:1);this.write(story,film.shown/30,()=>film.spot(place.xy))
     }
     requestAnimationFrame(tick)
   }
-  /** The still picture. after a round: it comes softly and has its turn. Without, it is there at once and stands in for what comes next. */
-  picture(after=false){
+  /** The still picture. after a round: it comes softly and has its turn. Without, it is there at once and stands in for what comes next.
+   *  keep: the film behind it is still loading. */
+  picture(after=false,keep=false){
     const page=document.body.classList;this.take++;cancelAnimationFrame(this.anim);clearTimeout(this.turn);clearTimeout(this.fade);this.front='picture';this.hush()
     page.toggle('soft',after);page.remove('alive','rolling');this.turn=0;if(after)this.wake()
-    if(after)this.fade=setTimeout(()=>page.remove('soft'),900);else this.film?.drop()
+    if(after)this.fade=setTimeout(()=>page.remove('soft'),900);else if(!keep)this.film?.drop()
   }
   // The still picture has its turn. When that is over something moves again, but not while a menu is open or another window is in front.
   wake(ms=TURN*1000){clearTimeout(this.turn);this.turn=setTimeout(()=>this.next(),ms)}
@@ -167,24 +172,20 @@ export class MenuScene{
   }
   // One small piece after the other (pieces.mjs). Between two of them the page answers whoever presses a button.
   async build(run){
-    const {pitch,look,night}=this.want(),gone=()=>run!==this.run,clock=performance.now();let fed=0
+    const {pitch,night}=this.want(),gone=()=>run!==this.run,clock=performance.now();let fed=0
     // Lets the page do its own work, and waits while a menu is open. True: it is over, nobody wants the picture any more.
     // What has been begun is finished all the same. Then somebody is waiting for it, and there are fewer pauses.
     const rest=async()=>{
       if(gone()&&performance.now()-fed<45)return true
       await breath(8);while(!gone()&&(document.hidden||!this.free()||performance.now()<this.calm))await breath(60);fed=performance.now();return gone()
     }
-    this.key=pitch+look;this.state='build'
+    this.pitch=pitch;this.state='build'
     await this.ready;if(await rest())return
-    // Whoever only looks through the pitches on a phone does not fill its memory with all of them.
-    if(phone()&&this.built.size>1&&!this.built.has(this.key)){this.state='still';return}
-    const v=this.view();v.setNight(night);v.setTheme(look);if(await rest())return
-    if(this.dress)await inPieces(this.dress,{rest});if(await rest())return
+    const v=this.view();v.setNight(night);if(await rest())return
     // The match first: it says how large the pitch is that is built then.
     const game=this.game=new Match(1,60,()=>{},pitch,false,SIDE);await v.prepare(game,pitch,{rest,say:k=>this.say?.(k)});if(await rest())return
     v.load(game,pitch);await v.warm({rest});if(await rest())return
-    this.stage(game,v.shows,pitch)
-    this.built.add(this.key);this.times.build=performance.now()-clock
+    this.stage(game,pitch);this.times.build=performance.now()-clock
     this.lag=this.at=0;this.state='live'
     // The canvas gets its size while the film or the still picture is in front of it. The first picture draws the shadows and wakes what is slow.
     this.canvas.hidden=false;this.fit();this.draw(0)
@@ -192,8 +193,8 @@ export class MenuScene{
     this.anim=requestAnimationFrame(()=>{if(!gone()&&this.front==='picture'&&!this.turn)this.attempt(()=>this.enter())})
   }
   // Puts everybody in his place. Who is not in the story waits far outside, and so does the ring of the player who is steered.
-  stage(game,look,pitch){
-    const m=this.m=game.menu=script(look);game.phase='menu';m.t=0
+  stage(game,pitch){
+    const m=this.m=game.menu=script();game.phase='menu';m.t=0
     // The Workbench has boards along the line.
     m.off=pitch===3?.32:.17
     for(const p of game.players)Object.assign(p,{x:-60,z:p.i*2,vx:0,vz:0,angle:0,fx:0,fz:1,away:![WALKER,FRIEND,KEEPER].includes(p.i)})
@@ -228,7 +229,7 @@ export class MenuScene{
       const g=hypot(F[0],F[2]),r=[-F[2]/g,0,F[0]/g],u=[-r[2]*F[1],r[2]*F[0]-r[0]*F[2],r[0]*F[1]];F=dir.map((v,j)=>v/w-nx*r[j]-ny*u[j]);const b=hypot(...F);F=F.map(v=>v/b)
     }
     const D=this.view().director;D.hold={at:eye,look:eye.map((v,j)=>v+F[j]*q*w),fov:f.fov};D.k=1;D.sharpAt=q;this.shot=i
-    // As soft at every distance. The lens (chuti/stage.mjs) counts in the same measure: from 1 on the background is out of focus.
+    // As soft at every distance.
     D.soft=s.soft*T*q/2.95
   }
   // ---- The words: a number at every step, and what they say at the end. m: the story, at: its second. spot(name) says where on the page

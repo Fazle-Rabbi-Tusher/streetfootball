@@ -3,26 +3,23 @@ import {View} from './view.mjs'
 import {Match,SIZE,X,clamp} from './match.mjs'
 import {lettering,AudioFX} from './menu.mjs'
 import {dressUp} from './ink.mjs'
-import {dressChuti,sign} from './chuti/skin.mjs'
-import {dressHud,tellTime} from './chuti/hud.mjs'
-import {inPieces} from './pieces.mjs'
 import {Link,encode,decode,tick,tap,pack,predict,remember,settle,hold,stick as push} from './net.mjs'
 import {line} from './shouts.mjs'
 import {venue} from './physics.mjs'
-import {CELEBRATIONS} from './celebrate.mjs'
+import {CELEBRATIONS,CUES,MUSIC,offer,choosing} from './celebrate.mjs'
 import {DuelHud,sideOf} from './duel-hud.mjs'
 import {MenuScene} from './menu-scene.mjs'
 import {darkAt} from './menu-film.mjs'
 import {quickButtons} from './press.mjs'
-import {grade} from './duel.mjs'
+import {grade,left} from './duel.mjs'
 import {t,num,who,lang,setLang,isLang,languages,dress} from './lang.mjs'
 const $=id=>document.getElementById(id), all=sel=>document.querySelectorAll(sel)
 const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
 // voice: which shouts the bubbles show, see shouts.mjs.
-const fx=new AudioFX(SOUND_CLIPS),prefs={pitch:2,level:1,minutes:3,wide:3,sound:1,server:'',voice:2,lay:0,hand:0,padSize:1,duels:1,theme:1,gfx:0,keys:{}}
+const fx=new AudioFX(SOUND_CLIPS),prefs={pitch:2,level:1,minutes:3,wide:3,sound:1,server:'',voice:2,lay:0,hand:0,padSize:1,duels:1,gfx:0,keys:{}}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('goli-prefs-1')||'{}'))}catch{}
-// Every match is 4 v 4 now. Forget the team size an earlier version saved.
-delete prefs.size;delete prefs.look;delete prefs.cast
+// Every match is 4 v 4, and there is one look. Forget what earlier versions saved about that.
+for(const old of ['size','look','cast','theme'])delete prefs[old]
 // The Live camera came later than the others: a player who chose before it existed starts on it once. A choice made since is kept.
 if(!prefs.cam){prefs.cam=1;prefs.wide=3}
 // Language: ?lang=bn or ?lang=en in the address comes first, then the player's saved choice, then the browser's own.
@@ -109,7 +106,7 @@ function readPad(){
   }
   if(pressed(9)){open('pause');return}
   if(dueling()){if([0,1,2,3,4,5].some(pressed))duelPress();return}
-  if(picking())for(const [i,n] of [2,3,1].entries())if(pressed(n)){celebrate(i);return}
+  if(picking())for(const [i,[n]] of PADS.entries())if(pressed(n)){celebrate(i);return}
   if(pressed(0))action('pass')
   if(pressed(1))action('shoot')
   if(!pad.buttons[1]&&before[1])action('release')
@@ -132,20 +129,17 @@ const names=[['Old Dhaka','পুরান ঢাকা'],['Riverbank','নদ�
 // Anything else that was saved, by hand or by another version, starts in Old Dhaka.
 prefs.pitch=venue(prefs.pitch)
 $('pitches').innerHTML=names.map((_,i)=>'<button class="pitch" data-pitch="'+i+'"><i></i><span></span></button>').join('')
-const fonts=Promise.all([document.fonts.load('400 120px Anton'),document.fonts.load('700 42px Hind','বাংলাদেশ'),document.fonts.load('700 20px Condensed'),
-  // The Chuti look paints its signboards, posters and name plates with these.
-  ...['700 40px Alkatra','700 40px Atma','500 40px "Baloo Da 2"','700 40px "Baloo Da 2"','800 40px "Baloo Da 2"','700 40px Kalam','400 40px Kalam'].map(f=>document.fonts.load(f,'ছুটি Goal'))]).catch(()=>{})
+const fonts=Promise.all([document.fonts.load('400 120px Anton'),document.fonts.load('700 42px Hind','বাংলাদেশ'),document.fonts.load('700 20px Condensed')]).catch(()=>{})
 // The name of the game is painted when the title page needs another one. In a match nobody sees it.
-let named='',drawn
+let named=''
 function drawLogo(){
-  const want=prefs.theme+lang();if(screen!=='home'||named===want)return
-  named=want;(prefs.theme?sign:lettering)(lang()==='bn')
+  if(screen!=='home'||named===lang())return
+  named=lang();lettering(named==='bn')
 }
 const pitchName=i=>names[i][lang()==='bn'?1:0]
 // Day or night, by the player's choice or by his clock. Only this player sees it, online too.
 function isNight(){return darkAt(prefs.time)}
-// Puts the choices into effect and saves them. Resolves when the papers of the look are there.
-let wish,turning
+// Puts the choices into effect and saves them.
 function sync(){
   for(const el of all('.pitch')){const i=+el.dataset.pitch,on=i===prefs.pitch;el.classList.toggle('on',on);el.setAttribute('aria-pressed',on);el.lastChild.textContent=pitchName(i)}
   $('length').textContent=t('{n} MIN',{n:prefs.minutes})
@@ -154,10 +148,6 @@ function sync(){
   prefs.lay=[0,1,2,3].includes(prefs.lay)?prefs.lay:0
   for(let i=0;i<4;i++)cl.toggle('lay-'+i,prefs.lay===i)
   cl.toggle('lefty',prefs.hand===1);cl.toggle('pad-s',prefs.padSize===0);cl.toggle('pad-l',prefs.padSize===2)
-  // The look of the street pitches, the menus and the score: 1 Chuti, 0 the painted one. For this player's screen only.
-  prefs.theme=prefs.theme===0?0:1;cl.toggle('chuti',!!prefs.theme);const dressed=prefs.theme?dressChuti(drawn!==1):dressUp()
-  if(drawn!==prefs.theme){drawn=prefs.theme;fonts.then(drawLogo)}
-  view?.setTheme(prefs.theme?'chuti':'painted')
   // The picture: 0 as good as this device can keep up with, 1 low, 2 medium, 3 high. Seen at once, also behind the pause menu.
   prefs.gfx=[1,2,3].includes(prefs.gfx)?prefs.gfx:0;if(view&&view.graphics!==prefs.gfx){view.setGraphics(prefs.gfx);repaint()}
   fx.on=!!prefs.sound
@@ -168,11 +158,10 @@ function sync(){
   $('sound').innerHTML=icon(fx.on?'vol':'mute')
   $('sound').title=t(fx.on?'Mute sound':'Enable sound')
   try{localStorage.setItem('goli-prefs-1',JSON.stringify(prefs))}catch{}
-  return dressed
 }
 // What moves behind the title: a film that is playing already, then the living picture and the still one in turn (menu-scene.mjs).
-const scene=new MenuScene({canvas:$('game'),cover:$('cover'),film:window.openingFilm,view:()=>view||=new View($('game'),prefs.gfx),want:()=>({pitch:prefs.pitch,night:isNight(),look:prefs.theme?'chuti':'painted'}),
-  free:()=>screen==='home'&&!dialog&&$('loading').hidden,ready:fonts,dress:()=>{if(prefs.theme)return dressHud()}})
+const scene=new MenuScene({canvas:$('game'),cover:$('cover'),film:window.openingFilm,view:()=>view||=new View($('game'),prefs.gfx),want:()=>({pitch:prefs.pitch,night:isNight()}),
+  free:()=>screen==='home'&&!dialog&&$('loading').hidden,ready:fonts})
 // The title picture: the chosen pitch at the chosen hour, laid over the one before, which goes when it is covered.
 // The style sheet knows the pictures by these two classes. Upright, the picture ends where the page of buttons begins.
 function paintTitle(){
@@ -187,7 +176,8 @@ function paintTitle(){
 // The lines above the page's edge grow and shrink with the language, the letters and the Install button.
 const grown=new ResizeObserver(paintTitle);for(const el of all('.meta,.row,#pitches'))grown.observe(el)
 // The page shows itself when its letters and papers are ready and the film can be seen, and in any case soon.
-Promise.race([Promise.all([sync(),fonts,scene.film?.ready]),new Promise(r=>setTimeout(r,2500))]).then(()=>{$('boot').remove();document.body.classList.remove('wait')})
+sync();fonts.then(drawLogo)
+Promise.race([Promise.all([dressUp(),fonts,scene.film?.ready]),new Promise(r=>setTimeout(r,2500))]).then(()=>{$('boot').remove();document.body.classList.remove('wait')})
 padHint(false,true)
 function press(){fx.wake();fx.play('tick')}
 // Phones allow sound only after a touch. The match buttons do not go through press(), so every
@@ -242,7 +232,7 @@ $('online').onclick=()=>{press();open('online')}
 $('pause').onclick=()=>{press();open('pause')}
 function setScreen(s){
   screen=s;const match=s==='game'
-  document.body.classList.toggle('live',match);duelHud.stop();document.body.classList.remove('dueling');lesson=0
+  document.body.classList.toggle('live',match);duelHud.stop();if(match)duelHud.prepare();document.body.classList.remove('dueling');lesson=0
   $('home').hidden=match;$('game').hidden=$('hud').hidden=!match
   // In a match the language is changed from the pause menu.
   $('settings').hidden=$('lang').hidden=match;$('pause').hidden=!match
@@ -292,6 +282,7 @@ const graphicsChoice=()=>choice('Graphics','gfx',[[0,'Auto'],[1,'Low'],[2,'Mediu
 function open(id){
   if(id==='pause'&&(game?.phase==='end'||screen!=='game'))return
   if(id!=='online'&&dialog==='online'&&!game)net.close()
+  if(game)hushJoy()
   if(id==='pause'&&net.role&&game&&!dialog&&!halted()&&halt.left>0){
     halt.left--;halt.mine=true;halt.until=performance.now()+PAUSE*1000;net.still();net.send({t:'pause'})
   }
@@ -308,7 +299,7 @@ function open(id){
     const typing=!touch&&!pad.active
     if(typing){
       // Keyboard: every key is a button. Click it, then press the key to use instead.
-      content+='<p class="note">'+t(listen?'Press the new key now. <kbd>Backspace</kbd> clears it, <kbd>Esc</kbd> cancels.':'Click a key to change it. Your keys are saved in this browser.')+'</p><div class="keys">'
+      content+='<p class="note">'+t(listen?'Press the new key now. <kbd>Backspace</kbd> clears it, <kbd>Esc</kbd> cancels.':'Click a key to change it. Your keys are saved in this browser. <kbd>Esc</kbd> pauses.')+'</p><div class="keys">'
       for(const [a,title] of actions)content+='<div class="control">'+t(title)+'<div>'+[0,1].map(i=>{
         const on=listen&&listen.a===a&&listen.i===i
         return '<button class="key'+(on?' wait':'')+(prefs.keys[a][i]||on?'':' none')+'" data-act="'+a+'" data-slot="'+i+'" aria-label="'+t('{title}, key {n}',{title:t(title),n:i+1})+'">'+(on?t('Press a key'):keyName(prefs.keys[a][i])||'+')+'</button>'
@@ -322,20 +313,20 @@ function open(id){
       }
     }
     const [shootKey,lobKey,feintKey]=touch?[t('Shoot'),t('Lob'),t('Feint')]:pad.active?['B','Y','X']:[keyOf('shoot',true),keyOf('lob'),keyOf('skill')]
-    const names={shoot:shootKey,lob:lobKey,feint:feintKey,pass:touch?t('Pass'):pad.active?'A':keyOf('pass'),keys:t(pad.active?'X, Y or B':'1, 2 or 3')}
-    content+='<p>'+[
-      'Hold <strong>{shoot}</strong> to build power. Aim up or down and release to shoot: the ball goes where you point, and hard over at full power it can hit the post.',
-      'Let go while the power bar is inside the <strong>green band</strong> for a <strong>perfect shot</strong>: harder, more accurate and difficult to save.',
-      touch?'<strong>Slow-motion duels</strong>: a ball rolls along a track. Tap once, anywhere on the screen, when it is in the <strong>green</strong>. A perfect tap beats the computer and gives your whole team its energy back, and whoever wins a tackle with one is faster for a while. A shot you let go in the green band gets a wider green field.':'<strong>Slow-motion duels</strong>: a ball rolls along a track. Press any action key once when it is in the <strong>green</strong>. A perfect press beats the computer and gives your whole team its energy back, and whoever wins a tackle with one is faster for a while. A shot you let go in the green band gets a wider green field.',
-      'Hold <strong>{lob}</strong> the same way to lob: a tap finds the nearest teammate in that direction, a full hold the furthest.',
-      touch?'Without the ball the same button tackles: press it <strong>twice</strong> for a slide tackle.':typing?'Without the ball the same key tackles: press it <strong>twice</strong> for a slide tackle, or use the slide key.':'Without the ball the same key tackles: press it <strong>twice</strong> for a slide tackle.',
-      '<strong>In the air</strong>, flick up or lob to a teammate, then press <strong>{shoot}</strong> for a volley, <strong>{lob}</strong> for a header or <strong>{feint}</strong> for a bicycle kick. The yellow circle marks the landing spot.',
-      '<strong>First-time shots</strong>: when a pass or a lob reaches you near their goal, a bar fills as the ball comes in. Press <strong>{shoot}</strong> in the <strong>green band</strong> for a clean strike. Too early or too late and you mishit it.',
-      '<strong>Ball roll</strong>: roll just as a defender lunges in and he stumbles past you. Too early and he is still in front of you.',
-      '<strong>When your goalkeeper holds the ball</strong>, <strong>{pass}</strong> throws it to a teammate, <strong>{shoot}</strong> puts it down at his feet and <strong>{lob}</strong> kicks it long.',
-      touch?'<strong>After a goal</strong> choose a celebration.':'<strong>After a goal</strong> choose a celebration with <strong>{keys}</strong>.',
-      ...typing?['<strong>Esc</strong> pauses.']:[]
-    ].map(s=>t(s,names)).join(' ')+'</p>'+
+    const names={shoot:shootKey,lob:lobKey,feint:feintKey,pass:touch?t('Pass'):pad.active?'A':keyOf('pass'),keys:t(pad.active?'X, Y, B, LB or RB':'1 to 5')}
+    // What the keys are good for: short, each under a title of its own.
+    content+='<div class="tips">'+[
+      ['Shoot','Hold <strong>{shoot}</strong>, aim up or down, and let go. Inside the <strong>green band</strong> it is a <strong>perfect shot</strong>: harder, more accurate and difficult to save.'],
+      ['Slow-motion duels',touch?'A needle runs round your wheel, and no two wheels are the same. Tap once, anywhere on the screen, when it is in the <strong>green</strong>. The <strong>gold</strong> always beats the computer and gives your whole team its energy back.':'A needle runs round your wheel, and no two wheels are the same. Press any action key once when it is in the <strong>green</strong>. The <strong>gold</strong> always beats the computer and gives your whole team its energy back.'],
+      ['First touch','Press <strong>{pass}</strong> or <strong>{lob}</strong> just before the ball reaches you, and he plays it on at once.'],
+      ['Lob','A tap on <strong>{lob}</strong> finds the nearest teammate in that direction, a full hold the furthest.'],
+      ['Tackle','Without the ball <strong>{shoot}</strong> tackles. Press it <strong>twice</strong> for a slide tackle.'],
+      ['In the air','Flick up or lob to a teammate, then <strong>{shoot}</strong> for a volley, <strong>{lob}</strong> for a header or <strong>{feint}</strong> for a bicycle kick. The ball lands in the yellow circle.'],
+      ['First-time shots','When a pass or a lob reaches you near their goal, a bar fills. Press <strong>{shoot}</strong> in the <strong>green band</strong> for a clean strike.'],
+      ['Ball roll','Roll just as a defender lunges in and he stumbles past you. Too early and he is still in front of you.'],
+      ['Goalkeeper','When he holds the ball, <strong>{pass}</strong> throws it, <strong>{shoot}</strong> puts it down at his feet and <strong>{lob}</strong> kicks it long.'],
+      ['After a goal',touch?'Choose one of five celebrations, or go on to another one. There are fourteen: every goal brings other ones.':'Choose one of five celebrations with <strong>{keys}</strong>, or go on to another one. There are fourteen: every goal brings other ones.']
+    ].map(([title,text])=>'<section><h3>'+t(title)+'</h3><p>'+t(text,names)+'</p></section>').join('')+'</div>'+
       btn('okay',t('Got it'),true)+(typing?btn('resetKeys',t('Default keys')):'')+(touch?btn('layout',t('Button layout')):'')
   }
   if(id==='touch'){
@@ -345,7 +336,7 @@ function open(id){
       choice('Button size','padSize',[[0,'Small'],[1,'Normal'],[2,'Large']])+choice('Buttons on the','hand',[[0,'Right'],[1,'Left']])+'</div></div>'+btn('okay',t('Done'),true)
   }
   if(id==='settings'){
-    content='<div class="sheetGrid"><div>'+choice('Match length','minutes',[1,3,5].map(n=>[n,'{n} min']))+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+choice('Slow-motion duels','duels',[[1,'On'],[0,'Off']])+graphicsChoice()+'</div><div>'+choice('Look','theme',[[1,'Chuti'],[0,'Painted']])+cameraChoice()+choice('Time','time',[[0,'Day'],[1,'Night']],isNight()?1:0)+choice('Shouts','voice',[[0,'Off'],[1,'Clean'],[2,'Street#shout']])+langChoice()+'</div></div><div class="buttons">'+btn('okay',t('Done'),true)+layoutBtn()+'</div>'
+    content='<div class="sheetGrid"><div>'+choice('Match length','minutes',[1,3,5].map(n=>[n,'{n} min']))+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+choice('Slow-motion duels','duels',[[1,'On'],[0,'Off']])+graphicsChoice()+'</div><div>'+cameraChoice()+choice('Time','time',[[0,'Day'],[1,'Night']],isNight()?1:0)+choice('Shouts','voice',[[0,'Off'],[1,'Clean'],[2,'Street#shout']])+langChoice()+'</div></div><div class="buttons">'+btn('okay',t('Done'),true)+layoutBtn()+'</div>'
   }
   if(id==='online'){
     content='<p id="netStatus">'+t('Play a friend, each on your own device. One of you creates a room and shares the four-letter code.')+'</p>'+
@@ -365,7 +356,7 @@ function open(id){
     const mine=x=>x[me],theirs=x=>x[1-me],sides=[t('Shobuj'),t('Lal')]
     const pct=Math.round(100*m.hold/(m.hold+n.hold||1))
     const row=(v,title,r,head=false)=>'<div class="stat'+(head?' head'+(me?' theirs':''):'')+'"><b>'+num(v)+'</b><span>'+t(title)+'</span><b>'+num(r)+'</b></div>'
-    content='<div class="eyebrow">'+pitchName(game.venue)+'</div><div class="stamp '+(a===b?'even':a>b?'won':'')+'">'+(a===b?t('Draw'):a>b?t('You win!'):t('{team} wins',{team:sides[1-me]}))+'</div>'+row(sides[me],'vs',sides[1-me],true)+row(a,'Goals',b,true)+row(m.shots,'Shots',n.shots)+row(mine(game.saves),'Saves',theirs(game.saves))+row(mine(game.volleys),'Volleys',theirs(game.volleys))+row(mine(game.headers),'Headers',theirs(game.headers))+row(mine(game.bikes),'Bicycle kicks',theirs(game.bikes))+row(m.passes,'Pass attempts',n.passes)+row(pct+'%','Possession',100-pct+'%')+'<div class="buttons">'+(game.mirror?'<p>'+t('Waiting for the host to start a rematch.')+'</p>':btn('again',t(net.role?'Rematch':'Play again'),true))+btn('homeBtn',t('Main menu'))+'</div>'
+    content='<div class="eyebrow">'+pitchName(game.venue)+'</div><div class="stamp '+(a===b?'even':a>b?'won':'')+'">'+(a===b?t('Draw'):a>b?t('You win!'):t('{team} wins',{team:sides[1-me]}))+'</div>'+row(sides[me],'vs',sides[1-me],true)+row(a,'Goals',b,true)+row(m.shots,'Shots',n.shots)+row(mine(game.saves),'Saves',theirs(game.saves))+[['Duels won',game.stats.map(s=>s.duels||0)],['Perfect timing',game.stats.map(s=>s.aces||0)],['Volleys',game.volleys],['Headers',game.headers],['Bicycle kicks',game.bikes]].map(([title,v])=>v[0]||v[1]?row(mine(v),title,theirs(v)):'').join('')+row(m.passes,'Pass attempts',n.passes)+row(pct+'%','Possession',100-pct+'%')+'<div class="buttons">'+(game.mirror?'<p>'+t('Waiting for the host to start a rematch.')+'</p>':btn('again',t(net.role?'Rematch':'Play again'),true))+btn('homeBtn',t('Main menu'))+'</div>'
   }
   if(id==='fullscreen')content='<p>'+['This browser cannot switch a page to full screen.','<strong>iPhone:</strong> in Safari, tap Share, choose <strong>Add to Home Screen</strong>, then open Goli Football from its icon. It starts full screen.','<strong>Inside another app</strong> such as Messenger or Facebook: open the link in Chrome or Safari first.'].map(s=>t(s)).join('</p><p>')+'</p>'+btn('okay',t('OK'),true)
   if(id==='oops')content='<p>'+t('This game needs WebGL 2. Enable graphics acceleration in Chrome or Edge, then reopen the game.')+'</p>'+btn('okay',t('Back'),true)
@@ -378,10 +369,7 @@ function open(id){
   const hooks={okay:id==='gone'?goHome:back,instructions:()=>open('controls'),layout:()=>{const pause=fromPause;open('touch');fromPause=pause},resetKeys:()=>{press();prefs.keys={};rebind();sync();padHint(pad.active,true);open('controls')},again:()=>net.role==='host'?start('host',net.agreed):start(),homeBtn:goHome,quick:()=>seek({t:'quick'}),makeRoom:()=>seek({t:'host'}),join:()=>seek({t:'join',code:$('code').value})}
   for(const [name,fn] of Object.entries(hooks))if($(name))$(name).onclick=fn
   for(const el of all('[data-opt]'))el.onclick=()=>{
-    const key=el.dataset.opt,v=+el.dataset.val,take=()=>{prefs[key]=v;sync()}
-    press()
-    // The page changes to the other look when the papers of that look are ready. Of two quick taps the last one counts, and a match waits for it.
-    if(key==='theme'){wish=v;turning=(v?dressChuti():dressUp()).then(()=>{if(wish===v)take()})}else take()
+    const key=el.dataset.opt;press();prefs[key]=+el.dataset.val;sync()
     if(key==='duels'&&game&&!net.role)game.duels=!!prefs.duels
     for(const b of el.parentElement.children)b.classList.toggle('on',b===el)
     if($('layNote'))$('layNote').textContent=t(layNotes[prefs.lay])
@@ -510,21 +498,43 @@ function action(a){
   if(game.mirror){const v=hold(game,a);net.send({t:'a',a,k:{x:k.x,z:k.z},...(v===null?{}:{v})})}
   else game.action(a,k)
 }
-// ---- Goal celebrations. The side that scored gets a button for each one, a moment after the goal, so
-// a thumb still tapping Shoot does not pick one by accident. They go away once one is chosen.
-const parties=Object.keys(CELEBRATIONS),party={open:0,done:false}
-$('celebrate').innerHTML=parties.map(k=>'<button data-party="'+k+'"><kbd></kbd><span></span></button>').join('')
-function partyLabels(){for(const el of all('[data-party]'))el.lastChild.textContent=t(CELEBRATIONS[el.dataset.party].label)}
-partyLabels()
-function picking(){return !!game&&game.phase==='goal'&&game.goalTeam===game.side&&!party.done&&party.open>0&&performance.now()>party.open}
+// ---- Goal celebrations. The side that scored is offered five of the fourteen, other ones after every goal, and that a moment after it, so
+// a thumb still tapping Shoot does not pick one by accident. They stay while one is on: he may go on to another one.
+const party={keys:[],want:'',until:0,told:0},PADS=[[2,'X'],[3,'Y'],[1,'B'],[4,'LB'],[5,'RB']]
+$('celebrate').innerHTML=PADS.map((_,i)=>'<button data-party="'+i+'"><kbd></kbd><span></span></button>').join('')
+const partyButtons=[...all('[data-party]')]
+// On the round buttons of a phone the letters are as large as the longest word allows.
+function partyLabels(){for(const [i,el] of partyButtons.entries()){const text=party.keys[i]?t(CELEBRATIONS[party.keys[i]].label):'';el.lastChild.textContent=text;if(!text)el.removeAttribute('style');else el.style.setProperty('--f',clamp(1.58/Math.max(...text.split(' ').map(w=>w.length)),.17,.29).toFixed(3))}}
+function picking(){return !!game&&game.phase==='goal'&&game.goalTeam===game.side&&party.keys.length>0&&choosing(game)}
 function celebrate(i){
-  if(dialog||!picking()||halted())return
-  party.done=true
-  if(game.mirror)net.send({t:'a',a:'celebrate',c:parties[i]})
-  else game.celebrate(parties[i],game.side)
+  const kind=party.keys[i]
+  if(dialog||!kind||!picking()||halted())return
+  if(game.mirror)net.send({t:'a',a:'celebrate',c:kind})
+  else if(!game.celebrate(kind,game.side))return
+  // The button lights up at once, not only when he begins.
+  party.want=kind;party.until=performance.now()+900
   hud()
 }
-for(const [i,el] of [...all('[data-party]')].entries()){
+// What a celebration sounds like, and what he shouts, worked out from how long it has been going on. So both sides of an online match have it.
+const joy={p:null,kind:'',at:0,music:''}
+function hearJoy(){
+  const p=game.phase==='goal'&&game.players.find(p=>p.cel)||null
+  if(p!==joy.p||(p?.cel||'')!==joy.kind||p&&p.celT<joy.at-.6){
+    if(joy.music)hushJoy()
+    // What he shouted for the one before does not belong to the next.
+    if(p&&joy.kind&&bubble.p===joy.p)bubble.until=0
+    Object.assign(joy,{p,kind:p?.cel||'',at:-1})
+  }
+  if(!p)return
+  const tune=MUSIC[p.cel];if(tune&&!joy.music&&!dialog){joy.music=tune;fx.tune(tune,Math.max(0,p.celT-.05),8)}
+  for(const [at,what] of CUES[p.cel])if(at>joy.at&&at<=p.celT){
+    if(what[0]==='+')shout(what.slice(1),p);else fx.play(what)
+    if(what==='snap'){$('snap').hidden=true;$('snap').offsetWidth;$('snap').hidden=false}
+  }
+  joy.at=Math.max(joy.at,p.celT)
+}
+function hushJoy(){joy.music='';fx.quiet()}
+for(const [i,el] of partyButtons.entries()){
   el.onpointerdown=e=>{e.preventDefault();celebrate(i)}
   el.onclick=()=>celebrate(i)
   el.oncontextmenu=e=>e.preventDefault()
@@ -534,16 +544,23 @@ for(const [i,el] of [...all('[data-party]')].entries()){
 let lesson=0
 const dueling=()=>!!game?.duel&&!dialog&&$('loading').hidden,buzz=v=>{try{navigator.vibrate?.(v)}catch{}}
 const duelHud=new DuelHud($('duel'),{
-  start(u){
-    document.body.classList.add('dueling');fx.duelStart(u);buzz(18)
+  start(u,me){
+    // The goalkeeper hears a heart until the ball is struck; from then on, as everybody else from the start, his wheel.
+    document.body.classList.add('dueling');fx.duelStart(me&&u.kind==='shot'&&!u.struck?left(u,0):0);buzz(18)
     // A kick that was being held is given up.
     if(game.net)game.net.hold=null
     if(!game.mirror){game.charging=false;game.charge=0}
-    // taught 1: he knows an older display, and is shown this one once.
-    duelHud.lesson=!(prefs.taught>1)
-    // The first time ever the match waits while he reads what to do. Nobody can wait for one player online, or for a test.
-    if(duelHud.lesson){prefs.taught=2;sync();lesson=net.role||navigator.webdriver?0:-1}
+    // taught: up to 2 he has not seen a wheel yet, only what was there before it. With his first three a line says what to do, and they are simple ones.
+    lesson=0;duelHud.lesson=!(prefs.taught>4);duelHud.plain=duelHud.lesson&&!net.role
   },
+  // His wheel comes up. The first time ever the match waits while he reads what to do. Nobody can wait for one player online, or for a test.
+  shown(){
+    const seen=Math.max(2,prefs.taught||0);if(seen>4)return
+    if(seen<3&&!net.role&&!navigator.webdriver)lesson=-1
+    prefs.taught=seen+1;sync()
+  },
+  waits:()=>!!lesson,
+  turn(seconds,clicks){fx.duelWheel(seconds,clicks)},
   press(g){fx.duelPress(g);buzz(g==='perfect'?[30,30,45]:g==='good'?28:12)},
   done(won){fx.duelDone(won);buzz(won?[40,40,90]:70)},
   end(){fx.muffle(false)}
@@ -552,7 +569,7 @@ function duelPress(){
   const u=game.duel;if(!u||halted())return
   if(lesson>0){lesson=0;return}
   const i=sideOf(game,u);if(u.err[i]!==null)return
-  // The guest is judged by the ball on his own screen; the host is told by how much he missed the green field.
+  // The guest is judged by the wheel on his own screen; the host is told by how much he missed the middle of the gold.
   const m=tap(game);if(m)net.send(m)
   if(u.err[i]!==null)duelHud.hear.press(grade(u.err[i],u.gate[i]))
 }
@@ -597,9 +614,9 @@ function handleKey(e){
     if(k==='Enter'&&document.activeElement===document.body)start()
     return
   }
-  // While the celebrations are on offer, 1, 2 and 3 choose one whatever else they are set to.
+  // While the celebrations are on offer, 1 to 5 choose one whatever else they are set to.
   const pick=/^(?:Digit|Numpad)([1-9])$/.exec(k)
-  if(pick&&picking()&&parties[pick[1]-1]){e.preventDefault();if(!e.repeat)celebrate(pick[1]-1);return}
+  if(pick&&picking()&&party.keys[pick[1]-1]){e.preventDefault();if(!e.repeat)celebrate(pick[1]-1);return}
   const a=bound.get(k)
   if(dueling()&&(k==='Space'||k==='Enter'||a&&a!=='camera'&&!holds.includes(a))){e.preventDefault();if(!e.repeat)duelPress();return}
   if(!a)return
@@ -737,23 +754,21 @@ async function start(mode='',cfg=null){
   cancelAnimationFrame(anim);close();clearKeys();fx.wake()
   // Phones go full screen and sideways when a match starts.
   if(isTouch()&&canFull&&!isFull()&&!installed()&&Math.min(innerWidth,innerHeight)<700)fullscreen(true)
-  // The snapshot of the pitch on the loading page of the Chuti look.
-  const going=venue(cfg?cfg.pitch:prefs.pitch);$('snap').className='pic p'+going+' '+(isNight()?'dark':'light');$('snap').textContent=pitchName(going)
   $('loading').hidden=false
   document.activeElement?.blur()
-  await fonts;await turning?.catch(()=>{});await scene.stop(k=>$('loading').style.setProperty('--k',k*.66));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));if(prefs.theme)await inPieces(dressHud,LOADING)
+  await fonts;await scene.stop(k=>$('loading').style.setProperty('--k',k*.66));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
   try{
     if(!view)view=new View($('game'),prefs.gfx)
-    view.setNight(isNight());view.setTheme(prefs.theme?'chuti':'painted')
+    view.setNight(isNight())
     const pitch=venue(cfg?cfg.pitch:prefs.pitch),minutes=cfg?cfg.minutes:prefs.minutes
     Object.assign(halt,{until:0,mine:false,left:2,theirs:2});bubble.until=ace.until=kept.until=ripe.until=0
     game=null
     const match=new Match(prefs.level,minutes*60,mode==='guest'?()=>{}:events,pitch,!!mode,SIZE,cfg?.names)
     if(mode==='guest'){match.side=1;match.mirror=true}
     // The host decides. With an opponent whose copy of the game is older there are none.
-    game=match;match.duels=mode!=='guest'&&prefs.duels!==0&&(!mode||net.duels);net.ev=[];net.steps=0
+    game=match;match.duels=mode!=='guest'&&prefs.duels!==0&&(!mode||!!net.duels);match.steady=mode==='host'&&net.duels<2;net.ev=[];net.steps=0
     if(mode==='host')net.send({t:'cfg',pitch,minutes,names:match.names})
-    // Building the pitch is two thirds of the way. In the Chuti look only the first visit has to.
+    // Building the pitch is two thirds of the way.
     const road=n=>$('loading').style.setProperty('--k',n);let from=0;road(0)
     await view.prepare(match,pitch,{...LOADING,say:n=>road(from=n*.66)})
     if(game!==match)return
@@ -777,16 +792,22 @@ const vary=(e,name,v)=>{v=String(v);if(e.style.getPropertyValue(name)!==v)e.styl
 function place(id,x,y){$(id).style.translate=x.toFixed(1)+'px '+y.toFixed(1)+'px'}
 function hud(now=performance.now()/1000){
   // The bars and the verdict stay a moment longer, but the buttons are back at once.
-  const bars=duelHud.draw(game,view,now);document.body.classList.toggle('dueling',bars&&!!game.duel)
+  const bars=duelHud.draw(game,view,now);document.body.classList.toggle('dueling',bars&&!!game.duel);if(!bars)duelHud.warm()
   const {user,b,time,phase,owner,points,kickoff}=game
   const secs=Math.ceil(time)
-  set('clock',num(Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')));tellTime(time);set('our',num(points[0]));set('their',num(points[1]))
+  set('clock',num(Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')));set('our',num(points[0]));set('their',num(points[1]))
   if(net.role)set('ping',t(net.direct?'Direct':'Via server')+(net.rtt?' · '+num(Math.round(net.rtt))+' '+t('ms'):''))
   hide('ping',!net.role)
-  hide('marker',phase==='goal')
-  const talking=bubble.until>performance.now()&&phase==='play'
+  // After a goal and after the match there is nobody to control.
+  const idle=phase==='goal'||phase==='end'
+  hide('marker',idle)
+  const talking=bubble.until>performance.now()&&(phase==='play'||phase==='goal')
   hide('shout',!talking)
-  if(talking){const [sx,sy]=view.project(bubble.p.x,2.12+view.tall,bubble.p.z);place('shout',sx,sy)}
+  if(talking){
+    // Whoever celebrates is seen from near, sits, lies or stands on his hands: there the bubble keeps to his head, and on the screen.
+    const p=bubble.p,near=phase==='goal'&&view.crown(p),[sx,sy]=near?view.project(near.x,near.y,near.z):view.project(p.x,2.12+view.tall,p.z),e=$('shout'),half=near?e.offsetWidth/2+8:0
+    place('shout',near?clamp(sx,half,innerWidth-half):sx,near?Math.max(e.offsetHeight+12,sy):sy)
+  }
   const [x,y]=view.project(user.x,1.84+view.tall,user.z),ms=performance.now()
   place('marker',x,y);set('name',who(user.name));vary($('energy'),'width',Math.round(100*user.energy)+'%')
   // Faster for a while: his bar runs with gold.
@@ -823,19 +844,22 @@ function hud(now=performance.now()/1000){
   }
   const word=timed.until>performance.now()&&phase==='play'?timed.word:''
   hide('announce',phase!=='goal')
-  hide('help',phase==='goal')
-  hide('mobile',phase==='goal')
-  // Celebrations: open shortly after our goal, close when one is chosen or play goes on.
-  if(phase!=='goal'){party.open=0;party.done=false}
-  else if(!party.open)party.open=performance.now()+350
-  // The plate makes room for whoever celebrates.
-  if(game.players.some(p=>p.cel))party.done=true
-  $('announce').classList.toggle('small',party.done)
-  const offer=picking()
-  hide('celebrate',!offer)
-  if(offer)for(const [i,el] of [...all('#celebrate kbd')].entries()){
-    const text=pad.active?['X','Y','B'][i]:String(i+1)
-    if(el.textContent!==text)el.textContent=text
+  hide('help',idle)
+  hide('mobile',idle)
+  // Celebrations: five new ones after every goal, while there is time for one.
+  if(phase!=='goal'){if(party.keys.length)party.keys=[]}
+  else if(!party.keys.length){party.keys=offer(game);party.want='';party.told=ms;partyLabels()}
+  hearJoy()
+  // The plate makes room for whoever celebrates, and goes when everybody has read it.
+  $('announce').classList.toggle('small',!!joy.p);$('announce').classList.toggle('read',!!joy.p&&(party.told+1600<ms||talking))
+  const choose=picking(),on=party.until>ms&&party.want||joy.kind
+  hide('celebrate',!choose);$('celebrate').classList.toggle('chosen',!!on)
+  // On a phone held across they take one side of the picture, so he has the other one.
+  view.director.free=choose&&document.body.classList.contains('touch')&&innerWidth>innerHeight?document.body.classList.contains('lefty')?1:-1:0
+  if(choose)for(const [i,el] of partyButtons.entries()){
+    const text=pad.active?PADS[i][1]:String(i+1),lit=party.keys[i]===on
+    if(el.firstChild.textContent!==text)el.firstChild.textContent=text
+    if(el.classList.contains('on')!==lit)el.classList.toggle('on',lit)
   }
   hide('prompt',phase!=='ready'||kickoff!==game.side)
   const has=owner===user
@@ -907,7 +931,7 @@ function frame(ts){
     // Fixed simulation interval keeps touches and shot power independent of refresh rate.
     acc+=run
     const k=input()
-    if(lesson<0&&game.duel?.t>.35)lesson=ts+3e3
+    if(lesson<0&&duelHud.up)lesson=ts+4e3
     if(lesson>0){if(game.duel&&ts<lesson)acc=0;else lesson=0}
     if(game.mirror){
       // Guest: follow the host's match and send this player's controls 30 times a second.
@@ -929,4 +953,4 @@ const relabelInstall=setupInstall({isLive:()=>screen==='game',t})
 // step(n): n frames of a sixtieth of a second, with the picture. See window.checkGame.manual in frame().
 function step(n=1,k=idleKeys,shown=true){for(let i=0;i<n&&game;i++){game.update(1/120,k,net.k2);game.update(1/120,k,net.k2);if(shown||i===n-1){stepped+=1/60;view.draw(1/60,stepped,prefs.wide);hud(stepped)}}}
 let stepped=0
-if(DIAGNOSTIC)window.checkGame={manual:false,step,pingLive,get live(){return live},duelHud,get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},net,halt,fx,scene}
+if(DIAGNOSTIC)window.checkGame={manual:false,step,pingLive,get live(){return live},duelHud,get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},party,net,halt,fx,scene}

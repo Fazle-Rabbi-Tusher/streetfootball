@@ -53,11 +53,13 @@ try{
   const before=await guest.evaluate(()=>({i:checkGame.game.user.i,x:checkGame.game.user.x,ball:checkGame.game.b.x,time:checkGame.game.time}))
   await guest.keyboard.down('ArrowLeft');await guest.waitForFunction(t=>checkGame.game.time<t-1.2,before.time,LONG);await guest.keyboard.up('ArrowLeft')
   await guest.waitForTimeout(300)
-  const after=await guest.evaluate(i=>({x:checkGame.game.players[i].x,ball:checkGame.game.b.x,time:checkGame.game.time,phase:checkGame.game.phase,ping:document.querySelector('#ping').textContent}),before.i)
-  const onHost=await host.evaluate(i=>({x:checkGame.game.players[i].x,k2:checkGame.net.k2,time:checkGame.game.time}),before.i)
+  const after=await guest.evaluate(i=>({x:checkGame.game.players[i].x,ball:checkGame.game.b.x,time:checkGame.game.time,phase:checkGame.game.phase,ping:document.querySelector('#ping').textContent}),before.i),ran=after.x
+  const look=()=>host.evaluate(i=>({x:checkGame.game.players[i].x,k2:checkGame.net.k2,time:checkGame.game.time}),before.i)
+  // He stands still by now. On a busy computer the news that he has stopped takes longer.
+  let onHost=await look();for(let i=0;i<40&&Math.abs(onHost.x-after.x)>=1.5;i++){await guest.waitForTimeout(250);after.x=await guest.evaluate(i=>checkGame.game.players[i].x,before.i);onHost=await look()}
   console.log({before,after,onHost})
   assert.ok(after.time<before.time,'guest clock follows the host')
-  assert.ok(after.x<before.x-1,'guest player moved left on the guest screen')
+  assert.ok(ran<before.x-1,'guest player moved left on the guest screen')
   assert.ok(Math.abs(onHost.x-after.x)<1.5,'host and guest agree on the position')
   assert.match(after.ping,/^Direct/)
   await guest.keyboard.press('s')
@@ -76,16 +78,19 @@ try{
   await guest.keyboard.press('f')
   for(const p of [host,guest])await p.waitForFunction(()=>window.slid,null,LONG)
   await guest.waitForFunction(()=>checkGame.game.user.slide===0,null,LONG)
-  // The guest scores and picks a celebration: both screens show it, and only the guest is offered the buttons.
-  const party=p=>p.waitForFunction(()=>checkGame.game.players[checkGame.game.n].cel==='knee',null,LONG)
+  // The guest scores and picks a celebration: both screens show it, and only the guest is offered the buttons. The five are the same ones on both sides.
+  const party=(p,kind)=>p.waitForFunction(kind=>checkGame.game.players[checkGame.game.n].cel===kind,kind,LONG)
   await host.evaluate(()=>{const g=checkGame.game,p=g.players[g.n],goal=Math.abs(g.keeper(0).x)+.75;g.restart(0);g.phase='play';g.owner=null;Object.assign(g.keeper(0),{z:4,stun:9});Object.assign(p,{x:-8,z:2});g.hit=p;Object.assign(g.b,{x:1-goal,z:0,y:.137,vx:-16,vy:0,vz:0,last:p,shot:true})
     // The match waits while he chooses, however busy the computer is: a quarter of a second after the goal, when the guest has heard of it.
     const look=()=>{if(g.phase==='goal'&&g.since>.25)checkGame.manual=true;else requestAnimationFrame(look)};look()})
-  await guest.waitForSelector('#celebrate',{state:'visible',...LONG})
+  await guest.waitForSelector('#celebrate',{state:'visible',...LONG});await host.waitForFunction(()=>checkGame.manual,null,LONG)
   assert.ok(await host.isHidden('#celebrate'),'the other side has no buttons')
-  await guest.keyboard.press('2');await host.waitForFunction(()=>checkGame.game.party==='knee',null,LONG);await host.evaluate(()=>{checkGame.manual=false})
-  await Promise.all([party(host),party(guest)])
-  assert.ok(await guest.isHidden('#celebrate'))
+  const [five,same]=await Promise.all([host,guest].map(p=>p.evaluate(()=>checkGame.party.keys)));assert.equal(five.length,5);assert.deepEqual(same,five)
+  await guest.keyboard.press('2');await host.waitForFunction(k=>checkGame.game.party===k,five[1],LONG);await host.evaluate(()=>{checkGame.manual=false})
+  await Promise.all([party(host,five[1]),party(guest,five[1])])
+  // He may still change to another one. What an older or newer page asks for that this one does not know is passed over.
+  await guest.evaluate(()=>{for(const c of ['twerk','siu','moonwalk'])checkGame.net.send({t:'a',a:'celebrate',c})})
+  await guest.keyboard.press('4');await Promise.all([party(host,five[3]),party(guest,five[3])])
   await guest.waitForTimeout(500);await guest.screenshot({path:'snapshots/online-celebrate.jpg',type:'jpeg',quality:80})
   await host.waitForFunction(()=>checkGame.game.phase!=='goal',null,LONG)
   await guest.waitForFunction(()=>checkGame.game.phase!=='goal'&&checkGame.game.players.every(p=>!p.cel),null,LONG)

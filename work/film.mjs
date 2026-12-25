@@ -3,10 +3,10 @@
 //   node film.mjs still picture.jpg [option=value ...]
 //   node film.mjs strip strip.jpg   [option=value ...]    many moments on one sheet
 //   node film.mjs video clip.mp4    [option=value ...]    30 pictures a second
-//   node film.mjs menu              [name ...]            the eight films that open the title page (menu-film.mjs), assets/app/menu-*.mp4, and
+//   node film.mjs menu              [name ...]            the four films that open the title page (menu-film.mjs), assets/app/menu-*.mp4, and
 //                                                         the places of the words on them, menu-words.mjs. With names, such as
-//                                                         menu-chuti-day-wide, only these. Make them anew when the kids or Para Field change.
-// Options: pitch=0..3  theme=1 (1 Chuti, 0 painted)  night=1  lang=bn  size=1280x720  touch=1 (a phone)  play=0 (nobody plays for the person at the keyboard)
+//                                                         menu-day-wide, only these. Make them anew when the kids or Para Field change.
+// Options: pitch=0..3  night=1  lang=bn  size=1280x720  touch=1 (a phone)  play=0 (nobody plays for the person at the keyboard)
 //   frames=24  every=4 (steps of 1/60 s from one picture to the next)  cols=6  seed=1 (another number, another match)
 //   rate=4 (size of a video, in megabits a second)  menu=1 (the scene behind the menu in place of a match)
 //   do='...'  JavaScript that sets the scene before the first picture, with g (the match), v (the view) and step(n). For example
@@ -18,7 +18,7 @@ import fs from 'node:fs'
 import {chromium} from 'playwright-core'
 import {saveVideo} from './mp4.mjs'
 const [mode,out,...rest]=process.argv.slice(2),video=mode==='video'
-const o={pitch:2,theme:1,night:0,lang:'en',size:'1280x720',touch:0,play:1,frames:mode==='still'?1:video?300:24,every:video?2:4,cols:6,seed:1,rate:4,menu:0,do:''},scenes=[o]
+const o={pitch:2,night:0,lang:'en',size:'1280x720',touch:0,play:1,frames:mode==='still'?1:video?300:24,every:video?2:4,cols:6,seed:1,rate:4,menu:0,do:''},scenes=[o]
 if(mode!=='menu')for(const a of rest){
   if(a==='+'){scenes.push({...o});continue}
   const i=a.indexOf('=');if(!(a.slice(0,i) in o))throw Error('Unknown option: '+a);scenes.at(-1)[a.slice(0,i)]=a.slice(i+1)
@@ -79,7 +79,7 @@ async function play(o,take){
   page.on('pageerror',e=>errors.push(String(e.stack||e)))
   await page.addInitScript(([p,seed])=>{
     localStorage.setItem('goli-prefs-1',p);let s=seed*7919;Math.random=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)
-  },[JSON.stringify({pitch:+o.pitch,theme:+o.theme,time:+o.night,lang:o.lang,level:1,minutes:3,wide:3,cam:1,sound:0,taught:2}),+o.seed])
+  },[JSON.stringify({pitch:+o.pitch,time:+o.night,lang:o.lang,level:1,minutes:3,wide:3,cam:1,sound:0,taught:9}),+o.seed])
   await page.goto(new URL('test.html',import.meta.url).href+(+o.menu?'?scene=1':''))
   if(+o.menu){
     await page.waitForFunction(()=>document.body.classList.contains('alive'),null,{timeout:120000});await page.waitForTimeout(1000)
@@ -128,20 +128,20 @@ async function round([rate,W]){
   await enc.flush();if(error)throw Error(error);return {setup,colour,list,w,h,xy,room:S.room.map((v,i)=>+(v/S.size[i%2]).toFixed(3))}
 }
 async function menu(names){
-  const all=['chuti','painted'].flatMap(look=>['day','night'].flatMap(hour=>['wide','tall'].map(shape=>['menu',look,hour,shape].join('-')))),want=names.length?names:all,dir=new URL('assets/app/',import.meta.url),store=new URL('menu-words.mjs',import.meta.url)
+  const all=['day','night'].flatMap(hour=>['wide','tall'].map(shape=>['menu',hour,shape].join('-'))),want=names.length?names:all,dir=new URL('assets/app/',import.meta.url),store=new URL('menu-words.mjs',import.meta.url)
   const {places}=await import(store.href);for(const name of want)if(!all.includes(name))throw Error('No such film: '+name)
   const one=async name=>{
-    const [,look,hour,shape]=name.split('-'),wide=shape==='wide',context=await browser.newContext({viewport:wide?{width:1440,height:720}:{width:390,height:844},deviceScaleFactor:wide?2:3}),page=await context.newPage();page.on('pageerror',e=>errors.push(name+': '+e.message))
-    await page.addInitScript(p=>localStorage.setItem('goli-prefs-1',p),JSON.stringify({pitch:2,theme:+(look==='chuti'),time:+(hour==='night'),lang:'en',cam:1,sound:0,taught:2,gfx:3}))
+    const [,hour,shape]=name.split('-'),wide=shape==='wide',context=await browser.newContext({viewport:wide?{width:1440,height:720}:{width:390,height:844},deviceScaleFactor:wide?2:3}),page=await context.newPage();page.on('pageerror',e=>errors.push(name+': '+e.message))
+    await page.addInitScript(p=>localStorage.setItem('goli-prefs-1',p),JSON.stringify({pitch:2,time:+(hour==='night'),lang:'en',cam:1,sound:0,taught:9,gfx:3}))
     await page.goto(new URL('test.html',import.meta.url).href+'?scene=1');await page.waitForFunction(()=>document.body.classList.contains('alive'),null,{timeout:120000})
     const r=await page.evaluate(round,[wide?.95:.8,wide?1440:780]);await context.close()
     const file=new URL(name+'.mp4',dir);saveVideo(file,Buffer.from(r.setup,'base64'),r.list.map(f=>({...f,data:Buffer.from(f.data,'base64')})),30,r.w,r.h,r.colour)
     // By day and by night the words are in the same places.
-    places[look+'-'+shape]={room:r.room,xy:r.xy};console.log(name,r.w+'x'+r.h,(r.list.length/30).toFixed(1)+' s',(fs.statSync(file).size/1024|0)+' KB',JSON.stringify(r.colour))
+    places[shape]={room:r.room,xy:r.xy};console.log(name,r.w+'x'+r.h,(r.list.length/30).toFixed(1)+' s',(fs.statSync(file).size/1024|0)+' KB',JSON.stringify(r.colour))
   }
   // Two at a time
   const todo=[...want];await Promise.all([0,1].map(async()=>{while(todo.length)await one(todo.shift())}))
-  fs.writeFileSync(store,'// Made by "node film.mjs menu", with the films that open the title page (menu-film.mjs). room: the free part of the page they were recorded\n// for, [left, top, right, bottom] in parts of the picture. xy: where the word of every picture belongs, thirty of them a second, in\n// thousandths of the width and the height.\nexport const places={\n'+Object.keys(places).sort().map(k=>'  \''+k+'\':'+JSON.stringify(places[k]).replaceAll('"','')).join(',\n')+'\n}\n')
+  fs.writeFileSync(store,'// Made by "node film.mjs menu", with the films that open the title page (menu-film.mjs). room: the free part of the page they were recorded\n// for, [left, top, right, bottom] in parts of the picture. xy: where the word of every picture belongs, thirty of them a second, in\n// thousandths of the width and the height.\nexport const places={\n'+Object.keys(places).sort().map(k=>'  '+k+':'+JSON.stringify(places[k]).replaceAll('"','')).join(',\n')+'\n}\n')
 }
 try{
   if(mode==='menu')await menu([out,...rest].filter(Boolean))

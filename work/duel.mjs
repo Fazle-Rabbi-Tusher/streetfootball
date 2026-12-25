@@ -1,6 +1,6 @@
-// Duels. A tackle on the ball carrier and a shot at the goalkeeper turn into a short scene in slow motion. Both sides see a ball roll
-// into a green field and press once; whoever is nearer to the perfect moment wins it. Nobody has an advantage: the same windows for
-// both. Only a person who presses perfectly always beats the computer, and is paid for it (see finish).
+// Duels. A tackle on the ball carrier and a shot at the goalkeeper turn into a short scene in slow motion. Each side has one press at the
+// perfect moment, which a wheel shows him (wheel.mjs, duel-hud.mjs); whoever is nearer to it wins. The same windows for both, and nobody
+// sees how the other one does. A person who presses perfectly always beats the computer, and is paid for it (see finish).
 // The match runs slower while a duel lasts (game.speed), so everything that depends on the match slows down by itself.
 // The scene also moves the two players and the ball: smoothly to their places for the beat, and out of it as the winner deserves.
 // The fields of game.duel are described where they are made, in begin().
@@ -8,18 +8,24 @@ import {X,Z,MOUTH,BAR,R,POST,G,clamp,integrate,boundaries} from './physics.mjs'
 import {DIVE,SLIDE,stride,keepOff} from './match.mjs'
 import {stage} from './moves-duel.mjs'
 export const LEAD=.6,PERFECT=.04,GOOD=.13,POOR=.22
+// So long before a beat the clock of a scene shows real seconds again, whatever it did until then (see clock).
+export const EVEN=.34
 // A held kick that was let go in the green of the power bar makes the shooter's green field in the scene this many times as wide.
 export const WIDE=1.7
 // Seconds a person runs faster after winning a tackle with a perfect press: with the first one, the second in a row, the third and all after it.
 export const BOOST=[2.2,3,4]
-// How far the computer misses the beat, as the spread of a bell curve in seconds: Easy, Normal, Hard.
-export const NERVES=[.16,.112,.076]
+// How the computer presses on Easy, Normal and Hard: how often perfectly, well, and poorly; the rest misses. So a good press of a person wins
+// in about 86, 70 and 55 of 100 duels, a poor one in 54, 32 and 18.
+export const NERVES=[[.04,.2,.44],[.1,.4,.36],[.2,.5,.24]]
+// Real seconds that a scene waits longer for its beat than its clock says, at least and at most: nobody can learn the moment by heart. First for a
+// scene from its beginning, then for a shortened one. And how much later than the ball needs the goalkeeper's beat comes.
+export const HOLD=[[.2,.95],[.25,.75]],REACT=[0,.45]
 // Seconds of play after a duel in which nobody can start a new tackle, and the longest wait for a press from far away.
 export const TRUCE=1.2,PATIENCE=.55
 // A tackle within this many seconds of play after a scene is settled at once, without one of its own. A shot always gets its scene.
 export const SETTLE=4.5
 // A scene that follows soon after the last one, or the fifth and later of its kind in a match, skips its first part.
-export const AGAIN=8,FULL=4,SKIP={tackle:.3,slide:.3,shot:.35}
+export const AGAIN=8,FULL=4,SKIP={tackle:.3,slide:.3,shot:.25}
 const BOLD=[6.5,4.8,3.8],BREATH=3
 // The fall is seen for FALL seconds, in which RUN seconds of the match pass. At the verdict everything stops for a blink: HIT.
 const FALL=1.4,RUN=.8,HIT=.09,STOP=.12
@@ -30,11 +36,13 @@ export const begin=(id,kind,a,d,human,x,z,from=0)=>({
   id,kind,                 // a new number for each duel; 'tackle', 'slide' or 'shot'
   a,d,                     // numbers of the players: a has the ball or shoots, d tackles or keeps goal
   human,                   // [a,d]: whether a person plays that side
+  wait:[0,0],              // real seconds added before the beat of a tackle or shot, and before the goalkeeper's: the clock runs slower for them
+  seed:0,                  // the wheel follows from this number, the same one on both screens (wheel.mjs)
   x,z,                     // where it happens on the pitch
   from,                    // the clock starts here: above 0 when a scene is shortened, and at the strike for a first-time shot
   t:from,                  // the clock of the scene: real seconds, this does not slow down
   beat:kind==='shot'?[1,2.15]:[1.05,1.05], // [a,d]: the perfect moment to press, on that clock. The goalkeeper's follows from the way the
-                           // ball has to fly (1.7 to 2.4) and is settled before his ball rolls into the last part of the track
+                           // ball has to fly (2.1 to 2.4) and is settled before the last `lead` seconds
   lead:LEAD,               // a press counts from this long before the beat on
   gate:[1,1],              // [a,d]: how many times as wide as usual his field for a perfect press is
   err:[null,null],         // [a,d]: how many seconds too early (-) or too late (+) he pressed; null: not yet
@@ -55,9 +63,10 @@ export const begin=(id,kind,a,d,human,x,z,from=0)=>({
 /** How good a press with an error of e seconds is. gate: how many times as wide the field for a perfect one is. */
 export const grade=(e,gate=1)=>e===null?'miss':(e=Math.abs(e),e<=PERFECT*gate?'perfect':e<=GOOD?'good':e<=POOR?'poor':'miss')
 const ease=(a,b,v)=>{const k=clamp((v-a)/(b-a),0,1);return k*k*(3-2*k)}
-const gauss=()=>{let s=0;for(let i=0;i<6;i++)s+=Math.random()-.5;return s*1.42}
-/** A press of the computer's, for a first-time shot of his: how far off it was. */
-export const guess=game=>gauss()*NERVES[game.level]
+const STEPS=[0,PERFECT,GOOD,POOR,.34]
+/** A press of the computer's: how far off it is. */
+export const guess=game=>{let r=Math.random(),i=0;for(const n of NERVES[game.level])if((r-=n)<0)break;else i++;return (Math.random()<.5?-1:1)*(STEPS[i]+(STEPS[i+1]-STEPS[i])*Math.random())}
+const between=([a,b])=>a+(b-a)*Math.random()
 const unit=(x,z)=>{const m=Math.hypot(x,z)||1;return [x/m,z/m]}
 // Match time that has passed t seconds into the scene, while it slows down from full speed to SLOW.
 const passed=t=>{const k=clamp(t/IN,0,1);return t-(1-SLOW)*(IN*(k*k*k-k*k*k*k/2)+Math.max(0,t-IN))}
@@ -79,6 +88,7 @@ export function start(game,kind,a,d,err=null){
   const often=++game.scenes[kind]>FULL,soon=!late&&(often||game.elapsed-game.duelled<AGAIN)
   const u=game.duel=begin(++game.duelCount,kind,a,d,[person(p),person(q)],(p.x+q.x)/2,(p.z+q.z)/2,late?1:soon?SKIP[kind]:0)
   if(late)u.err[0]=err
+  u.seed=Math.floor(Math.random()*1e6);if(!game.steady)u.wait=[late?0:between(HOLD[+soon]),between(REACT)]
   u.pace=1;u.since=game.elapsed-game.duelled;u.S=passed(u.beat[0]-u.from)
   game.idle();game.receiver=null;game.air=null;game.volley=null
   if(kind==='shot'){if(late)join(game,u);else approach(game,u,p)}else{game.pending=null;meet(game,u,p,q)}
@@ -118,12 +128,25 @@ function approach(game,u,p){
   calm(p)
 }
 // ---- One step
-/** How far the clock of a scene goes on in dt seconds: at the verdict it all but stops for a blink, which is felt as a hit. */
-export const clock=(u,dt)=>u.done>=0&&u.t<u.done+HIT*STOP?dt*STOP:dt
+// The part of the clock before beat i that u.wait[i] draws out. It goes slower and slower, then faster again, and is as fast as real time EVEN
+// seconds before the beat. Too short a part is left alone.
+const stretch=(u,i)=>i?[u.beat[0]+POOR,u.beat[1]-EVEN]:[u.from,u.beat[0]-EVEN]
+const drawn=(u,i)=>{const [a,b]=stretch(u,i);return b-a<.1?0:u.wait[i]}
+/** How far the clock of a scene goes on in dt seconds. At the verdict it all but stops for a blink, which is felt as a hit. */
+export function clock(u,dt){
+  if(u.done>=0)return u.t<u.done+HIT*STOP?dt*STOP:dt
+  const i=+(u.kind==='shot'&&u.t>=u.beat[0]),[a,b]=stretch(u,i),w=u.t>a&&u.t<b?drawn(u,i):0
+  return w?dt/(1+w/(b-a)*(1-Math.cos(2*Math.PI*(u.t-a)/(b-a)))):dt
+}
+/** Real seconds from now to the beat of side i, below 0 after it. For the goalkeeper only once the ball is on its way. */
+export function left(u,i){
+  const n=u.kind==='shot'?i:0,[a,b]=stretch(u,n),k=clamp((u.t-a)/(b-a||1),0,1)
+  return u.beat[i]-u.t+(k<1?drawn(u,n)*(1-k+Math.sin(2*Math.PI*k)/(2*Math.PI)):0)
+}
 const FLOW=(RUN-OUT/2)/(FALL-OUT/2)
 /** One step of the duel. dt is real time. Returns how much time passes for the match. */
 export function run(game,dt){
-  const u=game.duel,shot=u.kind==='shot',lag=u.human.map((h,i)=>h?wait(game,u,i):0);u.t+=clock(u,dt)
+  const u=game.duel,shot=u.kind==='shot',lag=u.human.map((h,i)=>h?wait(game,u,i):0),q=clock(u,dt);u.t+=q
   // The computer presses like a person would: near the beat, nearer when the game is harder.
   for(const i of [0,1])if(!u.human[i]&&u.err[i]===null){u.plan??=[0,0].map(()=>guess(game));if(u.t>=u.beat[i]+u.plan[i])u.err[i]=u.plan[i]}
   const over=i=>u.err[i]!==null||u.t>=u.beat[i]+POOR+lag[i]
@@ -142,7 +165,8 @@ export function run(game,dt){
   else if(u.t>=u.beat[0])want=HANG
   else want=1+(SLOW-1)*ease(0,IN,u.t-u.from)
   u.pace=u.done<0&&(!u.struck||!u.sure||u.t>=u.beat[1])&&u.t<u.beat[0]?want:want<=HANG&&u.done>=0?want:u.pace+clamp(want-u.pace,-9*dt,9*dt)
-  game.speed=u.pace;return dt*u.pace
+  // While the clock runs slower for a wait, so does the match.
+  const slow=u.done<0&&dt>0?q/dt:1;game.speed=u.pace*slow;return dt*u.pace*slow
 }
 // An online guest's press needs time to arrive: his error is measured on his own screen, and the scene hangs a little for it.
 const delay=game=>game.versus&&!game.mirror?(game.inputs[1].rtt||0)/1000:0
@@ -150,17 +174,17 @@ const wait=(game,u,i)=>game.versus&&!game.mirror&&game.players[i?u.d:u.a].team==
 /** Somebody pressed. side: his team. err: what an online guest measured on his own screen. id: the duel he means. */
 export function press(game,side,err=null,id=null){
   const u=game.duel;if(!u||id!==null&&id!==u.id)return false
-  const i=game.players[u.a].team===side?0:1,away=side===1?delay(game):0,seen=u.t-u.beat[i]-away
+  const i=game.players[u.a].team===side?0:1,away=side===1?delay(game):0,now=-left(u,i),seen=now-away
   // The tap that started the scene, or a double tap, is not a press yet.
   if(!u.human[i]||u.err[i]!==null||u.done>=0||seen<-u.lead||seen<u.from+.3-u.beat[i])return false
   // His own measurement counts as far as it can be true: not later than now, and not much older than the delay explains.
-  u.err[i]=away||game.versus&&side===1&&!game.mirror?typeof err==='number'&&Number.isFinite(err)?clamp(err,u.t-u.beat[i]-away-.25,u.t-u.beat[i]+.03):seen:seen
+  u.err[i]=away||game.versus&&side===1&&!game.mirror?typeof err==='number'&&Number.isFinite(err)?clamp(err,now-away-.25,now+.03):seen:seen
   game.event('duelpress',game.players[i?u.d:u.a]);return true
 }
 function decide(game,u){
   const e=u.err.map(v=>v===null?9:Math.abs(v));u.grade=u.err.map((v,i)=>grade(v,u.gate[i]));u.win=e[0]<=e[1]?0:1
   for(const i of [0,1])if(u.human[i]){
-    const side=game.players[i?u.d:u.a].team,ace=u.grade[i]==='perfect';game.streak[side]=ace?game.streak[side]+1:0
+    const side=game.players[i?u.d:u.a].team,ace=u.grade[i]==='perfect';game.streak[side]=ace?game.streak[side]+1:0;if(ace)game.stats[side].aces++
     if(ace&&!u.human[1-i])u.win=i
   }
   u.done=u.t;u.end=u.t+(u.kind==='shot'?.95:FALL)
@@ -172,7 +196,7 @@ function decide(game,u){
     if(e[0]>POOR&&e[1]>POOR)u.win=0
     part(game,u)
   }
-  game.event('duelwin',game.players[u.win?u.d:u.a])
+  const w=game.players[u.win?u.d:u.a];game.stats[w.team].duels++;game.event('duelwin',w)
 }
 function finish(game,u){
   // Scenes that come thick and fast are tiring: a carrier who has beaten his man is safe for longer when the last scene was not long ago.
@@ -279,7 +303,7 @@ function aim(game,u,k){
   const need=m.z-k.z,s=Math.sign(need)||1,dive=Math.abs(need)>.62
   u.hand=dive?s*k.dir:0;u.kz=k.z
   // His beat: as long as the flight takes at a bit more than a third of the speed. Once a press of his counts it stays.
-  if(u.t<u.beat[1]-u.lead||u.from>=1&&u.t===u.from)u.beat[1]=clamp(u.t+m.t/.36,Math.max(1.7,u.t+u.lead+.05),2.4)
+  if(u.t<u.beat[1]-u.lead||u.from>=1&&u.t===u.from)u.beat[1]=clamp(u.t+m.t/.36,Math.max(2.1,u.t+u.lead+.05),2.4)
   u.span=Math.max(.05,u.beat[1]-u.t)
   u.kend=dive?k.z+s*Math.max(.12,(m.z-s*.9-k.z)*s):m.z-s*Math.min(.12,Math.abs(need))
 }
