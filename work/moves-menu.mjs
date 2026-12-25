@@ -97,9 +97,10 @@ function walker(rig,m,t,actor){
   const f=feet(m,t),k=f.k,e=k+1===m.trip?totter(m,t):0,w=lean(m,t),d=drift(t,0),[tap,tap2]=m.taps,home=smooth(tap2,tap2+.5,t),out=1-home
   // On one leg he leans a little over it, and rises.
   const u=k<m.n?clamp((t-m.land[k])/(m.land[k+1]-m.land[k])):0,over=(k%2?1:-1)*sin(PI*u)*out,shift=home?(k%2?-.1:.1)*home:0
-  const r=(.03*d+.035*over)*out+.2*e*w,up=smooth(m.tell-.22,m.tell+.05,t)*(1-smooth(m.test-.35,m.test,t)),glad=smooth(m.clap+.3,m.clap+.55,t),pump=up*sin((t-m.tell)*2*PI/.44)*(1-smooth(m.tell+.55,m.tell+.95,t))+glad*sin((t-m.clap-.3)*2*PI/.42)
+  const r=(.03*d+.035*over)*out+.2*e*w,up=smooth(m.tell-.22,m.tell+.05,t)*(1-smooth(m.test-.35,m.test,t)),glad=smooth(m.clap+.3,m.clap+.55,t),near=smooth(1.2,1.5,f.z)*out,pump=up*sin((t-m.tell)*2*PI/.44)*(1-smooth(m.tell+.55,m.tell+.95,t))+glad*sin((t-m.clap-.3)*2*PI/.42)
+  // near: in front of the post he straightens up, or his forehead would go into it.
   pose.fill(0);set({
-    px:-.05*e*w,py:-.036+.012*sin(PI*u)*out-.035*e-.012*home+.018*pump,pitch:.05*out,sp:.13*out+.03-.07*up,roll:r,sr:-.45*r+.05*e*w,sy:.05*d*out-.08*over,yaw:.05*over,
+    px:-.05*e*w,py:-.036+.012*sin(PI*u)*out-.035*e-.012*home+.018*pump,pz:-.05*near,pitch:.05*out-.08*near,sp:.13*out+.03-.07*up-.26*near,roll:r,sr:-.45*r+.05*e*w,sy:.05*d*out-.08*over,yaw:.05*over,
     // His arms are the pole of a rope-walker. When he tips over they go round.
     aLo:lerp(.24,1.3+.2*d-.12*over,out)-.75*e*w,aRo:lerp(.24,1.3-.2*d+.12*over,out)+.75*e*w,aLf:.12+.12*out+.6*e*sin(t*10.5),aRf:.12+.12*out-.6*e*sin(t*10.5+.7),
     eL:.42+.1*d*out+.3*e,eR:.42-.1*d*out+.3*e,aLt:-.75*out,aRt:-.75*out,wL:-.42*out,wR:-.42*out
@@ -136,18 +137,19 @@ const lie={x:0,y:0,z:0,yaw:0,pitch:0}
 const between=(o,a,b,s,h=.05)=>{o.x=lerp(a.x,b.x,s);o.z=lerp(a.z,b.z,s);o.yaw=lerp(a.yaw,b.yaw,s);o.pitch=lerp(a.pitch,b.pitch,s);o.y=lerp(a.y,b.y,s)+h*sin(PI*s);return o}
 function friend(rig,m,t,actor){
   const off=m.off,there=m.land[m.n],up=smooth(there+.05,there+.55,t),shake=bump(m.test,m.test+1,t),push=shake*sin((t-m.test)*2*PI/.46),both=smooth(m.test-.34,m.test-.04,t)*(1-smooth(m.test+1,m.test+1.3,t)),d=drift(t,3)
-  // Two ways to stand: beside the post, looking out on the pitch, and turned to it.
-  const yaw0=-PI/2-.12,yaw1=-PI*.61,yaw=lerp(yaw0,yaw1,up)-.42*both,x0=X-off,z0=2.54,x1=X-off-.03,z1=2.42,x=lerp(x0,x1,up),z=lerp(z0,z1,up)-.035*push
+  // Two ways to stand: beside the post, looking out on the pitch, and turned to it. For the test he steps in front of it, or his left arm would have to go through his chest.
+  const yaw0=-PI/2-.12,yaw1=-PI*.61,yaw=lerp(yaw0,yaw1,up)-both,x0=X-off,z0=2.54,x1=X-off-.03,z1=2.42,x=lerp(x0,x1,up)+.5*off*both,z=lerp(z0,z1,up)-.035*push
   pose.fill(0);const nod=m.land.some((v,k)=>k&&t>v-.02&&t<v+.3)?.09*bump(m.land[count(m,t+.02)]-.02,m.land[count(m,t+.02)]+.3,t):0,yes=t>m.test+1?.16*bump(m.test+1.02,m.test+1.3,t)+.12*bump(m.test+1.32,m.test+1.56,t):0
   const wow=smooth(m.land[m.trip-1]+.4,m.land[m.trip-1]+.6,t)*(1-smooth(m.land[m.trip]-.3,m.land[m.trip]+.1,t))
   const five=smooth(m.clap-.42,m.clap-.02,t)*(1-smooth(m.clap+.16,m.clap+.6,t))
-  set({px:.045*(1-up),py:-.035-.02*up-.012*abs(push),roll:-.13*(1-up)+.012*d,sr:.1*(1-up),pitch:.03+.05*shake+.03*push,sp:.06+.03*sin(t*2)+.08*shake,sy:.1*(1-up)-.12*wow-.35*both-.25*five,aLo:.22,aRo:.25,aLf:.1,aRf:.1,eL:.4,eR:.4})
+  set({px:.045*(1-up),py:-.035-.02*up-.012*abs(push),roll:-.13*(1-up)+.012*d,sr:.1*(1-up),pitch:.03+.05*shake+.03*push,sp:.06+.03*sin(t*2)+.08*shake,sy:.1*(1-up)-.12*wow-.5*both-.25*five,aLo:.22,aRo:.25,aLf:.1,aRf:.1,eL:.4,eR:.4})
   rig.solve(pose,x/S,0,z/S,yaw)
   // Crossed, the free foot rests on its tip in front of the other one.
   const nx=cos(yaw1),nz=-sin(yaw1),flat=(x,z,yaw)=>({x,y:ankle,z,yaw,pitch:0})
   const f=friend.f||={},a=f.a||={};Object.assign(a,{x:x0-.2,y:ankle+.115,z:z0-.13,yaw:yaw0+.15,pitch:.85})
-  plant(rig,true,between(L,a,flat(x1+nx*.13,z1+nz*.13,yaw1+.2),smooth(there+.05,there+.35,t)))
-  plant(rig,false,between(R,flat(x0+.01,z0-.03,yaw0-.1),flat(x1-nx*.13,z1-nz*.13,yaw1-.25),smooth(there+.28,there+.58,t)))
+  const l=flat(x1+nx*.13,z1+nz*.13,yaw1+.2),r=flat(x1-nx*.13,z1-nz*.13,yaw1-.25)
+  plant(rig,true,both?between(L,l,{...l,yaw:l.yaw-.75},both,.015):between(L,a,l,smooth(there+.05,there+.35,t)))
+  plant(rig,false,both?between(R,r,{...r,x:r.x+.6*off,z:r.z-.03,yaw:r.yaw-.55},both):between(R,flat(x0+.01,z0-.03,yaw0-.1),r,smooth(there+.28,there+.58,t)))
   // The hand on the post stays there the whole time. The other one: on the hip, up in alarm, on the post too, and into the palm of the boy who measured.
   const post=MOUTH+.115
   reach(rig,false,X-.045,1.2,post,1,.2,-.8,.6)

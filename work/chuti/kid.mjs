@@ -168,7 +168,7 @@ class Kid{
     this.name=name;this.look.nick=NAMES[name]||name;Y.label(this.sheet.image,this.look,this.fine);this.sheet.needsUpdate=true
   }
   begin(){
-    this.fresh=true;this.t=this.slot*3.7;this.speed=0;this.dirt=0;this.near=0;this.mood='calm';this.held=0;this.eye=2+this.slot*.4;this.shut=0;this.ex=this.ey=0
+    this.fresh=true;this.t=this.slot*3.7;this.speed=0;this.dirt=0;this.near=0;this.cut=null;this.mood='calm';this.held=0;this.eye=2+this.slot*.4;this.shut=0;this.ex=this.ey=0
     this.mesh.visible=true
   }
   update({p,q},dt){
@@ -184,7 +184,7 @@ class Kid{
   detail(){
     const c=G.cam,e=Q[B.chest],h=.62*S/((hypot(c.position.x-e[0],c.position.y-e[1],c.position.z-e[2])||1)*Math.tan(c.fov*PI/360)),q=G.t().body
     const n=h>q[this.near===1?1:0]?1:h<q[2]*(this.near===-1?1.12:1)?-1:0
-    if(n!==this.near||!this.cut){this.near=n;const r=this.cut=this.geo.userData[ORDER[1-n]];this.geo.setDrawRange(r[0],r[1])}
+    if(n!==this.near||!this.cut){this.near=n;this.u.uPlain.value=n<0?1:0;const r=this.cut=this.geo.userData[ORDER[1-n]];this.geo.setDrawRange(r[0],r[1])}
   }
   express(mood,dt,turn,up){
     const u=this.u,q=1-Math.exp(-16*dt);this.held-=dt

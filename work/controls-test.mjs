@@ -161,9 +161,10 @@ try{
       await p.tap('[data-key=lob]')
       assert.ok(await p.evaluate(()=>checkGame.game.user.slide>0),'the Slide button slides')
       await p.waitForTimeout(300);await p.screenshot({path:'snapshots/slide-phone.jpg',type:'jpeg',quality:85})
-      // Tackle tapped twice slides too.
+      // Tackle tapped twice slides too. The match is held meanwhile and goes on by a twelfth of a second between the taps: a busy computer taps
+      // too slowly for that.
       await p.waitForTimeout(1900);await scene(p);await p.waitForTimeout(120)
-      await p.tap('[data-key=shoot]');await p.waitForTimeout(80);await p.tap('[data-key=shoot]')
+      await p.evaluate(()=>{checkGame.manual=true});await p.tap('[data-key=shoot]');await p.evaluate(()=>checkGame.step(5));await p.tap('[data-key=shoot]');await p.evaluate(()=>{checkGame.step(1);checkGame.manual=false})
       assert.ok(await p.evaluate(()=>checkGame.game.user.slide>0),'a double tap on Tackle slides')
       // The Simple layout hides Lob, Flick and Roll; a swipe up on Feint still flicks the ball.
       assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('goli-prefs-1')).lay),0)

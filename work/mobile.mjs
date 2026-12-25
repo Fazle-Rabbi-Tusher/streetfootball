@@ -23,13 +23,12 @@ try{
  // Flick and Roll have their own buttons, and the full screen button is there on a phone.
  for(const key of ['skill','flick','roll'])assert.ok(await page.locator('[data-key="'+key+'"]').isVisible(),key+' button')
  assert.ok(await page.locator('#full').isVisible(),'full screen button')
- await page.evaluate(()=>{const g=checkGame.game,u=g.user;g.phase='play';g.owner=u;u.wait=u.skillWait=u.stun=0;Object.assign(g.b,{x:u.x+.4,z:u.z,y:.14,vx:0,vy:0,vz:0})})
- await page.tap('[data-key="roll"]');await page.waitForTimeout(60)
- assert.ok(await page.evaluate(()=>checkGame.game.user.roll>0),'Roll button rolls the ball')
+ // The ball at his feet, and nobody who could start a duel in that moment.
+ const free=()=>page.evaluate(()=>{const g=checkGame.game,u=g.user;g.phase='play';g.owner=u;u.wait=u.skillWait=u.stun=0;for(const p of g.squad(1))p.stun=3;Object.assign(g.b,{x:u.x+.4,z:u.z,y:.14,vx:0,vy:0,vz:0})})
+ await free();await page.tap('[data-key="roll"]')
+ await page.waitForFunction(()=>checkGame.game.user.roll>0,null,{timeout:1500,polling:'raf'}).catch(()=>{throw Error('The Roll button does not roll the ball')})
  await page.waitForTimeout(700)
- await page.evaluate(()=>{const g=checkGame.game,u=g.user;g.owner=u;u.wait=u.skillWait=u.stun=0;Object.assign(g.b,{x:u.x+.4,z:u.z,y:.14,vx:0,vy:0,vz:0})})
- for(let i=0;i<3;i++)await page.evaluate(()=>{const g=checkGame.game;for(const p of g.squad(1))p.stun=3})
- await page.tap('[data-key="flick"]')
+ await free();await page.tap('[data-key="flick"]')
  await page.waitForFunction(()=>checkGame.game.air?.type==='flick'||checkGame.game.b.y>.4,null,{timeout:3000})
  await shot('mobile-buttons')
  console.log({shots},await page.evaluate(()=>[checkGame.game.owner?.name,checkGame.input,checkGame.game.charging]))

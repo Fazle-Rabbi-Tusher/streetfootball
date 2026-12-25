@@ -32,8 +32,17 @@ function count(){
   return tally
 }
 let waiting=null
-// The home-screen icon and app details that sit beside the page.
-const extras={'/icon-180.png':'image/png','/icon-192.png':'image/png','/icon-512.png':'image/png','/manifest.webmanifest':'application/manifest+json'}
+// What sits beside the page: the home-screen icon, app details and the films that open the title page.
+const kinds={png:'image/png',webmanifest:'application/manifest+json',mp4:'video/mp4'},beside=here('assets/app/')
+const extras=Object.fromEntries((fs.existsSync(beside)?fs.readdirSync(beside):[]).filter(f=>kinds[f.split('.').pop()]).map(f=>['/'+f,kinds[f.split('.').pop()]]))
+// An iPhone asks for a film in pieces, and shows it only if it gets them.
+function hand(req,res,path){
+  const file=beside+path.slice(1),all=fs.statSync(file).size,ask=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||''),part=ask&&(ask[1]||ask[2])
+  const from=!part?0:ask[1]?+ask[1]:Math.max(0,all-+ask[2]),to=part&&ask[1]&&ask[2]?Math.min(all-1,+ask[2]):all-1
+  if(from>to){res.writeHead(416,{'Content-Range':'bytes */'+all});return res.end()}
+  res.writeHead(part?206:200,{'Content-Type':extras[path],'Content-Length':to-from+1,'Accept-Ranges':'bytes','Cache-Control':'max-age=3600',...(part&&{'Content-Range':`bytes ${from}-${to}/${all}`})})
+  fs.createReadStream(file,{start:from,end:to}).pipe(res)
+}
 const server=http.createServer((req,res)=>{
   const cors={'Access-Control-Allow-Origin':'*','Cache-Control':'no-store'}
   const [path,search='']=req.url.split('?')
@@ -52,9 +61,8 @@ const server=http.createServer((req,res)=>{
   }else if((req.url==='/'||req.url.startsWith('/?'))&&page){
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'})
     fs.createReadStream(page).pipe(res)
-  }else if(extras[req.url]&&fs.existsSync(here('assets/app'+req.url))){
-    res.writeHead(200,{'Content-Type':extras[req.url],'Cache-Control':'max-age=3600'})
-    fs.createReadStream(here('assets/app'+req.url)).pipe(res)
+  }else if(Object.hasOwn(extras,path)){
+    hand(req,res,path)
   }else{res.writeHead(404,cors);res.end('Not found')}
 })
 function frame(data,opcode=1){

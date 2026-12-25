@@ -40,8 +40,8 @@ button svg,svg.icon{stroke:currentColor;fill:none;width:1.18em;height:1.18em;str
 .p3.light{background-image:url(assets/title-3-day.webp)}.p3.dark{background-image:url(assets/title-3-night.webp)}
 #cover .pic{position:absolute;inset:0;background-size:cover;background-position:72% 60%;animation:show .25s,drift 24s .25s ease-in-out infinite alternate;transform-origin:72% 70%}
 @keyframes show{from{opacity:0}}@keyframes drift{to{transform:scale(1.035)}}
-/* The living picture (menu-scene.mjs) lies under the still one, which leaves when it is there, and at once is back when it goes. */
-#cover .pic{transition:opacity 0s}html body.alive #cover{background:none}.alive #cover .pic{opacity:0;visibility:hidden;transition:opacity .8s,visibility 0s .8s}
+/* What moves lies under the still picture: the film that comes first (index.html) and the living scene (menu-scene.mjs). The still one leaves when one of them is there. It is back at once when something changes, and softly when it has its turn (.soft). */
+#cover .pic{transition:opacity 0s}html body:is(.alive,.rolling,.soft) #cover{background:none}:is(.alive,.rolling) #cover .pic{opacity:0;visibility:hidden;transition:opacity .8s,visibility 0s .8s}.soft #cover .pic{transition:opacity .8s}
 #tale{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #tale b{position:absolute;left:0;top:0;transform-origin:0 0;white-space:nowrap;will-change:translate}
 #tale .count{transform:translate(-50%,-50%);font:400 clamp(30px,4.1vw,76px)/1 var(--poster);color:var(--yellow);-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill;filter:drop-shadow(.06em .08em 0 var(--red));animation:tick .5s both}

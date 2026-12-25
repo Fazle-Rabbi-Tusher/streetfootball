@@ -6,7 +6,7 @@ There are four pitches, chosen with the picture cards on the title screen: a lan
 
 ## Play
 
-Open **Goli Football.html** in a WebGL 2 browser such as Chrome or Edge. The file includes all runtime code, art and fonts. You can play offline.
+Open **Goli Football.html** in a WebGL 2 browser such as Chrome or Edge. The file includes all runtime code, art and fonts. You can play offline. Only the films that open the title screen lie beside it; on its own the file begins with the title picture.
 
 You control Shobuj, the green team. The player names are dealt out at random for every match. Attack the goal on the right. Follow the yellow triangle and ring. The bar under the player's name shows remaining stamina. The ball rebounds from the edges. There are no throw-ins or offsides.
 
@@ -72,7 +72,9 @@ If both are equally near, the player with the ball gets past, or the shot goes i
 
 **On a phone.** Hold the phone sideways. Put your left thumb anywhere on the left half of the screen and the stick appears under it. The right thumb has Shoot and Lob (hold either for power), Pass and Run, with Feint, Flick and Roll in a row above them. Without the ball, Shoot becomes Tackle and Lob becomes Slide; tapping Tackle twice also slides.
 
-**Behind the menu.** On the title screen the kids measure their goal the way it is done before every street match: one walks heel to toe along the line from post to post, counting his feet, while a friend leans on the far post. It is drawn live on the pitch you have chosen, by day or night. The still title picture shows until that is ready. It stays where the scene would be a burden: on a phone for the painted pitches and the Workbench, on slow devices, and for people who asked their device for less motion. A link ending in `?scene=0` keeps the still picture, `?scene=1` asks for the scene in any case.
+**Behind the menu.** On the title screen the kids measure their goal the way it is done before every street match: one walks heel to toe along the line from post to post, counting his feet, while a friend leans on the far post. First comes a film of it on Para Field, which starts with the first lines of the page, long before the game has loaded. Then the same scene is drawn live on the pitch you have chosen, by day or night, and takes the film's place at a change of the camera, or at the latest after the title picture has had its turn. After each round the title picture shows for eight seconds, then the kids begin again. Where the live scene would be a burden (on a phone for the painted pitches and the Workbench, and on slow devices) the film comes back in its place. People who asked their device for less motion see only the title picture.
+
+There are eight films, one for each look, by day and by night, for wide and for upright screens; a visitor loads the one that fits. They lie in `assets/app/`. Record them again with `node film.mjs menu` when the kids, their clothes or Para Field have changed. A link ending in `?scene=0` keeps the still picture, `?scene=1` asks for the live scene without the film, `?scene=2` for both in any case.
 
 **Live player count.** The title screen and the Online menu show how many players have the game open right now, and how many of them are in a match. Every open game tells the room server "here" every 15 seconds (`/here?id=...`) with a random id made up for that visit; an id that stops answering is dropped after 40 seconds. Nothing about the player is kept. The number is hidden when the server cannot be reached. `/health` on the room server shows the same figures: `online` (games open), `playing` (in a match, alone or online), `players` and `matches` (online play only).
 
@@ -161,7 +163,8 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | chuti/skin.css, chuti/skin.mjs, chuti/paint.mjs | The menus in the Chuti look; the brush, chalk, tape and torn paper they are drawn with |
 | chuti/hud.css, chuti/hud.mjs | The score, the hints and the touch buttons in the Chuti look |
 | duel-hud.mjs, chuti/duel.mjs | The track with the ball, bars, cards and words of a duel; how they look in the Chuti look |
-| menu-scene.mjs, moves-menu.mjs | The scene behind the menu: when it runs, its camera and words; how the kids measure the goal |
+| menu-scene.mjs, moves-menu.mjs | The scene behind the menu: what shows when, its camera and words; how the kids measure the goal |
+| first.mjs, menu-film.mjs, menu-words.mjs | The film that opens the title screen: what starts it with the first lines of the page; the film itself; where its words belong, written by film.mjs |
 | press.mjs | When a button acts, and how it shows that it is pressed |
 | pieces.mjs, warm.mjs | Long work in small pieces; the first picture of a pitch, drawn behind the curtain |
 | menu.mjs | Title lettering and the sounds of the match: short recordings from `assets/sounds/`, with a synthesized version of each as a spare |
@@ -185,8 +188,8 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | kids.mjs, kid-kit.mjs, bodies.mjs, head.mjs, hair.mjs | The players: bodies and clothes, faces, hair |
 | actor.mjs, moves-*.mjs, engine/doll/ | How the players move |
 | celebrate.mjs | The goal celebrations: their names and how long each lasts |
-| assets/ | Title pictures, icons and sounds |
-| film.mjs | Pictures, film strips and videos of the running match, for looking at moves, cameras and pitches: `node film.mjs strip strip.jpg pitch=1 night=1`. With `menu=1` the scene behind the menu |
+| assets/ | Title pictures, icons and sounds; `assets/app/` is what lies beside the page on a web server |
+| film.mjs | Pictures, film strips and videos of the running match, for looking at moves, cameras and pitches: `node film.mjs strip strip.jpg pitch=1 night=1`. With `menu=1` the scene behind the menu. `node film.mjs menu` records the films that open the title screen |
 | title.mjs | Draws the title pictures `assets/title-*.webp` and `assets/chuti-*.webp` from the game itself |
 | sound-sheet.mjs, sound-cut.mjs | Every sound of the match in one file, with checks; how the recordings were cut |
 | verify.mjs, duel-test.mjs | Tests of the match and of the duels, without a browser |

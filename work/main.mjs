@@ -12,6 +12,7 @@ import {venue} from './physics.mjs'
 import {CELEBRATIONS} from './celebrate.mjs'
 import {DuelHud,sideOf} from './duel-hud.mjs'
 import {MenuScene} from './menu-scene.mjs'
+import {darkAt} from './menu-film.mjs'
 import {quickButtons} from './press.mjs'
 import {grade} from './duel.mjs'
 import {t,num,who,lang,setLang,isLang,languages,dress} from './lang.mjs'
@@ -141,12 +142,8 @@ function drawLogo(){
   named=want;(prefs.theme?sign:lettering)(lang()==='bn')
 }
 const pitchName=i=>names[i][lang()==='bn'?1:0]
-// Until a player chooses, the game follows his clock: night from six in the evening to five in the morning.
-// Only this player sees the choice, online too. Automatic tests start by day.
-function isNight(){
-  if(prefs.time===0||prefs.time===1)return prefs.time===1
-  const h=new Date().getHours();return !navigator.webdriver&&(h>=18||h<5)
-}
+// Day or night, by the player's choice or by his clock. Only this player sees it, online too.
+function isNight(){return darkAt(prefs.time)}
 // Puts the choices into effect and saves them. Resolves when the papers of the look are there.
 let wish,turning
 function sync(){
@@ -173,8 +170,8 @@ function sync(){
   try{localStorage.setItem('goli-prefs-1',JSON.stringify(prefs))}catch{}
   return dressed
 }
-// The living picture that takes the place of the still one when the page has been quiet for a moment (menu-scene.mjs).
-const scene=new MenuScene({canvas:$('game'),cover:$('cover'),view:()=>view||=new View($('game'),prefs.gfx),want:()=>({pitch:prefs.pitch,night:isNight(),look:prefs.theme?'chuti':'painted'}),
+// What moves behind the title: a film that is playing already, then the living picture and the still one in turn (menu-scene.mjs).
+const scene=new MenuScene({canvas:$('game'),cover:$('cover'),film:window.openingFilm,view:()=>view||=new View($('game'),prefs.gfx),want:()=>({pitch:prefs.pitch,night:isNight(),look:prefs.theme?'chuti':'painted'}),
   free:()=>screen==='home'&&!dialog&&$('loading').hidden,ready:fonts,dress:()=>{if(prefs.theme)return dressHud()}})
 // The title picture: the chosen pitch at the chosen hour, laid over the one before, which goes when it is covered.
 // The style sheet knows the pictures by these two classes. Upright, the picture ends where the page of buttons begins.
@@ -189,8 +186,8 @@ function paintTitle(){
 }
 // The lines above the page's edge grow and shrink with the language, the letters and the Install button.
 const grown=new ResizeObserver(paintTitle);for(const el of all('.meta,.row,#pitches'))grown.observe(el)
-// The page shows itself when its letters and papers are ready, and in any case soon.
-Promise.race([Promise.all([sync(),fonts]),new Promise(r=>setTimeout(r,2500))]).then(()=>{$('boot').remove();document.body.classList.remove('wait')})
+// The page shows itself when its letters and papers are ready and the film can be seen, and in any case soon.
+Promise.race([Promise.all([sync(),fonts,scene.film?.ready]),new Promise(r=>setTimeout(r,2500))]).then(()=>{$('boot').remove();document.body.classList.remove('wait')})
 padHint(false,true)
 function press(){fx.wake();fx.play('tick')}
 // Phones allow sound only after a touch. The match buttons do not go through press(), so every
@@ -932,4 +929,4 @@ const relabelInstall=setupInstall({isLive:()=>screen==='game',t})
 // step(n): n frames of a sixtieth of a second, with the picture. See window.checkGame.manual in frame().
 function step(n=1,k=idleKeys,shown=true){for(let i=0;i<n&&game;i++){game.update(1/120,k,net.k2);game.update(1/120,k,net.k2);if(shown||i===n-1){stepped+=1/60;view.draw(1/60,stepped,prefs.wide);hud(stepped)}}}
 let stepped=0
-if(DIAGNOSTIC)window.checkGame={manual:false,step,pingLive,get live(){return live},duelHud,get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},net,halt,fx}
+if(DIAGNOSTIC)window.checkGame={manual:false,step,pingLive,get live(){return live},duelHud,get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},net,halt,fx,scene}

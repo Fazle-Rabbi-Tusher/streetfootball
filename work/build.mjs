@@ -17,7 +17,11 @@ for(const [family,pkg,weight,subset,part] of [['Anton','anton',400,'latin'],['Co
   const name=family.replaceAll('"','');if(!licenses.includes('\n\n'+name+'\n'))licenses+='\n\n'+name+'\n'+read(root+'LICENSE')
 }
 const icon=(_,id)=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
-let html=read('index.html').replace(/@([a-z]+)/g,icon)
+// @play is an icon, but not the words that begin a rule in the few styles at the top of the page.
+let html=read('index.html').replace(/@(?!keyframes|media)([a-z]+)/g,icon)
+// The film behind the title starts with the first lines of the page (first.mjs).
+const first=await build({absWorkingDir:process.cwd(),entryPoints:['first.mjs'],bundle:true,minify:true,write:false,target:'es2020'})
+html=html.replace('/*FIRST*/',()=>first.outputFiles[0].text.trim())
 // The Install button, its sheet and the rotate-your-phone hint live in install.html, install.css and install.mjs.
 const [,button,body]=read('install.html').split(/<!-- PART \d[^>]*-->/)
 html=html.replace('<!--INSTALL_BUTTON-->',()=>button.trim()).replace('<!--INSTALL_BODY-->',()=>body.trim())
@@ -30,7 +34,8 @@ if(process.argv.includes('--test')){
   // The test page is opened straight from disk, where the home-screen icon and app details do not exist.
   fs.writeFileSync(process.argv.find(v=>/^--out=[\w-]+\.html$/.test(v))?.slice(6)||'test.html',html.replace(/<link rel="(manifest|apple-touch-icon|icon)"[^>]*>\n/g,''))
 }else{
-  // dist/ is the whole site: the page plus the icon and app details a phone reads when the game is added to its home screen.
+  // dist/ is the whole site: the page, the films that open it, and the icon and app details a phone reads when the game is added to its
+  // home screen.
   fs.writeFileSync('dist/Goli Football.html',html)
   for(const f of fs.readdirSync('assets/app'))fs.copyFileSync('assets/app/'+f,'dist/'+f)
 }

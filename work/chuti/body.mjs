@@ -101,7 +101,8 @@ import { GG } from './gg.mjs';
   let spare = false;                     // spare: the plainest body is worked out as well
 
   // rings bunched up at the far end, so that a hem can end in a crisp painted line
-  const cut = (n, at) => { const p = [0, 1]; for (const c of at) p.push(c - 0.004, c + 0.004); for (;;) { p.sort((x, y) => x - y); if (p.length > n) break; let m = 0, k = 1; for (let i = 1; i < p.length; i++) if (p[i] - p[i - 1] > m) { m = p[i] - p[i - 1]; k = i; } p.push((p[k] + p[k - 1]) / 2); } return q => p[Math.round(q * (p.length - 1))]; };   // a doubled ring wherever the colour changes
+  // Corners round a leg: doubled wherever the colour changes, and between two seams as many as parts says, evenly. One wide face would cut the leg short on that side, and the thigh comes out.
+  const cut = (at, parts) => { const p = [0, ...at.flatMap(c => [c - 0.004, c + 0.004]), 1], all = parts.flatMap((n, i) => Array.from({ length: n }, (_, j) => L_(p[i], p[i + 1], j / n))).concat(1); return q => all[Math.round(q * (all.length - 1))]; };
   const hemmed = (nv, at) => q => { const j = Math.round(q * nv); return j >= nv ? 1 : j === nv - 1 ? at + 0.012 : (j / (nv - 2)) * at; };
   // Finished parts, kept for the next kid who wears the same.
   const shelf = {};
@@ -367,7 +368,7 @@ import { GG } from './gg.mjs';
     S.grid(nu, nv, Object.assign({ u0: -0.25, u1: 0.25, uv: (u, v, p) => (crowd ? [(0.5 - Math.sin(u * TAU) * 0.5) * 0.246 + 0.002, fy(v)] : [20.5 - u * 2, up(p)]) }, body));
     S.grid(nu, nv, Object.assign({ u0: 0.25, u1: 0.75, uv: (u, v, p) => (crowd ? [0.252 + (0.5 + Math.sin(u * TAU) * 0.5) * 0.246, fy(v)] : [22 + (u - 0.25) * 2, up(p)]) }, body));
     // sleeves
-    const ds = (few ? SL.few : SL.full.concat([1.5, 2])), dn = ds.length - 1, end = SL.end, edge = end - SL.band, snu = crowd ? 6 : few ? 8 : 15;
+    const ds = (few ? SL.few : SL.full.concat([1.5, 2])), dn = ds.length - 1, end = SL.end, edge = end - SL.band, snu = crowd ? 6 : few ? 10 : 15;
     for (const s of [1, -1]) {
       const pt = (q, d, p) => { const r = curve(SL.r, d, s3), c = Math.cos(q) * r[0], z = Math.sin(q) * r[1]; let h = U.len(c, z); const h0 = h, uc = c / h, uz = z / h; for (let i = 0; i < 6; i++) { upArm(s, r[2] + uc * h, r[3] + uz * h, d, p); const f = cloth(p[0], p[1], p[2]); if (f > -2e-4) break; h -= f; if (h > h0 + 0.036) { h = h0 + 0.036; break; } } h *= 1 + (o.long ? 0 : 0.040) * Math.sin(q * 3 + 0.7) * S1((d - 0.10) / 0.09); return upArm(s, r[2] + uc * h, r[3] + uz * h, d, p); };
       const D2 = v => (v > 1.7 ? end - 0.024 : v > 1.2 ? end : v);
@@ -376,7 +377,8 @@ import { GG } from './gg.mjs';
         fn: (u, v) => { const q = u * TAU, d = D2(v); pt(q, d, P); if (v > 1.2) { const c = Math.cos(q), z = Math.sin(q); P[0] -= c * 0.0055; P[1] -= z * SA * 0.0055; P[2] -= s * z * CA * 0.0055; } else { const g = pipe(P[0], P[1], P[2]) - trunk(P[0], P[1], P[2]), lo = 0.0035 * S1((g - (crowd ? 0 : 0.006)) / 0.012); if (lo > 0) { steep(P[0], P[1], P[2], N); P[0] -= N[0] * lo; P[1] -= N[1] * lo; P[2] -= N[2] * lo; } } return P; },
         nrm: (u, v) => { const q = u * TAU, d = D2(v); if (v > 1.2 && v < 1.7) { N[0] = 0; N[1] = -CA; N[2] = SA * s; return N; } if (d < 0.13) { pt(q, d, Q); return steep(Q[0], Q[1], Q[2], N); } pt(q - 0.04, d, Q); pt(q + 0.04, d, Q2); const ax = Q2[0] - Q[0], ay = Q2[1] - Q[1], az = Q2[2] - Q[2]; pt(q, d - 0.006, Q); pt(q, d + 0.006, Q2); const bx = Q2[0] - Q[0], by = Q2[1] - Q[1], bz = Q2[2] - Q[2], m = (v > 1.7 ? -1 : 1) * s, nx = (ay * bz - az * by) * m, ny = (az * bx - ax * bz) * m, nz = (ax * by - ay * bx) * m, l = U.len(nx, ny, nz) || 1; N[0] = nx / l; N[1] = ny / l; N[2] = nz / l; return N; },
         col: (u, v) => { const t = v > edge + 0.001 && o.cuff; return dye(t ? 'trim' : 'shirt', v > 1.7 ? 0.50 : v > 1.2 ? 0.62 : few && v > end - 0.002 ? INK : 1); },
-        ax: (u, v, p) => { const g = crowd ? 1 : trunk(p[0], p[1], p[2]) - pipe(p[0], p[1], p[2]); return [-1, g < 0.05 ? g - 0.05 : 0.006 * S1(D2(v) / 0.19), 0, v < 0.10 ? S1((-Math.sin(u * TAU) - 0.62) / 0.25) * 0.9 : 0]; }, cl: (u, v) => (o.long ? [-1, 0] : [s > 0 ? 8 : 9, S1((D2(v) + 0.005) / 0.19)]), uv: (u, v) => (crowd ? NOUV : [24 + u, (o.long ? 2 : 0) + C01((end - D2(v)) / (end + 0.045))])
+        // What lies inside the trunk is left out, but only near the shoulder. Further down the sleeve goes with the arm, and that part closes the armpit when it swings away.
+        ax: (u, v, p) => { const d = D2(v), g = crowd ? 1 : trunk(p[0], p[1], p[2]) - pipe(p[0], p[1], p[2]); return [-1, g < 0.05 ? Math.max(g - 0.05, d > 0.06 ? -0.055 : -1) : 0.006 * S1(d / 0.19), 0, v < 0.10 ? S1((-Math.sin(u * TAU) - 0.62) / 0.25) * 0.9 : 0]; }, cl: (u, v) => (o.long ? [-1, 0] : [s > 0 ? 8 : 9, S1((D2(v) + 0.005) / 0.19)]), uv: (u, v) => (crowd ? NOUV : [24 + u, (o.long ? 2 : 0) + C01((end - D2(v)) / (end + 0.045))])
       });
     }
     collar(S, o, ytop);
@@ -401,7 +403,7 @@ import { GG } from './gg.mjs';
     const long = o.long, few = o.few; S.part = 0;
     for (const s of [1, -1]) {
       const t = [0, -CA, SA * s], ar = s > 0 ? B.armR : B.armL, a0 = long ? 0.34 : 0.095, a1 = AL + 0.004, len = a1 - a0, at = d => upArm(s, 0, 0, d, [0, 0, 0]);
-      const R = [[0.04, 0.0330, 0.0310], [0.12, 0.0340, 0.0320], [0.185, 0.0345, 0.0335], [0.215, 0.0345, 0.0335, 0.001], [0.27, 0.0378, 0.0350, 0.002], [0.33, 0.0325, 0.0300, 0.001], [0.385, 0.0252, 0.0205], [0.43, 0.0245, 0.0175]], rr = [0, 0, 0, 0], rows = []; for (let i = 0; i <= 12; i++) { const d = a0 + len * i / 12; curve(R.map(q => (q.length < 4 ? [q[0], q[1], q[2], 0] : q)), d, rr); rows.push([i / 12, rr[0], rr[1], rr[2]]); }
+      const R = [[0.04, 0.0330, 0.0310], [0.12, 0.0340, 0.0320], [0.185, 0.0345, 0.0335], [0.215, 0.0345, 0.0335, 0.001], [0.27, 0.0378, 0.0350, 0.002], [0.33, 0.0325, 0.0300, 0.001], [0.385, 0.0252, 0.0205], [0.43, 0.0245, 0.0175]], rr = [0, 0, 0, 0], rows = []; for (let i = 0; i <= 12; i++) { const d = a0 + len * i / 12, k = long || o.crowd ? 1 : 1 - 0.30 * S1((0.158 - d) / 0.045); curve(R.map(q => (q.length < 4 ? [q[0], q[1], q[2], 0] : q)), d, rr); rows.push([i / 12, rr[0] * k, rr[1] * k, rr[2]]); }
       S.limb(at(a0), t, [1, 0, 0], len, rows, o.crowd ? 5 : few ? 7 : 12, long ? 3 : o.crowd ? 5 : few ? 6 : 13, { col: dye('skin'), ax: (u, v) => [-1, 0, 1, long ? 0 : 1 - S1((a0 + v * len - 0.150) / 0.035)], w: (u, v) => { const d = a0 + v * len, e = S1((d - D.upper + 0.035) / 0.07), h = S1((d - AL + 0.02) / 0.03); return [ar, 1 - e, ar + 1, e * (1 - h) + 0.001, ar + 2, e * h]; } });
     }
   }
@@ -440,12 +442,12 @@ import { GG } from './gg.mjs';
     const y0 = 0.715, y1 = longP ? 0.095 : capri ? 0.225 : SHORT, len = y0 - y1, R = !crowd && longP ? [[0, 0.060, 0.050], [0.08, 0.070, 0.060], [0.16, 0.077, 0.066], [0.27, 0.087, 0.077], [0.42, 0.088, 0.080], [0.58, 0.084, 0.078], [0.8, 0.078, 0.074], [0.95, 0.082, 0.078], [1, 0.080, 0.076]]
       : !crowd && capri ? [[0, 0.060, 0.050], [0.10, 0.071, 0.061], [0.20, 0.078, 0.067], [0.34, 0.090, 0.079], [0.55, 0.093, 0.085], [0.8, 0.091, 0.085], [1, 0.095, 0.089]] : !crowd ? [[0, 0.060, 0.050], [0.17, 0.073, 0.062], [0.34, 0.080, 0.068], [0.50, 0.090, 0.078], [0.68, 0.099, 0.086], [0.86, 0.106, 0.091], [1, 0.110, 0.094]]
       : longP ? [[0, 0.074, 0.062], [0.16, 0.096, 0.082], [0.42, 0.088, 0.080], [0.58, 0.084, 0.078], [0.8, 0.078, 0.074], [0.95, 0.082, 0.078], [1, 0.080, 0.076]] : capri ? [[0, 0.074, 0.062], [0.2, 0.097, 0.083], [0.55, 0.093, 0.085], [0.8, 0.091, 0.085], [1, 0.095, 0.089]] : [[0, 0.074, 0.062], [0.34, 0.095, 0.081], [0.68, 0.102, 0.088], [0.86, 0.107, 0.092], [1, 0.111, 0.095]];
-    const base = longP ? [0, 0.09, 0.18, 0.28, 0.38, 0.46, 0.52, 0.58, 0.66, 0.76, 0.86, 0.94, 1] : capri ? [0, 0.12, 0.24, 0.38, 0.50, 0.58, 0.66, 0.76, 0.87, 0.95, 1] : [0, 0.14, 0.28, 0.42, 0.56, 0.70, 0.83, 0.93, 1], rowF = longP ? [0, 0.2, 0.38, 0.50, 0.62, 0.8, 0.985, 1] : capri ? [0, 0.22, 0.44, 0.58, 0.74, 0.978, 1] : [0, 0.25, 0.5, 0.75, 0.972, 1], row = few ? rowF : base.concat([1.5, 2]), nv = row.length - 1, nu = crowd ? 7 : few ? 9 : 18;
+    const base = longP ? [0, 0.09, 0.18, 0.28, 0.38, 0.46, 0.52, 0.58, 0.66, 0.76, 0.86, 0.94, 1] : capri ? [0, 0.12, 0.24, 0.38, 0.50, 0.58, 0.66, 0.76, 0.87, 0.95, 1] : [0, 0.14, 0.28, 0.42, 0.56, 0.70, 0.83, 0.93, 1], rowF = longP ? [0, 0.2, 0.38, 0.50, 0.62, 0.8, 0.985, 1] : capri ? [0, 0.22, 0.44, 0.58, 0.74, 0.978, 1] : [0, 0.25, 0.5, 0.75, 0.972, 1], row = few ? rowF : base.concat([1.5, 2]), nv = row.length - 1, ring = few ? [3, 1, 2, 1, 7] : [3, 1, 2, 1, 11], nu = crowd ? 7 : few ? 14 : 18;      // (in the plainest body, every other corner: both edges of the stripe are among them)
     for (const s of [1, -1]) {
       const th = s > 0 ? B.thighR : B.thighL, bu = s > 0 ? B.butR : B.butL, hz = D.hipZ * s; S.low = true;
       const pt = (q, v, p) => { const r = curve(R, v, rr), k = 1 + (longP ? 0.012 : 0.030) * Math.sin(q * 4 + 0.9 + s) * S1((v - 0.45) / 0.55), c = Math.cos(q), z = Math.sin(q); p[0] = c * r[0] * k; p[1] = y0 - v * len; p[2] = hz * 1.03 + z * r[1] * k + (longP ? 0 : 0.004 * s * v); return p; }, A = [0, 0, 0], C2 = [0, 0, 0];
       S.grid(nu, nv, {
-        vs: t => row[Math.round(t * nv)], us: crowd || !o.stripe ? null : cut(nu, s > 0 ? [0.185, 0.315] : [0.685, 0.815]), flip: false,
+        vs: t => row[Math.round(t * nv)], us: crowd || !o.stripe ? null : s > 0 ? cut([0.185, 0.315], ring) : cut([0.685, 0.815], [...ring].reverse()), flip: false,
         fn: (u, v) => { const q = u * TAU; pt(q, Math.min(1, v), P); if (v > 1.1) { P[0] -= Math.cos(q) * 0.006; P[2] -= Math.sin(q) * 0.006; P[1] += v > 1.6 ? 0.026 : -0.001; } return P; },
         nrm: (u, v) => { const q = u * TAU, t = Math.min(1, v); if (v > 1.1 && v < 1.6) { N[0] = 0; N[1] = -1; N[2] = 0; return N; } pt(q - 0.03, t, A); pt(q + 0.03, t, C2); const ax = C2[0] - A[0], az = C2[2] - A[2]; pt(q, Math.max(0, t - 0.01), A); pt(q, Math.min(1, t + 0.01), C2); const bx = C2[0] - A[0], by = longer(C2[1]) - longer(A[1]), bz = C2[2] - A[2], m = v > 1.6 ? -1 : 1, nx = -az * by, ny = az * bx - ax * bz, nz = ax * by, l = U.len(nx, ny, nz) || 1; N[0] = nx / l * m; N[1] = ny / l * m; N[2] = nz / l * m; return N; },
         col: (u, v) => { const side = Math.sin(u * TAU) * s; return dye(o.stripe && side > 0.9178 && v > 0.03 ? 'side' : 'shorts', v > 1.6 ? 0.45 : v > 1.1 ? 0.6 : few && v > 0.99 ? INK : 1); },
@@ -520,7 +522,8 @@ import { GG } from './gg.mjs';
     wear(L); head(S, L, q); yield; hair(S, L, q, rng); wear(null); yield;
     stamp(S, 'shirt|' + neck + long + cuff + o.hem + tag, pal, T => shirt(T, o));
     // The belly bends as the shirt above it does. Hung on the spine alone, it came out through the back whenever he leant forward.
-    if (!crowd) stamp(S, 'belly' + tag, pal, T => T.limb([0, 1.0, 0], [0, -1, 0], [1, 0, 0], 0.24, [[0, 0.080, 0.112], [0.6, 0.082, 0.112], [1, 0.088, 0.118]], few ? 8 : 14, few ? 2 : 4, { col: dye('skin'), ax: (u, v) => [-1, 0, 1, 1 - S1((v - 0.55) / 0.2)], w: (u, v) => { const a = S1((0.14 - 0.24 * v) / 0.13); return [B.chest, a, B.spine, (1 - a) * (1 - v) + 0.001, B.hips, (1 - a) * v]; } })); yield;
+    // It ends below the armpits: higher up it would only come out beside an arm that reaches forward.
+    if (!crowd) stamp(S, 'belly' + tag, pal, T => T.limb([0, 0.90, 0], [0, -1, 0], [1, 0, 0], 0.14, [[0, 0.081, 0.112], [0.3, 0.082, 0.112], [1, 0.088, 0.118]], few ? 8 : 14, few ? 2 : 4, { col: dye('skin'), ax: (u, v) => [-1, 0, 1, 1 - S1((v - 0.23) / 0.34)], w: (u, v) => { const a = S1((0.04 - 0.14 * v) / 0.13); return [B.chest, a, B.spine, (1 - a) * (1 - v) + 0.001, B.hips, (1 - a) * v]; } })); yield;
     stamp(S, 'arms|' + long + tag, pal, T => arms(T, o)); yield; stamp(S, 'hands|' + o.glove + tag, pal, T => hands(T, o)); yield; if (L.wrist && !o.glove && !crowd && !(long && L.wrist === 'band')) stamp(S, 'wrist|' + L.wrist + tag, pal, T => wrist(T, L.wrist, few));
     if (pants === 'skirt') skirt(S, L, q); else stamp(S, 'shorts|' + pants + stripe + tag, pal, T => shorts(T, o)); yield;
     stamp(S, 'legs|' + pants + shoe + sock + tag, pal, T => legs(T, o));
@@ -695,7 +698,7 @@ import { GG } from './gg.mjs';
   // Fingers are bent here, not by bones: first the middle joint, then the knuckle, then the whole hand at the wrist.
   // uHand, three rows a hand: how far index, middle, ring and little finger are closed (0 .. 1) | fingers apart, thumb across the palm, thumb out, thumb bent | wrist in, wrist sideways
   const HAND = `
-    uniform vec3 uCloth[12]; uniform vec4 uHand[6]; uniform float uHk, uSoak, uSeat;
+    uniform vec3 uCloth[12]; uniform vec4 uHand[6]; uniform float uHk, uSoak, uSeat, uPlain;
     vec2 turned(vec2 v, float a){ float c = cos(a), s = sin(a); return vec2(v.x * c + v.y * s, v.y * c - v.x * s); }
     void hand(inout vec3 p, inout vec3 n, float f){
       float m = p.z > 0.0 ? 1.0 : -1.0; int h = p.z > 0.0 ? 0 : 3; vec4 cu = uHand[h], th = uHand[h + 1], wr = uHand[h + 2];
@@ -713,6 +716,9 @@ import { GG } from './gg.mjs';
       float t = wr.x * smoothstep(-0.018, 0.016, q.y); q.yz = turned(q.yz, t); k.yz = turned(k.yz, t); t = wr.y * smoothstep(-0.018, 0.016, q.y); q.xy = turned(q.xy, t); k.xy = turned(k.xy, t);
       q *= uHk; a = W + T * q.y + S * q.z; b = T * k.y + S * k.z; p = vec3(q.x + ${f3([D.shX])}, a.x, a.y * m); n = vec3(k.x, b.x, b.y * m);
     }`;
+  // How far sleeves and the legs of the shorts swing: front and back, toward the body, away from it. Beside a limb there is less room than in front of it, or it comes out through the cloth.
+  // Second row: in the plainest body, whose cloth has fewer corners
+  const SLACK = [[0.046, 0.032, 0.024], [0.030, 0.030, 0.024], [0.040, 0.022, 0.020], [0.030, 0.030, 0.010]].map(v => 'vec3(' + f3(v) + ')');
   const MOVE = `
       #include <skinbase_vertex>
       vec3 objectNormal = normal, transformed = position;
@@ -720,22 +726,28 @@ import { GG } from './gg.mjs';
       if (tuv.x > 19.0 && tuv.x < 25.5) transformed -= normal * uSoak * 0.007 * smoothstep(0.0, 0.05, abs(position.z) + abs(position.x) - 0.10);      // wet cloth clings
       #include <skinnormal_vertex>
       #include <skinning_vertex>
-      if (cl.x > -0.5 && cl.x < 12.0 && cl.y > 0.0) {
+      vec3 w0 = transformed; bool swings = cl.x > -0.5 && cl.x < 12.0 && cl.y > 0.0;
+      if (swings) {
         vec3 o = uCloth[int(cl.x)]; if (cl.x < 8.0) { float i = floor(cl.x); o = mix(uCloth[int(i)], uCloth[int(mod(i + 1.0, 8.0))], smoothstep(0.0, 1.0, cl.x - i)); }
-        vec3 w0 = transformed; transformed += o * cl.y; objectNormal += (o - objectNormal * dot(o, objectNormal)) * cl.y * 2.2;
+        transformed += o * cl.y; objectNormal += (o - objectNormal * dot(o, objectNormal)) * cl.y * 2.2;
         if (cl.x < 8.0) for (int m = 0; m < 2; m++) {                                             // the shirt lies on a thigh that is lifted or swung back, it does not go through it
           mat4 J = getBoneMatrix(m == 0 ? ${B.thighR}.0 : ${B.thighL}.0); vec3 l = (transformed - (J * vec4(0.0, ${D.hipY}, m == 0 ? ${D.hipZ} : -${D.hipZ}, 1.0)).xyz) * mat3(J) / dot(J[0].xyz, J[0].xyz); vec2 d = vec2(cos(cl.x * 0.7853982), sin(cl.x * 0.7853982));
           float r = (uSeat - 0.007 * smoothstep(0.7, 0.3, dot(normal.xz, d))) * smoothstep(0.05, -0.05, l.y), p = dot(l.xz, d), q = dot(l.xz, l.xz) - r * r; if (q < 0.0) { q = min(sqrt(p * p - q) - p, 0.35 * cl.y); vec3 e = J[0].xyz * d.x + J[2].xyz * d.y; transformed += e * q; objectNormal += e * min(q * 14.0, 1.2); }
         }
         if (cl.x < 8.0) { vec3 U = getBoneMatrix(${B.hips}.0)[1].xyz; float up = dot(transformed - w0, U) / dot(U, U) - 0.105 * cl.y; if (up > 0.0) transformed -= U * up; }      // and it rides up only so far, or it would fold through itself
       }
-      if (ax.y > 0.0) { float f = sin(uTime * 11.0 + position.y * 19.0 + position.x * 13.0 + uSeed) * 0.5 + sin(uTime * 17.0 + position.z * 23.0 + uSeed) * 0.35; transformed += (uFlap * (0.8 + 0.5 * f) + vec3(uWind.x, 0.0, uWind.y) * (0.5 + 0.6 * f)) * ax.y * 2.0 * (1.0 - 0.7 * uSoak); }`;
+      if (ax.y > 0.0) { float f = sin(uTime * 11.0 + position.y * 19.0 + position.x * 13.0 + uSeed) * 0.5 + sin(uTime * 17.0 + position.z * 23.0 + uSeed) * 0.35; transformed += (uFlap * (0.8 + 0.5 * f) + vec3(uWind.x, 0.0, uWind.y) * (0.5 + 0.6 * f)) * ax.y * 2.0 * (1.0 - 0.7 * uSoak); }
+      if (swings && cl.x > 7.5) {                                                                // whatever moved it, it lies on the arm or the leg in it
+        bool arm = cl.x < 9.5; float m = cl.x < 8.5 || cl.x > 9.5 && cl.x < 10.5 ? 1.0 : -1.0; mat4 J = getBoneMatrix(arm ? (m > 0.0 ? ${B.slvR}.0 : ${B.slvL}.0) : m > 0.0 ? ${B.thighR}.0 : ${B.thighL}.0);
+        vec3 o = transformed - w0, F = J[0].xyz, O = arm ? J[1].xyz * ${SA.toFixed(5)} + J[2].xyz * ${CA.toFixed(5)} * m : J[2].xyz * m, R = arm ? mix(${SLACK[0]}, ${SLACK[2]}, uPlain) : mix(${SLACK[1]}, ${SLACK[3]}, uPlain);
+        float s = dot(F, F), f = dot(o, F) / s, w = dot(o, O) / s, l = length(vec2(f / R.x, w / (w > 0.0 ? R.z : R.y))) / cl.y; if (l > 1.0) transformed -= (F * f + O * w) * (1.0 - 1.0 / l);
+      }`;
   // how thick a thigh is in these trousers, and a little more: nothing of the shirt may be nearer to the bone than that
   const SEAT = Y.seat = L => ((L && L.pants === 'long' ? 0.104 : L && L.pants === 'capri' ? 0.108 : 0.116) + Math.max(0, (L && L.fat) || 0) * 0.011);
   Y.material = function (sheet, L) {
     const T = G.THREE, N = GG.toon, V3 = T.Vector3, e = (L && L.eyes) || EYES0, ir = IRIS[e.iris || 0].map(c => new V3(...lin(c))), arr = (n, f) => Array.from({ length: n }, f), k = {
       tSheet: { value: sheet }, tFold: { value: folds() }, uFace: { value: new T.Vector3() }, uEyes: { value: new T.Vector2() }, uBlink: { value: 0 }, uMud: { value: 0 }, uSoak: { value: 0 }, uFlap: { value: new V3() }, uHot: { value: 0 }, uSeed: { value: Math.random() * 9 },
-      uCloth: { value: arr(12, () => new V3()) }, uHand: { value: arr(6, (q, i) => (i % 3 === 0 ? new T.Vector4(0.3, 0.36, 0.42, 0.48) : i % 3 === 1 ? new T.Vector4(0.1, 0.35, 0, 0.25) : new T.Vector4())) }, uHk: { value: L && L.gloves ? HK.glove : HK.hand }, uSeat: { value: SEAT(L) }, uGhost: { value: 1 }, uFold: { value: new V3(1, 0, 0) },
+      uCloth: { value: arr(12, () => new V3()) }, uHand: { value: arr(6, (q, i) => (i % 3 === 0 ? new T.Vector4(0.3, 0.36, 0.42, 0.48) : i % 3 === 1 ? new T.Vector4(0.1, 0.35, 0, 0.25) : new T.Vector4())) }, uHk: { value: L && L.gloves ? HK.glove : HK.hand }, uSeat: { value: SEAT(L) }, uPlain: { value: 0 }, uGhost: { value: 1 }, uFold: { value: new V3(1, 0, 0) },
       uIrisA: { value: ir[0] }, uIrisB: { value: ir[1] }, uEyeP: { value: new T.Vector4(EX * e.apart, EY, EYE * 15.4 * Math.pow(e.w / 25, 0.5), EYE * (16.9 + (e.h - 16) * 0.32)) }
     }, uniforms = N.uniforms(k), HEAD = 'attribute vec4 ax; attribute vec2 tuv, cl; attribute vec3 color; uniform vec3 uFlap, uWind; uniform float uTime, uSeed;\n#include <skinning_pars_vertex>\n' + HAND;
     const m = new T.ShaderMaterial({
