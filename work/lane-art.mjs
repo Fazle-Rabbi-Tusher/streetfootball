@@ -2,7 +2,7 @@
 // signs and posters, the ground, and the shade that roofs and trees throw over the whole place.
 // Units are those of the small pitch (see lane.mjs). lane.mjs builds the relief and lays these pictures on it.
 import * as T from 'three'
-import {canvas} from './art.mjs'
+import {canvas,canvasBit} from './art.mjs'
 import {K,clamp,patches} from './physics.mjs'
 import {letters,tiger,peacock,lotus,rays,film} from './murals.mjs'
 /** The light of the lane: a hot afternoon that falls in over the left shoulder, and a deep blue night. */
@@ -116,10 +116,10 @@ function sunny(g,p){
   g.globalCompositeOperation='source-over'
 }
 /** All fronts in one picture, and their light in a second one of half the size. */
-export function fronts(plans){
+export function* fronts(plans){
   const at=(g,p,draw)=>{g.save();g.beginPath();g.rect(p.at[0]-1,p.at[1]-p.h*S-1,p.w*S+2,p.h*S+2);g.clip();g.translate(...p.at);draw(g,p);g.restore()}
-  reseed(4021);const map=canvas(A,A,g=>{g.fillStyle='#8d8070';g.fillRect(0,0,A,A);for(const p of plans)at(g,p,p.paint||front)})
-  const sun=canvas(A/2,A/2,g=>{g.fillStyle='#f00';g.fillRect(0,0,A,A);g.scale(.5,.5);for(const p of plans)if(!p.paint)at(g,p,sunny)});sun.colorSpace=T.NoColorSpace
+  reseed(4021);const map=yield* canvasBit(A,A,function*(g){g.fillStyle='#8d8070';g.fillRect(0,0,A,A);for(const p of plans){at(g,p,p.paint||front);yield}})
+  const sun=yield* canvasBit(A/2,A/2,function*(g){g.fillStyle='#f00';g.fillRect(0,0,A,A);g.scale(.5,.5);for(const p of plans)if(!p.paint){at(g,p,sunny);yield}});sun.colorSpace=T.NoColorSpace
   return {map,sun}
 }
 /** The wall of the yard: a painted tiger with a ball, a peacock and the notice of the final. */
@@ -150,11 +150,11 @@ function goods(g,kind,u,y,wide,row){
     else{const h=17+rnd()*12;g.fillStyle=c;g.fillRect(x,y-h,7.5,h);g.fillStyle=lit;g.fillRect(x,y-h+4,7.5,2);g.fillStyle=low;g.fillRect(x+6,y-h,1.6,h)}
   }
 }
-export function prints(){
+export function* prints(){
   reseed(911)
   const glowing=document.createElement('canvas');glowing.width=glowing.height=A
   const e=glowing.getContext('2d');e.fillStyle='#000';e.fillRect(0,0,A,A)
-  const map=canvas(A,A,g=>{
+  const map=yield* canvasBit(A,A,function*(g){
     g.fillStyle='#8a8270';g.fillRect(0,0,A,A)
     const cell=(name,x,y,w,h,draw)=>{cells[name]=[x+1,y+1,w-2,h-2];g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.translate(x,y);draw(g,w,h);g.restore()}
     const glow=(x,y,w,h,col,k=1)=>{const q=e.createRadialGradient(x+w/2,y+h*.3,2,x+w/2,y+h/2,max(w,h)*.8);q.addColorStop(0,col);q.addColorStop(1,'#1c0d03');e.globalAlpha=k;e.fillStyle=q;e.fillRect(x,y,w,h);e.globalAlpha=1}
@@ -169,6 +169,7 @@ export function prints(){
         else{for(const s of [-1,1]){c.beginPath();c.arc(x+s*16,y-22,13,s>0?2.4:.7,s>0?7.6:-4.4,s<0);c.arc(x+s*13,y+24,16,s>0?-2:-1.1,s>0?2.2:-5.3,s<0);c.stroke()}c.beginPath();c.moveTo(x,48);c.lineTo(x,h-34);c.stroke()}
         c.beginPath();c.arc(x,27,8,0,TAU);c.stroke()}
     }))
+    yield
     // Louvred leaves of shutters, the paint chipped off along the edges.
     ;['#2f6d5a','#3f6f86','#7a4f34','#8f8a4c'].forEach((col,i)=>cell('leaf'+i,600+i*76,0,76,200,(c,w,h)=>{
       c.fillStyle=tone(col,-.06);c.fillRect(0,0,w,h);for(const [y,k] of [[12,80],[106,82]])for(let v=0;v<k;v+=9){c.fillStyle='#15202a';c.fillRect(11,y+v,w-22,3);c.fillStyle=tone(col,.05+rnd()*.06);c.fillRect(11,y+v+3,w-22,4);c.fillStyle='#ffffff40';c.fillRect(11,y+v+3,w-22,1.3)}
@@ -178,6 +179,7 @@ export function prints(){
     // Chalk on a slate: the price of tea.
     cell('slate',906,112,110,88,(c,w,h)=>{c.fillStyle='#6b4a30';c.fillRect(0,0,w,h);c.fillStyle='#24312e';c.fillRect(6,6,w-12,h-12);letters(c,'চা ৮৳',w/2,28,28,'#f3efe0',90);letters(c,'পুরি ৫৳',w/2,60,24,'#ffd98a',90)})
     cell('stairs',1018,0,150,200,(c,w,h)=>{c.fillStyle='#231a22';c.fillRect(0,0,w,h);for(let i=0;i<10;i++){const v=52+i*9;c.fillStyle='rgb('+[v*1.15,v*.86,v*.72].map(round)+')';c.fillRect(12+i*2,h-(i+1)*15,w-24-i*4,13);c.fillStyle='#ffd9a055';c.fillRect(12+i*2,h-(i+1)*15,w-24-i*4,2)}fade(c,0,0,w,h*.7,'#0d0912',.9,'down')});glow(1018,0,150,200,'#c98a44',.65)
+    yield
     // Windows. The first is shut; the others are lit at night in one tone or another.
     const pane=(c,w,h,{inside='#2a3440',cloths,shut,fan,bars='#d9ceb0',who})=>{
       const top=fan?w/2:0;c.fillStyle=inside;c.fillRect(0,0,w,h);fade(c,0,0,w,h*.8,'#0a0a14',.85,'down')
@@ -192,6 +194,7 @@ export function prints(){
     const windows=[[{shut:'#3f7a68'}],[{cloths:'#c98a4a'},'#ffc266'],[{cloths:'#a8607a',who:'#d9a23a'},'#ffbe60'],[{inside:'#31454f'},'#d3e8ff'],[{cloths:'#e6d2a0'},'#ffd894'],[{shut:'#8a5a3a'}]]
     windows.forEach(([o,lit],i)=>{cell('win'+i,1172+i*146,0,144,200,(c,w,h)=>pane(c,w,h,o));if(lit){shine(cells['win'+i],.75,lit);e.globalCompositeOperation='lighter';glow(1175+i*146,3,138,194,lit,.55);e.globalCompositeOperation='source-over'}})
     ;[[{fan:1,shut:'#2f6d5a'},'#806040'],[{fan:1,cloths:'#e0a24a'},'#ffc266'],[{fan:1,cloths:'#3f7a9a',who:'#c94a3a'},'#ffd08a'],[{fan:1,shut:'#3f6f86'},'#806040']].forEach(([o,lit],i)=>{cell('arch'+i,1376+i*168,728,166,262,(c,w,h)=>pane(c,w,h,o));shine(cells['arch'+i],.8,lit);if(!o.shut){e.globalCompositeOperation='lighter';glow(1379+i*168,731,160,256,lit,.5);e.globalCompositeOperation='source-over'}})
+    yield
     // Shop signs, lettered by hand: a drop shadow, a border and the dust of the street.
     ;[['tea','মামুন টি স্টল','চা • বিস্কুট • পান','#8c2420','#ffe9a8'],['store','মিতালী স্টোর','চাল • ডাল • তেল • মসলা','#2a4f8c','#ffe07a'],['bread','শাহী বাকরখানি','গরম গরম, সকাল-বিকাল','#e2a42c','#7c1712'],['tailor','রঙধনু টেইলার্স','পাঞ্জাবি ও স্কুল ড্রেস','#17685e','#fff0c4'],['books','আদর্শ লাইব্রেরি','বই • খাতা • কলম','#efe2be','#1d3f8c'],['salon','সোনালী সেলুন','চুল • দাড়ি • ম্যাসাজ','#31264a','#ffcf4a'],['pharmacy','নিরাময় ফার্মেসি','দিন-রাত খোলা','#f1eee2','#157a4c'],['cycle','ভাই ভাই সাইকেল','মেরামত ও যন্ত্রাংশ','#d0602a','#fff3d6']].forEach(([name,text,more,back,ink],i)=>{
       cell(name,(i%4)*512,208+(i>>2)*104,512,100,(c,w,h)=>{
@@ -199,6 +202,7 @@ export function prints(){
         for(const s of [-1,1])lotus(c,w/2+s*(w/2-40),h*.66,21);const deep=tone(back,-.24);letters(c,text,w/2+3,h*.45+4,h*.5,deep,w-150);letters(c,text,w/2,h*.45,h*.5,ink,w-150);letters(c,more,w/2,h*.82,h*.18,ink,w-150);worn(c,w,h,.7)
       });shine(cells[name],.8,'#ffe2b0')
     })
+    yield
     // Rooms of shops: shelves full of goods in the light of one bulb.
     ;[['roomTea',3,'#7a4a28'],['roomStore',5,'#6a4630'],['roomBread',7,'#8a5a30'],['roomTailor',2,'#4f4a5a'],['roomBooks',6,'#6a4a30'],['roomPharmacy',1,'#4f6a5f']].forEach(([name,kind,back],i)=>{
       cell(name,i*341,420,341,300,(c,w,h)=>{
@@ -209,26 +213,31 @@ export function prints(){
         c.fillStyle='#fff3c8';c.beginPath();c.arc(w/2,30,7,0,TAU);c.fill();mist(c,w/2,34,90,70,'#ffd88a',.5)
       });shine(cells[name],1,'#ffd9a4');e.globalCompositeOperation='lighter';glow(i*341,420,341,170,'#8a5c26',.6);e.globalCompositeOperation='source-over'
     })
+    yield
     // Roller shutters with old notices.
     ;[['shut1','#5f8088'],['shut2','#9a7a58']].forEach(([name,col],i)=>cell(name,i*340,728,340,262,(c,w,h)=>{
       c.fillStyle=col;c.fillRect(0,0,w,h);for(let y=0;y<h;y+=11){c.fillStyle='#ffffff38';c.fillRect(0,y,w,3);c.fillStyle='#1a203048';c.fillRect(0,y+7,w,4)}
       letters(c,i?'ভাড়া হবে':'বন্ধ',w/2,h*.36,i?52:62,'#f3e8ccb0',300);for(let k=0;k<5;k++){const x=16+k*62+rnd()*14,y=140+rnd()*46;c.save();c.translate(x,y);c.rotate((rnd()-.5)*.14);c.fillStyle=any(['#e6d6b0','#d8a84a','#c4d0cc','#e0b0a0']);c.fillRect(0,0,48,62);c.fillStyle='#5a2a3a90';for(let j=0;j<6;j++)c.fillRect(6,8+j*8,20+rnd()*18,3.5);c.restore()}
       dabs(c,0,h*.75,w,h*.25,['#8a5a34','#6b4a34','#a87040'],26,26,10,1.57,.45);worn(c,w,h,2)}))
+    yield
     // Doors: carved old wood, blue planks and a flush door.
     ;[['door1','#8a4f2c'],['door2','#2f6f7c'],['door3','#4f7a4c']].forEach(([name,col],i)=>cell(name,690+i*170,728,170,262,(c,w,h)=>{
       c.fillStyle=tone(col,-.16);c.fillRect(0,0,w,h);for(const x of [6,w/2+1]){const q=w/2-8;c.fillStyle=col;c.fillRect(x,6,q,h-8);dabs(c,x+4,8,q-8,h-14,[tone(col,.05),tone(col,-.05),tone(col,.02,.02)],26,60,7,1.57,.5);for(const [y,k] of [[18,.2],[.27*h,.3],[.62*h,.32]]){c.fillStyle='#180d1280';c.fillRect(x+9,y,q-18,h*k);c.fillStyle=tone(col,.06);c.fillRect(x+13,y+5,q-24,h*k-8);c.fillStyle='#ffe9c050';c.fillRect(x+13,y+5,2,h*k-8);c.fillRect(x+13,y+h*k-5,q-24,2);c.fillStyle='#180d1250';if(i<1){c.beginPath();c.ellipse(x+q/2,y+h*k/2,q*.2,h*k*.3,0,0,TAU);c.fill()}else c.fillRect(x+q/2-1,y+5,3,h*k-8)}}
       c.fillStyle='#e6bc52';c.beginPath();c.arc(w/2-9,h*.55,5,0,TAU);c.arc(w/2+11,h*.55,5,0,TAU);c.fill();fade(c,0,0,w,h*.35,'#120a1c',.75,'down');fade(c,0,0,w*.35,h,'#120a1c',.6,'right');worn(c,w,h)}))
     cell('cup',1200,728,170,130,(c,w,h)=>{c.fillStyle='#17685e';c.fillRect(0,0,w,h);rays(c,w/2,h*.6,120,'#17685e','#2a8a78',16);const x=80,y=74,r=30;c.fillStyle='#fff8e6';c.beginPath();c.moveTo(x-r,y-r*.5);c.lineTo(x+r,y-r*.5);c.quadraticCurveTo(x+r*.8,y+r*.7,x,y+r*.7);c.quadraticCurveTo(x-r*.8,y+r*.7,x-r,y-r*.5);c.fill();c.strokeStyle='#fff8e6';c.lineWidth=5;c.beginPath();c.arc(x+r,y-3,r*.32,-1.4,1.6);c.stroke();c.lineWidth=3;for(const k of [-.4,.1,.6]){c.beginPath();c.moveTo(x+k*r,y-r*.8);c.quadraticCurveTo(x+k*r+r*.3,y-r*1.1,x+k*r,y-r*1.45);c.stroke()}});shine(cells.cup,.7,'#ffe2b0')
     cell('barber',1200,860,170,130,(c,w,h)=>{c.fillStyle='#8fb6b8';c.fillRect(0,0,w,h);c.fillStyle='#d6ecec';c.beginPath();c.moveTo(20,h);c.lineTo(80,0);c.lineTo(120,0);c.lineTo(60,h);c.fill();c.strokeStyle='#7a4a2c';c.lineWidth=14;c.strokeRect(0,0,w,h)})
+    yield
     // Posters: painted cinema bills with invented names, tuition, a fair.
-    for(let i=0;i<10;i++)cell('bill'+i,i*150,1000,150,200,(c,w,h)=>{
+    for(let i=0;i<10;i++){yield;cell('bill'+i,i*150,1000,150,200,(c,w,h)=>{
       if(i<5)film(c,w,h,i)
       else{const [back,ink]=[['#e8dcb8','#1f3f7a'],['#d9a83a','#6a1a18'],['#e8dcb8','#8c1f2a'],['#2f7a6a','#ffeab0'],['#f0c8b0','#4a2048']][i-5];c.fillStyle=back;c.fillRect(0,0,w,h)
         if(i%2)for(const [k,t] of ['পড়াতে চাই','অংক • ইংরেজি','যোগাযোগ করুন'].entries())letters(c,t,w/2,42+k*52,28,ink,130);else{lotus(c,w/2,96,50);letters(c,'নববর্ষ মেলা',w/2,150,32,ink,136)}}
       worn(c,w,h,1.4);c.fillStyle='#cfc4aa';for(let k=0;k<3;k++){c.beginPath();const x=rnd()*w,y=any([0,h]);c.moveTo(x-18,y);c.lineTo(x+rnd()*20,y+(y?-1:1)*rnd()*34);c.lineTo(x+22,y);c.fill()}
-    })
+    })}
+    yield
     // The hoarding on a roof: this week's film.
     cell('hoarding',1504,1000,540,200,(c,w,h)=>{film(c,w,h,5);worn(c,w,h,.4)});shine(cells.hoarding,.9,'#ffe6bc')
+    yield
     // Fronts of houses further off, the picture without relief.
     ;[['#dfae6a','#f6e6c2','#4f7a68'],['#7fa8b0','#f0e6cc','#8a5a3a'],['#d08a78','#f8e4c8','#3f6f7a'],['#c4b48a','#e8dcbc','#7a5a44']].forEach(([wall,trim,wood],i)=>cell('far'+i,i*512,1216,512,820,(c,w,h)=>{
       c.fillStyle=wall;c.fillRect(0,0,w,h);dabs(c,0,0,w,h,[tone(wall,.05),tone(wall,-.05,.02),tone(wall,.02,-.02)],260,90,30,.1,.35);for(let k=0;k<12;k++)mist(c,rnd()*w,rnd()*h,between(40,120),between(40,120),any(['#4a4560','#fff0cc','#5a4a50']),.24);for(let k=0;k<5;k++)bare(c,rnd()*w,rnd()*h,between(12,40),between(10,26))
@@ -245,35 +254,39 @@ export function prints(){
       }
     }))
   })
+  yield
   const half=canvas(A/2,A/2,g=>{g.imageSmoothingQuality='high';g.drawImage(glowing,0,0,A/2,A/2)})
   return {map,glow:half}
 }
 
 // ---- The ground
 /** One tile of old asphalt, 3 units wide, that repeats without a seam: small stones over the big picture. */
-export function grit(){
-  reseed(31);const N=512,t=canvas(N,N,g=>{
+export function* grit(){
+  reseed(31);const N=512,t=yield* canvasBit(N,N,function*(g){
     g.fillStyle='#808080';g.fillRect(0,0,N,N);const again=(x,y,r,fn)=>{for(const i of [-N,0,N])for(const j of [-N,0,N])if(x+i>-r&&x+i<N+r&&y+j>-r&&y+j<N+r)fn(x+i,y+j)}
     for(let i=0;i<150;i++){const x=rnd()*N,y=rnd()*N,l=20+rnd()*60,a=(rnd()-.5)*.8,c=any(['#8e8e8e','#727272','#868686','#7a7a7a'])+'90',w=5+rnd()*12;again(x,y,90,(u,v)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(u,v);g.lineTo(u+cos(a)*l,v+sin(a)*l);g.stroke()})}
-    for(let i=0;i<2600;i++){const x=rnd()*N,y=rnd()*N,r=.8+rnd()**4*4.5,a=rnd()*3,c=any(['#a4a4a4','#949494','#6a6a6a','#b4b4b4','#787878']);again(x,y,8,(u,v)=>{g.fillStyle='#40404070';g.beginPath();g.ellipse(u+.9,v+1.1,r*1.15,r*.85,a,0,TAU);g.fill();g.fillStyle=c;g.beginPath();g.ellipse(u,v,r,r*.72,a,0,TAU);g.fill()})}
+    for(let i=0;i<2600;i++){if(i%650===0)yield;const x=rnd()*N,y=rnd()*N,r=.8+rnd()**4*4.5,a=rnd()*3,c=any(['#a4a4a4','#949494','#6a6a6a','#b4b4b4','#787878']);again(x,y,8,(u,v)=>{g.fillStyle='#40404070';g.beginPath();g.ellipse(u+.9,v+1.1,r*1.15,r*.85,a,0,TAU);g.fill();g.fillStyle=c;g.beginPath();g.ellipse(u,v,r,r*.72,a,0,TAU);g.fill()})}
   });t.colorSpace=T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;return t
 }
 // Covers of the drains in the road.
 const covers=[[-2.6,-5.1,.36],[8.6,-2.2,.36],[-7.4,1.3,.36]]
 /** The whole pitch and its edges, 32 by 17.33 units. How wet a spot is lies in the alpha: 1 dry, .5 under water. */
-export function road(){
+export function* road(){
   reseed(207);const w=2048,h=1109,s=w/32
-  return canvas(w,h,g=>{
+  return yield* canvasBit(w,h,function*(g){
     g.translate(w/2,h/2)
     const X=13,Z=6.7,fillAll=c=>{g.fillStyle=c;g.fillRect(-w/2,-h/2,w,h)}
     fillAll('#8f8377');dabs(g,-w/2,-h/2,w,h,['#9d8f7e','#7d7473','#a5937a','#857a78','#b09b7b'],900,150,46,.05,.3);dabs(g,-w/2,-h/2,w,h,['#a89680','#756d70','#b7a284','#8a7c74'],2200,60,15,-.15,.28)
     const blob=(x,z,rx,rz,c,wild=.25)=>{ragged(g,x*s,z*s,rx*s,rz*s,wild);g.fillStyle=c;g.fill()}
+    yield
     // Repairs: darker tar with a cut edge, or a paler filling.
     for(const [x,z,rx,rz,c] of [[-6.6,-1.4,1.7,.62,0],[2.1,-3.9,.9,1.05,0],[6.4,2.1,.7,.9,1],[-11.4,4.6,1.3,.8,1],[10.9,-4.4,1.4,.7,0],[-1.7,5.1,1.8,.5,0],[-13.9,-4.4,1.1,.9,1],[14.4,2.2,.9,1.7,0],[4.6,5.4,1,.7,1],[-3.6,.4,.8,.5,1]]){
       blob(x+.04,z+.05,rx,rz,'#3a313a70',.1);g.save();ragged(g,x*s,z*s,rx*s*.97,rz*s*.97,.1);g.fillStyle=c?'#b5a080':'#5b5560';g.globalAlpha=.8;g.fill();g.clip();dabs(g,(x-rx)*s,(z-rz)*s,2*rx*s,2*rz*s,c?['#c4b08c','#a8937a','#d0bb92']:['#6a626a','#4c4752','#787078'],rx*rz*60,40,9,.2,.5);g.restore()
     }
+    yield
     // Brick on edge shows where the tar has worn through.
     for(const [x,z,rx,rz] of [[-9.4,-3.9,1,.5],[4.1,1.9,.7,.42],[11.9,4.7,.9,.55],[-14.2,1.6,.8,.9],[7.9,-5.6,1.1,.4],[-4.9,3,.5,.3]]){g.save();ragged(g,x*s,z*s,rx*s,rz*s,.3);g.strokeStyle='#4a3e4490';g.lineWidth=5;g.stroke();g.clip();courses(g,(x-rx*1.5)*s,(z-rz*1.5)*s,rx*3*s,rz*3*s,.72);dabs(g,(x-rx)*s,(z-rz)*s,rx*2*s,rz*2*s,['#8a7466','#c49a78'],20,30,8,0,.4);g.restore()}
+    yield
     // Wheels and feet have polished long tracks along the lane; dust lies between them and in the corners.
     for(const z of [-4.6,-3.5,1.1,2.3,4.4])for(let x=-16;x<16;x+=.7){g.strokeStyle=any(['#cdb48c20','#4a424c1c','#cdb48c28']);g.lineWidth=10+rnd()*20;g.beginPath();const v=u=>(z+.35*sin(u*.3+z)+.1*rnd())*s;g.moveTo(x*s,v(x));g.quadraticCurveTo((x+1)*s,v(x+1),(x+2.2)*s,v(x+2.2));g.stroke()}
     for(let i=0;i<90;i++){const z=any([-1,1])*(Z-.2+rnd()*1.6);mist(g,between(-16,16)*s,z*s,between(30,110),between(12,40),any(['#d6ae74','#c49a68','#e0bd84']),.4)}
@@ -287,18 +300,21 @@ export function road(){
       g.save();g.translate(x*s,z*s);g.fillStyle='#b8a585';g.beginPath();g.arc(0,0,r*1.3*s,0,TAU);g.fill();g.fillStyle='#2f2a34';g.beginPath();g.arc(1,1.5,r*1.05*s,0,TAU);g.fill();g.fillStyle='#6b6266';g.beginPath();g.arc(0,0,r*s,0,TAU);g.fill();g.clip()
       for(let i=-5;i<6;i++)for(let j=-5;j<6;j++){const u=(i+(j&1)/2)*.075*s,v=j*.075*s;g.fillStyle='#3a343c';g.fillRect(u,v+1,3.2,2.8);g.fillStyle='#9a8c80';g.fillRect(u,v,3,1.6)}g.restore()
     }
+    yield
     // Brick laid flat along both sides, half lost under dust.
     for(const n of [-1,1])for(let r=0;r<11;r++)for(let i=0;i<132;i++){const x=-16+(i+(r&1)/2)*.243,z=n*(7.02+r*.118);if(noise(x*.8,z*1.3)+noise(x*3,z*4)*.4<-.25+(r<2?.22-r*.1:0))continue;g.fillStyle=any(['#a85f42','#b56c4a','#94523c','#c07c55','#9c6248']);g.fillRect(x*s,z*s,.228*s,.102*s);g.fillStyle='#ffe2b83a';g.fillRect(x*s,z*s,.228*s,1.6)}
-    chalk(g,s,X,Z)
+    yield;chalk(g,s,X,Z);yield
     // Children have drawn here: hopscotch, a sun, a cat, a kite and the score of yesterday.
     g.strokeStyle='#f6e6c8c0';g.fillStyle='#f6e6c8c0';g.lineWidth=2.4;g.lineCap='round';for(let i=0;i<6;i++){const x=(6+i*.42)*s;for(const j of i%3===1?[-.21,.21]:[0])g.strokeRect(x,(7.4+j-.2)*s,.4*s,.4*s)}
     g.strokeStyle='#ffd27ac0';g.beginPath();g.arc(-9*s,7.35*s,.24*s,0,TAU);for(let i=0;i<9;i++){const a=i*TAU/9;g.moveTo((-9+cos(a)*.32)*s,(7.35+sin(a)*.32)*s);g.lineTo((-9+cos(a)*.46)*s,(7.35+sin(a)*.46)*s)}g.stroke()
     g.strokeStyle='#f0a0b0c0';g.beginPath();g.moveTo(2.6*s,-7.5*s);g.lineTo(2.9*s,-7.15*s);g.lineTo(2.6*s,-6.95*s);g.lineTo(2.3*s,-7.15*s);g.closePath();g.moveTo(2.6*s,-6.95*s);g.quadraticCurveTo(2.9*s,-6.8*s,3.3*s,-6.95*s);g.stroke()
     letters(g,'৫ - ৩',-4.6*s,7.4*s,30,'#f6e6c8c0')
+    yield
     // Leaves and betel stains, dirt in the shelter of walls and drains.
     for(let i=0;i<420;i++){const x=between(-15.8,15.8)*s,z=any([-1,1,1])*between(4.6,8.4)*s,a=rnd()*TAU;g.fillStyle='#2a203050';g.beginPath();g.ellipse(x+1.4,z+1.6,4.4,2,a,0,TAU);g.fill();g.fillStyle=any(['#c8742a','#a8522a','#d99a3a','#8a7a34','#d8452f']);g.beginPath();g.ellipse(x,z,4,1.8,a,0,TAU);g.fill()}
     for(let i=0;i<50;i++){g.fillStyle='#8a2c2050';const x=between(-15.5,15.5),z=any([-1,1])*between(6.9,8.4);for(let k=0;k<5;k++)g.fillRect(x*s+rnd()*9,z*s+rnd()*7,1.5+rnd()*3,1.5+rnd()*2)}
     for(const n of [-1,1]){const q=g.createLinearGradient(0,n*6.9*s,0,n*8.2*s);q.addColorStop(0,'#2c203000');q.addColorStop(1,'#2c2030a0');g.fillStyle=q;g.fillRect(-w/2,n>0?6.9*s:-h/2,w,1.8*s)}
+    yield
     // Puddles: damp ground round them, then water. The shape is the ragged one of the shader, the place that of physics.mjs.
     for(const [x,z,rx,rz] of patches(0)){mist(g,x*s,z*s,rx*1.5*s,rz*1.6*s,'#3a2a26',.75);g.save();ragged(g,x*s,z*s,rx*1.06*s,rz*1.04*s,.16,60);g.fillStyle='#4a3a36a0';g.fill();g.restore();for(let i=0;i<60;i++){const t=rnd()*TAU,r=.95+rnd()*.35;g.fillStyle=any(['#2f2426','#6a5648','#c9a87a']);g.beginPath();g.ellipse((x+cos(t)*rx*r)*s,(z+sin(t)*rz*r)*s,1.2+rnd()*2.6,.9+rnd()*1.4,0,0,TAU);g.fill()}}
     g.globalCompositeOperation='destination-out'
@@ -320,14 +336,14 @@ function chalk(g,s,X,Z){
 const SHADE={w:52,h:28,x:0,z:-5.4}
 const GX=-SUN[0]/SUN[1],GZ=-SUN[2]/SUN[1]
 /** ground: draws in units on the ground; wall: draws on the fronts, x along them and y up. Both get the canvas and "leaf". */
-export function shade(ground,wall,frontZ){
+export function* shade(ground,wall,frontZ){
   reseed(1203);const w=2048,h=round(w*SHADE.h/SHADE.w),s=w/SHADE.w
-  const map=canvas(w,h,g=>{
+  const map=yield* canvasBit(w,h,function*(g){
     g.fillStyle='#000';g.fillRect(0,0,w,h);g.globalCompositeOperation='lighter'
     const base=()=>{g.setTransform(s,0,0,s,w/2-SHADE.x*s,h/2-SHADE.z*s)}
     // Bunches of leaves with gaps of sun between them, in two layers (red and green) that sway against each other.
     const leaf=(x,z,rx,rz,n,big=1)=>{for(const c of ['255,0,0','0,255,0'])for(let i=0;i<n;i++){const a=rnd()*TAU,r=Math.sqrt(rnd()),px=x+cos(a)*rx*r,pz=z+sin(a)*rz*r,m=5+floor((1-r)*9);for(let j=0;j<m;j++){g.save();g.translate(px+(rnd()-.5)*1.3*big,pz+(rnd()-.5)*big);g.rotate(rnd()*3);g.fillStyle='rgba('+c+','+(.95-.25*r)+')';g.beginPath();g.ellipse(0,0,(.09+rnd()*.15)*big,(.035+rnd()*.05*(1.4-r))*big,0,0,TAU);g.fill();g.restore()}}}
-    base();ground(g,leaf);base();g.transform(1,0,GX,GZ,0,frontZ);wall(g,leaf)
+    base();ground(g,leaf);yield;base();g.transform(1,0,GX,GZ,0,frontZ);wall(g,leaf)
   })
   map.colorSpace=T.NoColorSpace;map.userData={w:SHADE.w*K,h:SHADE.h*K,x:SHADE.x*K,z:SHADE.z*K};return map
 }

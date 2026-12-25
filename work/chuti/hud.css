@@ -4,7 +4,7 @@
 body.chuti #hud,body.chuti.live #tools{--c-ink:#10262b;--c-cream:#fff8e4;--comic:Atma,"Baloo Da 2",sans-serif;--plain:"Baloo Da 2",sans-serif;--glass:#10262b5c}
 body.chuti #hud{text-transform:none;font-family:var(--plain);color:var(--c-ink)}
 body.chuti #hud button{font-family:var(--comic);font-weight:700;text-transform:none;letter-spacing:0}
-body.chuti #hud :is(#airHint,#keeperHint,#prompt,#help,#ping),body.chuti.live #tools:before{border:0;border-image:var(--c-strip) 72 fill/36px/26px stretch}
+body.chuti #hud :is(#airHint,#keeperHint,#prompt,#chance,#help,#ping),body.chuti.live #tools:before{border:0;border-image:var(--c-strip) 72 fill/36px/26px stretch}
 body.chuti #hud :is(kbd,.cap){display:inline-block;min-width:1.62em;padding:.02em .42em 0;border:2px solid var(--c-ink);border-bottom-width:4px;border-radius:.42em;background:#fffef8;color:var(--c-ink);font:700 .92em/1.34 var(--plain);text-align:center;text-shadow:none;-webkit-text-stroke:0}
 
 /* The slate hangs on two ropes from the top of the screen, the alarm clock beside it. --u is one unit of Chuti's drawing. */
@@ -40,19 +40,20 @@ body.chuti.live #tools #pause{position:relative}
 body.chuti #marker{filter:none}
 body.chuti #name{padding:.02em .7em 0;border:0;rotate:none;background:none;border-image:var(--c-brush) 0 fill/0/.12em .5em stretch;color:var(--c-cream);font:700 clamp(15px,1.3vw,27px)/1.3 var(--comic)}
 body.chuti .meter{width:46px;min-width:0;height:8px;margin:3px 0 0;border:2px solid var(--c-ink);border-radius:4px;background:var(--c-cream);overflow:hidden}
-body.chuti .meter div{background:linear-gradient(#ffffff59 0 35%,#0000 0),#2fb56a}
+body.chuti #marker:not(.fast) .meter div{background:linear-gradient(#ffffff59 0 35%,#0000 0),#2fb56a}
 body.chuti .tip{width:clamp(25px,2.1vw,40px);height:auto;aspect-ratio:36/38;margin-top:1px;clip-path:none;background:var(--c-kite) 0 0/100% 100%;animation:c-bob .57s ease-in-out infinite alternate}
 body.chuti .tip:after{content:none}
 @keyframes c-bob{to{transform:translateY(-4px)}}
 
 /* The power of a kick: the painted ruler, in Chuti's colours. */
 body.chuti #power{height:clamp(15px,1.25vw,22px);border:3px solid var(--c-ink);border-radius:5px;background:#fff4d8;box-shadow:none}
-body.chuti #power.aim{background:linear-gradient(90deg,#0000 calc(var(--hi,1) * 100%),#dc233359 0),#fff4d8}
-body.chuti #power div{background:linear-gradient(#ffffff73 0 28%,#0000 0),#ffb41c}
-body.chuti #power i{top:-6px;bottom:-6px;border:3px solid var(--c-ink);border-radius:5px;background:#2fd07299}
-body.chuti #power.in div{background:linear-gradient(#ffffff73 0 28%,#0000 0),#35d873}
-body.chuti #power.in i{background:#7dffa9;box-shadow:0 0 0 3px #fffef8}
-body.chuti #power.over div{background:linear-gradient(#ffffff59 0 28%,#0000 0),#dc2333}
+body.chuti #power.aim{background:linear-gradient(#ffffff73 0 22%,#0000 0),linear-gradient(90deg,#e8303f calc(var(--a) - 36%),#ff8a2a 0 calc(var(--a) - 16%),#ffe04a 0 calc(var(--b) + 7%),#ff8a2a 0 calc(var(--b) + 14%),#e8303f 0)}
+body.chuti #power:not(.aim) div{background:linear-gradient(#ffffff73 0 28%,#0000 0),#ffb41c}
+body.chuti #power i{top:-6px;bottom:-6px;border:3px solid var(--c-ink);border-radius:5px;background:#2fc46e;box-shadow:0 0 0 2px #fffef8}
+body.chuti #power.in i{background:#7dffa9;box-shadow:0 0 0 4px #fffef8}
+body.chuti #power b{font:700 clamp(22px,2.2vw,42px)/1.1 var(--comic);text-transform:uppercase;color:#ffb45e;-webkit-text-stroke:.25em var(--c-ink);stroke-linejoin:round}
+body.chuti #chance{padding:.1em 1em 0;font:700 clamp(17px,1.5vw,31px)/1.35 var(--comic)}
+body.chuti.ripe #kickLabel{border-radius:.3em;background:#ffe04a}
 
 /* Comic words: a lit edge, then the colour with printer's dots a little further down, all in a fat line pushed out to one side. */
 body.chuti :is(#perfect,#announce){font:700 clamp(32px,3.7vw,68px)/1.25 var(--comic);text-transform:uppercase;letter-spacing:.01em;color:#fff6cf;-webkit-text-stroke:.27em var(--c-ink);paint-order:stroke fill;stroke-linejoin:round;text-shadow:.025em .05em 0 var(--c-ink),.05em .1em 0 var(--c-ink);--fill:#ffe04a;--dots:var(--c-dots-sun)}

@@ -478,12 +478,17 @@ function kochu(L, x, z, s) { const n = 9 + (rng() * 5 | 0); for (let i = 0; i < 
   function tower(T, x, z) { const m = { d: 0.4 }, c = '#dcd3c2'; for (const a of [-1, 1]) for (const b of [-1, 1]) T.tube([[x + a * 2.3, 0, z + b * 2.3], [x + a * 1.6, 11, z + b * 1.6]], 0.19, c, 6, m); for (const y of [3.6, 7.2]) { const r = U.lerp(2.3, 1.6, y / 11); for (const s of [-1, 1]) { T.bar(x - r, y, z + s * r, x + r, y, z + s * r, 0.10, c, 5, m); T.bar(x + s * r, y, z - r, x + s * r, y, z + r, 0.10, c, 5, m); } } T.lathe(x, 10.8, z, [[0.6, 0], [2.8, 0.7], [3.15, 1.1], [3.15, 3.5], [2.9, 3.9], [0.6, 4.9], [0.2, 5.2], [0, 5.5]], '#fff0cf', 18, m); T.lathe(x, 12.3, z, [[3.17, 0], [3.20, 0.02], [3.20, 0.96], [3.17, 0.98]], '#2f9c98', 18, { d: 0 }); T.lathe(x, 14.2, z, [[3.17, 0], [3.24, 0.02], [3.24, 0.16], [3.17, 0.18]], '#d9573a', 18, { d: 0 }); }
 
   const each = f => { for (const s of new Set([far, sigFar, near, sig, art])) f(s); };       // (in the street in front some of these are one and the same)
+  // Building goes on for a while, so it may be interrupted (pieces.mjs): whatever takes longer than a moment is a generator, and hands it on to whoever called it.
+  // after(run, f): f() when all of it is done, whether it was one or not.
+  const goesOn = v => typeof v?.next === 'function', after = (run, f) => { if (!goesOn(run)) return void f(); return (function* () { yield* run; f(); })(); }; S.after = after;
   // Carries everything fn puts down dx and dz further. The para's sections keep the coordinates of the lot they were drawn for and are brought in with it,
   // each as a whole, so that they stand as close behind our walls as they stood behind those.
   function moved(dx, dz, fn) {
-    const heaps = [...new Set([far, sigFar, near, sig, art, netS, leaf, leafFar, WR].concat(Object.values(back)))], end = q => (q.leaf ? q.m * 3 : q.p.length), from = heaps.map(end), n = S.spots.length, m = S.lights.length, flag = S.flagAt; fn();
-    heaps.forEach((q, i) => { for (let k = from[i], e = end(q); k < e; k += 3) { q.p[k] += dx; q.p[k + 2] += dz; } });
-    for (const q of S.spots.slice(n).concat(S.lights.slice(m))) { q.x += dx; q.z += dz; } if (S.flagAt !== flag) { S.flagAt[0] += dx; S.flagAt[2] += dz; }
+    const heaps = [...new Set([far, sigFar, near, sig, art, netS, leaf, leafFar, WR].concat(Object.values(back)))], end = q => (q.leaf ? q.m * 3 : q.p.length), from = heaps.map(end), n = S.spots.length, m = S.lights.length, flag = S.flagAt;
+    return after(fn(), () => {
+      heaps.forEach((q, i) => { for (let k = from[i], e = end(q); k < e; k += 3) { q.p[k] += dx; q.p[k + 2] += dz; } });
+      for (const q of S.spots.slice(n).concat(S.lights.slice(m))) { q.x += dx; q.z += dz; } if (S.flagAt !== flag) { S.flagAt[0] += dx; S.flagAt[2] += dz; }
+    });
   }
   const north = fn => moved(0, DZ, fn), west = fn => moved(DX, 0, fn), east = fn => moved(-DX, 0, fn), south = fn => moved(0, -DZ, fn);
   // ------------------------------------------------------------------ left: a lane, the long mural, and the CNG stand under a banyan
@@ -521,25 +526,25 @@ function kochu(L, x, z, s) { const n = 9 + (rng() * 5 | 0); for (let i = 0; i < 
   }
 
   // ------------------------------------------------------------------ the street in front, for the shots that turn round
-  function streetInFront() {
+  function* streetInFront() {
     const keep = [far, sigFar, near, sig, leaf, leafFar, art, WR]; far = near = back.far; sigFar = sig = back.sig; leaf = leafFar = back.leaf; art = back.art; WR = back.wr;       // kept apart: hidden while the camera stands in front of them
     const SW = 19.6;
-    south(() => {
+    yield* south(function* () {
     each(s => s.push().move(0, 0, 31).ry(Math.PI));
-    house({ x0: -50, x1: -42.4, z: 0, n: 2, col: '#9fdccb', plan: ['wdw', 'aba'], roof: 'tin' }); house({ x0: -40.6, x1: -32.6, z: -0.4, n: 3, col: '#ffe08a', plan: ['cdw', 'WbW', 'wbj'], shut: '#2f7a4a', rail: '#2f7a4a', tk: 0.3 }); house({ x0: -30.8, x1: -23.0, z: 0, n: 2, col: '#ffb3a0', plan: ['0d1', 'bab'], shops: [{ sign: 'sweets', a: '#ff8a2a' }, { sign: 'salon', a: '#7a3fb0' }], roof: 'tin', red: '#c8452c' }); house({ x0: -21.0, x1: -13.4, z: -0.6, n: 2, col: '#a8d8ea', plan: ['wdw', 'WbW'], porch: ['#d2562f', '#fff3da'], tk: 0.7, line: 0.3 });
-    house({ x0: -11.6, x1: -3.6, z: 0, n: 2, col: '#ffe9ae', plan: ['0dc', 'wbw'], shops: [{ sign: 'pharmacy', a: '#1fae7a' }], roof: 'tin', rise: 2.0 }); house({ x0: 3.8, x1: 11.6, z: -0.3, n: 3, col: '#c9e3a8', plan: ['w0d', 'aba', 'WbW'], shops: [{ sign: 'book', a: '#1f8fb8' }], tk: 0.4, tank: '#2f3550' }); house({ x0: 13.4, x1: 21.0, z: 0, n: 2, col: '#ff9f86', plan: ['wdw', 'bwb'], roof: 'tin', shut: '#1b5f6e' }); house({ x0: 23.0, x1: 30.6, z: -0.5, n: 2, col: '#fff0c8', plan: ['g0g', 'WbW'], shops: [{ sign: 'store' }], base: '#3f8f86', shut: '#8a3a2c' }); house({ x0: 32.4, x1: 40.2, z: 0, n: 2, col: '#ffc48a', plan: ['wdw', 'aba'], roof: 'tin', red: '#3f8f72', hip: 0 }); house({ x0: 42.0, x1: 50.0, z: -0.4, n: 3, col: '#bfe0e6', plan: ['cdw', 'WbW', 'wbw'], tk: 0.6 });
+    house({ x0: -50, x1: -42.4, z: 0, n: 2, col: '#9fdccb', plan: ['wdw', 'aba'], roof: 'tin' }); house({ x0: -40.6, x1: -32.6, z: -0.4, n: 3, col: '#ffe08a', plan: ['cdw', 'WbW', 'wbj'], shut: '#2f7a4a', rail: '#2f7a4a', tk: 0.3 }); house({ x0: -30.8, x1: -23.0, z: 0, n: 2, col: '#ffb3a0', plan: ['0d1', 'bab'], shops: [{ sign: 'sweets', a: '#ff8a2a' }, { sign: 'salon', a: '#7a3fb0' }], roof: 'tin', red: '#c8452c' }); yield; house({ x0: -21.0, x1: -13.4, z: -0.6, n: 2, col: '#a8d8ea', plan: ['wdw', 'WbW'], porch: ['#d2562f', '#fff3da'], tk: 0.7, line: 0.3 }); yield;
+    house({ x0: -11.6, x1: -3.6, z: 0, n: 2, col: '#ffe9ae', plan: ['0dc', 'wbw'], shops: [{ sign: 'pharmacy', a: '#1fae7a' }], roof: 'tin', rise: 2.0 }); house({ x0: 3.8, x1: 11.6, z: -0.3, n: 3, col: '#c9e3a8', plan: ['w0d', 'aba', 'WbW'], shops: [{ sign: 'book', a: '#1f8fb8' }], tk: 0.4, tank: '#2f3550' }); yield; house({ x0: 13.4, x1: 21.0, z: 0, n: 2, col: '#ff9f86', plan: ['wdw', 'bwb'], roof: 'tin', shut: '#1b5f6e' }); house({ x0: 23.0, x1: 30.6, z: -0.5, n: 2, col: '#fff0c8', plan: ['g0g', 'WbW'], shops: [{ sign: 'store' }], base: '#3f8f86', shut: '#8a3a2c' }); yield; house({ x0: 32.4, x1: 40.2, z: 0, n: 2, col: '#ffc48a', plan: ['wdw', 'aba'], roof: 'tin', red: '#3f8f72', hip: 0 }); house({ x0: 42.0, x1: 50.0, z: -0.4, n: 3, col: '#bfe0e6', plan: ['cdw', 'WbW', 'wbw'], tk: 0.6 }); yield;
     each(s => s.pop());
     // a painted wall in the gap, a kerb, poles
     each(s => s.push().move(0, 0, 30.4).ry(Math.PI)); far.box(0.1, 0, -0.15, 7.2, 2.3, 0.26, '#e8c79a', { d: 0.8 }); far.box(0.1, 2.3, -0.15, 7.3, 0.12, 0.40, '#fff3d2', { d: 0.3 }); pic('ad2', -3.3, 0.2, 0.0, 2.18, 0); pic('ad3', 0.1, 0.2, 3.5, 2.18, 0); each(s => s.pop());
     for (let i = 0; i < 100; i++) far.box(-49.5 + i, 0, SW + 3.35, 0.99, 0.16, 0.26, i % 2 ? '#fff3d2' : '#2f3550', { d: 0.3, ink: i % 2 }); far.box(0, 0, SW + 5.2, 100, 0.13, 3.5, '#d9b48c', { d: 0.8 });
-    const SP = [[-44, 7.4], [-22.6, 7.4], [-1.8, 7.3], [21.8, 7.4], [43, 7.5]]; for (const p of SP) pole(p[0], SW + 3.9, p[1]); strung(SP, SW + 3.9);
+    yield; const SP = [[-44, 7.4], [-22.6, 7.4], [-1.8, 7.3], [21.8, 7.4], [43, 7.5]]; for (const p of SP) pole(p[0], SW + 3.9, p[1]); strung(SP, SW + 3.9);
     bulbs([-22.6, 4.3, SW + 3.7], [-1.8, 4.3, SW + 3.7], 0.7, 18, { r: 6.5 }); bulbs([-1.8, 4.3, SW + 3.7], [21.8, 4.3, SW + 3.7], 0.7, 20, { r: 6.5 }); for (const x of [-12.6, 2.4, 16.4]) { near.push().move(x, 0, SW + 6.2).ry(Math.PI); lampPost(near, 0, 0); near.pop(); }
-    flags([-22.6, 5.0, SW + 3.8], [-13.4, 5.2, 30.4], 0.6, 26); flags([-1.8, 5.2, SW + 3.8], [8.6, 5.4, 30.5], 0.6, 28); flags([21.8, 5.0, SW + 3.8], [13.4, 5.2, 30.4], 0.6, 24); flags([-1.8, 5.0, SW + 3.7], [-22.6, 4.9, SW + 3.7], 1.0, 54); posters([21.8, 5.6, SW + 3.8], [27, 5.3, 30.8], 0.4, 14);
-    S.rickshaw(near, sig, -13.6, SW + 2.3, 0.06, { hood: 'hood2', frame: '#e2402c', seat: '#ffb21e' }); S.rickshaw(near, sig, -9.8, SW + 2.35, -0.05, { hood: 'hood', frame: '#12a07a', seat: '#e0264e' }); S.rickshaw(near, sig, 15.4, SW + 2.3, Math.PI, { hood: 'hood', frame: '#1f6fd0', seat: '#e2402c', up: false }); S.cng(near, 24.6, SW + 2.2, 0.03); S.cng(near, -27.6, SW + 2.2, Math.PI + 0.04, { col: '#2a8f6a' }); cart(4.6, SW + 3.0); lampPost(near, -17.6, SW + 4.0); lampPost(near, 10.6, SW + 4.0); umbrella(near, -5.4, SW + 4.6, 2.2, 1.3, '#e2344e', '#fff3d2', 0.05); for (let i = 0; i < 6; i++) basket(near, -6.1 + (i % 3) * 0.62, 0.13, SW + 4.5 + ((i / 3) | 0) * 0.62, 0.28, pick(['#ffb52a', '#8fc43a', '#e8412c', '#f07a22']));
+    flags([-22.6, 5.0, SW + 3.8], [-13.4, 5.2, 30.4], 0.6, 26); flags([-1.8, 5.2, SW + 3.8], [8.6, 5.4, 30.5], 0.6, 28); flags([21.8, 5.0, SW + 3.8], [13.4, 5.2, 30.4], 0.6, 24); flags([-1.8, 5.0, SW + 3.7], [-22.6, 4.9, SW + 3.7], 1.0, 54); posters([21.8, 5.6, SW + 3.8], [27, 5.3, 30.8], 0.4, 14); yield;
+    S.rickshaw(near, sig, -13.6, SW + 2.3, 0.06, { hood: 'hood2', frame: '#e2402c', seat: '#ffb21e' }); S.rickshaw(near, sig, -9.8, SW + 2.35, -0.05, { hood: 'hood', frame: '#12a07a', seat: '#e0264e' }); S.rickshaw(near, sig, 15.4, SW + 2.3, Math.PI, { hood: 'hood', frame: '#1f6fd0', seat: '#e2402c', up: false }); yield; S.cng(near, 24.6, SW + 2.2, 0.03); S.cng(near, -27.6, SW + 2.2, Math.PI + 0.04, { col: '#2a8f6a' }); cart(4.6, SW + 3.0); lampPost(near, -17.6, SW + 4.0); lampPost(near, 10.6, SW + 4.0); umbrella(near, -5.4, SW + 4.6, 2.2, 1.3, '#e2344e', '#fff3d2', 0.05); for (let i = 0; i < 6; i++) basket(near, -6.1 + (i % 3) * 0.62, 0.13, SW + 4.5 + ((i / 3) | 0) * 0.62, 0.28, pick(['#ffb52a', '#8fc43a', '#e8412c', '#f07a22']));
     // trees along it
-    FL.seed(909); const mid = { s: 0.25, w: 0.5, sway: 0.2, under: 'spray', count: 4, out: 0.6, loose: 1 }; for (const t of [[-37.5, 25.6, 3.4, 3.8, 'rain', 1900], [-18.8, 25.4, 3.6, 4.2, 'mango', 2300], [6.8, 25.2, 3.7, 4.6, 'rain', 2600], [28.6, 25.6, 3.4, 3.8, 'mango', 1900]]) FL.tree(near, leaf, { x: t[0], z: t[1], h: t[2], r: t[3], n: t[5], blobs: 7, w: 0.30, flat: 0.85, bark: '#6b4438', leaf: Object.assign({ kind: t[4], sy: 0.74 }, mid) });
-    FL.tree(near, leaf, { x: -6.0, z: 26.0, h: 3.3, r: 3.7, n: 900, blobs: 7, w: 0.26, flat: 0.74, bark: '#6b4438', leaf: Object.assign({ kind: 'leaf', sy: 0.6 }, mid), bloom: { kind: 'bloom', s: 0.21, w: 0.66, sy: 0.62, sway: 0.26, core: 0, count: 4, out: 0.6, loose: 1 }, bloomK: 1.7 }); FL.tree(near, leaf, { x: 17.6, z: 25.8, h: 3.2, r: 3.3, n: 900, blobs: 7, w: 0.24, flat: 0.85, bark: '#6b4438', leaf: Object.assign({ kind: 'leaf', sy: 0.7 }, mid), bloom: { kind: 'jarul', s: 0.20, w: 0.7, sy: 0.72, sway: 0.24, core: 0, count: 4, out: 0.6, loose: 1 }, bloomK: 1.4 });
-    for (const t of [[-30, 41, 5.4, 4.8, 'rain'], [-9, 43, 5.6, 5.0, 'mango'], [13, 42, 5.2, 4.8, 'rain'], [35, 42, 5.6, 5.0, 'mango']]) FL.tree(far, leaf, { x: t[0], z: t[1], h: t[2], r: t[3], n: 620, blobs: 5, w: 0.34, flat: 0.95, leaf: Object.assign({}, mid, { kind: t[4], sy: 0.80, s: 0.46 }) }); for (const p of [[-12.4, 37, 10.2, 0.9], [2.4, 34, 9.6, -0.8], [22.0, 36, 10.4, 0.9], [-41, 37, 10, -0.9]]) FL.palm(far, leaf, { x: p[0], z: p[1], h: p[2], lean: p[3], len: 3.0, fat: 1.4 });
+    yield; FL.seed(909); const mid = { s: 0.25, w: 0.5, sway: 0.2, under: 'spray', count: 4, out: 0.6, loose: 1 }; for (const t of [[-37.5, 25.6, 3.4, 3.8, 'rain', 1900], [-18.8, 25.4, 3.6, 4.2, 'mango', 2300], [6.8, 25.2, 3.7, 4.6, 'rain', 2600], [28.6, 25.6, 3.4, 3.8, 'mango', 1900]]) yield* FL.grow(near, leaf, { x: t[0], z: t[1], h: t[2], r: t[3], n: t[5], blobs: 7, w: 0.30, flat: 0.85, bark: '#6b4438', leaf: Object.assign({ kind: t[4], sy: 0.74 }, mid) });
+    yield* FL.grow(near, leaf, { x: -6.0, z: 26.0, h: 3.3, r: 3.7, n: 900, blobs: 7, w: 0.26, flat: 0.74, bark: '#6b4438', leaf: Object.assign({ kind: 'leaf', sy: 0.6 }, mid), bloom: { kind: 'bloom', s: 0.21, w: 0.66, sy: 0.62, sway: 0.26, core: 0, count: 4, out: 0.6, loose: 1 }, bloomK: 1.7 }); yield* FL.grow(near, leaf, { x: 17.6, z: 25.8, h: 3.2, r: 3.3, n: 900, blobs: 7, w: 0.24, flat: 0.85, bark: '#6b4438', leaf: Object.assign({ kind: 'leaf', sy: 0.7 }, mid), bloom: { kind: 'jarul', s: 0.20, w: 0.7, sy: 0.72, sway: 0.24, core: 0, count: 4, out: 0.6, loose: 1 }, bloomK: 1.4 });
+    for (const t of [[-30, 41, 5.4, 4.8, 'rain'], [-9, 43, 5.6, 5.0, 'mango'], [13, 42, 5.2, 4.8, 'rain'], [35, 42, 5.6, 5.0, 'mango']]) yield* FL.grow(far, leaf, { x: t[0], z: t[1], h: t[2], r: t[3], n: 620, blobs: 5, w: 0.34, flat: 0.95, leaf: Object.assign({}, mid, { kind: t[4], sy: 0.80, s: 0.46 }) }); for (const p of [[-12.4, 37, 10.2, 0.9], [2.4, 34, 9.6, -0.8], [22.0, 36, 10.4, 0.9], [-41, 37, 10, -0.9]]) { FL.palm(far, leaf, { x: p[0], z: p[1], h: p[2], lean: p[3], len: 3.0, fat: 1.4 }); yield; }
     });
     // this side of the street: a bamboo fence with the net on it, bushes at its foot, bicycles. Hidden a little sooner
     far = near = back.strip; leaf = back.stripLeaf; const nf = 10, st = HL * 2 / nf, fx = i => -HL + i * st; for (let i = 0; i <= nf; i++) if (i !== nf / 2) bamboo(near, [fx(i), 0, HW + 0.62], [fx(i) + R(-0.05, 0.05), F.WALL_S + 0.42 + R(0, 0.2), HW + 0.62], 0.040); for (const y of [0.55, 1.02]) for (let i = 0; i < nf; i++) bamboo(near, [fx(i), y + R(-0.02, 0.02), HW + 0.66], [fx(i + 1), y + R(-0.02, 0.02), HW + 0.66], 0.036);
@@ -548,55 +553,57 @@ function kochu(L, x, z, s) { const n = 9 + (rng() * 5 | 0); for (let i = 0; i < 
   }
 
   // ------------------------------------------------------------------ everything green
-  function greens() {
+  function* greens() {
     const small = { s: 0.185, w: 0.52, sway: 0.22, under: 'spray', count: 4, out: 0.6, loose: 1 }, mid = { s: 0.26, w: 0.5, sway: 0.2, under: 'spray', count: 4, out: 0.6, loose: 1 }, big = { s: 0.44, w: 0.52, sway: 0.18, under: 'spray', count: 4, out: 0.6, loose: 1 }, k = (kind, o, sy) => Object.assign({}, o, { kind, sy });
     const bl = (kind, s) => ({ kind, s, w: 0.66, sy: 0.62, sway: 0.26, core: 0, count: 4, out: 0.6, loose: 1 });
-    const crowns = l => { for (const t of l) FL.tree(far, leafFar, { x: t[0], z: t[1], h: t[2], r: t[3], n: 640, blobs: 5, w: 0.34, flat: 0.95, bark: '#6b4438', leaf: k(t[4], big, 0.80) }); };
-    const palms = (l, bag, len, fat) => { for (const p of l) FL.palm(near, bag, { x: p[0], z: p[1], h: p[2], lean: p[3], len, fat }); };
+    const crowns = function* (l) { for (const t of l) yield* FL.grow(far, leafFar, { x: t[0], z: t[1], h: t[2], r: t[3], n: 640, blobs: 5, w: 0.34, flat: 0.95, bark: '#6b4438', leaf: k(t[4], big, 0.80) }); };
+    const palms = function* (l, bag, len, fat) { for (const p of l) { FL.palm(near, bag, { x: p[0], z: p[1], h: p[2], lean: p[3], len, fat }); yield; } };
     const ks = ['leaf', 'mango', 'rain'], fs = ['pink', 'pink', null, 'dry', 'bloom', null];
-    FL.seed(404); north(() => {
+    FL.seed(404); yield* north(function* () {
       // the rain tree that has shaded this lot since before anyone's father was born
-      FL.tree(near, leaf, { x: -8.6, z: -16.9, h: 3.8, r: 5.3, lean: [0.4, 0.3], n: 7400, blobs: 11, w: 0.40, flat: 0.80, deep: 0.62, bark: '#7a4c34', leaf: k('rain', small, 0.70) });
+      yield* FL.grow(near, leaf, { x: -8.6, z: -16.9, h: 3.8, r: 5.3, lean: [0.4, 0.3], n: 7400, blobs: 11, w: 0.40, flat: 0.80, deep: 0.62, bark: '#7a4c34', leaf: k('rain', small, 0.70) });
       // the krishnachura, all flower, leaning over the wall
-      FL.tree(near, leaf, { x: 13.6, z: -16.8, h: 3.6, r: 4.6, lean: [-0.7, 0.4], n: 2350, blobs: 9, w: 0.30, flat: 0.74, deep: 0.62, bark: '#6b4438', leaf: k('leaf', { s: 0.19, w: 0.42, sway: 0.26, under: 'spray', count: 4, out: 0.6, loose: 1 }, 0.55), bloom: bl('bloom', 0.165), bloomK: 1.9 });
+      yield* FL.grow(near, leaf, { x: 13.6, z: -16.8, h: 3.6, r: 4.6, lean: [-0.7, 0.4], n: 2350, blobs: 9, w: 0.30, flat: 0.74, deep: 0.62, bark: '#6b4438', leaf: k('leaf', { s: 0.19, w: 0.42, sway: 0.26, under: 'spray', count: 4, out: 0.6, loose: 1 }, 0.55), bloom: bl('bloom', 0.165), bloomK: 1.9 });
       // jarul with its purple spikes, a mango, two more rain trees
-      FL.tree(near, leaf, { x: -20.8, z: -16.7, h: 2.9, r: 3.4, lean: [0.3, 0.2], n: 2100, blobs: 7, w: 0.26, flat: 0.92, bark: '#5f3f34', leaf: k('leaf', small, 0.74), bloom: bl('jarul', 0.16), bloomK: 0.85 });
-      FL.tree(near, leaf, { x: 23.4, z: -16.8, h: 3.0, r: 3.5, lean: [0.2, 0.2], n: 2500, blobs: 7, w: 0.28, flat: 0.95, bark: '#5f3f34', leaf: k('mango', small, 0.78) }); FL.tree(near, leaf, { x: -32.4, z: -16.3, h: 3.2, r: 3.6, lean: [0.3, 0.2], n: 2400, blobs: 7, w: 0.30, flat: 0.92, bark: '#7a4c34', leaf: k('rain', mid, 0.76) });
-      FL.tree(near, leafFar, { x: 44.6, z: -15.8, h: 3.2, r: 3.8, n: 1500, blobs: 6, w: 0.30, flat: 0.9, bark: '#6b4438', leaf: k('rain', mid, 0.78) }); FL.tree(near, leafFar, { x: -44.0, z: -16.0, h: 3.0, r: 3.6, n: 1500, blobs: 6, w: 0.30, flat: 0.9, bark: '#6b4438', leaf: k('mango', mid, 0.78) });
+      yield* FL.grow(near, leaf, { x: -20.8, z: -16.7, h: 2.9, r: 3.4, lean: [0.3, 0.2], n: 2100, blobs: 7, w: 0.26, flat: 0.92, bark: '#5f3f34', leaf: k('leaf', small, 0.74), bloom: bl('jarul', 0.16), bloomK: 0.85 });
+      yield* FL.grow(near, leaf, { x: 23.4, z: -16.8, h: 3.0, r: 3.5, lean: [0.2, 0.2], n: 2500, blobs: 7, w: 0.28, flat: 0.95, bark: '#5f3f34', leaf: k('mango', small, 0.78) }); yield* FL.grow(near, leaf, { x: -32.4, z: -16.3, h: 3.2, r: 3.6, lean: [0.3, 0.2], n: 2400, blobs: 7, w: 0.30, flat: 0.92, bark: '#7a4c34', leaf: k('rain', mid, 0.76) });
+      yield* FL.grow(near, leafFar, { x: 44.6, z: -15.8, h: 3.2, r: 3.8, n: 1500, blobs: 6, w: 0.30, flat: 0.9, bark: '#6b4438', leaf: k('rain', mid, 0.78) }); yield* FL.grow(near, leafFar, { x: -44.0, z: -16.0, h: 3.0, r: 3.6, n: 1500, blobs: 6, w: 0.30, flat: 0.9, bark: '#6b4438', leaf: k('mango', mid, 0.78) });
       // crowns showing over the roofs, coconut palms between them
-      crowns([[-53, -36, 5.4, 5.0, 'mango'], [-43, -38, 5.6, 5.0, 'rain'], [-33.5, -37, 5.4, 4.8, 'mango'], [-24, -37, 6.0, 5.2, 'rain'], [-15.6, -39, 6.2, 4.6, 'mango'], [-5.8, -44, 4.8, 3.8, 'mango'], [10.8, -44, 5.0, 4.6, 'rain'], [13.2, -34.6, 5.2, 4.2, 'mango'], [28.6, -36.5, 5.6, 5.0, 'rain'], [38.4, -38, 6.0, 5.2, 'mango'], [48, -36, 5.2, 5.0, 'rain'], [59, -34, 5.0, 5.0, 'mango']]);
-      palms([[-12.9, -32.0, 10.8, 0.9], [-1.4, -42, 10.6, -1.2], [15.0, -32.4, 11.0, 1.0], [-40.2, -31, 11, -1], [33.4, -31.5, 11.4, 1], [50.9, -31, 10.6, -0.9]], leafFar, 3.1, 1.5);
+      yield* crowns([[-53, -36, 5.4, 5.0, 'mango'], [-43, -38, 5.6, 5.0, 'rain'], [-33.5, -37, 5.4, 4.8, 'mango'], [-24, -37, 6.0, 5.2, 'rain'], [-15.6, -39, 6.2, 4.6, 'mango'], [-5.8, -44, 4.8, 3.8, 'mango'], [10.8, -44, 5.0, 4.6, 'rain'], [13.2, -34.6, 5.2, 4.2, 'mango'], [28.6, -36.5, 5.6, 5.0, 'rain'], [38.4, -38, 6.0, 5.2, 'mango'], [48, -36, 5.2, 5.0, 'rain'], [59, -34, 5.0, 5.0, 'mango']]);
+      yield* palms([[-12.9, -32.0, 10.8, 0.9], [-1.4, -42, 10.6, -1.2], [15.0, -32.4, 11.0, 1.0], [-40.2, -31, 11, -1], [33.4, -31.5, 11.4, 1], [50.9, -31, 10.6, -0.9]], leafFar, 3.1, 1.5);
       // debdaru: the tall thin trees every school yard has
-      for (const p of [[-28.2, -23.3, 9.4], [-25.2, -23.4, 8.7], [-15.6, -23.3, 9.6], [41.9, -30.5, 9.8]]) { near.bar(p[0], 0, p[1], p[0], 1.6, p[1], 0.12, '#6b4438', 7, { d: 0.4 }); const n = 15; for (let i = 0; i < n; i++) { const t = i / (n - 1), r = 0.70 * Math.pow(1 - t, 0.60) * (0.72 + 0.28 * Math.min(1, t * 6)) + 0.03; FL.blob(leafFar, [p[0] + R(-0.05, 0.05), U.lerp(1.3, p[2], t), p[1]], r, Math.round(110 * r + 16), { kind: 'mango', s: 0.30 * (1 - 0.42 * t), w: 0.30, sy: 1.15, droop: 1.15, out: 0.55, count: 4, loose: 1, core: t > 0.8 ? 0 : 1, sway: 0.10 + t * 0.12, under: 'spray' }, [p[0], U.lerp(1.0, p[2] - 0.6, t), p[1]]); } }
+      for (const p of [[-28.2, -23.3, 9.4], [-25.2, -23.4, 8.7], [-15.6, -23.3, 9.6], [41.9, -30.5, 9.8]]) { near.bar(p[0], 0, p[1], p[0], 1.6, p[1], 0.12, '#6b4438', 7, { d: 0.4 }); const n = 15; for (let i = 0; i < n; i++) { const t = i / (n - 1), r = 0.70 * Math.pow(1 - t, 0.60) * (0.72 + 0.28 * Math.min(1, t * 6)) + 0.03; FL.blob(leafFar, [p[0] + R(-0.05, 0.05), U.lerp(1.3, p[2], t), p[1]], r, Math.round(110 * r + 16), { kind: 'mango', s: 0.30 * (1 - 0.42 * t), w: 0.30, sy: 1.15, droop: 1.15, out: 0.55, count: 4, loose: 1, core: t > 0.8 ? 0 : 1, sway: 0.10 + t * 0.12, under: 'spray' }, [p[0], U.lerp(1.0, p[2] - 0.6, t), p[1]]); } yield; }
       for (const p of [[-12.7, -23.2, 1.6, 6], [7.2, -23.0, 1.7, 6], [33.4, -23.3, 2.0, 7]]) FL.banana(near, leaf, p[0], p[1], p[2], p[3]);
+      yield;
       // hedges and flowers behind the wall, bougainvillea over the yard walls, kochu at the foot of the wall
-      for (let i = 0; i < 46; i++) { const x = -22.4 + i + R(-0.22, 0.22); if (Math.abs(x + 14.2) < 1.3 || (x > 2.7 && x < 8.5)) continue; bush(leaf, x, -15.72 - R(0, 0.45), R(0.42, 0.70), ks[i % 3], fs[(i * 5 + (i >> 3)) % 6]); }
-      for (let i = 0; i < 24; i++) { const x = (i < 12 ? -46 : 24.6) + i % 12 * 1.9 + R(-0.5, 0.5); bush(leafFar, x, -16.2 - R(0, 0.9), R(0.45, 0.8), ks[(i + 1) % 3], fs[(i * 5) % 6]); }
-      climber(leaf, -31.0, -27.0, 1.45, -22.5, 1.2, 'pink'); climber(leaf, -20.0, -15.8, 1.45, -22.5, 1.2, 'pink'); climber(leaf, -15.0, -12.4, 1.45, -22.5, 0.9, 'bloom'); climber(leafFar, 6.8, 8.0, 3.2, -24.2, 1.6, 'pink'); climber(leafFar, -11.7, -10.0, 5.6, -24.4, 1.4, 'pink'); climber(leafFar, 24.1, 25.5, 3.0, -24.3, 1.4, 'pink'); climber(leafFar, 41.2, 42.9, 3.4, -24.2, 1.6, 'jarul'); climber(leafFar, -41.0, -39.2, 3.4, -24.6, 1.6, 'pink');
+      for (let i = 0; i < 46; i++) { const x = -22.4 + i + R(-0.22, 0.22); if (Math.abs(x + 14.2) < 1.3 || (x > 2.7 && x < 8.5)) continue; bush(leaf, x, -15.72 - R(0, 0.45), R(0.42, 0.70), ks[i % 3], fs[(i * 5 + (i >> 3)) % 6]); if (i % 8 === 7) yield; }
+      for (let i = 0; i < 24; i++) { const x = (i < 12 ? -46 : 24.6) + i % 12 * 1.9 + R(-0.5, 0.5); bush(leafFar, x, -16.2 - R(0, 0.9), R(0.45, 0.8), ks[(i + 1) % 3], fs[(i * 5) % 6]); if (i % 8 === 7) yield; }
+      climber(leaf, -31.0, -27.0, 1.45, -22.5, 1.2, 'pink'); climber(leaf, -20.0, -15.8, 1.45, -22.5, 1.2, 'pink'); climber(leaf, -15.0, -12.4, 1.45, -22.5, 0.9, 'bloom'); yield; climber(leafFar, 6.8, 8.0, 3.2, -24.2, 1.6, 'pink'); climber(leafFar, -11.7, -10.0, 5.6, -24.4, 1.4, 'pink'); climber(leafFar, 24.1, 25.5, 3.0, -24.3, 1.4, 'pink'); climber(leafFar, 41.2, 42.9, 3.4, -24.2, 1.6, 'jarul'); climber(leafFar, -41.0, -39.2, 3.4, -24.6, 1.6, 'pink');
       for (const p of [[-8.8, -14.4, 0.7], [2.9, -14.4, 0.7], [12.9, -14.4, 0.7]]) kochu(leaf, p[0], p[1], p[2]);
     });
-    west(() => {
+    yield* west(function* () {
       // the banyan over the CNG stand, a tree at either corner, what shows above the houses
-      { const b = FL.tree(near, leafFar, { x: -39.4, z: 8.4, h: 4.3, r: 6.0, lean: [0.8, -0.2], n: 4000, blobs: 12, w: 0.62, flat: 0.72, deep: 0.80, bark: '#8a5f44', leaf: k('mango', mid, 0.70) }); FL.roots(near, b, 26, '#9a704e'); }
-      FL.tree(near, leafFar, { x: -28.4, z: -9.6, h: 2.8, r: 3.0, n: 1900, blobs: 6, w: 0.26, flat: 0.92, bark: '#6b4438', leaf: k('rain', mid, 0.78) }); FL.tree(near, leafFar, { x: -28.8, z: 8.8, h: 2.9, r: 3.0, n: 1900, blobs: 6, w: 0.26, flat: 0.92, bark: '#6b4438', leaf: k('leaf', mid, 0.78) });
-      crowns([[-48, -9.6, 4.8, 4.4, 'rain'], [-49, 0.6, 5.2, 4.6, 'mango'], [-50, 14, 5.0, 4.8, 'rain']]);
-      palms([[-36.9, 4.1, 9.0, 1.1], [-47.2, 5.6, 10.2, 0.9]], leafFar, 2.9, 1.2); FL.bamboos(near, leafFar, { x: -46.8, z: -3.4, h: 8.2, n: 9, r: 1.0 });
+      { const b = yield* FL.grow(near, leafFar, { x: -39.4, z: 8.4, h: 4.3, r: 6.0, lean: [0.8, -0.2], n: 4000, blobs: 12, w: 0.62, flat: 0.72, deep: 0.80, bark: '#8a5f44', leaf: k('mango', mid, 0.70) }); FL.roots(near, b, 26, '#9a704e'); }
+      yield* FL.grow(near, leafFar, { x: -28.4, z: -9.6, h: 2.8, r: 3.0, n: 1900, blobs: 6, w: 0.26, flat: 0.92, bark: '#6b4438', leaf: k('rain', mid, 0.78) }); yield* FL.grow(near, leafFar, { x: -28.8, z: 8.8, h: 2.9, r: 3.0, n: 1900, blobs: 6, w: 0.26, flat: 0.92, bark: '#6b4438', leaf: k('leaf', mid, 0.78) });
+      yield* crowns([[-48, -9.6, 4.8, 4.4, 'rain'], [-49, 0.6, 5.2, 4.6, 'mango'], [-50, 14, 5.0, 4.8, 'rain']]);
+      yield* palms([[-36.9, 4.1, 9.0, 1.1], [-47.2, 5.6, 10.2, 0.9]], leafFar, 2.9, 1.2); FL.bamboos(near, leafFar, { x: -46.8, z: -3.4, h: 8.2, n: 9, r: 1.0 }); yield;
       for (const p of [[-28.7, -4.6, 1.9, 7], [-28.9, 5.4, 2.0, 7]]) FL.banana(near, leaf, p[0], p[1], p[2], p[3]); kochu(leaf, -26.2, 4.2, 0.9);
     });
-    east(() => {
+    yield* east(function* () {
       // a sonalu dripping yellow and a mango in the corners, the village trees past the pond
-      FL.tree(near, leaf, { x: 28.6, z: -10.2, h: 3.0, r: 3.1, lean: [-0.3, 0.3], n: 1300, blobs: 7, w: 0.24, flat: 0.88, bark: '#6b4a3a', leaf: k('leaf', mid, 0.72), bloom: Object.assign(bl('sonalu', 0.20), { droop: 0.75, w: 0.6, out: 0.4 }), bloomK: 1.7 });
-      FL.tree(near, leafFar, { x: 28.6, z: 9.0, h: 3.0, r: 3.2, lean: [0.4, 0.2], n: 1900, blobs: 7, w: 0.28, flat: 0.9, bark: '#6b4438', leaf: k('mango', mid, 0.78) });
-      crowns([[57.6, 1.2, 4.6, 4.2, 'mango'], [64, -8, 5.0, 5.0, 'mango'], [66, 9, 5.4, 5.4, 'rain'], [62, -17, 5, 5, 'rain']]);
+      yield* FL.grow(near, leaf, { x: 28.6, z: -10.2, h: 3.0, r: 3.1, lean: [-0.3, 0.3], n: 1300, blobs: 7, w: 0.24, flat: 0.88, bark: '#6b4a3a', leaf: k('leaf', mid, 0.72), bloom: Object.assign(bl('sonalu', 0.20), { droop: 0.75, w: 0.6, out: 0.4 }), bloomK: 1.7 });
+      yield* FL.grow(near, leafFar, { x: 28.6, z: 9.0, h: 3.0, r: 3.2, lean: [0.4, 0.2], n: 1900, blobs: 7, w: 0.28, flat: 0.9, bark: '#6b4438', leaf: k('mango', mid, 0.78) });
+      yield* crowns([[57.6, 1.2, 4.6, 4.2, 'mango'], [64, -8, 5.0, 5.0, 'mango'], [66, 9, 5.4, 5.4, 'rain'], [62, -17, 5, 5, 'rain']]);
       // coconut palms, thickest round the pond, and the thin straight betel palms behind them
-      palms([[36.6, -8.6, 9.0, -1.0], [46.6, -9.0, 10.0, -1.3], [47.6, 10.4, 9.0, -1.4], [35.2, 10.4, 8.4, 1.0], [30.4, 7.6, 7.8, 0.9]], leaf, 2.9, 1.2); palms([[51.4, -7.6, 9.4, -1.2], [52.2, 4.4, 10.2, -1.0], [57, 13, 10.6, 0.8], [58, -9, 10.4, -0.8]], leafFar, 2.9, 1.5);
-      for (const p of [[53.4, 0.8, 9.6], [54.3, 1.8, 10.6], [53.2, 2.4, 8.8], [55.0, 0.4, 9.9], [49.6, -9.4, 9.2], [50.5, -10.0, 10.1], [44.0, 11.0, 9.0], [44.8, 11.4, 9.8]]) FL.palm(near, leafFar, { x: p[0], z: p[1], h: p[2], lean: R(-0.2, 0.2), len: 1.7, fat: 1.5, fronds: 9, leaflets: 11, tw: 0.55, nuts: 0, kind: 'leaf' });
-      FL.bamboos(near, leafFar, { x: 41.6, z: -9.4, h: 7.2, n: 11, r: 1.0 }); FL.bamboos(near, leafFar, { x: 57.6, z: -4.6, h: 7.6, n: 9, r: 1.1 });
+      yield* palms([[36.6, -8.6, 9.0, -1.0], [46.6, -9.0, 10.0, -1.3], [47.6, 10.4, 9.0, -1.4], [35.2, 10.4, 8.4, 1.0], [30.4, 7.6, 7.8, 0.9]], leaf, 2.9, 1.2); yield* palms([[51.4, -7.6, 9.4, -1.2], [52.2, 4.4, 10.2, -1.0], [57, 13, 10.6, 0.8], [58, -9, 10.4, -0.8]], leafFar, 2.9, 1.5);
+      for (const p of [[53.4, 0.8, 9.6], [54.3, 1.8, 10.6], [53.2, 2.4, 8.8], [55.0, 0.4, 9.9], [49.6, -9.4, 9.2], [50.5, -10.0, 10.1], [44.0, 11.0, 9.0], [44.8, 11.4, 9.8]]) { FL.palm(near, leafFar, { x: p[0], z: p[1], h: p[2], lean: R(-0.2, 0.2), len: 1.7, fat: 1.5, fronds: 9, leaflets: 11, tw: 0.55, nuts: 0, kind: 'leaf' }); yield; }
+      FL.bamboos(near, leafFar, { x: 41.6, z: -9.4, h: 7.2, n: 11, r: 1.0 }); yield; FL.bamboos(near, leafFar, { x: 57.6, z: -4.6, h: 7.6, n: 9, r: 1.1 }); yield;
       for (const p of [[28.4, 6.8, 1.7, 7], [28.8, -8.2, 2.0, 7]]) FL.banana(near, leaf, p[0], p[1], p[2], p[3]); for (const p of [[48.9, 7.4, 2.0, 7], [51.4, -3.8, 2.0, 7]]) FL.banana(near, leafFar, p[0], p[1], p[2], p[3]); kochu(leaf, 26.3, -3.7, 0.9);
     });
-    fireflies(14, HL + 1, HL + 11, 0.5, 2.2, -8, 9); fireflies(8, -HL - 8, -HL - 1, 0.5, 2.0, -9, 9); fireflies(7, -HL, HL, 0.7, 2.6, -HW - 3, -HW - 0.6);
+    yield; fireflies(14, HL + 1, HL + 11, 0.5, 2.2, -8, 9); fireflies(8, -HL - 8, -HL - 1, 0.5, 2.0, -9, 9); fireflies(7, -HL, HL, 0.7, 2.6, -HW - 3, -HW - 0.6);
     // the banks: kash in plume, hyacinth on the water, kochu in the wet
-    { const P = GG.ground.POND, X = P.hx + P.r, Z = P.hz + P.r; for (const q of [[-0.86, 0.92, 13], [-0.84, -0.94, 12], [-0.42, -1.02, 14], [0.30, -1.02, 12], [0.02, 1.03, 12], [0.60, 1.0, 14], [0.97, 0.62, 12], [0.99, -0.62, 12]]) FL.kash(leafFar, P.x + q[0] * X, P.z + q[1] * Z, q[2], 1.25, 1); FL.raft(leafFar, P.x + 4.2, P.z + 6.6, 2.7, 1.4, 170); FL.raft(leafFar, P.x - 5.6, P.z - 6.4, 2.2, 1.7, 150); FL.raft(leafFar, P.x - 7.0, P.z + 4.4, 1.0, 1.6, 70); for (let i = 0; i < 9; i++) { const a = i % 2 ? R(2.0, 2.45) : R(3.85, 4.3); kochu(leafFar, P.x + Math.cos(a) * (X + 0.5), P.z + Math.sin(a) * (Z + 0.3), R(1.1, 1.7)); } for (let i = 0; i < 11; i++) { const a = R(-2.6, 2.6); bush(leafFar, P.x + Math.cos(a) * (X + 1.3), P.z + Math.sin(a) * (Z + 1.1), R(0.4, 0.8), pick(['leaf', 'mango', 'rain']), pick(['pink', null, 'dry', null])); } }
+    { const P = GG.ground.POND, X = P.hx + P.r, Z = P.hz + P.r; for (const q of [[-0.86, 0.92, 13], [-0.84, -0.94, 12], [-0.42, -1.02, 14], [0.30, -1.02, 12], [0.02, 1.03, 12], [0.60, 1.0, 14], [0.97, 0.62, 12], [0.99, -0.62, 12]]) FL.kash(leafFar, P.x + q[0] * X, P.z + q[1] * Z, q[2], 1.25, 1); yield; FL.raft(leafFar, P.x + 4.2, P.z + 6.6, 2.7, 1.4, 170); FL.raft(leafFar, P.x - 5.6, P.z - 6.4, 2.2, 1.7, 150); FL.raft(leafFar, P.x - 7.0, P.z + 4.4, 1.0, 1.6, 70); for (let i = 0; i < 9; i++) { const a = i % 2 ? R(2.0, 2.45) : R(3.85, 4.3); kochu(leafFar, P.x + Math.cos(a) * (X + 0.5), P.z + Math.sin(a) * (Z + 0.3), R(1.1, 1.7)); } for (let i = 0; i < 11; i++) { const a = R(-2.6, 2.6); bush(leafFar, P.x + Math.cos(a) * (X + 1.3), P.z + Math.sin(a) * (Z + 1.1), R(0.4, 0.8), pick(['leaf', 'mango', 'rain']), pick(['pink', null, 'dry', null])); } }
+    yield;
     // bushes along the end walls: low where the pond shows over the wall, and low or well back where a camera may pass, behind the nets and just outside the walls
     for (let i = 0; i < 9; i++) for (const s of [-1, 1]) if (rng() < 0.88) { const z = (i - 4) * 2.15 + R(-0.5, 0.5), low = s > 0 && z > -5 && z < 5 ? 0.68 : 1, goal = Math.abs(z) < 3.0, o = goal ? R(3.6, 4.1) : R(0.9, 2.9), r = o < 2.5 ? R(0.42, 0.60) : R(0.62, 0.86); if (!goal || s < 0) bush(leafFar, s * (HL + o), z, r * low, ks[i % 3], fs[(i + s + 6) % 6]); }
   }
@@ -707,25 +714,33 @@ function kochu(L, x, z, s) { const n = 9 + (rng() * 5 | 0); for (let i = 0; i < 
   const S_ = 1000, W_ = 2000, E_ = 3000, N_ = 4000, R_ = 5000, D_ = 6000, cut = (x, w) => Math.floor((x + 105) / (G.held ? w * 2 : w)); S.rows = { S_, W_, E_, N_, R_, D_, cut };
   const cellOf = (x, z) => (z > HW + 0.4 ? S_ + cut(x, 22) : Math.abs(x) > HL + 0.8 && z > -23.4 ? (x < 0 ? W_ + (x < -36.4 ? 2 : 0) : E_ + (x > 46 ? 2 : 0)) + (z > 0 ? 1 : 0) : z > -23.4 ? N_ + cut(x, 15) : z > -33.5 ? R_ + cut(x, 15) : D_ + cut(x, 30));
   // (near: how far past the touchline a camera may stand and still see the south side)
-  function close(artMap, cell) {
+  function* close(artMap, cell) {
     const st = S.stMat, sm = S.sgMat, am = artMap ? E.streetMat({ mat: { map: artMap, side: THREE.DoubleSide } }) : sm, all = [], root = S.root, put = a => { for (const m of a) { root.add(m); all.push(m); m.matrixAutoUpdate = false; } return a; }, has = q => (q.i ? q.i.length : 0) > 0;
     const c = { root, nets: S.nets, spots: S.spots, flagAt: S.flagAt, pieces: all, near: 1.4, map: artMap }; cell = cell || cellOf;
-    put(near.meshes(st, true, true, cell)); put(far.meshes(st, false, true, cell)); put(sig.meshes(sm, true, true, cell)); put(sigFar.meshes(sm, false, true, cell)); put(art.meshes(am, false, true, cell)); put(leaf.meshes(cell).concat(leafFar.meshes(cell)));
-    if (has(netS)) { const nm = new THREE.Mesh(netS.geometry(), S.netFine); nm.renderOrder = 3; nm.frustumCulled = false; root.add(nm); G.mirrorHide.push(nm); }
+    put(yield* near.meshes(st, true, true, cell)); put(yield* far.meshes(st, false, true, cell)); put(yield* sig.meshes(sm, true, true, cell)); put(yield* sigFar.meshes(sm, false, true, cell)); put(yield* art.meshes(am, false, true, cell)); put(yield* leaf.meshes(cell)); put(yield* leafFar.meshes(cell));
+    if (has(netS)) { const nm = new THREE.Mesh(netS.geometry(), S.netFine); nm.renderOrder = 3; nm.frustumCulled = false; root.add(nm); G.mirrorHide.push(nm); yield; }
     if (S.lamp) S.lights.push({ x: S.lamp[0], y: S.lamp[1], z: S.lamp[2], r: 6.4, k: 1.1, halo: 0.9, col: [1, 0.66, 0.26] });
-    c.pool = glow(S.lights); c.halos = [halos(S.lights.filter(q => !q.back)), halos(S.lights.filter(q => q.back))]; for (const m of c.halos) if (m) root.add(m);
-    if (WR.p.length) root.add(wireMesh(WR)); const w2 = back.wr.p.length ? wireMesh(back.wr) : null; if (w2) root.add(w2);
-    c.strip = put(back.strip.meshes(st, false, true, cell).concat(back.stripLeaf.meshes(cell))); c.back = put(back.far.meshes(st, false, true, cell).concat(back.sig.meshes(sm, false, true, cell), back.art.meshes(am, false, true, cell), back.leaf.meshes(cell))).concat(w2 ? [w2] : []);
+    c.pool = glow(S.lights); yield; c.halos = [halos(S.lights.filter(q => !q.back)), halos(S.lights.filter(q => q.back))]; for (const m of c.halos) if (m) root.add(m);
+    yield; if (WR.p.length) root.add(wireMesh(WR)); yield; const w2 = back.wr.p.length ? wireMesh(back.wr) : null; if (w2) root.add(w2); yield;
+    c.strip = put((yield* back.strip.meshes(st, false, true, cell)).concat(yield* back.stripLeaf.meshes(cell))); c.back = put((yield* back.far.meshes(st, false, true, cell)).concat(yield* back.sig.meshes(sm, false, true, cell), yield* back.art.meshes(am, false, true, cell), yield* back.leaf.meshes(cell))).concat(w2 ? [w2] : []);
     c.leaves = all.filter(m => m.leaves); c.tris = all.reduce((n, m) => n + m.geometry.index.count / 3, 0) | 0; near = far = sig = sigFar = art = leaf = leafFar = netS = back = null; root.visible = false; S.all.push(c); return c;
   }
   // Everything a field file may build with. K.near .. K.back are the heaps things are thrown on: near (casts a shadow, drawn with ink), far (no shadow),
   // sig / sigFar (pictures from the para's sign sheet), art (pictures from the field's own sheet), leaf / leafFar (foliage), WR (wires)
   S.kit = () => ({ near, far, sig, sigFar, art, leaf, leafFar, netS, WR, back, R, pick, rng, lin, each, sign, panel, dark, bamboo, wire, cloth, tinWall, hip, pot, bush, kochu, climber, pane, louvre, windowAt, balcony, shop, door, tank, fanlight, jali, grille, shutter, porch, house, spot, wheel, rickshaw: S.rickshaw, cng: S.cng, textured, lowWall, net, blackboard, goals, flags, posters, umbrella, basket, cycle, light, bulbs, fireflies, lampPost, boat, tower, pole, horizon: () => horizon(S.root), inFront: S.inFront, score: S.score, TR, TEAL, RED, SARI, CANE, LIME, root: S.root });
   // while something is built for the street in front, the far heaps are swapped for the ones that are only shown to a camera looking that way
-  S.inFront = f => { const k = [far, sigFar, art, leafFar, leaf, WR, near, sig]; far = near = back.far; sigFar = sig = back.sig; art = back.art; leafFar = leaf = back.leaf; WR = back.wr; f(S.kit()); [far, sigFar, art, leafFar, leaf, WR, near, sig] = k; };
+  S.inFront = f => { const k = [far, sigFar, art, leafFar, leaf, WR, near, sig]; far = near = back.far; sigFar = sig = back.sig; art = back.art; leafFar = leaf = back.leaf; WR = back.wr; return after(f(S.kit()), () => { [far, sigFar, art, leafFar, leaf, WR, near, sig] = k; }); };
   // def.build(kit): a function, or several for a loading picture that moves. def.art(): the field's own sheet of paintings, a canvas. def.cell: see cellOf
   // def.drop(): the field forgets the heaps it threw things on, they weigh three times what comes out of them
-  S.steps = def => { let c; const b = [].concat(def.build); return b.map((f, i) => () => { if (!i) open(def.seed || 1971, def.leafSeed || 77); else S.root = c; const k = S.kit(); f(k); c = S.root; if (i === b.length - 1) { def.scenery = close(def.map ? def.map() : def.art ? X.canvas(def.art(), { aniso: 8 }) : null, def.cell); if (def.near != null) def.scenery.near = def.near; if (def.done) def.done(def.scenery); for (const n of ['near', 'far', 'sig', 'sigFar', 'art', 'leaf', 'leafFar', 'netS', 'back']) k[n] = null; if (def.drop) def.drop(); } }); };
+  S.steps = def => {
+    let c; const b = [].concat(def.build);
+    return b.map((f, i) => function* () {
+      if (!i) open(def.seed || 1971, def.leafSeed || 77); else S.root = c;
+      const k = S.kit(), run = f(k); if (goesOn(run)) yield* run; c = S.root; if (i < b.length - 1) return;
+      yield; const map = def.map ? def.map() : def.art ? X.canvas(def.art(), { aniso: 8 }) : null; yield; def.scenery = yield* close(map, def.cell);
+      if (def.near != null) def.scenery.near = def.near; if (def.done) def.done(def.scenery); for (const n of ['near', 'far', 'sig', 'sigFar', 'art', 'leaf', 'leafFar', 'netS', 'back']) k[n] = null; if (def.drop) def.drop();
+    });
+  };
   S.use = c => { S.cur = c; S.twig = 0; for (const q of S.all) q.root.visible = q === c; S.root = c.root; S.nets = c.nets; S.spots = c.spots; G.uni.uPool.value = c.pool; S.leaves = c.leaves; S.pieces = c.pieces; S.mBack = c.back; S.mStrip = c.strip; S.tris = c.tris; S.tier(); };
 
   S.init = function (scene) {
@@ -735,10 +750,10 @@ function kochu(L, x, z, s) { const n = 9 + (rng() * 5 | 0); for (let i = 0; i < 
   // the para lot, in a few portions
   S.para = { seed: 1971, leafSeed: 77, map: paintings, cell: (x, z) => (z > -23.4 + DZ ? cellOf(Math.abs(x) > HL ? x + Math.sign(x) * DX : x, z < -HW ? z - DZ : z) : z > -33.5 + DZ ? R_ + cut(x, 20) : D_ + cut(x, 42)),
     build: [
-      () => { horizon(S.root); boundary(); blackboard(-14.2, -HW - 0.16); stall(); goals(); north(wires); },
-      () => north(() => { moved(-3.4, -5.3, school); lane(); }),
-      () => { north(bazaar); west(leftSide); east(rightSide); },
-      () => { streetInFront(); clutter(); greens(); }],
+      function* () { horizon(S.root); yield; boundary(); yield; blackboard(-14.2, -HW - 0.16); stall(); goals(); yield; north(wires); },
+      () => north(function* () { moved(-3.4, -5.3, school); yield; lane(); }),
+      function* () { north(bazaar); yield; west(leftSide); yield; east(rightSide); },
+      streetInFront, clutter, greens, () => {}],
     done(c) { ducks(c.root); c.twig = true; c.update = () => { S.mDucks.rotation.y = -GG.render.t * 0.07; }; } };
   // ducks going round and round on the pond
   function ducks(scene) {

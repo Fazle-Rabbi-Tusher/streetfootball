@@ -4,7 +4,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {goal} from './goals.mjs'
-import {PI,group,shape,box,tube,oval,line,batch,bake,batchMat,random,pick} from './art.mjs'
+import {PI,group,shape,box,tube,oval,line,batchBit,bakeBit,batchMat,random,pick} from './art.mjs'
 import {K,clamp} from './physics.mjs'
 import {night,clock,gale} from './sky.mjs'
 import {repaint,paint} from './paint.mjs'
@@ -22,8 +22,8 @@ const gusty=(mat,name,body,pars='')=>{
   mat.customProgramCacheKey=()=>'lane-'+name;return mat
 }
 // Bunting, washing, goods on strings and the edges of awnings, each swinging from its own upper edge.
-function cloths(root){
-  const geo=bake(root,true,(geom,m)=>{
+function* cloths(root){
+  const geo=yield* bakeBit(root,true,(geom,m)=>{
     const p=geom.attributes.position,a=new Float32Array(p.count);let top=-1e9
     for(let i=0;i<p.count;i++)top=Math.max(top,p.getY(i));for(let i=0;i<p.count;i++)a[i]=m.userData.hang.k*(top-p.getY(i))
     geom.setAttribute('sway',new T.BufferAttribute(a,1))
@@ -80,8 +80,8 @@ const WATER=`
     float f=.15+.8*pow(1.-max(toEye.y,0.),2.2);
     c=mix(c,c*.2+mirror*f+uSun*.05*smoothstep(.5,.56,deep)*(1.-smoothstep(.56,.66,deep)),pool*.94);
   }`
-function ground(scene){
-  const map=road(),stones=grit(),glass=new Glass(),mat=new T.MeshLambertMaterial({map});map.anisotropy=8
+function* ground(scene){
+  const map=yield* road(),stones=yield* grit(),glass=new Glass(),mat=new T.MeshLambertMaterial({map});map.anisotropy=8
   repaint(mat,{key:'lane road',uniforms:{tGrit:{value:stones},...glass.uniforms},fragPars:'uniform sampler2D tGrit,tGlass;uniform mat4 uGlass;',
     albedo:'diffuseColor.rgb*=.42+1.16*texture2D(tGrit,vMapUv*vec2(32.,17.333)/3.).r;',light:WATER})
   mat.addEventListener('dispose',()=>{stones.dispose();glass.rt.dispose()})
@@ -110,8 +110,8 @@ function shafts(parent){
 // A branch in an upper corner of the picture, 3.2 m before whatever camera looks. It drifts a little as the camera
 // moves along, and draws itself up out of sight when the camera goes down low, as it does for a duel.
 const CORNER=new T.Matrix4()
-function corner(parent,side,w,seed){
-  const own=new Garden(parent);own.bough({x:0,y:0,z:0,w,seed});const m=own.done().leaves;m.matrixWorldAutoUpdate=false
+function* corner(parent,side,w,seed){
+  const own=new Garden(parent);own.bough({x:0,y:0,z:0,w,seed});const m=(yield* own.done()).leaves;m.matrixWorldAutoUpdate=false
   m.onBeforeRender=(r,s,cam)=>{
     const h=Math.tan(cam.fov*PI/360)*3.2,k=h/1.325,p=cam.position,up=1-T.MathUtils.smoothstep(p.y,2.3,3.2)
     m.matrixWorld.copy(cam.matrixWorld).multiply(CORNER.makeScale(k,k,1).setPosition(side*(h*cam.aspect-w*.36*k)+.16*Math.sin(p.x*.4+seed),h*.86+up*2,-3.2))
@@ -142,8 +142,8 @@ class Masonry{
     geo.setAttribute('uv',new T.BufferAttribute(uv,2));geo.setAttribute('color',new T.BufferAttribute(col,3));geo.setAttribute('open',new T.BufferAttribute(open,1));if(place)geo.applyMatrix4(place);this.list.push(geo)
   }
   box(p,x,y,z,w,h,d,place,how){this.add(new T.BoxGeometry(w,h,d).translate(x,y,z),p,place,how)}
-  done(parent){
-    const {map,sun}=fronts(this.plans),mat=repaint(new T.MeshLambertMaterial({map,vertexColors:true}),{key:'lane fronts',uniforms:{tSun:{value:sun}},vertPars:'attribute float open;varying float vOpen;',vert:'vOpen=open;',fragPars:'varying float vOpen;uniform sampler2D tSun;',...sunlit('texture2D(tSun,vMapUv).r'),
+  *done(parent){
+    const {map,sun}=yield* fronts(this.plans),mat=repaint(new T.MeshLambertMaterial({map,vertexColors:true}),{key:'lane fronts',uniforms:{tSun:{value:sun}},vertPars:'attribute float open;varying float vOpen;',vert:'vOpen=open;',fragPars:'varying float vOpen;uniform sampler2D tSun;',...sunlit('texture2D(tSun,vMapUv).r'),
       light:BOUNCE+'c+=diffuseColor.rgb*vec3(1.5,.86,.42)*texture2D(tSun,vMapUv).g*uNight;'})
     mat.addEventListener('dispose',()=>sun.dispose())
     const m=shape(parent,mergeGeometries(this.list),mat,0,0,0);m.castShadow=m.receiveShadow=false;for(const v of this.list)v.dispose();this.list=[];return m
@@ -154,8 +154,8 @@ const sunlit=(own='1.')=>({lit:`paintedBy(diffuseColor.rgb,vPW,inverseTransformD
 const BOUNCE='c+=diffuseColor.rgb*vec3(.42,.21,.075)*(1.-uNight)*exp(-max(vPW.y,0.)*.24)*(.6+.8*smoothstep(.1,-.7,inverseTransformDirection(normal,viewMatrix).y));'
 // Flat pieces cut from the picture of doors, windows and signs.
 class Paper{
-  // Drawing the prints is what gives the cells their places, so that comes first.
-  constructor(){this.list=[];this.art=prints()}
+  // Drawing the prints (art) is what gives the cells their places, so that comes first.
+  constructor(art){this.list=[];this.art=art}
   add([x,y,w,h],at,wide,high,turn=0,{tilt=0,sun=1,place,cut}={}){
     const g=new T.PlaneGeometry(wide,high,1,typeof sun==='function'?8:1),uv=g.attributes.uv,open=new Float32Array(uv.count)
     if(cut)w=Math.min(w,w*cut)
@@ -237,8 +237,8 @@ function wares(q,c,hw,room){
   tube(q,0x9b938a,c,2,-.12,.1,.1,hw,10).rotation.z=PI/2
   if(room==='roomStore')for(let i=0;i<4;i++){const x=c-hw*.36+i*.36;tube(q,pick([0xd8c49a,0xc8ae80]),x,.6,.24,.17,.19,.4,9);oval(q,[0xc8322a,0xe8b03a,0xf0e6d0,0x6f8a3a][i],x,.81,.24,.155,.07,.155,1)}
 }
-function town(g,green){
-  const wall=new Masonry(),paper=new Paper()
+function* town(g,green){
+  const wall=new Masonry(),paper=new Paper(yield* prints())
   const bare=wall.room({w:4.5,h:3,row:1,at:[1590,A-4],wrap:1,paint:plain}),clay=wall.room({w:4.5,h:3,row:1,at:[1590,A-4-3.1*S],wrap:1,paint:brickwork}),mural=wall.room({w:4.6,h:1.75,row:1,at:[1590,A-4-6.2*S],paint:yardWall})
   function house({x,z=FRONT,turn=0,deep=2.3,roof=1,lace=0,...spec}){
     const p=wall.room(plan(spec)),{w,H,trim,floors}=p,q=group(g,x,0,z);q.rotation.y=turn;const half=group(q,-w/2),m=new T.Matrix4().makeRotationY(turn).setPosition(x,0,z).multiply(new T.Matrix4().makeTranslation(-w/2,0,0)),co=Math.cos(turn),si=Math.sin(turn)
@@ -292,16 +292,16 @@ function town(g,green){
     return at
   }
   const own=(share,is,awning)=>({share,is,awning})
-  house({x:-18.9,w:4.8,floors:1,wall:'#c9785f',trim:'#f3dfbe',dado:'#6a3440',bays:3,shops:[own(.4,['open','books','roomBooks'],[0x2f7f8a,0xf3e2c0]),own(.36,['shut','cycle','shut2']),own(.24,['door','door2'])],balconies:[[0,0,1]],off:5})
-  house({x:-13.6,w:5,floors:2,wall:'#dda343',trim:'#fbeecb',dado:'#7a3a2c',bays:3,shops:[own(.36,['shut','salon']),own(.4,['open','tailor','roomTailor'],[0xc8402f,0xf6e6c4]),own(.24,['door','stairs'])],balconies:[[0,1,2,1],[1,0,1]],ac:[[1,.72]],off:0})
-  const tea=house({x:-8.85,w:4.4,floors:1,wall:'#4f9f9c',trim:'#f4ecd2',dado:'#24555e',bays:3,lace:1,shops:[own(.76,['open','tea','roomTea']),own(.24,['door','door1'])],balconies:[[0,0,2]],off:2})
+  house({x:-18.9,w:4.8,floors:1,wall:'#c9785f',trim:'#f3dfbe',dado:'#6a3440',bays:3,shops:[own(.4,['open','books','roomBooks'],[0x2f7f8a,0xf3e2c0]),own(.36,['shut','cycle','shut2']),own(.24,['door','door2'])],balconies:[[0,0,1]],off:5});yield
+  house({x:-13.6,w:5,floors:2,wall:'#dda343',trim:'#fbeecb',dado:'#7a3a2c',bays:3,shops:[own(.36,['shut','salon']),own(.4,['open','tailor','roomTailor'],[0xc8402f,0xf6e6c4]),own(.24,['door','stairs'])],balconies:[[0,1,2,1],[1,0,1]],ac:[[1,.72]],off:0});yield
+  const tea=house({x:-8.85,w:4.4,floors:1,wall:'#4f9f9c',trim:'#f4ecd2',dado:'#24555e',bays:3,lace:1,shops:[own(.76,['open','tea','roomTea']),own(.24,['door','door1'])],balconies:[[0,0,2]],off:2});yield
   // The old family house, rose and cream, with a crest over the middle of its roof.
   const crest=(put,m,p,w)=>{const c=p.w/2,H=p.H;w.box(p,c,H+.98,-.02,2.5,.5,.2,m,{off:0,up:-1.1});w.add(new T.CylinderGeometry(.85,.85,.2,22,1,false,-PI/2,PI).rotateX(-PI/2).translate(c,H+1.2,-.02),p,m,{off:0,up:-1.1});for(const s of [-1,1])w.box(p,c+s*1.42,H+.95,-.02,.34,.62,.3,m,{off:0,up:-1})}
-  const old=house({x:-.5,w:6.2,floors:1,wall:'#d06a62',trim:'#f8ecd0',dado:'',bays:5,arch:true,shops:[own(.2,['shut','','shut2']),own(.2,['open','books','roomBooks']),own(.2,['door','door1']),own(.2,['door','door3']),own(.2,['shut','','shut1'])],balconies:[[0,1,3,1]],off:1,rose:[[.62,G+F-.42,.2],[5.58,G+F-.42,.2]],crest})
-  const store=house({x:9.75,w:5,floors:2,wall:'#e8cf8f',trim:'#fdf3d6',dado:'#2f6a5a',bays:3,lace:1,shops:[own(.58,['open','store','roomStore'],[0xe8a02c,0xfaf0d8]),own(.42,['half','bread','roomBread'],[0xc8402f,0xfaf0d8])],balconies:[[0,0,1],[1,1,2,1]],ac:[[0,.72]],off:3})
-  house({x:15.3,w:3.8,floors:3,wall:'#c9745a',brick:1,trim:'#ecd8b0',bays:2,shops:[own(.66,['open','pharmacy','roomPharmacy']),own(.34,['door','stairs'])],balconies:[[0,0,0],[1,1,1]],ac:[[1,-.5]],off:4})
+  const old=house({x:-.5,w:6.2,floors:1,wall:'#d06a62',trim:'#f8ecd0',dado:'',bays:5,arch:true,shops:[own(.2,['shut','','shut2']),own(.2,['open','books','roomBooks']),own(.2,['door','door1']),own(.2,['door','door3']),own(.2,['shut','','shut1'])],balconies:[[0,1,3,1]],off:1,rose:[[.62,G+F-.42,.2],[5.58,G+F-.42,.2]],crest});yield
+  const store=house({x:9.75,w:5,floors:2,wall:'#e8cf8f',trim:'#fdf3d6',dado:'#2f6a5a',bays:3,lace:1,shops:[own(.58,['open','store','roomStore'],[0xe8a02c,0xfaf0d8]),own(.42,['half','bread','roomBread'],[0xc8402f,0xfaf0d8])],balconies:[[0,0,1],[1,1,2,1]],ac:[[0,.72]],off:3});yield
+  house({x:15.3,w:3.8,floors:3,wall:'#c9745a',brick:1,trim:'#ecd8b0',bays:2,shops:[own(.66,['open','pharmacy','roomPharmacy']),own(.34,['door','stairs'])],balconies:[[0,0,0],[1,1,1]],ac:[[1,-.5]],off:4});yield
   // Behind the right-hand goal the lane ends at a row of shops; to the left it runs on.
-  house({x:18.3,z:.6,turn:-PI/2,w:7.4,floors:2,wall:'#6f9fc0',trim:'#f6ecd4',dado:'#2f4a7a',bays:5,shops:[own(.26,['half','cycle','roomBooks']),own(.18,['door','stairs']),own(.3,['shut','','shut2'],[0xe8a02c,0xf6e6c4]),own(.26,['open','bread','roomBread'])],balconies:[[0,1,2],[1,3,4,1]],ac:[[0,.55]],off:2})
+  house({x:18.3,z:.6,turn:-PI/2,w:7.4,floors:2,wall:'#6f9fc0',trim:'#f6ecd4',dado:'#2f4a7a',bays:5,shops:[own(.26,['half','cycle','roomBooks']),own(.18,['door','stairs']),own(.3,['shut','','shut2'],[0xe8a02c,0xf6e6c4]),own(.26,['open','bread','roomBread'])],balconies:[[0,1,2],[1,3,4,1]],ac:[[0,.55]],off:2});yield
   // Plainer houses with painted fronts: the second row and both ends.
   const fars=[0xdfae6a,0x7fa8b0,0xd08a78,0xc4b48a],mass=(x,z,turn,w,h,i,deep=5,sun=1)=>{
     const place=new T.Matrix4().makeRotationY(turn).setPosition(x,0,z),k=Math.min(1,h/11.5),[a,b,,d]=cells['far'+i],u=Math.min(1,w/7.4)
@@ -309,11 +309,11 @@ function town(g,green){
     paper.add([a,b,510*u,d*k],[0,h/2,.02],w,h,0,{place,sun});for(const s of [-1,1])paper.add([a,b,340,d*k],[s*(w/2+.02),h/2,-deep/2],deep,h,s*PI/2,{place,sun})
     const q=group(g,x,0,z);q.rotation.y=turn;tank(q,w*.2,h,-1.6)
   }
-  mass(-13,-15,0,6,8.4,2);mass(1.8,-17.6,0,4.4,7.2,1);mass(11.6,-16,0,5,8.8,0);mass(17.2,-14.8,0,5.4,8.2,3);mass(24,-9.35,0,6.6,8,1);mass(31,-9.35,0,6.8,10,2);mass(8.2,-22,0,4.4,5.4,2)
-  mass(18.3,8.3,-PI/2,6.8,7.4,0);mass(18.3,15.3,-PI/2,6.8,6.4,1);mass(-25.4,-9.35,0,7,9.4,0);mass(-33,-9.1,0,6.6,6.6,2);mass(-38,-1.6,PI/2,8,6.8,3);mass(-38.4,6.4,PI/2,8,9.6,1);mass(-21.4,11,PI,6,6,1);mass(-28.6,10.8,PI,7,8,3)
+  mass(-13,-15,0,6,8.4,2);yield;mass(1.8,-17.6,0,4.4,7.2,1);yield;mass(11.6,-16,0,5,8.8,0);yield;mass(17.2,-14.8,0,5.4,8.2,3);yield;mass(24,-9.35,0,6.6,8,1);yield;mass(31,-9.35,0,6.8,10,2);yield;mass(8.2,-22,0,4.4,5.4,2);yield
+  mass(18.3,8.3,-PI/2,6.8,7.4,0);yield;mass(18.3,15.3,-PI/2,6.8,6.4,1);yield;mass(-25.4,-9.35,0,7,9.4,0);yield;mass(-33,-9.1,0,6.6,6.6,2);yield;mass(-38,-1.6,PI/2,8,6.8,3);yield;mass(-38.4,6.4,PI/2,8,9.6,1);yield;mass(-21.4,11,PI,6,6,1);yield;mass(-28.6,10.8,PI,7,8,3);yield
   // Roofs in the haze, so that something lies beyond every gap.
   for(let i=0;i<34;i++){const h=3+noise(i*.7,3)*2+random()*3;wall.box(bare,-56+i*3.5,h/2,-44-random()*6,3.7,h,4,undefined,{tint:pick([0xc8a884,0x9ab0b4,0xd8a890,0xb8a898])})}
-  gali(g,wall,paper,bare,clay,fars);yard(g,wall,paper,green,mural,clay,bare)
+  gali(g,wall,paper,bare,clay,fars);yield;yard(g,wall,paper,green,mural,clay,bare);yield
   return {wall,paper,tea,old,store}
 }
 // The side lane that runs away between the tea house and the old house: in shade, crossed by bars of sun, to the
@@ -424,59 +424,59 @@ function barber(g,x,z){
   box(c,0x2f7f8a,.75,.75,-.4,.6,.05,.34);for(const s of [-1,1])box(c,0x6a3f28,.75+s*.25,.37,-.4,.05,.74,.05);for(let i=0;i<4;i++)tube(c,[0xd8402a,0x3f9a6a,0xf0e6cc,0x2f6fae][i],.56+i*.12,.86,-.42,.03,.035,.17,6)
 }
 
-export function lane(root){
+export function* lane(root){
   const scene=group(root);scene.scale.setScalar(K);scene.userData.place=true
-  const {main,outer,glass}=ground(scene),all=group(root),g=group(all),k=K,folk=[],growing=group(root);all.userData.place=growing.userData.place=true;g.scale.setScalar(K)
-  const green=new Garden(growing),life=group(all),frames=group(all)
-  const {wall,paper}=town(g,green)
-  const cables=group(g);wires(cables);cables.traverse(m=>m.userData.fine=true);edges(g);lighting(g,0)
-  bunting(g,-10.9,-3.4,4.7,-8.1,true);bunting(g,7.1,12.9,4.7,-8.1,true)
+  const {main,outer,glass}=yield* ground(scene),all=group(root),g=group(all),k=K,folk=[],growing=group(root);all.userData.place=growing.userData.place=true;g.scale.setScalar(K);yield
+  const green=new Garden(growing),life=group(all),frames=group(all);yield
+  const {wall,paper}=yield* town(g,green);yield
+  const cables=group(g);wires(cables);cables.traverse(m=>m.userData.fine=true);edges(g);lighting(g,0);yield
+  bunting(g,-10.9,-3.4,4.7,-8.1,true);bunting(g,7.1,12.9,4.7,-8.1,true);yield
   // Posters on doors, piers and poles.
-  for(const [i,x,y,z] of [[0,-16.32,1.2,-9.33],[5,-11.16,1.25,-9.33],[3,-3.42,1.3,-9.26],[1,2.42,1.25,-9.26],[7,7.36,1.3,-9.33],[4,12.14,1.2,-9.33]])paper.add(cells['bill'+i],[x,y,z],.4,.54)
-  weeds(green);wall.done(scene);const small=[blown(scene),shafts(scene)]
+  for(const [i,x,y,z] of [[0,-16.32,1.2,-9.33],[5,-11.16,1.25,-9.33],[3,-3.42,1.3,-9.26],[1,2.42,1.25,-9.26],[7,7.36,1.3,-9.33],[4,12.14,1.2,-9.33]])paper.add(cells['bill'+i],[x,y,z],.4,.54);yield
+  weeds(green);yield;yield* wall.done(scene);const small=[blown(scene),shafts(scene)];yield
   // Leaves in the two upper corners of the picture.
-  small.push(corner(growing,-1,1.25,1),corner(growing,1,1,4))
+  small.push(yield* corner(growing,-1,1.25,1),yield* corner(growing,1,1,4));yield
 
   // Things that keep their size. "far" is just outside the far touchline, "end" outside a goal line.
   const far=-Z*k-.62,front=FRONT*k,end=X*k+1.85,deep=-8.24*(k-1)
-  stall(group(life,0,0,deep),-8.9*k)
-  rickshaw(life,11.4*k,-8.3*k).rotation.y=.12;rickshaw(life,-17.6*k,-5.7*k).rotation.y=.5;rickshaw(life,17*k,6.4*k).rotation.y=2.2
-  cart(life,13.7*k,-8.4*k,.08);bicycle(life,-12.3*k,-8.5*k);bicycle(life,8.2*k,-8.72*k);paan(life,6.9*k,-8.6*k,-.1);barber(life,-15*k,-8.55*k)
-  dog(life,-5.6*k,-8.45*k,.4);dog(life,4.4*k,8.75*k,2.8);crates(life,-7*k,-8.9*k);crates(life,9.9*k,-8.95*k);drums(life,-16*k,-8.8*k);drums(life,16.6*k,-7.5*k)
-  bench(life,-12.9*k,-8.35*k,1.7);bench(life,1.05*k,-8.4*k,1.7);cat(life,4.9*k,(WALL+.11)*k,-9.4*k);cat(life,-2.2*k,.4*k,-9.1*k,0x4a4650)
-  for(const s of [-1,1]){box(life,0xb8a284,s*(end+.3),.2,0,.32,.4,8.4*k);box(life,0xd6c09c,s*(end+.3),.42,0,.38,.05,8.5*k)}
+  stall(group(life,0,0,deep),-8.9*k);yield
+  rickshaw(life,11.4*k,-8.3*k).rotation.y=.12;rickshaw(life,-17.6*k,-5.7*k).rotation.y=.5;rickshaw(life,17*k,6.4*k).rotation.y=2.2;yield
+  cart(life,13.7*k,-8.4*k,.08);bicycle(life,-12.3*k,-8.5*k);bicycle(life,8.2*k,-8.72*k);paan(life,6.9*k,-8.6*k,-.1);barber(life,-15*k,-8.55*k);yield
+  dog(life,-5.6*k,-8.45*k,.4);dog(life,4.4*k,8.75*k,2.8);crates(life,-7*k,-8.9*k);crates(life,9.9*k,-8.95*k);drums(life,-16*k,-8.8*k);drums(life,16.6*k,-7.5*k);yield
+  bench(life,-12.9*k,-8.35*k,1.7);bench(life,1.05*k,-8.4*k,1.7);cat(life,4.9*k,(WALL+.11)*k,-9.4*k);cat(life,-2.2*k,.4*k,-9.1*k,0x4a4650);yield
+  for(const s of [-1,1]){box(life,0xb8a284,s*(end+.3),.2,0,.32,.4,8.4*k);box(life,0xd6c09c,s*(end+.3),.42,0,.38,.05,8.5*k)};yield
   // The open end on the left: a stall, a cart and stacked goods before the houses there.
-  stall(group(life,-23*k,0,-5.2),0);cart(life,-21*k,1.6*k,1.2);rickshaw(life,-24.6*k,4.4*k).rotation.y=-1.1;drums(life,-19.4*k,-6.6*k);crates(life,-20.6*k,5.4*k);bicycle(life,-27*k,-7.4*k)
+  stall(group(life,-23*k,0,-5.2),0);cart(life,-21*k,1.6*k,1.2);rickshaw(life,-24.6*k,4.4*k).rotation.y=-1.1;drums(life,-19.4*k,-6.6*k);crates(life,-20.6*k,5.4*k);bicycle(life,-27*k,-7.4*k);yield
   // A bamboo rail closes the open end of the lane.
-  for(let i=0;i<7;i++)bamboo(life,[-16.5*k,0,(-7+i*2.4)*k],[-16.5*k,1.2,(-7+i*2.4)*k],.045);for(const y of [.6,1.12])bamboo(life,[-16.5*k,y,-7.1*k],[-16.5*k,y,7.5*k],.035)
+  for(let i=0;i<7;i++)bamboo(life,[-16.5*k,0,(-7+i*2.4)*k],[-16.5*k,1.2,(-7+i*2.4)*k],.045);for(const y of [.6,1.12])bamboo(life,[-16.5*k,y,-7.1*k],[-16.5*k,y,7.5*k],.035);yield
 
   const add=(x,z,turn,mood,{y=0,...how}={})=>folk.push({g:person(null,0,0,0,{sit:mood===MOOD.sit&&!how.floor,...how}),x,y,z,turn,mood,seed:random()*9,keen:.5+random()*.5})
   const sit=(x,z,turn,y=0)=>add(x,z,turn,MOOD.sit,{y,scale:.97}),stood=[MOOD.stand,MOOD.wave,MOOD.stand,MOOD.clap,MOOD.stand,MOOD.point,MOOD.stand]
   const stand=(i,x,z,turn,scale=.94+random()*.12,y=0)=>{const m=scale<.8?i%2?MOOD.point:MOOD.wave:stood[i%7];add(x,z,turn,m,{scale,y,arms:m===MOOD.stand?i%3?.5:0:0})},turn=()=>(random()-.5)*.5
   let n=0
   // In groups along the far touchline, with gaps that leave the shops open to view.
-  for(const [at,...who] of [[-14.6,0,.8],[-11.4,0,.85],[-6.4,0,.8],[-3.2,0,.75],[2.2,0,.85],[5.4,0,.8],[9.4,0],[12.6,0,.8]])for(const x of who)stand(n++,at*k+x,far-random()*.5,turn(),random()<.24?.66+random()*.12:undefined)
-  for(const [at,...who] of [[-9.9,0],[-4.6,0,.8],[.6,0,.75],[7.9,0],[11,0,.8]])for(const x of who)add(at*k+x,far-.1-random()*.25,turn(),MOOD.sit,{floor:true,scale:random()<.4?.76:1})
+  for(const [at,...who] of [[-14.6,0,.8],[-11.4,0,.85],[-6.4,0,.8],[-3.2,0,.75],[2.2,0,.85],[5.4,0,.8],[9.4,0],[12.6,0,.8]])for(const x of who)stand(n++,at*k+x,far-random()*.5,turn(),random()<.24?.66+random()*.12:undefined);yield
+  for(const [at,...who] of [[-9.9,0],[-4.6,0,.8],[.6,0,.75],[7.9,0],[11,0,.8]])for(const x of who)add(at*k+x,far-.1-random()*.25,turn(),MOOD.sit,{floor:true,scale:random()<.4?.76:1});yield
   // On benches, on the plinths and steps, on the wall of the yard, and shopkeepers in their doors.
-  for(const x of [-.5,.3])sit(-12.9*k+x,-8.3*k,turn());for(const x of [-.45,.4])sit(1.05*k+x,-8.35*k,turn());sit(-9.2*k,-7.12+deep,.2);sit(-8.5*k,-7.12+deep,-.15);sit(-15*k,-8.5*k,.1,.02)
-  for(const x of [-2.9,-1.2,.3])sit(x*k,front+.4,turn(),.08);for(const x of [3.2,3.7])sit(x*k,front-.02,turn()*.6,(WALL+.11)*k-.42)
-  for(const [x,z] of [[-9.1,-9.95],[-13.3,-9.95],[9.3,-9.95],[14.8,-9.95]])add(x*k,z*k,turn(),MOOD.stand,{y:.24*k,arms:.5});add(7*k,-9.05*k,.1,MOOD.stand,{arms:.5});add(-15.4*k,-8.85*k,.5,MOOD.stand,{arms:.5});for(const [u,d,m] of [[-.6,3.4,MOOD.stand],[.7,8,MOOD.stand]]){const [x,z]=inLane(u,d);add(x*k,z*k,0,m,{y:.06})}
+  for(const x of [-.5,.3])sit(-12.9*k+x,-8.3*k,turn());for(const x of [-.45,.4])sit(1.05*k+x,-8.35*k,turn());sit(-9.2*k,-7.12+deep,.2);sit(-8.5*k,-7.12+deep,-.15);sit(-15*k,-8.5*k,.1,.02);yield
+  for(const x of [-2.9,-1.2,.3])sit(x*k,front+.4,turn(),.08);for(const x of [3.2,3.7])sit(x*k,front-.02,turn()*.6,(WALL+.11)*k-.42);yield
+  for(const [x,z] of [[-9.1,-9.95],[-13.3,-9.95],[9.3,-9.95],[14.8,-9.95]])add(x*k,z*k,turn(),MOOD.stand,{y:.24*k,arms:.5});add(7*k,-9.05*k,.1,MOOD.stand,{arms:.5});add(-15.4*k,-8.85*k,.5,MOOD.stand,{arms:.5});for(const [u,d,m] of [[-.6,3.4,MOOD.stand],[.7,8,MOOD.stand]]){const [x,z]=inLane(u,d);add(x*k,z*k,0,m,{y:.06})};yield
   // Leaning over the rails of the balconies.
   const floor=(G+.11)*k,rail=front+.6*k
-  for(const [x,f,m] of [[-13.2,0,MOOD.wave],[-12,0,MOOD.stand],[-9.7,0,MOOD.point],[-8,0,MOOD.stand],[-1.2,0,MOOD.wave],[.3,0,MOOD.stand],[8.4,0,MOOD.wave],[14.5,0,MOOD.stand],[10.4,1,MOOD.clap],[-15,1,MOOD.wave]])add(x*k,rail,turn(),m,{y:floor+f*F*k,arms:m===MOOD.stand?.5:0})
-  for(const s of [-1,1]){for(const z of [-3.8,-2.7,.2,2.6,3.9])sit(s*(end+.25),z*k+turn(),-s*PI/2,.01);for(const z of [-6.4,-5.2,5.3,6.3])stand(n++,s*(end+.1),z*k,-s*PI/2+turn())}
-  for(const [x,z,t] of [[-22.2,-7.4,.6],[-20,1,1.3],[-23.4,2.2,.9],[-19.6,-3.4,1.4]])stand(n++,x*k,z*k,t);
-  for(const z of [-3.2,3.6])stand(n++,17.5*k,z*k,-PI/2+turn());for(const z of [-2.4,4.6])stand(n++,-16.9*k,z*k,PI/2+turn())
-  people(all,folk);cloths(all)
-  const nets=[goal(root,frames,-1,false),goal(root,frames,1,false)]
+  for(const [x,f,m] of [[-13.2,0,MOOD.wave],[-12,0,MOOD.stand],[-9.7,0,MOOD.point],[-8,0,MOOD.stand],[-1.2,0,MOOD.wave],[.3,0,MOOD.stand],[8.4,0,MOOD.wave],[14.5,0,MOOD.stand],[10.4,1,MOOD.clap],[-15,1,MOOD.wave]])add(x*k,rail,turn(),m,{y:floor+f*F*k,arms:m===MOOD.stand?.5:0});yield
+  for(const s of [-1,1]){for(const z of [-3.8,-2.7,.2,2.6,3.9])sit(s*(end+.25),z*k+turn(),-s*PI/2,.01);for(const z of [-6.4,-5.2,5.3,6.3])stand(n++,s*(end+.1),z*k,-s*PI/2+turn())};yield
+  for(const [x,z,t] of [[-22.2,-7.4,.6],[-20,1,1.3],[-23.4,2.2,.9],[-19.6,-3.4,1.4]])stand(n++,x*k,z*k,t);;yield
+  for(const z of [-3.2,3.6])stand(n++,17.5*k,z*k,-PI/2+turn());for(const z of [-2.4,4.6])stand(n++,-16.9*k,z*k,PI/2+turn());yield
+  yield* people(all,folk);yield* cloths(all);yield
+  const nets=[goal(root,frames,-1,false),goal(root,frames,1,false)];yield
   // Cables and fittings no longer than a forearm go into a mesh of their own, which casts no shadow.
   const box3=new T.Box3(),size=new T.Vector3();all.updateWorldMatrix(true,true)
-  const fine=shape(all,bake(all,true,null,m=>{
+  const fine=shape(all,yield* bakeBit(all,true,null,m=>{
     m.geometry.boundingBox||m.geometry.computeBoundingBox();box3.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld).getSize(size)
     return m.userData.fine?size.y<3:size.length()<.62
-  }),batchMat,0,0,0);fine.castShadow=false;batch(all,true)
-  const mat=paper.done(scene).material;green.done()
-  main.material.canopy=shade(roofs,eaves,FRONT)
+  }),batchMat,0,0,0);fine.castShadow=false;yield* batchBit(all,true)
+  const mat=paper.done(scene).material;yield;yield* green.done()
+  main.material.canopy=yield* shade(roofs,eaves,FRONT);yield
   // A rickshaw passes behind the houses now and then: seen down the side lane, over the wall and at the corner.
   const ride=traffic(root,{z:-12.6*k,from:-10*k,to:22*k,secs:11,every:31})
   glass.hidden.push(outer,...small)

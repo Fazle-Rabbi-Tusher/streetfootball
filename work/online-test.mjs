@@ -9,6 +9,7 @@ import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 fs.mkdirSync('snapshots',{recursive:true})
 const LAG=150
+const LONG={timeout:40000} // what has to come may take this long on a busy computer
 const servers=[[8797,0],[8798,LAG]].map(([port,lag])=>spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:port,LAG_MS:lag},stdio:'ignore'}))
 await new Promise(r=>setTimeout(r,1200))
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
@@ -29,7 +30,7 @@ async function meet(maker,joiner){
   await maker.waitForFunction(()=>/Room code: [A-Z]{4}/.test(document.querySelector('#netStatus').textContent))
   const code=(await maker.textContent('#netStatus')).match(/Room code: ([A-Z]{4})/)[1]
   await joiner.fill('#code',code.toLowerCase());await joiner.click('#join')
-  for(const p of [maker,joiner])await p.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:40000})
+  for(const p of [maker,joiner])await p.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,LONG)
 }
 try{
   // ---- 1. A match on a nearby server: roles, direct link, sync, shared pause, disconnect.
@@ -43,14 +44,14 @@ try{
   // Both copies know duels, so they are on. The steps up to the duel below look at everything else, without scenes in between.
   assert.equal(await host.evaluate(()=>checkGame.net.duels&&checkGame.game.duels),true);await host.evaluate(()=>{checkGame.game.duels=false})
   // Equal devices: the player who made the room hosts. The two browsers then connect to each other.
-  for(const p of [host,guest])await p.waitForFunction(()=>checkGame.net.direct,null,{timeout:10000})
+  for(const p of [host,guest])await p.waitForFunction(()=>checkGame.net.direct,null,LONG)
   // The guest (red, attacking left) kicks off second, so the host starts. Host passes, guest runs.
   await host.bringToFront()
   await host.keyboard.down('ArrowRight');await host.waitForTimeout(900);await host.keyboard.up('ArrowRight')
   await guest.bringToFront()
   // Control may pass to a nearer man meanwhile, so the one he starts with is followed.
   const before=await guest.evaluate(()=>({i:checkGame.game.user.i,x:checkGame.game.user.x,ball:checkGame.game.b.x,time:checkGame.game.time}))
-  await guest.keyboard.down('ArrowLeft');await guest.waitForFunction(t=>checkGame.game.time<t-1.2,before.time,{timeout:20000});await guest.keyboard.up('ArrowLeft')
+  await guest.keyboard.down('ArrowLeft');await guest.waitForFunction(t=>checkGame.game.time<t-1.2,before.time,LONG);await guest.keyboard.up('ArrowLeft')
   await guest.waitForTimeout(300)
   const after=await guest.evaluate(i=>({x:checkGame.game.players[i].x,ball:checkGame.game.b.x,time:checkGame.game.time,phase:checkGame.game.phase,ping:document.querySelector('#ping').textContent}),before.i)
   const onHost=await host.evaluate(i=>({x:checkGame.game.players[i].x,k2:checkGame.net.k2,time:checkGame.game.time}),before.i)
@@ -67,44 +68,46 @@ try{
   assert.ok(picture.left[0]<picture.me[0]-.02)
   await guest.screenshot({path:'snapshots/online-guest.jpg',type:'jpeg',quality:80})
   await host.bringToFront();await host.screenshot({path:'snapshots/online-host.jpg',type:'jpeg',quality:80})
-  // The guest's slide tackle happens on the host and shows on both screens.
-  await host.evaluate(()=>{const g=checkGame.game,u=g.users[0];g.owner=null;g.pending=null;g.air=null;g.phase='play';Object.assign(g.b,{x:u.x,z:u.z,y:.137,vx:0,vy:0,vz:0});Object.assign(g.users[1],{slideWait:0,stun:0})})
+  // The guest's slide tackle happens on the host and shows on both screens. The others stand still and he is three metres from the ball, so it cannot be his before he slides.
+  await host.evaluate(()=>{const g=checkGame.game,u=g.users[0];g.owner=null;g.pending=null;g.air=null;g.phase='play';const o=g.users[1];for(const q of g.players)if(q!==u&&q!==o)q.stun=9;Object.assign(u,{x:0,z:0,stun:0});Object.assign(o,{x:3,z:0,slideWait:0,stun:0,kick:0});Object.assign(g.b,{x:u.x,z:u.z,y:.137,vx:0,vy:0,vz:0})})
   // The page in the background draws few pictures and could finish the slide between two looks, so each page notes it as it draws.
   for(const p of [host,guest])await p.evaluate(()=>{const v=checkGame.view,draw=v.draw;v.draw=function(...a){if(checkGame.game?.users[1]?.slide>0)window.slid=true;return draw.apply(this,a)}})
   await guest.bringToFront();await guest.waitForTimeout(250)
   await guest.keyboard.press('f')
-  for(const p of [host,guest])await p.waitForFunction(()=>window.slid,null,{timeout:3000})
-  await guest.waitForFunction(()=>checkGame.game.user.slide===0,null,{timeout:4000})
+  for(const p of [host,guest])await p.waitForFunction(()=>window.slid,null,LONG)
+  await guest.waitForFunction(()=>checkGame.game.user.slide===0,null,LONG)
   // The guest scores and picks a celebration: both screens show it, and only the guest is offered the buttons.
-  const party=p=>p.waitForFunction(()=>checkGame.game.players[checkGame.game.n].cel==='knee',null,{timeout:3000})
-  await host.evaluate(()=>{const g=checkGame.game,p=g.players[g.n],goal=Math.abs(g.keeper(0).x)+.75;g.restart(0);g.phase='play';g.owner=null;Object.assign(g.keeper(0),{z:4,stun:9});Object.assign(p,{x:-8,z:2});g.hit=p;Object.assign(g.b,{x:1-goal,z:0,y:.137,vx:-16,vy:0,vz:0,last:p,shot:true})})
-  await guest.waitForSelector('#celebrate',{state:'visible',timeout:3000})
+  const party=p=>p.waitForFunction(()=>checkGame.game.players[checkGame.game.n].cel==='knee',null,LONG)
+  await host.evaluate(()=>{const g=checkGame.game,p=g.players[g.n],goal=Math.abs(g.keeper(0).x)+.75;g.restart(0);g.phase='play';g.owner=null;Object.assign(g.keeper(0),{z:4,stun:9});Object.assign(p,{x:-8,z:2});g.hit=p;Object.assign(g.b,{x:1-goal,z:0,y:.137,vx:-16,vy:0,vz:0,last:p,shot:true})
+    // The match waits while he chooses, however busy the computer is: a quarter of a second after the goal, when the guest has heard of it.
+    const look=()=>{if(g.phase==='goal'&&g.since>.25)checkGame.manual=true;else requestAnimationFrame(look)};look()})
+  await guest.waitForSelector('#celebrate',{state:'visible',...LONG})
   assert.ok(await host.isHidden('#celebrate'),'the other side has no buttons')
-  await guest.keyboard.press('2')
+  await guest.keyboard.press('2');await host.waitForFunction(()=>checkGame.game.party==='knee',null,LONG);await host.evaluate(()=>{checkGame.manual=false})
   await Promise.all([party(host),party(guest)])
   assert.ok(await guest.isHidden('#celebrate'))
   await guest.waitForTimeout(500);await guest.screenshot({path:'snapshots/online-celebrate.jpg',type:'jpeg',quality:80})
-  await host.waitForFunction(()=>checkGame.game.phase!=='goal',null,{timeout:6000})
-  await guest.waitForFunction(()=>checkGame.game.phase!=='goal'&&checkGame.game.players.every(p=>!p.cel),null,{timeout:3000})
+  await host.waitForFunction(()=>checkGame.game.phase!=='goal',null,LONG)
+  await guest.waitForFunction(()=>checkGame.game.phase!=='goal'&&checkGame.game.players.every(p=>!p.cel),null,LONG)
   // The guest's held lob: the charge shows on the guest and the release reaches the host.
   await host.evaluate(()=>{const g=checkGame.game;g.restart(1);for(const p of g.team(0))p.stun=20})
-  await guest.waitForFunction(()=>checkGame.game.owner===checkGame.game.user,null,{timeout:3000})
-  await guest.keyboard.down('q');await guest.waitForFunction(()=>checkGame.game.charging&&checkGame.game.ch[1].kind==='lob'&&checkGame.game.charge>.2,null,{timeout:3000});await guest.keyboard.up('q')
-  await host.waitForFunction(()=>checkGame.game.lobs[1]===1,null,{timeout:3000})
+  await guest.waitForFunction(()=>checkGame.game.owner===checkGame.game.user,null,LONG)
+  await guest.keyboard.down('q');await guest.waitForFunction(()=>checkGame.game.charging&&checkGame.game.ch[1].kind==='lob'&&checkGame.game.charge>.2,null,LONG);await guest.keyboard.up('q')
+  await host.waitForFunction(()=>checkGame.game.lobs[1]===1,null,LONG)
   // The guest's perfect shot: his own meter runs at once on his own screen, the host counts the charge he saw, and "Perfect!" shows on both.
   // The word stays for a second only, so each page notes it when it appears.
   for(const p of [host,guest])await p.evaluate(()=>{const e=document.querySelector('#perfect');new MutationObserver(()=>{if(!e.hidden)window.flashed=e.textContent}).observe(e,{attributes:true,childList:true})})
   let perfect=false
   for(let i=0;i<8&&!perfect;i++){
     await host.evaluate(()=>{const g=checkGame.game,u=g.players[g.n],x=5.45-Math.abs(g.keeper(0).x);g.restart(1);g.phase='play';g.users[1]=u;for(const q of g.players)if(q!==u)q.stun=9;Object.assign(u,{x:x+.45,z:0});Object.assign(g.b,{x,z:0,vx:0,vy:0,vz:0});g.owner=u;window.perfects=0;g.eventWas??=g.event;g.event=(e,p)=>{if(e==='perfect')perfects++;g.eventWas(e,p)}})
-    await guest.waitForFunction(()=>checkGame.game.owner===checkGame.game.user&&checkGame.game.phase==='play'&&Math.abs(checkGame.game.user.z)<.3,null,{timeout:3000});await guest.waitForTimeout(300)
+    await guest.waitForFunction(()=>checkGame.game.owner===checkGame.game.user&&checkGame.game.phase==='play'&&Math.abs(checkGame.game.user.z)<.3,null,LONG);await guest.waitForTimeout(300)
     const r=await guest.evaluate(()=>new Promise(done=>{
       const c=checkGame.game.ch[1],key=t=>dispatchEvent(new KeyboardEvent(t,{code:'KeyS'}));key('keydown')
       const first=c.on,look=()=>{if(!c.on||c.v>c.hi){key('keyup');return done({first,ok:false})}if(c.v>=c.lo){key('keyup');return done({first,ok:true})}requestAnimationFrame(look)};look()
     }))
     assert.ok(r.first,'the meter starts with the press')
     if(r.ok){
-      await Promise.all([host,guest].map(p=>p.waitForFunction(()=>window.flashed==='Perfect!',null,{timeout:5000})))
+      await Promise.all([host,guest].map(p=>p.waitForFunction(()=>window.flashed==='Perfect!',null,LONG)))
       assert.equal(await host.evaluate(()=>perfects),1);perfect=true;await guest.screenshot({path:'snapshots/perfect-online-guest.jpg',type:'jpeg',quality:82})
     }else await guest.waitForTimeout(900)
   }
@@ -153,7 +156,7 @@ try{
   await host.keyboard.press('Escape')
   // Leaving ends the match for the other player too.
   await guest.context().close()
-  await host.waitForFunction(()=>checkGame.dialog==='gone',null,{timeout:8000})
+  await host.waitForFunction(()=>checkGame.dialog==='gone',null,LONG)
   await host.context().close()
   console.log('Online room, direct link, sync, guest control, shared pause and disconnect passed.')
 
@@ -163,16 +166,16 @@ try{
   await meet(h2,g2)
   await h2.bringToFront()
   await h2.keyboard.down('ArrowRight');await h2.waitForTimeout(700);await h2.keyboard.up('ArrowRight')
-  await g2.bringToFront();await g2.waitForTimeout(600)
+  await g2.bringToFront();await g2.waitForFunction(()=>checkGame.game.net,null,LONG);await g2.waitForTimeout(600)
   const where=()=>g2.evaluate(()=>({x:checkGame.game.user.x,i:checkGame.game.user.i,free:checkGame.game.net.free,phase:checkGame.game.phase}))
   const start=await where()
   await g2.keyboard.down('ArrowLeft');await g2.waitForTimeout(130)
   const quick=await where()
   await g2.waitForTimeout(1000);await g2.keyboard.up('ArrowLeft');await g2.waitForTimeout(900)
-  const rest=await where()
-  const seen=await h2.evaluate(i=>checkGame.game.players[i].x,rest.i)
+  // He stands still now. On a busy computer the news of where takes longer.
+  let rest,seen,looks=0;do{if(looks)await g2.waitForTimeout(250);rest=await where();seen=await h2.evaluate(i=>checkGame.game.players[i].x,rest.i)}while(Math.abs(seen-rest.x)>=.6&&++looks<40)
   const link=await g2.evaluate(()=>({direct:checkGame.net.direct,rtt:checkGame.net.rtt,ping:document.querySelector('#ping').textContent}))
-  console.log({start,quick,rest,seen,link})
+  console.log({start,quick,rest,seen,looks,link})
   assert.equal(link.direct,false);assert.match(link.ping,/^Via server/)
   assert.ok(link.rtt>2*LAG-40,'the delay is measured: '+link.rtt)
   // The round trip is 300 ms, so without prediction he could not have moved within 130 ms.

@@ -2,16 +2,17 @@
 // the game. It can do what the other stage can (engine/render/stage.mjs), so view.mjs and director.mjs need not know which one is on.
 import * as T from 'three'
 import {GG} from './index.mjs'
+import {warmUp} from '../warm.mjs'
 
 const G=GG.gfx,L=G.look,{min,max,tan,sqrt,PI}=Math
 export class ChutiStage{
   constructor(first){
-    this.first=first;this.r=first.r;this.camera=first.camera;this.pace=first.pace;this.auto=true;this.busy=false;this.fresh=true
+    this.first=first;this.r=first.r;this.camera=first.camera;this.pace=first.pace;this.auto=true
     // What the camera asks for on top of what the sky asks for (see lens in pitch.mjs, lensed in director.mjs).
     this.focus=12;this.aperture=.05;this.bloom=1;this.exposure=1;this.vignette=0;this.sat=1;this.contrast=0;this.ink=0
     this.fade=this.flash=this.lines=0;this.tint=new T.Vector3(1,1,1);this.shadowTint=new T.Vector3(1,1,1);this.middle=new T.Vector2(.5,.5)
-    // most: the plainest picture there is (LEVELS in view.mjs)
-    this.most=3;G.init(T,this.r,this.camera);this.scene=G.scene
+    // last: the plainest picture there is (its place in LEVELS, view.mjs)
+    this.last=3;G.init(T,this.r,this.camera);this.scene=G.scene
   }
   get plain(){return false}
   get grade(){return G.t()}
@@ -31,15 +32,11 @@ export class ChutiStage{
   /** Its picture sheets leave the graphics chip while the other look is on. */
   release(){G.release()}
   adapt(dt){if(this.auto&&this.pace.step(dt))this.resize()}
-  /** Build every shader the picture needs in the background. say(k) hears how far it is, 0 to 1. */
-  async warm(say){
-    const r=this.r,seen=new Set(r.info.programs),J=[];this.busy=true;this.fresh=false
-    r.setRenderTarget(G.target());J.push(r.compileAsync(G.scene,this.camera));G.passes((s,c)=>J.push(r.compileAsync(s,c)))
-    const list=r.info.programs.filter(p=>!seen.has(p)),tell=say&&setInterval(()=>say(list.filter(p=>p.isReady()).length/(list.length||1)),60)
-    // A shader this graphics chip cannot build shows when it is first used. Then the game goes on in the other look (warm in view.mjs).
-    let bad='';const old=r.debug.onShaderError;r.debug.onShaderError=(gl,p,vs,fs)=>{bad=gl.getProgramInfoLog(p)||gl.getShaderInfoLog(vs)||gl.getShaderInfoLog(fs)||'shader'}
-    try{await Promise.all(J);this.rehearse()}finally{r.debug.onShaderError=old;clearInterval(tell);this.first.keep();this.busy=false}
-    if(bad)throw Error(bad)
+  /** Builds every shader the picture needs and draws all of it once (warm.mjs). say(k) hears how far it is, 0 to 1. rest(): in small pieces. */
+  async warm({say,rest}={}){
+    // A shader that this graphics chip cannot build: the game goes on in the other look (warm in view.mjs).
+    const fail=text=>{throw Error(text)}
+    await warmUp(this.r,{scene:G.scene,camera:this.camera,target:G.target(),passes:G.passes,draw:()=>this.rehearse(),fail,say,rest})
   }
   /** Everything of this pitch is drawn once behind the curtain, in view or not, so that nothing is built or sent to the chip in the middle of a match. */
   rehearse(){

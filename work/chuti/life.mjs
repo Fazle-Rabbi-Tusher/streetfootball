@@ -166,7 +166,7 @@ import { GG } from './gg.mjs';
 
   const N = -PI / 2, SO = PI / 2;                          // facing the lot from the far wall, and away from it
   const sheets = () => { V.sheets = { kid: sheet(Object.assign(C.makeSpectator(0, false), { skin: '#bd7e50', hair: 0, tache: false })), girl: sheet(Object.assign(C.makeSpectator(1, false), { skin: '#bd7e50', hair: 3, tache: false })), man: sheet(Object.assign(C.makeSpectator(0, true), { skin: '#bd7e50', hair: 1, tache: true, hairCol: '#2b1a18' })), woman: sheet(Object.assign(C.makeSpectator(0, true), { skin: '#bd7e50', hair: 6, tache: false, hairCol: '#2b1a18' })) }; };
-  function people() {
+  function* people() {
     const S = GG.set, top = S.SIT + 0.085, zt = -HW - 0.06, L = (x, s) => ({ x, y: top, z: zt, f: N, s }), west = z => ({ x: -HL - 0.06, y: top, z, f: 0 }), east = z => ({ x: HL + 0.06, y: top, z, f: PI }), at = (x, z, f, o) => Object.assign({ x, y: 0, z, f }, o);
     // places behind the walls are those of the lot the para was drawn for, brought in like its houses (see moved in set.mjs)
     const nt = (x, z, f, o) => at(x, z + DZ, f, o), wt = (x, z, f, o) => at(x + DX, z, f, o), et = (x, z, f, o) => at(x - DX, z, f, o);
@@ -181,26 +181,26 @@ import { GG } from './gg.mjs';
     }
     const sch = x => nt(x - 3.4, -24.25, N, { y: 3.2 }), seat = (p, dx) => Object.assign(p, { x: p.x + Math.cos(p.f) * dx, z: p.z - Math.sin(p.f) * dx, y: 0.915, exact: 1, hard: 1.2 });
     // on the low wall in twos and threes, close to whoever they walked here with
-    build('boy', 'ledge', [L(-17.5), L(-7.25), L(0.55), L(9.3), L(14.95), L(17.6), west(-5.2), west(7.4), east(-4.1), east(6.2)]);
-    build('curls', 'elbows', [L(-16.8), L(-8.9), L(-3.6), L(2.3), L(14.2), west(-8.2), east(3.6), west(4.5)]);
-    build('crop', 'knee', [L(-12.5), L(-6.4), L(1.45), L(10.15), L(16.7), west(3.6), east(-8.5)]);
-    build('braids', 'elbows', [L(-11.7), L(-8.1), L(-0.25), L(15.8), west(-7.4), east(-4.9)]);
-    build('bob', 'ledge', [L(-16.0), L(-4.45), L(8.5), L(12.6), east(7.0), west(8.2)]);
+    build('boy', 'ledge', [L(-17.5), L(-7.25), L(0.55), L(9.3), L(14.95), L(17.6), west(-5.2), west(7.4), east(-4.1), east(6.2)]); yield;
+    build('curls', 'elbows', [L(-16.8), L(-8.9), L(-3.6), L(2.3), L(14.2), west(-8.2), east(3.6), west(4.5)]); yield;
+    build('crop', 'knee', [L(-12.5), L(-6.4), L(1.45), L(10.15), L(16.7), west(3.6), east(-8.5)]); yield;
+    build('braids', 'elbows', [L(-11.7), L(-8.1), L(-0.25), L(15.8), west(-7.4), east(-4.9)]); yield;
+    build('bob', 'ledge', [L(-16.0), L(-4.45), L(8.5), L(12.6), east(7.0), west(8.2)]); yield;
     // standing behind them, and behind the goals. Boys on the roof have the kite strings (see kitesOver)
-    build('boy', 'stand', [nt(-22.3, -21.2, N, WH), wt(-29.2, -2.4, 0), et(29.2, 1.9, PI), nt(10.2, -24.7, N, { y: 6.1 }), nt(9.3, -24.8, N, { y: 6.1 }), wt(-40.5, -0.8, 0, { y: 9.15 }), et(31.4, -7.0, PI + 0.5), nt(16.2, -15.45, N), wt(-29.6, 6.7, 0.2), st(-19.6, 24.5, SO), st(5.9, 23.9, SO), ...shop.boy]);
-    build('scarf', 'stand', [nt(-21.6, -20.9, N, WH), wt(-29.1, 1.4, 0), et(28.9, -1.9, PI), nt(-17.3, -15.5, N), nt(-16.5, -15.6, N), nt(12.7, -15.6, N), nt(19.6, -26.6, 0.4), ...shop.scarf]);
-    build('crop', 'rail', [sch(-23.3), sch(-15.35), sch(-12.8), ...rail.crop]); build('braids', 'rail', [sch(-22.8), sch(-14.85), sch(-19.2), ...rail.braids]);
-    build('man', 'fold', [nt(-11.0, -15.6, N), nt(10.8, -15.5, N), nt(17.6, -15.6, N), wt(-29.5, 2.5, 0), et(29.4, 0.9, PI), nt(20.0, -29.4, -2.2), wt(-31.0, 7.0, 0.3), nt(2.55, -15.9, N), nt(-1.0, -23.0, N), st(-12.0, 23.7, SO), st(13.0, 24.2, SO), ...shop.man]);
-    build('uncle', 'fold', [nt(8.4, -16.0, N), nt(21.9, -27.6, 2.6), wt(-34.2, 8.8, 0.1), nt(18.4, -22.6, 1.2), et(30.0, 2.4, 0.2), nt(-13.9, -18.0, N), st(24.0, 24.0, SO), ...shop.uncle]);
-    build('man', 'rail', rail.man); build('aunty', 'rail', rail.aunty.concat([et(27.9, -6.6, PI + 0.4), et(47.6, 0.8, PI, { y: 0.55 })]));
-    build('man', 'bench', [at(7.38, -HW - 0.34, N, { y: 0.48, shirt: '#fff3da', low: '#3a3a5c' }), at(6.78, -HW - 0.34, N, { y: 0.48, shirt: '#3f9be0', low: '#8a5230' }), nt(-5.4, -16.3, N, { y: 0.50 }), nt(11.8, -16.3, N, { y: 0.50 }), wt(-36.7, 7.0, 0, { y: 0.48 }), wt(-36.7, 7.8, 0, { y: 0.48 }), seat(nt(-2.0, -19.3, 0.10), -0.52), seat(nt(-16.4, -19.1, 0.05), -0.52), seat(wt(-30.9, -5.2, N), -0.52), et(47.0, 3.1, PI, { y: 0.78 }), seat(st(-9.8, 21.95, -0.05), -0.52)]);
-    build('bob', 'fence', [fe(-16.4), fe(-11.4), fe(3.9), fe(16.6)]); build('boy', 'fence', [fe(-17.2), fe(-12.2), fe(-4.6), fe(11.2), fe(17.4)]); build('crop', 'fence', [fe(-13.0), fe(3.1), fe(10.4), fe(7.2), fe(-2.6)]);
-    build('uncle', 'pour', [at(4.30, -HW - 1.0, N, { y: 0.14, shirt: '#fdf8ea', low: '#3a7fc8', hard: 1.6, exact: 1, s: 1.14 })], { stir: 1, keep: 1, q: 0.7 });
+    build('boy', 'stand', [nt(-22.3, -21.2, N, WH), wt(-29.2, -2.4, 0), et(29.2, 1.9, PI), nt(10.2, -24.7, N, { y: 6.1 }), nt(9.3, -24.8, N, { y: 6.1 }), wt(-40.5, -0.8, 0, { y: 9.15 }), et(31.4, -7.0, PI + 0.5), nt(16.2, -15.45, N), wt(-29.6, 6.7, 0.2), st(-19.6, 24.5, SO), st(5.9, 23.9, SO), ...shop.boy]); yield;
+    build('scarf', 'stand', [nt(-21.6, -20.9, N, WH), wt(-29.1, 1.4, 0), et(28.9, -1.9, PI), nt(-17.3, -15.5, N), nt(-16.5, -15.6, N), nt(12.7, -15.6, N), nt(19.6, -26.6, 0.4), ...shop.scarf]); yield;
+    build('crop', 'rail', [sch(-23.3), sch(-15.35), sch(-12.8), ...rail.crop]); yield; build('braids', 'rail', [sch(-22.8), sch(-14.85), sch(-19.2), ...rail.braids]); yield;
+    build('man', 'fold', [nt(-11.0, -15.6, N), nt(10.8, -15.5, N), nt(17.6, -15.6, N), wt(-29.5, 2.5, 0), et(29.4, 0.9, PI), nt(20.0, -29.4, -2.2), wt(-31.0, 7.0, 0.3), nt(2.55, -15.9, N), nt(-1.0, -23.0, N), st(-12.0, 23.7, SO), st(13.0, 24.2, SO), ...shop.man]); yield;
+    build('uncle', 'fold', [nt(8.4, -16.0, N), nt(21.9, -27.6, 2.6), wt(-34.2, 8.8, 0.1), nt(18.4, -22.6, 1.2), et(30.0, 2.4, 0.2), nt(-13.9, -18.0, N), st(24.0, 24.0, SO), ...shop.uncle]); yield;
+    build('man', 'rail', rail.man); yield; build('aunty', 'rail', rail.aunty.concat([et(27.9, -6.6, PI + 0.4), et(47.6, 0.8, PI, { y: 0.55 })])); yield;
+    build('man', 'bench', [at(7.38, -HW - 0.34, N, { y: 0.48, shirt: '#fff3da', low: '#3a3a5c' }), at(6.78, -HW - 0.34, N, { y: 0.48, shirt: '#3f9be0', low: '#8a5230' }), nt(-5.4, -16.3, N, { y: 0.50 }), nt(11.8, -16.3, N, { y: 0.50 }), wt(-36.7, 7.0, 0, { y: 0.48 }), wt(-36.7, 7.8, 0, { y: 0.48 }), seat(nt(-2.0, -19.3, 0.10), -0.52), seat(nt(-16.4, -19.1, 0.05), -0.52), seat(wt(-30.9, -5.2, N), -0.52), et(47.0, 3.1, PI, { y: 0.78 }), seat(st(-9.8, 21.95, -0.05), -0.52)]); yield;
+    build('bob', 'fence', [fe(-16.4), fe(-11.4), fe(3.9), fe(16.6)]); yield; build('boy', 'fence', [fe(-17.2), fe(-12.2), fe(-4.6), fe(11.2), fe(17.4)]); yield; build('crop', 'fence', [fe(-13.0), fe(3.1), fe(10.4), fe(7.2), fe(-2.6)]); yield;
+    build('uncle', 'pour', [at(4.30, -HW - 1.0, N, { y: 0.14, shirt: '#fdf8ea', low: '#3a7fc8', hard: 1.6, exact: 1, s: 1.14 })], { stir: 1, keep: 1, q: 0.7 }); yield;
     // people going home along the lane, for ever; two more in the street in front
     const go = (x, z, f, shirt, low) => at(x, z - Math.sign(z) * DZ, f, Object.assign({ exact: 1, hard: 2 }, shirt ? { shirt } : {}, { low }));
-    V.walk = [build('aunty', 'walk', [go(-20, -18.35, 0, 0, '#ff9328'), go(9, -22.0, PI, 0, '#e0305a'), go(34, -22.15, PI, 0, '#12957e')], { stir: 3, keep: 1 }), build('boy', 'walk', [go(-19.0, -18.0, 0, '#fdf8ea', '#2b3f9e'), go(24, -18.3, PI, '#fdf8ea', '#2b3f9e'), go(23.1, -18.6, PI, '#fdf8ea', '#2b3f9e')], { stir: 3, keep: 1 }), build('man', 'walk', [go(-2, -22.1, 0, '#5fc48a', '#3a3a5c'), go(-40, -18.3, 0, '#fff3da', '#8a5230')], { stir: 3, keep: 1 }), build('aunty', 'walk', [go(-12, 17.9, 0, 0, '#8a48c8'), go(17, 18.3, PI, 0, '#ee4f94')], { stir: 3, keep: 1, south: 1 })];
+    V.walk = [build('aunty', 'walk', [go(-20, -18.35, 0, 0, '#ff9328'), go(9, -22.0, PI, 0, '#e0305a'), go(34, -22.15, PI, 0, '#12957e')], { stir: 3, keep: 1 }), build('boy', 'walk', [go(-19.0, -18.0, 0, '#fdf8ea', '#2b3f9e'), go(24, -18.3, PI, '#fdf8ea', '#2b3f9e'), go(23.1, -18.6, PI, '#fdf8ea', '#2b3f9e')], { stir: 3, keep: 1 }), build('man', 'walk', [go(-2, -22.1, 0, '#5fc48a', '#3a3a5c'), go(-40, -18.3, 0, '#fff3da', '#8a5230')], { stir: 3, keep: 1 }), build('aunty', 'walk', [go(-12, 17.9, 0, 0, '#8a48c8'), go(17, 18.3, PI, 0, '#ee4f94')], { stir: 3, keep: 1, south: 1 })]; yield;
     // the rickshaw that keeps coming past: puller and passenger ride with it
-    V.puller = build('man', 'ride', [{ x: 0, y: 0, z: 0, f: 0, shirt: '#1fa08c', low: '#8a5230', exact: 1, hard: 2, s: 1.1 }], { stir: 2, keep: 1 });
+    V.puller = build('man', 'ride', [{ x: 0, y: 0, z: 0, f: 0, shirt: '#1fa08c', low: '#8a5230', exact: 1, hard: 2, s: 1.1 }], { stir: 2, keep: 1 }); yield;
     V.fare = build('aunty', 'bench', [{ x: 0, y: 0, z: 0, f: 0, low: '#ff9328', exact: 1, hard: 2, s: 1.05 }], { keep: 1 });
   }
   function stroll(dt) { const far = V.cur.span || 54; for (const t of V.walk) { if (t.south) { t.mesh.visible = GG.set.south; } const a = t.I.iP; for (let i = 0; i < t.N; i++) { const d = Math.cos(a[i * 4 + 3]) > 0 ? 1 : -1; a[i * 4] += d * dt * (1.0 + t.I.iQ[i * 4 + 1] * 0.3); if (a[i * 4] * d > far) a[i * 4] = -far * d; } t.g.attributes.iP.needsUpdate = true; } }
@@ -298,15 +298,15 @@ import { GG } from './gg.mjs';
   }
 
   // ------------------------------------------------------------------
-  V.init = function () { THREE = G.THREE; uEye.value = new THREE.Vector3(); sheets(); umbrellas(); crows(); };
+  V.init = function* () { THREE = G.THREE; uEye.value = new THREE.Vector3(); sheets(); yield; umbrellas(); yield; crows(); };
   const PARA = 1.15;                                       // they stand right beside players of 1.75 m
-  V.makePara = def => { rng = U.mulberry(2026); const c = open(); size = PARA; people(); rickshaw(); kites(c.kites = kitesOver()); flag(def.scenery.flagAt); c.walk = V.walk; c.ride = true; c.perch = perches(); bodies.clear(); G.scene.add(c.root); def.crowd = c; };
+  V.makePara = function* (def) { rng = U.mulberry(2026); const c = open(); size = PARA; yield* people(); rickshaw(); yield; kites(c.kites = kitesOver()); yield; flag(def.scenery.flagAt); c.walk = V.walk; c.ride = true; c.perch = perches(); bodies.clear(); G.scene.add(c.root); def.crowd = c; };
   // one crowd per field
   function open() { const c = { types: [], walk: [], kites: [], perch: null, root: new THREE.Group() }; V.types = c.types; V.walk = c.walk; V.root = c.root; c.root.visible = c.root.matrixAutoUpdate = false; V.all.push(c); return c; }
   // def.people(add, tools): add(kind, pose, list, o) puts onlookers down; kind: boy curls crop braids tail bob scarf man uncle aunty; pose: ledge elbows knee bench (sitting at y),
   // stand fold fence rail pour (standing at y), walk. Each: { x, y, z, f: which way he faces (0: +x, -PI/2: +z), s: size, shirt, low, hard: how much it takes to make him jump, hide:
   // 'south' | 'strip' }. def.crowdSize: how large they are, 1 as in Chuti (its kids are about 1.4 m tall; onlookers at a rail and those with exact: 1 keep that size). o.keep: always drawn. tools.walk(kind, list): people who go along x for ever. tools.kites(list). tools.perch(list): where crows sit
-  V.make = def => { rng = U.mulberry(def.seed || 2027); size = def.crowdSize || 1; const c = open(), T = { R, pick,  at: (x, z, f, o) => Object.assign({ x, y: 0, z, f }, o), spots: def.scenery.spots, walk: (k, list, o) => c.walk.push(build(k, 'walk', list, Object.assign({ stir: 3, keep: 1 }, o))), kites: l => { c.kites = l; kites(l); }, perch: l => { c.perch = l; } }; def.people(build, T); bodies.clear(); c.span = def.span; G.scene.add(c.root); def.crowd = c; };
+  V.make = function* (def) { rng = U.mulberry(def.seed || 2027); size = def.crowdSize || 1; const c = open(), T = { R, pick,  at: (x, z, f, o) => Object.assign({ x, y: 0, z, f }, o), spots: def.scenery.spots, walk: (k, list, o) => c.walk.push(build(k, 'walk', list, Object.assign({ stir: 3, keep: 1 }, o))), kites: l => { c.kites = l; kites(l); }, perch: l => { c.perch = l; } }; yield* def.people(build, T); bodies.clear(); c.span = def.span; G.scene.add(c.root); def.crowd = c; };
   V.use = c => { V.cur = c; for (const q of V.all) q.root.visible = q === c; V.types = c.types; V.walk = c.walk; V.root = c.root; KT = c.kites; crow.visible = !!c.perch; if (c.perch) { PERCH = c.perch; CR.forEach((q, i) => { q.at = i % PERCH.length; q.fly = 0; q.rest = R(6, 30); }); } V.tier(); };
   V.tier = function () { const q = G.t(); for (const t of V.types) { t.key = -1; t.mesh.castShadow = !!q.shade; const r = q.thin ? t.thin : t.full; t.g.setDrawRange(r[0], r[1]); } };
 

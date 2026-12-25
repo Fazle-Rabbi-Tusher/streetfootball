@@ -16,13 +16,39 @@ export function lettering(bangla=false){
 // The sounds of the match: short public-domain recordings (assets/sounds/), with a little synthesized weight under the
 // kicks. Until the recordings are ready, or if a device cannot read them, every sound is made from noise and tones.
 export class AudioFX{
-  constructor(clips={}){this.on=true;this.last={};this.loud=.3;this.clips=clips;this.takes={}}
-  // Unpacks the recordings in the background. Takes of the same sound are kept together: kick1, kick2 and so on.
+  constructor(clips={}){this.on=true;this.last={};this.loud=.3;this.clips=clips;this.takes={};this.raw={};this.work=this.unpack();this.timer=0}
+  // What takes time and can be done before anybody has touched the page, piece by piece: noise, applause and the recordings as plain bytes.
+  *unpack(){
+    const rate=48000,arr=this.hush=new Float32Array(rate*3);for(let i=0;i<arr.length;i++)arr[i]=Math.random()*2-1
+    yield
+    // People clapping, mixed once here, so that a goal does not have to start fifty little sounds in one frame.
+    const out=this.hands=new Float32Array(rate*3),len=rate*.03|0
+    for(let i=0;i<70;i++){
+      const at=Math.random()*(out.length-len)|0,amp=.35+.65*Math.random(),soft=.25+.4*Math.random();let low=0,deep=0
+      for(let n=0;n<len;n++){low+=(arr[at+n]-low)*soft;deep+=(low-deep)*.09;out[at+n]+=(low-deep)*amp*Math.exp(-n/len*6)}
+      if(i%10===9)yield
+    }
+    for(const [name,data] of Object.entries(this.clips)){const s=atob(data),b=this.raw[name]=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);yield}
+  }
+  /** Does that work while the page has nothing else to do. */
+  prepare(){
+    const later=window.requestIdleCallback?go=>requestIdleCallback(go,{timeout:4000}):go=>setTimeout(go,60)
+    const go=()=>{const end=performance.now()+4;while(performance.now()<end)if(this.work.next().done)return;later(go)};later(go)
+  }
+  /** Somebody has pressed something, so there may be sound. The first time the browser needs a tenth of a second for that and does nothing else
+   *  meanwhile. It gets it after the button has answered. lifted: a finger has left the screen. Only that counts as a press on a phone, and only
+   *  a clock that was set by it may start the sound there. */
+  wake(lifted=false){
+    if(!this.on)return
+    if(this.ctx){if(this.ctx.state!=='running')this.ctx.resume().catch(()=>{});return}
+    if(lifted){clearTimeout(this.timer);this.timer=0}else if(navigator.userActivation?.hasBeenActive===false)return
+    this.timer||=setTimeout(()=>{this.timer=0;this.init()},150)
+  }
+  // Decodes the recordings in the background. Takes of the same sound are kept together: kick1, kick2 and so on.
   async load(){
     const a=this.ctx
-    await Promise.all(Object.entries(this.clips).map(async ([name,data])=>{
+    await Promise.all(Object.entries(this.raw).map(async ([name,bytes])=>{
       try{
-        const s=atob(data),bytes=new Uint8Array(s.length);for(let i=0;i<s.length;i++)bytes[i]=s.charCodeAt(i)
         let buffer=await a.decodeAudioData(bytes.buffer),peak=0,at=.06
         const d=buffer.getChannelData(0);for(let i=0;i<d.length;i++)peak=Math.max(peak,Math.abs(d[i]))
         const key=name.replace(/\d+$/,'')
@@ -61,16 +87,10 @@ export class AudioFX{
       // Holds the loudest moments together, so a goal never crackles.
       const c=a.createWaveShaper(),n=1025;c.curve=Float32Array.from({length:n},(_,i)=>{const x=i/(n-1)*2-1,v=Math.abs(x);return Math.sign(x)*(v<.5?v:.5+.4*Math.tanh((v-.5)/.4))})
       this.master.connect(c);c.connect(a.destination)
-      const buf=this.noise=a.createBuffer(1,a.sampleRate*3,a.sampleRate)
-      const arr=buf.getChannelData(0)
-      for(let i=0;i<arr.length;i++)arr[i]=Math.random()*2-1
-      // People clapping, mixed once here, so that a goal does not have to start fifty little sounds in one frame.
-      const clap=this.applause=a.createBuffer(1,a.sampleRate*3,a.sampleRate),out=clap.getChannelData(0),len=a.sampleRate*.03|0
-      for(let i=0;i<70;i++){
-        const at=Math.random()*(out.length-len)|0,amp=.35+.65*Math.random(),soft=.25+.4*Math.random();let low=0,deep=0
-        for(let n=0;n<len;n++){low+=(arr[at+n]-low)*soft;deep+=(low-deep)*.09;out[at+n]+=(low-deep)*amp*Math.exp(-n/len*6)}
-      }
-      this.ready=this.load()
+      for(;!this.work.next().done;);
+      const buffer=arr=>{const b=a.createBuffer(1,arr.length,a.sampleRate);b.copyToChannel(arr,0);return b}
+      this.noise=buffer(this.hush);this.applause=buffer(this.hands);this.hush=this.hands=null
+      this.ready=this.load().then(()=>{this.raw={}})
     }
     if(this.ctx.state==='suspended'&&!ctx)this.ctx.resume().catch(()=>{})
   }

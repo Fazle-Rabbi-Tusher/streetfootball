@@ -24,9 +24,10 @@ try{
   let s=await state(page)
   assert.ok(s.own&&s.hands);assert.match(s.hint,/Goalkeeper:  A  Throw  •  S  Put it down  •  Q  Long kick/)
   assert.equal(await page.textContent('#passLabel'),'Throw');assert.equal(await page.textContent('#kickLabel'),'Drop')
-  await page.screenshot({path:'snapshots/keeper-hold.jpg',type:'jpeg',quality:82})
-  // S puts the ball down; holding the key does not charge a shot.
-  await page.keyboard.down('s');await page.waitForTimeout(500);await page.keyboard.up('s')
+  // The picture can take a while, and he only waits four seconds: so he is given the ball afresh.
+  await page.screenshot({path:'snapshots/keeper-hold.jpg',type:'jpeg',quality:82});await hold(page);await page.waitForTimeout(300)
+  // S puts the ball down; holding the key does not charge a shot. On a busy computer the game runs slowly, and the ball falls slowly too.
+  await page.keyboard.down('s');await page.waitForTimeout(500);await page.waitForFunction(()=>checkGame.game.b.y<.3,null,{timeout:3000});await page.keyboard.up('s')
   s=await state(page)
   assert.ok(s.own&&!s.hands&&s.by<.4&&!s.charge,'put down: '+JSON.stringify(s));assert.match(s.hint,/A  Pass  •  S  Long kick/)
   await page.screenshot({path:'snapshots/keeper-down.jpg',type:'jpeg',quality:82})
@@ -48,7 +49,6 @@ try{
   await hold(phone);await phone.waitForTimeout(500)
   const text=k=>phone.textContent(`[data-key=${k}]`)
   assert.deepEqual([await text('pass'),await text('shoot'),await text('lob')],['Throw','Drop','Kick'])
-  // The picture can take a while, and he only waits four seconds: so he is given the ball afresh.
   await phone.screenshot({path:'snapshots/keeper-phone.jpg',type:'jpeg',quality:82});await hold(phone);await phone.waitForTimeout(300)
   await phone.tap('[data-key=shoot]');await phone.waitForTimeout(400)
   s=await state(phone);assert.ok(s.own&&!s.hands,'dropped on a phone')

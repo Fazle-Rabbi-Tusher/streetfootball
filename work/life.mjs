@@ -1,7 +1,7 @@
 // Things that move in the wind and people who watch. Each kind is merged into one mesh and moved by
 // its vertex shader, so a whole crowd costs one draw call and no work per frame.
 import * as T from 'three'
-import {bake,batchMat,shape,group} from './art.mjs'
+import {bakeBit,batchMat,shape,group} from './art.mjs'
 import {folkPaint} from './folk.mjs'
 import {clock,cheer,ballAt} from './sky.mjs'
 
@@ -24,8 +24,8 @@ function put(g,geo,[seen,dark]){
 // Cloth, flags and leaves. A mesh marked with hang({top,k}) swings below that height, one marked with
 // hang({from,k}) swings more the further it is from that point.
 export const hang=(m,how)=>{m.userData.hang=how;return m}
-export function cloth(g){
-  const geo=bake(g,true,(geom,m)=>{
+export function* cloth(g){
+  const geo=yield* bakeBit(g,true,(geom,m)=>{
     const p=geom.attributes.position,a=new Float32Array(p.count),{top,from,k}=m.userData.hang
     for(let i=0;i<p.count;i++)a[i]=k*(from?Math.hypot(p.getX(i)-from[0],p.getY(i)-from[1],p.getZ(i)-from[2]):Math.max(0,top-p.getY(i)))
     geom.setAttribute('sway',new T.BufferAttribute(a,1))
@@ -84,17 +84,17 @@ void live(inout vec3 p,inout vec3 n){
 /**
  * Merges everybody in the list into one mesh in `scene`: {g: person(null,...), x,y,z, turn, mood, seed: his own beat, keen: 0 to 1}.
  */
-export function people(scene,list){
+export function* people(scene,list){
   const own={clock,cheer,ballAt},all={},idx=[],hold=group(scene);let from=0
-  for(const who of list)who.g.traverse(m=>{
+  for(const who of list){who.g.traverse(m=>{
     if(!m.isMesh)return
     const {x,y=0,z,turn,seed,keen,mood=0,g}=who,s=g.scale.x,a=m.geometry.attributes,n=a.position.count,add=(k,f)=>{const to=all[k]||=[];for(let i=0;i<n;i++)f(to,i)}
     const does=mood===MOOD.stand&&g.userData.arms?[6,6,7,8][Math.floor(seed*7)%4]:mood,p=a.part.array
     for(const k of ['position','normal','color','spot','stuff']){const q=a[k].array,f=k==='position'?s:1,to=all[k]||=[];for(const v of q)to.push(v*f)}
     add('part',(to,i)=>to.push(p[i*4],p[i*4+1]*s,p[i*4+2]*s,p[i*4+3]));add('root',to=>to.push(x,y,z,turn));add('mood',to=>to.push(does,seed,keen,s*m.geometry.userData.elbow/.30))
     for(const i of m.geometry.index.array)idx.push(i+from);from+=n;m.geometry.dispose()
-  })
-  const geo=new T.BufferGeometry();for(const k in all)geo.setAttribute(k,new T.BufferAttribute(new Float32Array(all[k]),all[k].length/from));geo.setIndex(idx)
+  });yield}
+  const geo=new T.BufferGeometry();for(const k in all){geo.setAttribute(k,new T.BufferAttribute(new Float32Array(all[k]),all[k].length/from));yield}geo.setIndex(idx);yield
   // The same movement for the picture and for the shadow.
   const dark=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});dark.customProgramCacheKey=()=>'folk shade'
   dark.onBeforeCompile=s=>{Object.assign(s.uniforms,own);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+LIVE).replace('#include <begin_vertex>','vec3 transformed=position,flat3=vec3(0.,1.,0.);live(transformed,flat3);')}

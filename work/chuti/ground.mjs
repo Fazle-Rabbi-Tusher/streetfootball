@@ -277,11 +277,12 @@ import { GG } from './gg.mjs';
   }
   // o.tuft(x, z, R, rng): how tall a tuft would grow at this spot, or 0 (the lot has its own answer). o.flower(x, z): how likely one is in bloom.
   // o.area: [x0, z0, x1, z1]. o.thick: how many are tried to the square metre. o.tones: seven greens, sun first (see TONES)
-  function grass(o) {
+  function* grass(o) {
     const rng = U.mulberry(o.seed || 77), R = (a, b) => a + rng() * (b - a), A = o.area || [-HL - 7.4, -HW - 3.8, HL + 7.4, HW + 1.4], f = fan(rng, o.blades || 9, 1), g = new THREE.InstancedBufferGeometry(), X0 = A[0], Z0 = A[1], NX = Math.ceil((A[2] - A[0]) / CH), NZ = Math.ceil((A[3] - A[1]) / CH), squares = [], cell = Array.from({ length: NX * NZ }, () => []);
     g.setAttribute('position', new THREE.Float32BufferAttribute(f.pos, 3)); g.setAttribute('tip', new THREE.Float32BufferAttribute(f.tip, 1));
     const fl = [], area = NX * NZ * CH * CH;
     for (let tries = Math.round(area * (o.thick || 58)); tries > 0; tries--) {
+      if (tries % 4000 === 0) yield;
       const x = R(X0, X0 + NX * CH), z = R(Z0, Z0 + NZ * CH);
       if (o.tuft) { const h = o.tuft(x, z, R, rng); if (!(h > 0)) continue; cell[Math.floor((z - Z0) / CH) * NX + Math.floor((x - X0) / CH)].push([x, z, R(0, TAU), h]); if (o.flower && rng() < o.flower(x, z)) fl.push(x, z, R(0, 1), h); continue; }
       const y = -z, lot = Math.abs(x) < HL && Math.abs(z) < HW;
@@ -367,6 +368,8 @@ import { GG } from './gg.mjs';
           if (al < 0.004) discard; gl_FragColor = vec4(c, al); }`
     });
     D.marks = new THREE.Mesh(g, m); D.marks.frustumCulled = false; D.marks.renderOrder = 2; G.scene.add(D.marks);
+    // Footprints are drawn in a small scene of their own. Its shader is asked for with all the others (warm.mjs), not at the first step of a match.
+    D.marks.userData.inner = () => [stampScene, stampCam];
   }
   D.beginMarks = function () { mN = 0; };
   // x, y in simulation metres, r = radius in metres
@@ -390,9 +393,9 @@ import { GG } from './gg.mjs';
     plane = new THREE.PlaneGeometry(300, 260, 1, 1); plane.rotateX(-Math.PI / 2); plane.translate(0, 0, -30);
     marks(); (G.mirrorHide = G.mirrorHide || []).push(D.marks);
   };
-  D.makePara = () => keep(groundMat(), grass({}));
+  D.makePara = function* () { const m = groundMat(); yield; return keep(m, yield* grass({})); };
   // def.ground: see soilMat and grass. The measurements and the terrain of the field must be in use by now
-  D.make = def => keep(soilMat(def.ground), def.ground.tuft ? grass(def.ground) : null);
+  D.make = function* (def) { const m = soilMat(def.ground); yield; return keep(m, def.ground.tuft ? yield* grass(def.ground) : null); };
   D.use = function (q) { lawn = q.lawn; D.mesh = q.mesh; for (const a of all) { a.mesh.visible = a === q; if (a.lawn) a.lawn.mesh.visible = a === q; } survey(); D.tier(); };
   D.tier = function () { seenKey = ''; for (const a of all) if (a.lawn) a.lawn.flowers.visible = a.lawn === lawn && G.t().grass > 0.4; };
 

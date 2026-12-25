@@ -11,14 +11,15 @@
 //   green.herbs({x,z,h,bloom,seed})                    one bunch of wild flowers
 //   green.fallen({x,z,r,n,color,seed})                 leaves or petals lying on the ground, r around x,z
 //   green.bough({x,y,z,w,seed})                        a branch hanging into the picture; it draws itself in where it would hide the play
-//   const {leaves,wood,shades}=green.done()            two draw calls for all of it; shades is for canopyMap() in sky.mjs
+//   const {leaves,wood,shades}=yield* green.done()     two draw calls for all of it; shades is for canopyMap() in sky.mjs
 //
 //   tree(root,{...})                                   one tree by itself
 //
 // One card carries about forty leaves; a big tree has a thousand cards. Every card is lit by the form of the crown it belongs
 // to, not by its own direction, so a crown falls into a few large masses of light and shade. The wind is clock and gale of sky.mjs.
 import * as T from 'three'
-import {canvas} from './art.mjs'
+import {canvas,canvasBit} from './art.mjs'
+import {atOnce} from './pieces.mjs'
 import {repaint,dice} from './paint.mjs'
 import {clock,gale} from './sky.mjs'
 const TAU=Math.PI*2,{sin,cos,sqrt,max,min,abs,hypot,PI}=Math
@@ -28,10 +29,10 @@ const mix=(a,b,t)=>a+(b-a)*t,lim=(v,a=0,b=1)=>max(a,min(b,v))
 const S=1024,CELL={broad:[0,0,256,256],broad2:[256,0,256,256],fine:[512,0,256,256],long:[768,0,256,256],bloom:[0,256,256,256],garland:[256,256,256,256],ivy:[512,256,256,256],grass:[768,256,256,256],
   herbs:[0,512,256,256],litter:[256,512,256,256],reed:[0,768,256,256],small:[256,768,256,256],frond:[512,512,160,512],blade:[672,512,160,512]}
 let picture
-function atlas(){
+function* atlas(){
   if(picture)return picture
   const rnd=dice(4127)
-  picture=canvas(S,S,g=>{
+  picture=yield* canvasBit(S,S,function*(g){
     g.fillStyle='#007800';g.fillRect(0,0,S,S)
     const tone=(v,b=0)=>'rgb(255,'+Math.round(lim(v)*255)+','+Math.round(b*255)+')'
     const leaf=(x,y,l,w,a,v,b=0)=>{
@@ -45,7 +46,7 @@ function atlas(){
         leaf(x,y,l*(.7+rnd()*.6),w*(.7+rnd()*.6),Math.atan2(sin(a)+down,cos(a)*1.1)+(rnd()-.5)*1.1,mix(lo,hi,t*.62+.2*(1-y/256)+(rnd()-.4)*.34),t>1-bloom&&rnd()<.8?1:0)
       }
     })
-    spray('broad',150,38,13);spray('broad2',175,31,11,{reach:112,down:.5});spray('long',150,50,8,{down:1.7});spray('small',230,21,8,{reach:112,down:.3})
+    spray('broad',150,38,13);spray('broad2',175,31,11,{reach:112,down:.5});spray('long',150,50,8,{down:1.7});spray('small',230,21,8,{reach:112,down:.3});yield
     within('fine',()=>{
       // Feathery leaves: many small ones along a stalk.
       for(let i=0;i<34;i++){
@@ -58,7 +59,7 @@ function atlas(){
       for(let i=0;i<40;i++){const a=rnd()*TAU,r=sqrt(rnd())*104;leaf(128+cos(a)*r,128+sin(a)*r,26,8,rnd()*TAU,.2+rnd()*.4)}
       for(let i=0;i<46;i++){const a=rnd()*TAU,r=sqrt(rnd())*92,x=128+cos(a)*r,y=128+sin(a)*r*.9,v=.2+.6*i/46;for(let k=0;k<8;k++)leaf(x+(rnd()-.5)*24,y+(rnd()-.5)*20,17,8,rnd()*TAU,v+(rnd()-.5)*.35,1)}
     })
-    spray('garland',190,24,10,{bloom:.52,down:.8});spray('ivy',120,30,17,{down:1.6})
+    yield;spray('garland',190,24,10,{bloom:.52,down:.8});spray('ivy',120,30,17,{down:1.6});yield
     const stalks=(name,n,hue,extra)=>within(name,()=>{
       for(let i=0;i<n;i++){
         const x=128+(rnd()-.5)*150,top=22+rnd()*110,lean=(x-128)*.7+(rnd()-.5)*66,w=3.4+rnd()*4.2,v=.3+.65*rnd()
@@ -231,11 +232,12 @@ export class Garden{
     }
     return this
   }
-  done(){
-    const {cards,root}=this,out={shades:this.shades};cards.sort((a,b)=>a.far-b.far)
+  *done(){
+    const {cards,root}=this,out={shades:this.shades};cards.sort((a,b)=>a.far-b.far);yield
     if(cards.length){
-      const geo=new T.PlaneGeometry(1,1),mesh=new T.InstancedMesh(geo,leafMat(),cards.length),fill=(k,size,name)=>{const a=new Float32Array(cards.length*size);cards.forEach((c,i)=>a.set(c[k],i*size));return name?geo.setAttribute(name,new T.InstancedBufferAttribute(a,size)):new T.InstancedBufferAttribute(a,size)}
-      mesh.instanceMatrix=fill('m',16);mesh.instanceColor=fill('c',3);fill('n',4,'lit');fill('s',4,'wave');fill('u',4,'part');fill('b',3,'hue')
+      const map=yield* atlas();yield
+      const geo=new T.PlaneGeometry(1,1),mesh=new T.InstancedMesh(geo,leafMat(map),cards.length),fill=(k,size,name)=>{const a=new Float32Array(cards.length*size);cards.forEach((c,i)=>a.set(c[k],i*size));return name?geo.setAttribute(name,new T.InstancedBufferAttribute(a,size)):new T.InstancedBufferAttribute(a,size)}
+      mesh.instanceMatrix=fill('m',16);yield;mesh.instanceColor=fill('c',3);fill('n',4,'lit');yield;fill('s',4,'wave');fill('u',4,'part');yield;fill('b',3,'hue');yield
       mesh.frustumCulled=false;mesh.receiveShadow=false;root.add(mesh);out.leaves=mesh
     }
     if(this.i.length){
@@ -245,10 +247,10 @@ export class Garden{
     this.cards=null;return out
   }
 }
-export function tree(root,how){const g=new Garden(root);g.tree(how);return g.done()}
+export function tree(root,how){const g=new Garden(root);g.tree(how);return atOnce(()=>g.done())}
 
-function leafMat(){
-  const m=new T.MeshLambertMaterial({map:atlas(),side:T.DoubleSide,alphaTest:.34});m.alphaToCoverage=true
+function leafMat(map){
+  const m=new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.34});m.alphaToCoverage=true
   return repaint(m,{key:'leaf',bare:true,cards:true,uniforms:{gale,wind:clock},
     vertPars:`attribute vec4 lit,wave,part;attribute vec3 hue;uniform float gale;varying vec4 vHue;varying vec2 vLit;`,
     vert:`vec3 cardN=normalize(mat3(modelMatrix)*lit.xyz);

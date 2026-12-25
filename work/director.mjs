@@ -133,9 +133,9 @@ export class Director{
       if(cut){const nx=-uz,nz=ux;s.sx=sign(nx*(s.px-u.x)+nz*(s.pz-u.z))||1;s.sx*=this.side(u.x,u.z,nx*s.sx*4.4*wide,nz*s.sx*4.4*wide);s.ax=ux;s.az=uz;s.cx=(a.x+d.x)/2;s.cz=(a.z+d.z)/2}
       const f=1-exp(-dt*7);s.ax+=(ux-s.ax)*f;s.az+=(uz-s.az)*f;s.cx+=((a.x+d.x)/2-s.cx)*f;s.cz+=((a.z+d.z)/2-s.cz)*f
       const m=hypot(s.ax,s.az)||1,ex=s.ax/m,ez=s.az/m,nx=-ez*s.sx,nz=ex*s.sx
-      // A slow push in while the rings close, drifting past the shoulder of the player's man.
+      // A slow push in while the ball rolls along the track, drifting past the shoulder of the player's man.
       const go=clamp((u.t-u.from)/(u.beat[0]-u.from),0,1.2),far=mix(4.6,3.8,ease(0,1.1,go))*wide*(1+up*.3),side=(me?1:-1)*mix(.62,.3,go)
-      this.at.set(s.cx+(nx+ex*side)*far,mix(1.05,.72,go)*mix(1,1.25,wide-1),s.cz+(nz+ez*side)*far);this.to.set(s.cx,.9+up*.5,s.cz)
+      this.at.set(s.cx+(nx+ex*side)*far,mix(1.05,.72,go)*mix(1,1.25,wide-1),s.cz+(nz+ez*side)*far);this.to.set(s.cx,.85+up*.5,s.cz)
       this.fov=36;this.roll=(me?1:-1)*s.sx*mix(.02,.07,go)
       return
     }

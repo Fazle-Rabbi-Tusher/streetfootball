@@ -3,7 +3,7 @@
 // scaled by K, while people, stalls and vehicles keep their size and are moved out to the edge.
 import * as T from 'three'
 import {goal} from './goals.mjs'
-import {PI,group,shape,box,tube,oval,line,canvas,batch,random,pick} from './art.mjs'
+import {PI,group,shape,box,tube,oval,line,canvas,batch,batchBit,random,pick} from './art.mjs'
 import {K,clamp} from './physics.mjs'
 import {canopyMap,gale,TEA} from './sky.mjs'
 import {people,cloth,hang,MOOD} from './life.mjs'
@@ -186,48 +186,48 @@ function carrom(g,x,z){
 
 const SUN=[-.66,.66,.30]
 // What grows here, in metres. Trees marked "ghost" stand behind the camera: only their shade is seen, and their lowest boughs.
-function plants(green){
+function* plants(green){
   const red='#ec3b7c',gold='#f4b02e'
-  green.tree({x:-5,z:-14.6,height:9.6,spread:6.4,kind:'banyan',seed:3,lean:[0,1.4]}).tree({x:6.8,z:-14.4,height:7.4,spread:4.4,kind:'krishnachura',seed:5,lean:[0,.6]})
-  green.tree({x:-25.5,z:-5,height:8.4,spread:4.4,kind:'mango',seed:8}).tree({x:-26,z:6,height:8.8,spread:4.2,kind:'raintree',seed:18}).tree({x:26,z:-7,height:7.8,spread:4,kind:'krishnachura',seed:9}).tree({x:26,z:4.5,height:8.6,spread:4.2,kind:'mango',seed:19})
+  green.tree({x:-5,z:-14.6,height:9.6,spread:6.4,kind:'banyan',seed:3,lean:[0,1.4]}).tree({x:6.8,z:-14.4,height:7.4,spread:4.4,kind:'krishnachura',seed:5,lean:[0,.6]});yield
+  green.tree({x:-25.5,z:-5,height:8.4,spread:4.4,kind:'mango',seed:8}).tree({x:-26,z:6,height:8.8,spread:4.2,kind:'raintree',seed:18}).tree({x:26,z:-7,height:7.8,spread:4,kind:'krishnachura',seed:9}).tree({x:26,z:4.5,height:8.6,spread:4.2,kind:'mango',seed:19});yield
   // Along the road and beyond the houses, so that green stands between the roofs and the sky.
-  for(const [x,z,height,spread,kind,seed] of [[-25.4,-22.6,7.2,3,'neem',12],[-10.4,-23.4,6.4,2.8,'neem',13],[15.2,-22.6,7.6,3.2,'neem',14],[28,-21.6,7,3,'mango',15]])green.tree({x,z,height,spread,kind,seed})
-  for(const [x,z,height,spread,seed] of [[-24,-38,13.5,5.5,41],[-9.6,-39,12.4,5.2,42],[7.5,-41,12.6,5.8,43],[21,-39,11,4.6,44],[33,-37,13,5.4,45]])green.tree({x,z,height,spread,kind:seed%2?'mango':'raintree',seed,dense:.55})
-  green.tree({x:20.2,z:-15,height:9.8,spread:2.9,kind:'coconut',seed:2,lean:[-1,1]}).tree({x:-22.6,z:-16.4,height:8.8,spread:2.8,kind:'coconut',seed:6,lean:[1.1,.6]})
-  for(const [x,z,seed] of [[17.4,-14.8,4],[25.6,-2.5,5],[25.4,9.2,6],[-25.2,1,7],[-24.6,-10.6,8]])green.tree({x,z,height:3.8,spread:2,kind:'banana',seed})
+  for(const [x,z,height,spread,kind,seed] of [[-25.4,-22.6,7.2,3,'neem',12],[-10.4,-23.4,6.4,2.8,'neem',13],[15.2,-22.6,7.6,3.2,'neem',14],[28,-21.6,7,3,'mango',15]])green.tree({x,z,height,spread,kind,seed});yield
+  for(const [x,z,height,spread,seed] of [[-24,-38,13.5,5.5,41],[-9.6,-39,12.4,5.2,42],[7.5,-41,12.6,5.8,43],[21,-39,11,4.6,44],[33,-37,13,5.4,45]])green.tree({x,z,height,spread,kind:seed%2?'mango':'raintree',seed,dense:.55});yield
+  green.tree({x:20.2,z:-15,height:9.8,spread:2.9,kind:'coconut',seed:2,lean:[-1,1]}).tree({x:-22.6,z:-16.4,height:8.8,spread:2.8,kind:'coconut',seed:6,lean:[1.1,.6]});yield
+  for(const [x,z,seed] of [[17.4,-14.8,4],[25.6,-2.5,5],[25.4,9.2,6],[-25.2,1,7],[-24.6,-10.6,8]])green.tree({x,z,height:3.8,spread:2,kind:'banana',seed});yield
   // Green things at the foot of the wall, on it, and round the club and the gate.
-  for(const [x,r,bloom] of [[-9.6,.62,gold],[-1,.72,red],[1.1,.5],[5.1,.62,'#ffffff'],[9.9,.66,red],[15.1,.55,gold],[21.4,.8],[-21.9,.7,red]])green.bush({x,z:-12.72,r,bloom,seed:Math.round(x*7)+90,face:[x,9]})
-  green.climber({x:8.7,y:1.66,z:-13.1,w:3.4,h:1.15,bloom:red,seed:3}).climber({x:1.6,y:1.62,z:-13.1,w:2,h:.7,seed:5}).climber({x:17.6,y:1.62,z:-13.1,w:2.6,h:.8,bloom:gold,seed:7}).climber({x:-19.4,y:5.2,z:-12.85,w:4.2,h:1.7,bloom:red,seed:9})
-  for(const s of [-1,1])for(const [z,w] of [[-8,3],[-1.4,2.2],[7.2,3.4]])green.climber({x:s*22.6,y:1.62,z,w,h:.9,turn:-s*PI/2,bloom:z<-5?red:undefined,seed:z*3+s+40})
-  green.fallen({x:7.2,z:-10.6,r:3.4,n:26,color:'#e23c22',seed:3}).fallen({x:-5,z:-11.4,r:5,n:18,color:'#b98a34',seed:4}).fallen({x:-18,z:4,r:4,n:9,color:'#b98a34',seed:5}).fallen({x:17,z:6,r:4,n:9,color:'#c79a3c',seed:6})
-  for(const [i,x] of [-16.5,-9.2,-3.4,5.6,11.4,18].entries())green.bough({x,y:4.62,z:8.2,w:1.7+i%3*.4,seed:i+1})
-  for(const [x,z,spread,seed] of [[-21,11,6.5,21],[-9.5,12.2,5.5,22],[4,12.6,4.2,23],[13,11.6,5.4,24]])green.tree({ghost:true,x,z,height:10.5,spread,kind:'mango',seed})
-  for(const [x,r,seed] of [[-23,2.6,51],[-15.5,2.2,52],[-7,2.8,53],[1.5,2.1,54],[8.5,2.7,55],[16.5,2.3,56],[23.5,2.7,57]])green.bush({x,y:1.1,z:19.6,r,h:r*2.1,seed,face:[x,0],tones:['#577f4a','#688f4c','#829a50']})
+  for(const [x,r,bloom] of [[-9.6,.62,gold],[-1,.72,red],[1.1,.5],[5.1,.62,'#ffffff'],[9.9,.66,red],[15.1,.55,gold],[21.4,.8],[-21.9,.7,red]])green.bush({x,z:-12.72,r,bloom,seed:Math.round(x*7)+90,face:[x,9]});yield
+  green.climber({x:8.7,y:1.66,z:-13.1,w:3.4,h:1.15,bloom:red,seed:3}).climber({x:1.6,y:1.62,z:-13.1,w:2,h:.7,seed:5}).climber({x:17.6,y:1.62,z:-13.1,w:2.6,h:.8,bloom:gold,seed:7}).climber({x:-19.4,y:5.2,z:-12.85,w:4.2,h:1.7,bloom:red,seed:9});yield
+  for(const s of [-1,1])for(const [z,w] of [[-8,3],[-1.4,2.2],[7.2,3.4]])green.climber({x:s*22.6,y:1.62,z,w,h:.9,turn:-s*PI/2,bloom:z<-5?red:undefined,seed:z*3+s+40});yield
+  green.fallen({x:7.2,z:-10.6,r:3.4,n:26,color:'#e23c22',seed:3}).fallen({x:-5,z:-11.4,r:5,n:18,color:'#b98a34',seed:4}).fallen({x:-18,z:4,r:4,n:9,color:'#b98a34',seed:5}).fallen({x:17,z:6,r:4,n:9,color:'#c79a3c',seed:6});yield
+  for(const [i,x] of [-16.5,-9.2,-3.4,5.6,11.4,18].entries())green.bough({x,y:4.62,z:8.2,w:1.7+i%3*.4,seed:i+1});yield
+  for(const [x,z,spread,seed] of [[-21,11,6.5,21],[-9.5,12.2,5.5,22],[4,12.6,4.2,23],[13,11.6,5.4,24]])green.tree({ghost:true,x,z,height:10.5,spread,kind:'mango',seed});yield
+  for(const [x,r,seed] of [[-23,2.6,51],[-15.5,2.2,52],[-7,2.8,53],[1.5,2.1,54],[8.5,2.7,55],[16.5,2.3,56],[23.5,2.7,57]])green.bush({x,y:1.1,z:19.6,r,h:r*2.1,seed,face:[x,0],tones:['#577f4a','#688f4c','#829a50']});yield
   // The banyan and the flame tree also darken the strip before the wall.
-  for(const [x,z,spread,seed] of [[-14.5,-7.6,4.2,31],[-7,-7.2,4.4,32],[2,-7.8,3.4,33],[12,-7.4,3.6,34]])green.tree({ghost:true,x,z,height:8.5,spread,kind:'raintree',seed})
+  for(const [x,z,spread,seed] of [[-14.5,-7.6,4.2,31],[-7,-7.2,4.4,32],[2,-7.8,3.4,33],[12,-7.4,3.6,34]])green.tree({ghost:true,x,z,height:8.5,spread,kind:'raintree',seed});yield
 }
 
-export function field(root){
-  const scene=group(root);scene.scale.setScalar(K)
-  const mat=pictures(),paper=new Paper(),g=group(scene),green=new Garden(root)
-  plants(green);road(root)
-  walls(g,paper);club(g,paper);houses(g,paper,green);const street=group(g);street.scale.y=.79;kerbs(street);lighting(g,2)
-  const {shades}=green.done(),lawn=turf(root,{land,tall,flowers,canopy:canopyMap(shades,{w:64,h:40,z:-4,dir:SUN})})
-  bunting(g,-7.4,1.4,3.5,-9.1,true)
-  cloth(g);batch(g,true);paper.done(scene,mat);const back=behind(scene,mat)
+export function* field(root){
+  const scene=group(root);scene.scale.setScalar(K);yield
+  const mat=yield* pictures(),paper=new Paper(),g=group(scene),green=new Garden(root);yield
+  yield* plants(green);yield;road(root);yield
+  walls(g,paper);club(g,paper);houses(g,paper,green);const street=group(g);street.scale.y=.79;kerbs(street);lighting(g,2);yield
+  const {shades}=yield* green.done(),lawn=yield* turf(root,{land,tall,flowers,canopy:yield* canopyMap(shades,{w:64,h:40,z:-4,dir:SUN})});yield
+  bunting(g,-7.4,1.4,3.5,-9.1,true);yield
+  yield* cloth(g);yield* batchBit(g,true);paper.done(scene,mat);yield;const back=behind(scene,mat);yield
 
   // Things that keep their size. "far" is just outside the far touchline, "end" outside a goal line.
   const k=K,far=-Z*k-.62,wall=-9.41*k,end=X*k+1.85,life=group(root),frames=group(root)
-  const shop=group(life,0,0,TEA.z*k+7.72);stall(shop,TEA.x*k)
-  const name=new Paper();name.add(signs.tea,[TEA.x*k,2.18,TEA.z*k+.86],1.9,.36);name.done(root,mat)
-  bench(life,TEA.x*k+2.1,TEA.z*k+.5,1.5)
-  for(const [x,t] of [[-.4,.02],[1.75,-.04],[3.1,.05]]){const r=rickshaw(life,x*k+.6,-11.75*k);r.rotation.y=PI+t}
-  van(life,8.6*k,-9.95*k,.35)
-  bicycle(group(life,0,0,wall+.35),12.4*k,0);bicycle(group(life,0,0,wall+.42),13.4*k,0);crates(group(life,0,0,0),TEA.x*k-2.2,TEA.z*k-.1);drums(life,14.8*k,wall+.4)
-  lying(life,-13.4*k,-8.1*k,.4);lying(life,6.1*k,-8.35*k,-.5);lying(life,15.1*k,6.2*k,2)
-  piles(life,-14.6*k,-6.2*k);piles(life,14.5*k,-7.6*k);piles(life,-15*k,5.9*k)
-  carrom(group(life,0,.3*k,0),-9.5*k,-10.25*k)
-  for(const s of [-1,1]){box(life,0x7a5c3c,s*(end+.3),.2,1.2*k,.3,.4,4.4*k);box(life,0x8a6a45,s*(end+.3),.42,1.2*k,.36,.05,4.5*k)}
+  const shop=group(life,0,0,TEA.z*k+7.72);stall(shop,TEA.x*k);yield
+  const name=new Paper();name.add(signs.tea,[TEA.x*k,2.18,TEA.z*k+.86],1.9,.36);name.done(root,mat);yield
+  bench(life,TEA.x*k+2.1,TEA.z*k+.5,1.5);yield
+  for(const [x,t] of [[-.4,.02],[1.75,-.04],[3.1,.05]]){const r=rickshaw(life,x*k+.6,-11.75*k);r.rotation.y=PI+t};yield
+  van(life,8.6*k,-9.95*k,.35);yield
+  bicycle(group(life,0,0,wall+.35),12.4*k,0);bicycle(group(life,0,0,wall+.42),13.4*k,0);crates(group(life,0,0,0),TEA.x*k-2.2,TEA.z*k-.1);drums(life,14.8*k,wall+.4);yield
+  lying(life,-13.4*k,-8.1*k,.4);lying(life,6.1*k,-8.35*k,-.5);lying(life,15.1*k,6.2*k,2);yield
+  piles(life,-14.6*k,-6.2*k);piles(life,14.5*k,-7.6*k);piles(life,-15*k,5.9*k);yield
+  carrom(group(life,0,.3*k,0),-9.5*k,-10.25*k);yield
+  for(const s of [-1,1]){box(life,0x7a5c3c,s*(end+.3),.2,1.2*k,.3,.4,4.4*k);box(life,0x8a6a45,s*(end+.3),.42,1.2*k,.36,.05,4.5*k)};yield
 
   const folk=[],add=(x,z,turn,mood,{y=0,...how}={})=>folk.push({g:person(null,0,0,0,{sit:mood===MOOD.sit&&!how.floor,...how}),x,y,z,turn,mood,seed:random()*9,keen:.5+random()*.5})
   const sit=(x,z,turn,y,scale=.97)=>add(x,z,turn,MOOD.sit,{y,scale}),onGrass=(x,z,turn,scale=1)=>add(x,z,turn,MOOD.sit,{floor:true,scale})
@@ -236,30 +236,31 @@ export function field(root){
   const turn=()=>(random()-.5)*.5
   // Along the far touchline in groups, with gaps that leave the wall open to view.
   let n=0
-  for(const [at,...who] of [[-13.4,0,.9,1.7],[-9.6,0,1.2],[-6,0,.8],[2.8,0,.7],[7,0],[11,0,.85],[13.9,0,.8]])for(const x of who)stand(n++,at*k+x,far-random()*.5,turn(),random()<.24?.66+random()*.12:undefined)
-  for(const [at,...who] of [[-11.6,0,.85],[-7.7,0],[-4.3,0,.8],[5.4,0,.75],[9.4,0],[12.6,0]])for(const x of who)onGrass(at*k+x,far-.1-random()*.25,turn(),random()<.4?.76:1)
+  for(const [at,...who] of [[-13.4,0,.9,1.7],[-9.6,0,1.2],[-6,0,.8],[2.8,0,.7],[7,0],[11,0,.85],[13.9,0,.8]])for(const x of who)stand(n++,at*k+x,far-random()*.5,turn(),random()<.24?.66+random()*.12:undefined);yield
+  for(const [at,...who] of [[-11.6,0,.85],[-7.7,0],[-4.3,0,.8],[5.4,0,.75],[9.4,0],[12.6,0]])for(const x of who)onGrass(at*k+x,far-.1-random()*.25,turn(),random()<.4?.76:1);yield
   // On top of the wall, legs over the side.
   const top=(WALL+.07)*k-.4
-  for(const x of [-6.9,4.2,11.3,14.7])sit(x*k,wall+.02,turn()*.6,top)
+  for(const x of [-6.9,4.2,11.3,14.7])sit(x*k,wall+.02,turn()*.6,top);yield
   // At the tea stall, on the veranda, and the shopkeepers across the road.
-  sit(TEA.x*k-.35,TEA.z*k+.62,.15,0);sit(TEA.x*k+.35,TEA.z*k+.62,-.1,0);sit(TEA.x*k+1.75,TEA.z*k+.52,-.2,0);sit(TEA.x*k+2.45,TEA.z*k+.52,-.3,0);add(TEA.x*k+.1,TEA.z*k-.75,0,MOOD.stand,{arms:.5})
-  for(const [x,z,t] of [[-10.2,-10.25,PI/2],[-8.8,-10.25,-PI/2]])add(x*k,z*k,t,MOOD.point,{y:.3*k});add(-9.5*k,-10.95*k,0,MOOD.stand,{y:.3*k,arms:.5})
-  for(const x of [-14.4,-13.7,-12.2])add(x*k,-9.95*k,turn(),MOOD.stand,{y:.3*k,arms:.5})
-  for(const x of [-15,-11.3,-1.6,12.6,16])add(x*k,-15.6*k,turn(),MOOD.stand,{arms:x>0?.5:0})
-  add(8.1*k,-11.2*k,PI/2,MOOD.stand);add(10.7*k,-11.6*k,-.4,MOOD.stand,{arms:.5})
+  sit(TEA.x*k-.35,TEA.z*k+.62,.15,0);sit(TEA.x*k+.35,TEA.z*k+.62,-.1,0);sit(TEA.x*k+1.75,TEA.z*k+.52,-.2,0);sit(TEA.x*k+2.45,TEA.z*k+.52,-.3,0);add(TEA.x*k+.1,TEA.z*k-.75,0,MOOD.stand,{arms:.5});yield
+  for(const [x,z,t] of [[-10.2,-10.25,PI/2],[-8.8,-10.25,-PI/2]])add(x*k,z*k,t,MOOD.point,{y:.3*k});add(-9.5*k,-10.95*k,0,MOOD.stand,{y:.3*k,arms:.5});yield
+  for(const x of [-14.4,-13.7,-12.2])add(x*k,-9.95*k,turn(),MOOD.stand,{y:.3*k,arms:.5});yield
+  for(const x of [-15,-11.3,-1.6,12.6,16])add(x*k,-15.6*k,turn(),MOOD.stand,{arms:x>0?.5:0});yield
+  add(8.1*k,-11.2*k,PI/2,MOOD.stand);add(10.7*k,-11.6*k,-.4,MOOD.stand,{arms:.5});yield
   // Behind both goals: on the log, on the wall and on their feet.
   for(const s of [-1,1]){
     for(const z of [-.4,.5,1.5,2.6])sit(s*(end+.25),z*k,-s*PI/2,.01);for(const z of [-6.4,-3.4,4.8])stand(n++,s*(end+.1),z*k,-s*PI/2+turn())
     for(const z of [-7.3,-2.6,-1.8,5.8])sit(s*16.17*k,z*k,-s*PI/2,top);onGrass(s*(end-.05),-4.6*k,-s*PI/2+.2,.78);onGrass(s*end,3.9*k,-s*PI/2)
   }
-  people(root,folk);cloth(life);batch(life,true)
-  const nets=[goal(root,frames,-1,true),goal(root,frames,1,true)];batch(frames,true)
+  yield
+  yield* people(root,folk);yield* cloth(life);yield* batchBit(life,true);yield
+  const nets=[goal(root,frames,-1,true),goal(root,frames,1,true)];batch(frames,true);yield
 
   // Now and then three children run along behind the crowd, the first one rolling an old tyre.
-  const race=group(root,0,0,-Z*k-1.75),ring=tube(race,0x1f1f21,1.05,.33,.1,.33,.33,.06,20);ring.rotation.x=PI/2;tube(race,0x8d8f6a,1.05,.33,.1,.25,.25,.064,20).rotation.x=PI/2
-  line(race,0xb39f52,[.3,.72,.14],[.86,.5,.12],.014);batch(race,true)
-  people(race,[[0,0,.74],[-1.5,.12,.68],[-2.7,-.1,.78]].map(([x,z,scale],i)=>({g:person(null,0,0,0,{run:true,scale}),x,z,turn:PI/2,mood:MOOD.run,seed:i*2.1,keen:.3})))
-  const ride=traffic(root,{z:-13.9*k,from:-23*k,to:23*k,secs:13,every:21})
+  const race=group(root,0,0,-Z*k-1.75),ring=tube(race,0x1f1f21,1.05,.33,.1,.33,.33,.06,20);ring.rotation.x=PI/2;tube(race,0x8d8f6a,1.05,.33,.1,.25,.25,.064,20).rotation.x=PI/2;yield
+  line(race,0xb39f52,[.3,.72,.14],[.86,.5,.12],.014);batch(race,true);yield
+  yield* people(race,[[0,0,.74],[-1.5,.12,.68],[-2.7,-.1,.78]].map(([x,z,scale],i)=>({g:person(null,0,0,0,{run:true,scale}),x,z,turn:PI/2,mood:MOOD.run,seed:i*2.1,keen:.3})));yield
+  const ride=traffic(root,{z:-13.9*k,from:-23*k,to:23*k,secs:13,every:21});yield
   return {mirror:null,bare,air:{day:{dir:SUN}},lens:{day:{sat:1.02,contrast:.14}},
     night(v){mat.emissiveIntensity=back.emissiveIntensity=v*1.15;for(const net of nets)net.night(v)},
     animate(game,t){

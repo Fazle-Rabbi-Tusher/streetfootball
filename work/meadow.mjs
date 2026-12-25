@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {canvas} from './art.mjs'
+import {canvas,canvasBit} from './art.mjs'
 import {night,clock,ballAt,gale} from './sky.mjs'
 import {repaint,dice} from './paint.mjs'
 import {K} from './physics.mjs'
@@ -20,10 +20,11 @@ export const marked=(a,b)=>Math.min(a,Math.abs(Math.hypot(a,b)-2.36),Math.abs(a-
 
 // Three neighbouring blades per root. The height attribute also controls how
 // much the tip bends, leaving the root anchored in the turf.
-export function meadow(parent,leaves,wear,noise,kind){
+export function* meadow(parent,leaves,wear,noise,kind){
   const runners=Array.from({length:8},()=>new T.Vector2(50,50)),gustTime={value:0}
   const random=dice(kind.seed),attributes=[],flowers=[],feet=[],{foot,plume}=kind
   for(let i=0;i<kind.tries;i++){
+    if(i%2500===2499)yield
     const root=kind.sow(random,wear,noise);if(!root)continue
     const [x,z,h,more,dry]=root
     attributes.push(x,z,h,random())
@@ -145,7 +146,7 @@ export function meadow(parent,leaves,wear,noise,kind){
 }
 
 // ---- The grass of a whole pitch: painted ground, and long tufts that take their colour from the place they grow on.
-//   const grass=turf(root,{land,tall,canopy})      root in metres
+//   const grass=yield* turf(root,{land,tall,canopy})      root in metres
 //     land(x,z)   gives [earth,dry,lush]: 1 is bare earth, 1 is straw, and how thick it grows (0 to 1)
 //     tall(x,z)   how high the grass stands there in metres; 0 is none
 //     flowers(x,z) how likely a tuft has flowers
@@ -178,10 +179,11 @@ vec3 earthColor(float t,float u){return mix(EARTH0,EARTH1,smoothstep(.2,.8,t*.6+
 const rgb=hex=>{const c=new T.Color(hex);return 'vec3('+[c.r,c.g,c.b].map(v=>v.toFixed(4)).join()+')'}
 const TONES={GRASS0:'#56854c',GRASS1:'#879c57',GRASS2:'#b3a86c',EARTH0:'#a67c52',EARTH1:'#d0a878'}
 // Strokes of the brush for the ground, light and dark, and four kinds of tufts: red is there, green light, blue blossom.
-function tile(rnd){
-  const c=canvas(512,512,g=>{
+function* tile(rnd){
+  const c=yield* canvasBit(512,512,function*(g){
     g.fillStyle='#808080';g.fillRect(0,0,512,512);g.lineCap='round'
     for(let i=0;i<5200;i++){
+      if(i%700===699)yield
       const x=rnd()*512,y=rnd()*512,l=6+rnd()*17,a=-1.57+(rnd()-.5)*1.5,v=Math.round(34+rnd()*200);g.strokeStyle='rgba('+v+','+v+','+v+','+(i<900?.3:.55)+')';g.lineWidth=i<900?7+rnd()*12:1.4+rnd()*3
       for(const u of [-512,0,512])for(const w of [-512,0,512])if(x+u>-40&&x+u<552&&y+w>-40&&y+w<552){g.beginPath();g.moveTo(x+u,y+w);g.quadraticCurveTo(x+u+Math.cos(a)*l*.3,y+w+Math.sin(a)*l*.6,x+u+Math.cos(a)*l,y+w+Math.sin(a)*l);g.stroke()}
     }
@@ -203,11 +205,11 @@ function bunches(rnd){
     }
   });c.colorSpace=T.NoColorSpace;return c
 }
-export function turf(root,{land,tall,flowers=()=>0,canopy,seed=611,step=[.31,.24],wide=[25,-13.2,11.6]}){
+export function* turf(root,{land,tall,flowers=()=>0,canopy,seed=611,step=[.31,.24],wide=[25,-13.2,11.6]}){
   const rnd=dice(seed),N=[512,320],data=new Uint8Array(N[0]*N[1]*4)
-  for(let j=0;j<N[1];j++)for(let i=0;i<N[0];i++){const v=land(((i+.5)/N[0]-.5)*AREA[0],((j+.5)/N[1]-.5)*AREA[1]);for(let k=0;k<3;k++)data[(i+j*N[0])*4+k]=255*Math.max(0,Math.min(1,v[k]))}
+  for(let j=0;j<N[1];j++)for(let i=0;i<N[0];i++){const v=land(((i+.5)/N[0]-.5)*AREA[0],((j+.5)/N[1]-.5)*AREA[1]);for(let k=0;k<3;k++)data[(i+j*N[0])*4+k]=255*Math.max(0,Math.min(1,v[k]));if(!i&&j%16===0)yield}
   const map=new T.DataTexture(data,...N);map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.needsUpdate=true
-  const defs='\n'+Object.entries(TONES).map(([k,v])=>'#define '+k+' '+rgb(v)).join('\n')+'\n',strokes=tile(rnd),runners=Array.from({length:8},()=>new T.Vector2(99,99))
+  const defs='\n'+Object.entries(TONES).map(([k,v])=>'#define '+k+' '+rgb(v)).join('\n')+'\n',strokes=yield* tile(rnd),runners=Array.from({length:8},()=>new T.Vector2(99,99))
   const uniforms={tLand:{value:map},tTile:{value:strokes},uK:{value:K},runners:{value:runners},ballAt,gale}
   const floor=new T.MeshLambertMaterial();floor.canopy=canopy
   repaint(floor,{key:'turf',uniforms,fragPars:defs+LAND+LINES+TURF,albedo:`{
@@ -220,11 +222,12 @@ export function turf(root,{land,tall,flowers=()=>0,canopy,seed=611,step=[.31,.24
   // The tufts, sown in rows with a shaking hand, the near ones first so that they cover what lies behind.
   const at=[],col=new T.Color(),blooms=['#fffdf2','#fffdf2','#ffd83d','#f3b6e0','#ffffff']
   for(let z=wide[2];z>wide[1];z-=step[1])for(let x=-wide[0];x<wide[0];x+=step[0]){
+    if(x===-wide[0])yield
     const u=x+(rnd()-.5)*step[0]*1.5,v=z+(rnd()-.5)*step[1]*1.5,h=tall(u,v),l=land(u,v),thick=l[2]
     if(!h||l[0]>.3+rnd()*.28||rnd()>.45+thick*.8)continue
     const bloom=rnd()<flowers(u,v),w=(.46+.26*rnd()+h*.35)*(.8+.4*thick);at.push([u,v,h*(.7+.6*rnd())*(.75+.5*thick),w,rnd(),bloom?3:Math.floor(rnd()*3),(rnd()-.5)*1.5,...(bloom?col.set(blooms[Math.floor(rnd()*5)]).toArray():[0,0,0])])
   }
-  const card=new T.PlaneGeometry(1,1,1,2);card.translate(0,.5,0)
+  yield;const card=new T.PlaneGeometry(1,1,1,2);card.translate(0,.5,0)
   const geo=new T.InstancedBufferGeometry();geo.index=card.index;for(const k of ['position','normal','uv'])geo.setAttribute(k,card.attributes[k]);geo.instanceCount=at.length
   for(const [n,from,size] of [['spot',0,4],['kind',4,3],['petal',7,3]]){const a=new Float32Array(at.length*size);at.forEach((v,i)=>{for(let k=0;k<size;k++)a[i*size+k]=v[from+k]});geo.setAttribute(n,new T.InstancedBufferAttribute(a,size))}
   const mat=new T.MeshLambertMaterial({map:bunches(rnd),alphaTest:.36,side:T.DoubleSide});mat.alphaToCoverage=true

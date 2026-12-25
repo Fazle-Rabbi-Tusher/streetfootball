@@ -1,5 +1,6 @@
 // The hand that draws the whole interface: wobbly lines, torn and cut paper, lettering with a paper edge.
 // Everything on the screen that is not 3D is made here in code, in the same few colours of paint.
+import {atOnce} from './pieces.mjs'
 export const C={ink:'#24130f',paper:'#fff3d6',sun:'#ffc928',leaf:'#27a55a',red:'#e0302a',sky:'#1c7fa8',pink:'#e8478b',shobuj:'#0b7a53',lal:'#d3222a'}
 // Its own random numbers, so that a drawing looks the same every time.
 export const dice=seed=>()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -69,15 +70,17 @@ function rim(c,x,y,w,h,shake,seed,step=9){
   c.beginPath();const cut=[2+r()*3,2+r()*3,2+r()*3,2+r()*3]
   side(x+cut[0],y,x+w-cut[1],y);side(x+w,y+cut[1],x+w,y+h-cut[2]);side(x+w-cut[2],y+h,x+cut[3],y+h);side(x,y+h-cut[3],x,y+cut[0]);c.closePath()
 }
+// The address of a drawing. Resolves when it can be seen.
+const address=el=>new Promise(go=>el.toBlob(b=>{const url=b?URL.createObjectURL(b):el.toDataURL(),img=new Image();img.onload=img.onerror=()=>go('url('+url+')');img.src=url}))
 const sheet=(s,f)=>{const el=board(s*2,s*2),c=el.getContext('2d');c.scale(2,2);c.lineJoin='round';f(c,s);return el}
 /** Gives drawings to the style sheet, all at once: {red: a canvas} becomes --p-red. By short addresses, because the browser reads the
-    whole text of a variable again whenever it works out a style, which is every frame. Resolves when they can be seen. */
-export async function give(prefix,drawings){
-  const list=await Promise.all(Object.entries(drawings).map(([name,el])=>new Promise(go=>el.toBlob(b=>{
-    const url=b?URL.createObjectURL(b):el.toDataURL(),img=new Image();img.onload=img.onerror=()=>go([prefix+name,'url('+url+')']);img.src=url
-  }))))
-  for(const [name,url] of list)document.documentElement.style.setProperty(name,url)
+    whole text of a variable again whenever it works out a style, which is every frame. Resolves when they can be seen.
+    drawings: also a list of [name, canvas], or a generator that draws one after the other: then giveBit is as well (pieces.mjs). */
+export function* giveBit(prefix,drawings){
+  const list=[];for(const [name,el] of drawings){list.push(address(el).then(url=>[prefix+name,url]));yield}
+  return Promise.all(list).then(all=>{for(const [name,url] of all)document.documentElement.style.setProperty(name,url)})
 }
+export const give=(prefix,drawings)=>atOnce(()=>giveBit(prefix,Object.entries(drawings)))
 let dressed
 /** Draws the papers of the painted look, once, and gives them to the style sheet as --p-page, --p-red and so on. */
 export const dressUp=()=>dressed||=give('--p-',papers())

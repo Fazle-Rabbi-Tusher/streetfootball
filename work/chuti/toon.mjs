@@ -145,19 +145,19 @@ import { GG } from './gg.mjs';
   // ------------------------------------------------------------------ painted sheets: brush strokes and the shade of trees
   function data(c, o) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace; return Object.assign(t, o || {}); }
   function wrap(n, x, y, r, fn) { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = x + i * n, b = y + j * n; if (a > -r && a < n + r && b > -r && b < n + r) fn(a, b); } }
-  function brush() {
-    const n = 512, px = G.held ? n / 2 : n, one = (seed, cnt, l0, l1, w0, w1, ang) => {
+  function* brush() {
+    const n = 512, px = G.held ? n / 2 : n, one = function* (seed, cnt, l0, l1, w0, w1, ang) {
       const c = GG.tex.mk(px, px), g = c.getContext('2d', { willReadFrequently: true }), rng = U.mulberry(seed), R = (a, b) => a + rng() * (b - a); g.fillStyle = '#808080'; g.scale(px / n, px / n); g.fillRect(0, 0, n, n); g.lineCap = 'round';
-      for (let i = 0; i < cnt; i++) { const x = R(0, n), y = R(0, n), a = ang + R(-0.5, 0.5), l = R(l0, l1), v = Math.floor(R(40, 216)), dx = Math.cos(a) * l, dy = Math.sin(a) * l, b = R(-0.2, 0.2) * l; g.globalAlpha = R(0.35, 0.9); g.strokeStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.lineWidth = R(w0, w1); wrap(n, x, y, l + w1, (p, q) => { g.beginPath(); g.moveTo(p, q); g.quadraticCurveTo(p + dx / 2 - dy * 0.1 + b, q + dy / 2 + b, p + dx, q + dy); g.stroke(); }); }
+      for (let i = 0; i < cnt; i++) { const x = R(0, n), y = R(0, n), a = ang + R(-0.5, 0.5), l = R(l0, l1), v = Math.floor(R(40, 216)), dx = Math.cos(a) * l, dy = Math.sin(a) * l, b = R(-0.2, 0.2) * l; g.globalAlpha = R(0.35, 0.9); g.strokeStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.lineWidth = R(w0, w1); wrap(n, x, y, l + w1, (p, q) => { g.beginPath(); g.moveTo(p, q); g.quadraticCurveTo(p + dx / 2 - dy * 0.1 + b, q + dy / 2 + b, p + dx, q + dy); g.stroke(); }); if (i % 100 === 99) { g.getImageData(0, 0, 1, 1); yield; } }                // (reading one point makes the browser paint what it has been told so far)
       return g.getImageData(0, 0, px, px).data;
     };
-    const a = one(3, 900, 40, 120, 10, 34, -0.35), b = one(5, 2600, 14, 46, 3, 10, 1.2), d = new Uint8Array(px * px * 4);
+    const a = yield* one(3, 900, 40, 120, 10, 34, -0.35), b = yield* one(5, 2600, 14, 46, 3, 10, 1.2), d = new Uint8Array(px * px * 4);
     for (let i = 0; i < px * px; i++) { d[i * 4] = a[i * 4]; d[i * 4 + 1] = b[i * 4]; d[i * 4 + 2] = (a[i * 4] + b[i * 4]) >> 1; d[i * 4 + 3] = 255; }
     const t = new THREE.DataTexture(d, px, px); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
   }
   // The shade the big trees throw: 72 m square, white in the sun. x to the right, y toward the camera, centred on the lot.
   N.GOBO = 72;
-  function gobo() {
+  function* gobo() {
     const m = G.held ? 320 : 640, n = G.held ? 1024 : 1536, k = n / N.GOBO, a = GG.tex.mk(m, m), ga = a.getContext('2d'), im = ga.createImageData(m, m), rng = U.mulberry(2026), R = (p, q) => p + rng() * (q - p);
     // crowns that hang over the lot: x, z, half width, half depth. Long and flat, as shade looks from the touchline
     const T = [[-13.6, 4.9, 4.7, 1.7], [-2.2, 5.6, 4.2, 1.3], [9.4, 4.8, 5.0, 1.6], [17.8, 6.2, 2.6, 1.6], [-8.6, 0.9, 3.4, 0.9], [15.4, -0.6, 2.6, 0.9],
@@ -177,21 +177,22 @@ import { GG } from './gg.mjs';
       return Math.max(f, rim);                                                 // sunny all round the rim, so that the sheet can repeat
     };
     const at = i => ((i + 0.5) / m - 0.5) * N.GOBO, W = E.map(e => Float64Array.from({ length: m }, (_, i) => e(at(i)))), D = im.data;
-    for (let j = 0, q = 0; j < m; j++) { const z = at(j), L = close(z); for (let i = 0; i < m; i++, q += 4) { D[q] = D[q + 1] = D[q + 2] = 255 * U.clamp01(0.5 + field(at(i), z, L, W[0][i], W[1][i], W[2][i]) * 0.9); D[q + 3] = 255; } }
+    for (let j = 0, q = 0; j < m; j++) { const z = at(j), L = close(z); for (let i = 0; i < m; i++, q += 4) { D[q] = D[q + 1] = D[q + 2] = 255 * U.clamp01(0.5 + field(at(i), z, L, W[0][i], W[1][i], W[2][i]) * 0.9); D[q + 3] = 255; } if (j % 16 === 15) yield; }
     ga.putImageData(im, 0, 0); const c = GG.tex.mk(n, n), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(a, 0, 0, n, n);
     // coins of sun inside the shade, single leaves outside it, thickest near the edge
     for (let i = 0; i < 7600; i++) {
+      if (i % 800 === 799) yield;
       const x = R(-32, 32), z = R(-28, 20), f = field(x, z, T, E[0](x), E[1](x), E[2](x)); if (Math.abs(f) > 1.5 || rng() < Math.abs(f) * 0.55) continue; const s = R(0.07, 0.24);
       g.fillStyle = f < 0 ? '#fff' : '#000'; g.beginPath(); g.ellipse((x / N.GOBO + 0.5) * n, (z / N.GOBO + 0.5) * n, s * k * 1.4, s * k * 0.6, R(-0.5, 0.5), 0, TAU); g.fill();
     }
     return data(c, { flipY: false });
   }
 
-  N.init = function () {
+  N.init = function* () {
     THREE = G.THREE; const V3 = THREE.Vector3, V4 = THREE.Vector4;
     u.uShP.value = new V4(1 / 2048, 0.0012, 0, 0); u.uShMat.value = new THREE.Matrix4(); u.uGoboP.value = new V4(0, 0, 1 / N.GOBO, 1);
     for (const k of ['uLit', 'uShd', 'uAmb', 'uShT', 'uHaze', 'uHazeP', 'uInk', 'uRimC']) u[k].value = new V3(1, 1, 1);
     u.uPoolP.value = new V4(0, 0, 1 / N.GOBO, 0); u.uInkP.value = new V4(1.6, 1600, 0.9, 0);                            // line width in pixels, pixels per metre at 1 m, strength
-    u.uBrush.value = brush(); u.uGobo.value = gobo();
+    u.uBrush.value = yield* brush(); u.uGobo.value = yield* gobo();
   };
 })();

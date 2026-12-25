@@ -20,6 +20,13 @@ const duel=(p,to=1.05,kind='tackle',a=0,d=4)=>p.evaluate(([to,kind,a,d])=>{
 },[to,kind,a,d])
 const err=(p,i=0)=>p.evaluate(i=>checkGame.game.duel.err[i],i)
 const hit=async(p,what,i=0)=>{const e=await err(p,i);assert.ok(e!==null&&Math.abs(e)<.03,what+' counts as the press: '+e);assert.deepEqual(await p.evaluate(()=>[checkGame.game.stats[0].passes,checkGame.game.stats[0].shots,checkGame.game.ch[0].on]),await p.evaluate(()=>before),what+' does nothing else')}
+// The person at the keyboard, 0, and an opponent, 3: one of them has the ball at x, the others are out of the game. One picture of it.
+const put=(p,mine,x=0)=>p.evaluate(([mine,x])=>{
+  const g=checkGame.game,a=g.players[0],o=g.players[3],w=mine?a:o;Object.assign(g,{phase:'play',duel:null,pending:null,duelled:-99,truce:0,user:a});g.ch[0].on=false
+  for(const q of g.players)if(!q.gk&&q!==a)Object.assign(q,{x:-12,z:q.i-3,stun:99});Object.assign(a,{x,z:1,vx:0,vz:0,fx:1,fz:0,stun:0,wait:0,slide:0,safe:0,burst:0});if(!mine)Object.assign(o,{x:x+1.3,z:1,vx:0,vz:0,stun:0,safe:0})
+  g.owner=g.hit=w;Object.assign(g.b,{x:w.x+(mine?.45:-.45),z:1,y:.137,vx:0,vy:0,vz:0,shot:false});checkGame.step(1)
+},[mine,x])
+const shown=(p,id)=>p.evaluate(id=>{const e=document.querySelector(id),s=getComputedStyle(e);return !e.hidden&&s.display!=='none'?e.textContent:null},id)
 try{
   let p=await make()
   assert.equal(await p.evaluate(()=>checkGame.game.duels),true,'duels are on')
@@ -29,7 +36,7 @@ try{
   for(const key of ['ArrowRight','Shift','c','b']){await duel(p);await p.keyboard.press(key);assert.equal(await err(p),null,key+' is no press')}
   // One press only: the second changes nothing.
   await duel(p,.95);await p.keyboard.press('a');const once=await err(p);await p.evaluate(()=>checkGame.step(6));await p.keyboard.press('a');assert.equal(await err(p),once)
-  // Before the ring closes nothing counts, and it costs nothing.
+  // Long before the ball gets to the green nothing counts, and it costs nothing.
   await duel(p,.2);await p.keyboard.press('a');assert.equal(await err(p),null)
   // A key that was down before the duel does not press, and letting it go does not kick.
   await p.evaluate(()=>{const g=checkGame.game;g.duel=null;g.phase='play';checkGame.step(60)})
@@ -38,8 +45,16 @@ try{
   // The mouse, anywhere, also where the pause button is.
   for(const [x,y] of [[480,270],[20,20],[930,30],[700,520]]){await duel(p);await p.mouse.click(x,y);await hit(p,'a click at '+x+','+y);assert.equal(await p.evaluate(()=>checkGame.dialog),'')}
   await duel(p);await p.mouse.click(400,200,{button:'right'});assert.equal(await err(p),null)
-  // As the goalkeeper: only the second ring is his.
+  // As the goalkeeper: only the second ball on the track is his.
   await duel(p,1,'shot',3,6);await p.keyboard.press('a');assert.equal(await err(p,1),null,'not his turn yet');await p.evaluate(()=>{const u=checkGame.game.duel;while(u.t<u.beat[1]-.004)checkGame.step(1,undefined,false)});await p.keyboard.press('a');await hit(p,'the save',1)
+  // ---- Signs in play. When a press would start a scene his display says so; soon after it is over the sign goes.
+  await p.evaluate(()=>{checkGame.game.duel=null;checkGame.step(60)});await put(p,false);assert.equal(await shown(p,'#chanceWord'),'Tackle!');assert.equal(await shown(p,'#chanceKey'),'S')
+  await put(p,true,10.2);await p.waitForTimeout(300);await put(p,true,10.2);assert.equal(await shown(p,'#chanceWord'),'Shoot!');await put(p,true,-3);await p.waitForTimeout(300);await put(p,true,-3);assert.equal(await shown(p,'#chance'),null,'too far away')
+  // A held shot let go too soon stays on the bar for a moment, with the word for it; one in the green does not.
+  const let0=async(p,at)=>{await put(p,true,-3);await p.keyboard.down('s');await p.evaluate(at=>{const c=checkGame.game.ch[0];while(c.v<(at||c.lo+.02))checkGame.step(1)},at);await p.keyboard.up('s');await p.evaluate(()=>checkGame.step(1));return p.evaluate(()=>{const e=document.querySelector('#power');return [!e.hidden,e.classList.contains('kept'),document.querySelector('#powerWord').textContent]})}
+  assert.deepEqual(await let0(p,.3),[true,true,'Early!']);assert.deepEqual(await let0(p,.95),[true,true,'Late!']);await p.waitForTimeout(800);assert.equal((await let0(p,0))[0],false,'a perfect one')
+  // Faster for a while: his bar shows it.
+  await put(p,true,-3);assert.equal(await p.evaluate(()=>{checkGame.game.players[0].burst=2;checkGame.step(1);return document.querySelector('#marker').className}),'fast');await put(p,true,-3);assert.equal(await p.evaluate(()=>document.querySelector('#marker').className),'')
   // Escape still pauses; the duel waits.
   await duel(p,.8);await p.keyboard.press('Escape');assert.equal(await p.evaluate(()=>checkGame.dialog),'pause');await p.keyboard.press('Enter');assert.equal(await err(p),null,'a key in the menu is no press')
   if(await p.evaluate(()=>checkGame.dialog))await p.keyboard.press('Escape')
@@ -63,6 +78,7 @@ try{
   const places=await p.evaluate(()=>['[data-key=shoot]','[data-key=pass]','#pause','#zone'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [s,r.x+r.width/2,r.y+r.height/2]}))
   for(const [s,x,y] of [...places,['the middle',422,195],['a corner',3,386]]){await duel(p);await p.touchscreen.tap(x,y);await hit(p,'a tap on '+s);assert.equal(await p.evaluate(()=>checkGame.dialog),'')}
   await p.screenshot({path:'snapshots/duel-tap.jpg',type:'jpeg',quality:82})
+  await p.evaluate(()=>{checkGame.game.duel=null;checkGame.step(60)});await put(p,false);assert.equal(await shown(p,'#chanceWord'),'Tackle!');assert.equal(await shown(p,'#chanceKey'),null,'no key on a phone');await p.screenshot({path:'snapshots/chance-tap.jpg',type:'jpeg',quality:82})
   // A finger that already holds a button does not press.
   await p.evaluate(()=>{for(let i=0;i<400&&(checkGame.game.duel||document.body.classList.contains('dueling'));i++)checkGame.step(1)});await p.waitForTimeout(250)
   const cdp=await p.context().newCDPSession(p),[,x,y]=places[0];await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await duel(p);assert.equal(await err(p),null,'a held button')
@@ -70,6 +86,8 @@ try{
   // ---- The setting: off, and kept.
   const ctx=await browser.newContext(),q=await ctx.newPage();q.on('pageerror',e=>errors.push(e.message));await q.goto(url);await q.click('#settings');assert.match(await q.getAttribute('[data-opt=duels][data-val="1"]','class'),/on/);await q.click('[data-opt=duels][data-val="0"]');await q.click('#close')
   await q.click('#play');await q.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:60000});assert.equal(await q.evaluate(()=>checkGame.game.duels),false)
+  // The lesson: once to everybody, also to those who know the older display.
+  for(const [was,want] of [[0,true],[1,true],[2,false]]){await q.goto(url);await q.evaluate(was=>{localStorage['goli-prefs-1']=JSON.stringify({sound:0,taught:was})},was);await q.reload();await q.click('#play');await q.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:60000});assert.deepEqual(await q.evaluate(()=>{checkGame.manual=true;const g=checkGame.game;g.phase='play';g.startDuel('tackle',0,4);checkGame.step(2);const first=checkGame.duelHud.lesson;return [first,JSON.parse(localStorage['goli-prefs-1']).taught]}),[want,2],'lesson '+was)}
   assert.deepEqual(errors,[])
-  console.log('Duels: keys, mouse, taps, gamepad, held buttons, the guest\'s message and the setting passed.')
+  console.log('Duels: keys, mouse, taps, gamepad, held buttons, the guest\'s message, the signs in play, the lesson and the setting passed.')
 }finally{await browser.close()}

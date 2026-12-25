@@ -4,7 +4,9 @@ import * as T from 'three'
 import {GG} from './index.mjs'
 import {X,Z,K,R,BAR,MOUTH,POST,BREEZE,patches,wet} from '../physics.mjs'
 import {P} from '../engine/doll/skeleton.mjs'
+import {dusk} from '../engine/core/math.mjs'
 import {SIZE} from '../engine/config.mjs'
+import {inARow} from '../pieces.mjs'
 import {chutiKid,sewKids} from './kid.mjs'
 
 const {gfx:G,fields:FD,fx:FX,weather:W,terrain:land,ground:D,match:M,ball:B,render:clock}=GG
@@ -12,7 +14,7 @@ const IDS=['goli','balu','para'],{hypot,min,max,abs,sign,random}=Math
 /** How wet each pitch is: the ground, and its puddles. They lie where the ball slows down (patches in physics.mjs) and stay as they are for the whole match. */
 const WET=[[.42,.85],[.3,.8],[0,0]]
 let begun=false
-/** What there is to do before a pitch can be shown, in portions of a moment each. The first visit has to build it. */
+/** What there is to do before a pitch can be shown, a list of jobs (pieces.mjs). The first visit has to build it. */
 function steps(venue){
   const list=[],field=FD.list[IDS[venue]]
   if(!begun){
@@ -25,20 +27,16 @@ function steps(venue){
   field.terrain={...field.terrain,exact:true,spots:patches(venue).map(a=>[a[0]*K,-a[1]*K,a[2]*K,a[3]*K])}
   return list.concat(FD.steps(field.id))
 }
-/** Goes through them, and sews the players, with a breath in between. say(k): how far it is, 0 to 1. */
-export async function prepare(venue,say){
-  const list=steps(venue),breath=()=>new Promise(go=>setTimeout(go))
-  for(let i=0;i<list.length;i++){list[i]();say?.((i+1)/list.length*.75);await breath()}
-  let t=performance.now();for(const k of sewKids())if(performance.now()-t>12){say?.(.75+k*.25);await breath();t=performance.now()}
-}
 
 const LENS={aperture:.05,bloom:1,exposure:1,vignette:0,sat:1,contrast:0,ink:0,tint:[1,1,1],shade:[1,1,1]}
 const INK=[.03,.02,.03],NAMES=['সবুজ','লাল']
-export function chutiPitch(venue,{view}){
-  for(const f of steps(venue))f()
+/** Goes to a pitch and sews the players. A job (pieces.mjs) that says how far it is and returns the pitch. */
+export function* chutiPitch(venue,{view}){
+  for(const k of inARow(steps(venue)))yield k*.75
+  for(const k of sewKids())yield .75+k*.25
   // The ball the view rolls. Chuti draws its own (wfx.mjs) at the same place, turned the same way.
   const ball=new T.Object3D(),turn=new T.Matrix4(),feet=[],teams=[0,1].map(id=>({id,bn:NAMES[id],score:0,human:!id}))
-  let hour=0,cheer=0,fire=0,trot=0,heat=0,rain=0
+  let hour=0,cheer=0,fire=0,trot=0,heat=0,glow=0,rain=0
   M.teams=teams;M.players=feet;land.clearDecals();land.setWet(...WET[venue]);W.t=0
   const low=b=>b.y<.45,dust=(p,pow,push=.12)=>FX.ground(p.x,-p.z,pow,p.vx*push,-p.vz*push)
   // boards: how low the walls round the pitch are, for a camera that has to look over them (director.mjs). The field says so.
@@ -46,7 +44,7 @@ export function chutiPitch(venue,{view}){
   return {kind:'chuti',boards:FD.cur.boards||null,room:{x:X-.3,far:Z-.25,near:Z+1.5},body:chutiKid,
     ball:()=>ball,
     lens:()=>LENS,
-    fade(to,dt){hour+=max(-dt/1.4,min(dt/1.4,to-hour));if(!dt)hour=to;W.dark=hour;return hour},
+    fade(to,dt){hour=dt?dusk(hour,to,dt):to;W.dark=hour;return hour},
     reset(){fire=0;FX.reset()},
     flash(e,p,b){
       if(e==='perfect')fire=1
@@ -78,6 +76,8 @@ export function chutiPitch(venue,{view}){
       B.mud=low(b)?wet(b.x,b.z,venue):B.mud;const a=game.air;B.land.ok=!!a;if(a){B.land.x=a.tx;B.land.y=-a.tz;B.land.t=max(.1,a.t||0)}
       turn.makeRotationFromQuaternion(ball.quaternion);const e=turn.elements,r=B.rot;for(let c=0;c<3;c++){r[c]=e[c*4];r[6+c]=e[c*4+1];r[3+c]=-e[c*4+2]}
       if(fire&&(heat+=slow)>.016){heat=0;FX.fire(B.x,B.y,B.z,1)}
+      // Whoever runs faster for a while (burst) has it at his heels too.
+      const hot=game.owner;if(hot?.burst>0&&!game.duel&&hypot(hot.vx,hot.vz)>3&&(glow+=slow)>.022){glow=0;FX.fire(hot.x-hot.vx*.05,-hot.z+hot.vz*.05,.14,1)}
       // ---- everybody on the pitch, as far as the grass, the water and the shade need to know
       const ps=game.players;feet.length=ps.length;for(let i=0;i<ps.length;i++){const p=ps[i],q=feet[i]||={};q.x=p.x;q.y=-p.z;q.vx=p.vx;q.vy=-p.vz;q.state=p.slide?'slide':p.stun>.5?'down':'run';q.lift=p.bike||p.head?.5:0}
       if(slow&&(trot+=slow)>.07){trot=0;const p=ps[random()*ps.length|0],v=hypot(p.vx,p.vz);if(p.slide&&v>1.5||v>5.4&&random()<.5)dust(p,p.slide?.6:.25,-.06)}

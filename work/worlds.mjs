@@ -8,7 +8,8 @@
 //   ball(scene)               optional: a ball of its own
 //   shade()                   optional: the picture setting changed (stage.grade): shadows of that size, please
 //   dispose()
-// The builders of the painted pitches return {mirror,bare,night(k),animate(game,t)} and may add, only what differs from the
+// Building takes a while: build is a job that can be interrupted (pieces.mjs), and so are the builders of the painted pitches.
+// They return {mirror,bare,night(k),animate(game,t)} and may add, only what differs from the
 // usual: air:{day,night} (see DAY and NIGHT in paint.mjs) and lens:{day,night} (see below).
 import * as T from 'three'
 import {K} from './physics.mjs'
@@ -25,14 +26,16 @@ const DAYLENS={aperture:.2,bloom:.5,exposure:1.12,vignette:.55,sat:1.16,contrast
 const NIGHTLENS={aperture:.24,bloom:.85,exposure:1.25,vignette:.8,sat:1.12,contrast:.16,ink:.5,tint:[1,1,1.02],shade:[.88,.95,1.12]}
 export const mixLens=(a,b,k)=>{const o={};for(const n in a)o[n]=Array.isArray(a[n])?a[n].map((v,i)=>v+(b[n][i]-v)*k):a[n]+(b[n]-a[n])*k;return o}
 
-function painted(venue,ctx){
+function* painted(venue,ctx){
   const {scene}=ctx
   scene.fog=new T.FogExp2(0xffffff,[.007,.013,.0165][venue])
   const hemi=new T.HemisphereLight(),sun=new T.DirectionalLight();sun.castShadow=true
   const shade=()=>{const n=Math.min(2048,ctx.stage.grade.shadow),q=sun.shadow;if(q.mapSize.x!==n||!q.map)shadeMap(q,n)}
   shade();sun.shadow.bias=-.0004;sun.shadow.normalBias=.014;scene.add(hemi,sun)
-  air.tBrush.value||=brushes()
-  const land=[lane,bank,field][venue](scene),dirt=new Dirt(scene,venue,land.bare),sky=new Sky(scene,venue,{hemi,sun,land,dirt})
+  air.tBrush.value||=brushes();yield
+  const land=yield* [lane,bank,field][venue](scene);yield
+  const dirt=new Dirt(scene,venue,land.bare);yield
+  const sky=new Sky(scene,venue,{hemi,sun,land,dirt});yield
   let canopy=null;scene.traverse(m=>{for(const k of [].concat(m.material||[])){canopy||=k.canopy||null;if(k.isMeshLambertMaterial)repaint(k)}});setCanopy(canopy)
   const A=land.air||{},L=land.lens||{},day={...DAYLENS,...L.day},dark={...NIGHTLENS,...L.night},light=k=>setAir(k,A.day,A.night);light(night.value)
   setLamps(lamps(venue).map(l=>({x:l.x*K,y:l.y,z:l.z*K,reach:l.pool*2.1,color:l.type==='tube'?'#cfe4ff':l.type==='lantern'?'#ff9a3c':'#ffb55e',power:1.5})))

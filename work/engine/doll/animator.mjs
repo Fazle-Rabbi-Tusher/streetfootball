@@ -52,13 +52,13 @@ export class Animator {
   constructor() {
     this.rig = new Rig(); this.phase = Math.random(); this.t = Math.random() * 9; this.act = null; this.g = gait(0, {}); this.v = 0; this.lean = 0; this.bank = 0; this.lead = 0; this.turn = 0; this.lookYaw = 0; this.lookPitch = 0; this.ready = 0;
     this.run = 0; this.hands = null; this.handW = 0; this.handAt = { x: 0, y: 0, z: 0, r: 0 };
-    this.last = new Float32Array(NC); this.off = new Float32Array(NC); this.offT = 1; this.offDur = 1; this.cut = 0; this.lw = [0, 0]; this.ox = 0; this.oz = 0; this.svx = 0; this.svz = 0; this.charge = 0; this.push = 0; this.crouch = 0; this.up = false; this.sink = 0; this.rate = 0; this.fwd = 1; this.side = 0; this.kx = 0; this.kz = 0; this.wasYaw = 0;
+    this.last = new Float32Array(NC); this.off = new Float32Array(NC); this.offT = 1; this.offDur = 1; this.cut = 0; this.lw = [0, 0]; this.ox = 0; this.oz = 0; this.svx = 0; this.svz = 0; this.charge = 0; this.push = 0; this.crouch = 0; this.up = false; this.sink = 0; this.rate = 0; this.fwd = 1; this.side = 0; this.legs = false; this.kx = 0; this.kz = 0; this.wasYaw = 0;
     // A foot: on the ground at x,z or in the air on the way from fx,fy,fz, u of the way done. tilt: pitch of the sole.
     this.feet = [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, on: true, u: 0, fx: 0, fy: 0, fz: 0, ft: 0, fyaw: 0, y: DIM.ankle, tilt: 0, goal: false, gx: 0, gz: 0, ax: 0, az: 0, at: 0, rx: 0, rz: 0, lx: 0, lz: 0, wx: 0, wz: 0, aimed: false, early: false }));
     this.tap = { i: 0, tc: 9, gx: 0, gz: 0, w: 0, on: 0, free: true, x: 0, y: 0, z: 0, dx: 0, dz: 1, kind: TOUCH.poke }; this.fresh = true;
   }
   /** Forget where he was: the next pose stands on its own (a kick-off, a jump across the pitch). */
-  reset() { this.fresh = true; this.act = null; this.cut = 0; this.offT = 1; this.hands = null; this.handW = 0; this.ox = this.oz = 0; this.lw[0] = this.lw[1] = 0; this.tap.w = 0; }
+  reset() { this.fresh = true; this.act = null; this.cut = 0; this.offT = 1; this.hands = null; this.handW = 0; this.ox = this.oz = 0; this.lw[0] = this.lw[1] = 0; this.legs = false; this.tap.w = 0; }
   /** o: {mirror, rate, at (seconds to start from), blend (seconds to get there from the pose before), target: () => ball position,
    *  contact: {x,y,z,tc} where the ball will be met and in how many seconds (kept up to date by the caller until `hit`), dir: [x,z] the way the ball goes, loop} */
   play(name, o = {}) {
@@ -79,7 +79,8 @@ export class Animator {
   }
   aim(i, T, sg, dx, dz, w) { const a = T.toe, l = T.lace, ao = a[2] * sg, lo = l[2] * sg; this.rig.face(i, dx * a[0] + dz * ao, a[1], dz * a[0] - dx * ao, dx * l[0] + dz * lo, l[1], dz * l[0] - dx * lo, w); }
   /** s: {x,y,z,yaw,vx,vz,look:{x,y,z}|null,ready, touch:{tc,left,x,y,z,dx,dz,kind}|null (the next touch of the ball on the run),
-   *  load (0..1 a kick is being held, loadLeft), push (-1..1 a shoulder against somebody on his left or right), shield 0..1} */
+   *  load (0..1 a kick is being held, loadLeft), push (-1..1 a shoulder against somebody on his left or right), shield 0..1,
+   *  walk (true: the legs run by themselves under the move that plays, false: they are the move's; left out: as the move has it)} */
   update(dt, s) {
     this.t += dt; const { g, feet } = this, fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
     if (this.fresh) { this.svx = s.vx; this.svz = s.vz; this.v = Math.hypot(s.vx, s.vz); this.wasYaw = s.yaw; this.lean = this.bank = this.lead = this.turn = this.push = this.charge = this.shield = 0; }
@@ -93,7 +94,7 @@ export class Animator {
     const yawRate = wrapPi(s.yaw - this.wasYaw) / dt; this.wasYaw = s.yaw; this.turn = damp(this.turn, clamp(yawRate, -8, 8), 14, dt);
     this.lean = damp(this.lean, clamp(af / G * 0.17, -0.34, 0.36), 13, dt); this.bank = damp(this.bank, clamp(al / G * 0.21, -0.5, 0.5), 13, dt); this.lead = damp(this.lead, clamp(this.turn * 0.09, -0.5, 0.5), 16, dt); this.crouch = damp(this.crouch, hard, 14, dt);
     this.charge = damp(this.charge, s.load || 0, 13, dt); this.push = damp(this.push, s.push || 0, 9, dt); this.shield = damp(this.shield, s.shield || 0, 10, dt);
-    const A = this.advance(dt); this.stepOn(dt, s, v, hard, A);
+    const A = this.advance(dt, s, v); this.stepOn(dt, s, v, hard, A);
     // ---- the body over the feet
     const p = pose; p.fill(0); const ph = this.phase * TAU, cs = Math.cos(ph + 0.35 * fast), mid = Math.cos(2 * (ph - g.duty * Math.PI)), breathe = Math.sin(this.t * 2.1), still = 1 - run, shift = Math.sin(this.t * 0.83) * still * (1 - rd), hd = clamp(fwd * 1.6, -1, 1), ch = this.charge, chs = s.loadLeft ? 1 : -1;
     p[C.py] = lerp(-0.007 + breathe * 0.002 - Math.abs(shift) * 0.006, g.hips, run) + g.bob * mid * run - rd * 0.075 - this.crouch * 0.055 - ch * 0.03 - this.sink / UNIT;
@@ -120,10 +121,21 @@ export class Animator {
     this.hold(dt, R, yaw, fx, fz); this.floor(R, s.y); this.settle(R, s, A, air); this.fresh = false; return R;
   }
   /** Runs the clock of the clip, and says which leg belongs to it and which one stays with the feet on the ground. */
-  advance(dt) {
+  advance(dt, s, v) {
     let A = this.act; this.tick = dt; if (A && A.scrub === undefined) { A.t += dt * A.rate; if (A.t >= A.c.dur) { if (A.loop) A.t -= A.c.dur; else if (!A.c.hold) { this.act = A = null; this.cut = 0.2; } } } else if (A) { if (A.held !== undefined) this.tick = Math.max(dt, A.scrub - A.held); A.held = A.t = A.scrub; } // a move on the clock of a duel also blends by that clock
-    const kick = A && (A.c.mirror ? 0 : 1); for (let i = 0; i < 2; i++) { const want = A && A.c.legs && !(A.c.plant && i !== kick) && (!A.c.air || !A.contact || this.up || A.c.lie && A.t > A.c.hit) ? 1 : 0; this.lw[i] = this.fresh ? want : clamp(this.lw[i] + (want ? this.tick : -this.tick) / (want ? 0.07 : 0.15)); }
+    // After a kick on the run he runs on as soon as the leg has swung through: the rest of the move is for the arms and the body.
+    // When a move takes the legs over from the run, it does so softly.
+    if (A && s.walk === false && A.free) A.soft = 0.16;
+    if (A) A.free = s.walk !== undefined ? s.walk : A.free || !!A.c.plant && A.t > A.c.hit + (A.c.dur - A.c.hit) * 0.36 && v > 1.2;
+    const legs = !!A && A.c.legs && !A.free; if (this.legs && !legs) this.loose(s, v); this.legs = legs;
+    const kick = A && (A.c.mirror ? 0 : 1); for (let i = 0; i < 2; i++) { const want = legs && !(A.c.plant && i !== kick) && (!A.c.air || !A.contact || this.up || A.c.lie && A.t > A.c.hit) ? 1 : 0; this.lw[i] = this.fresh ? want : clamp(this.lw[i] + (want ? this.tick : -this.tick) / (want ? A.soft || 0.07 : 0.15)); }
     return A;
+  }
+  /** The legs are his own again: their clock goes on from where the move has left the feet. */
+  loose(s, v) {
+    if (v < 0.4 || this.fresh) return; const { g } = this, [l, r] = this.feet, ahead = (f) => (f.x - s.x) * s.vx + (f.z - s.z) * s.vz; let i, q;
+    if (l.on && r.on) { i = ahead(l) < ahead(r) ? 0 : 1; q = g.duty; } else if (l.on || r.on) { i = l.on ? 1 : 0; q = (1 + g.duty) / 2; } else { i = ahead(l) > ahead(r) ? 0 : 1; q = 0.88; }
+    this.phase = (q + (i ? 0.5 : 0)) % 1; this.idle = false;
   }
   /** Runs the clock of the feet. */
   stepOn(dt, s, v, hard, A) {
@@ -137,7 +149,7 @@ export class Animator {
     // The next touch of the ball: hurry or wait a little, so that the right foot is on its way through just then.
     if (tap.tc < 0.5 && v > 0.8 && rate > 0) { const q = (this.phase + (tap.i ? 0.5 : 0)) % 1, miss = wrapPi((0.92 - q - tap.tc * rate) * TAU) / TAU; rate *= clamp(1 + miss / Math.max(0.1, tap.tc * rate) * 0.9, 0.68, 1.5); }
     // During a kick the kicking foot is in the air until the clip is over.
-    if (A && A.c.plant && A.c.legs) { const i = A.c.mirror ? 0 : 1, left = (A.c.dur - A.t) / A.rate, q = (this.phase + (i ? 0.5 : 0)) % 1; if (A.t < A.c.hit) { this.phase = (g.duty + 0.12 + (i ? 0.5 : 0)) % 1; rate = 0; } else rate = Math.max(0, 0.9 - q) / Math.max(dt, left); }
+    if (A && A.c.plant && A.c.legs && !A.free) { const i = A.c.mirror ? 0 : 1, left = (A.c.dur - A.t) / A.rate, q = (this.phase + (i ? 0.5 : 0)) % 1; if (A.t < A.c.hit) { this.phase = (g.duty + 0.12 + (i ? 0.5 : 0)) % 1; rate = 0; } else rate = Math.max(0, 0.9 - q) / Math.max(dt, left); }
     this.rate = rate; this.phase = (this.phase + rate * dt) % 1;
   }
   /** Where a foot would like to stand. */
@@ -153,7 +165,7 @@ export class Animator {
       this.ox += (wx * m - this.ox) * k; this.oz += (wz * m - this.oz) * k; this.kx = s.x + s.vx * tc + wx * m; this.kz = s.z + s.vz * tc + wz * m;
     } else {
       if (A && A.c.lie) soft = A.t > A.c.dur - 0.45 ? 4 : 0;
-      else if (A && A.c.plant && c) { const f = this.feet[A.c.mirror ? 1 : 0]; soft = 5; if (f.on) { gx = clamp(f.x - s.x, -0.32, 0.32); gz = clamp(f.z - s.z, -0.32, 0.32); } } // up over the standing foot
+      else if (A && A.c.plant && c && !A.free) { const f = this.feet[A.c.mirror ? 1 : 0]; soft = 5; if (f.on) { gx = clamp(f.x - s.x, -0.32, 0.32); gz = clamp(f.z - s.z, -0.32, 0.32); } } // up over the standing foot
       else if (this.tap.tc < 0.3) { const t = this.tap; gx = t.gx; gz = t.gz; soft = clamp(2 / Math.max(t.tc, 0.02), 8, 30); }
       if (soft) { this.ox = damp(this.ox, gx, soft, dt); this.oz = damp(this.oz, gz, soft, dt); }
     }
@@ -171,7 +183,7 @@ export class Animator {
   }
   /** Both feet: planted ones stay, the others swing to where they will be needed. */
   stand(dt, s, A, R, yaw, air, rd) {
-    const { g, feet } = this, rate = this.rate, v = Math.hypot(s.vx, s.vz), fx = Math.sin(yaw), fz = Math.cos(yaw), slow = this.busy || this.idle, kick = A && A.c.plant ? (A.c.mirror ? 0 : 1) : -1, rx = s.x + this.ox, rz = s.z + this.oz, fast = smooth(2, 6, this.v); let sink = 0;
+    const { g, feet } = this, rate = this.rate, v = Math.hypot(s.vx, s.vz), fx = Math.sin(yaw), fz = Math.cos(yaw), slow = this.busy || this.idle, kick = A && A.c.plant && !A.free ? (A.c.mirror ? 0 : 1) : -1, rx = s.x + this.ox, rz = s.z + this.oz, fast = smooth(2, 6, this.v); let sink = 0;
     const pace = Math.max(kick < 0 ? rate : v / g.len, 0.6); // the clock of the feet waits during a kick, the plan for the landing goes on
     for (let i = 0; i < 2; i++) {
       const f = feet[i], sg = i ? -1 : 1, th = i ? P.thR : P.thL, q = (this.phase + (i ? 0.5 : 0)) % 1, own = 1 - this.lw[i], t3 = th * 3, plant = i !== kick && kick >= 0 && A.contact && A.t < A.c.hit;
@@ -244,7 +256,7 @@ export class Animator {
   /** A touch on the run, a trap or the sole on top of the ball: the foot goes to it and lets go again without breaking stride. */
   dab(dt, s, R) {
     // tc, i, gx, gz: the next touch; w, on, x...: the one going on.
-    const T = this.tap, n = s.touch, soon = n && n.tc < (n.soon || 0.11) && !(this.act && this.act.c.legs); T.tc = 9; T.gx = T.gz = 0; let free = false;
+    const T = this.tap, n = s.touch, soon = n && n.tc < (n.soon || 0.11) && !(this.act && this.act.c.legs && !this.act.free); T.tc = 9; T.gx = T.gz = 0; let free = false;
     if (n) {
       T.tc = n.tc; T.i = n.left ? 0 : 1;
       // How far the hips have to come along for the leg to be long enough.

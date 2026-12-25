@@ -143,12 +143,16 @@ import { GG } from './gg.mjs';
       return m;
     }
     // The same, cut up by place: cell(x, z) is the number of the piece a triangle goes to. Pieces out of the picture are never drawn.
-    meshes(mat, cast, receive, cell) {
+    // It goes on for a while, so it may be interrupted (pieces.mjs).
+    *meshes(mat, cast, receive, cell) {
       const T = G.THREE, p = this.p, I = this.i, bins = new Map(), own = new Uint32Array(this.k), seen = new Int32Array(this.k).fill(-1), out = []; let id = 0;
-      for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, k = cell((p[a] + p[b] + p[c]) / 3, (p[a + 2] + p[b + 2] + p[c + 2]) / 3); let q = bins.get(k); if (!q) bins.set(k, q = []); q.push(I[t], I[t + 1], I[t + 2]); }
+      const sort = (t, end) => { for (; t < end; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, k = cell((p[a] + p[b] + p[c]) / 3, (p[a + 2] + p[b + 2] + p[c + 2]) / 3); let q = bins.get(k); if (!q) bins.set(k, q = []); q.push(I[t], I[t + 1], I[t + 2]); } };
+      const corners = ix => { const from = [], to = new Uint32Array(ix.length); for (let i = 0; i < ix.length; i++) { const v = ix[i]; if (seen[v] !== id) { seen[v] = id; own[v] = from.length; from.push(v); } to[i] = own[v]; } id++; return [from, to]; };
+      const take = (from, a, s) => { const n = from.length, d = new Float32Array(n * s); for (let i = 0; i < n; i++) for (let j = 0; j < s; j++) d[i * s + j] = a[from[i] * s + j]; return new T.BufferAttribute(d, s); };
+      for (let t = 0; t < I.length; t += 60000) { sort(t, Math.min(I.length, t + 60000)); yield; }
       for (const ix of bins.values()) {
-        const from = [], to = new Uint32Array(ix.length); for (let i = 0; i < ix.length; i++) { const v = ix[i]; if (seen[v] !== id) { seen[v] = id; own[v] = from.length; from.push(v); } to[i] = own[v]; } id++;
-        const g = new T.BufferGeometry(), n = from.length; for (const [name, a, s] of [['position', this.p, 3], ['normal', this.n, 3], ['color', this.c, 3], ['ax', this.a, 4], ['uv', this.t, 2]]) { const d = new Float32Array(n * s); for (let i = 0; i < n; i++) for (let j = 0; j < s; j++) d[i * s + j] = a[from[i] * s + j]; g.setAttribute(name, new T.BufferAttribute(d, s)); }
+        const [from, to] = corners(ix), g = new T.BufferGeometry(), n = from.length; yield;
+        for (const [name, a, s] of [['position', this.p, 3], ['normal', this.n, 3], ['color', this.c, 3], ['ax', this.a, 4], ['uv', this.t, 2]]) { g.setAttribute(name, take(from, a, s)); yield; }
         g.setIndex(new T.BufferAttribute(n > 65535 ? to : new Uint16Array(to), 1)); g.boundingSphere = E.ball(g.attributes.position.array, 0.8);                 // room for the wind
         const m = new T.Mesh(g, mat); m.castShadow = cast !== false; m.receiveShadow = receive !== false; out.push(m);
       }

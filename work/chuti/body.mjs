@@ -92,7 +92,8 @@ import { GG } from './gg.mjs';
         nn[a] = Math.round(N[b] * 127); nn[a + 1] = Math.round(N[b + 1] * 127); nn[a + 2] = Math.round(N[b + 2] * 127); cc[a] = u16(C[b] * 0.5); cc[a + 1] = u16(C[b + 1] * 0.5); cc[a + 2] = u16(C[b + 2] * 0.5);
         ww[a] = u16(W[a]); ww[a + 1] = u16(W[a + 1]); ww[a + 2] = u16(W[a + 2]); ww[a + 3] = u16(W[a + 3]);
       }
-      at('position', this.p.slice(0, n * 3), 3); at('normal', nn, 4, true); at('color', cc, 4, true); at('tuv', this.t.slice(0, n * 2), 2); at('ax', this.a.slice(0, n * 4), 4); at('cl', this.l.slice(0, n * 2), 2); at('skinIndex', this.si.slice(0, n * 4), 4); at('skinWeight', ww, 4, true);
+      // The numbers of the bones as decimal ones: for whole ones Windows builds the shader anew at its first use, while the page waits.
+      at('position', this.p.slice(0, n * 3), 3); at('normal', nn, 4, true); at('color', cc, 4, true); at('tuv', this.t.slice(0, n * 2), 2); at('ax', this.a.slice(0, n * 4), 4); at('cl', this.l.slice(0, n * 2), 2); at('skinIndex', new Float32Array(this.si.subarray(0, n * 4)), 4); at('skinWeight', ww, 4, true);
       const ni = this.i.length, nj = ni + (this.j ? this.j.length : 0), I = new (n > 65535 ? Uint32Array : Uint16Array)(nj + this.h.length); I.set(this.i); if (this.j) I.set(this.j, ni); I.set(this.h, nj); g.setIndex(new T.BufferAttribute(I, 1));
       g.userData.near = [0, ni]; g.userData.far = this.j ? [ni, nj - ni] : g.userData.near; g.userData.thin = this.h.length ? [nj, this.h.length] : g.userData.far; return g;
     }
@@ -518,7 +519,8 @@ import { GG } from './gg.mjs';
     const pal = [L.skin, L.shirt, L.trim, L.shorts, L.collar || L.trim, '#fffaf0', L.shoeCol || '#5a3a26', L.strapCol || '#2f62a8', L.sockCol || '#fff8ea', L.gloveCol || L.trim, L.sideCol || L.trim, '#1a1216'].map(c => lin(c)), o = { few, crowd, long, pants, shoe, sock, stripe, neck, cuff, glove: !!L.gloves, hem: hemY(L) };
     wear(L); head(S, L, q); yield; hair(S, L, q, rng); wear(null); yield;
     stamp(S, 'shirt|' + neck + long + cuff + o.hem + tag, pal, T => shirt(T, o));
-    if (!crowd) stamp(S, 'belly' + tag, pal, T => T.limb([0, 1.0, 0], [0, -1, 0], [1, 0, 0], 0.24, [[0, 0.080, 0.112], [0.6, 0.082, 0.112], [1, 0.088, 0.118]], few ? 8 : 14, few ? 2 : 4, { col: dye('skin'), ax: (u, v) => [-1, 0, 1, 1 - S1((v - 0.55) / 0.2)], w: (u, v) => [B.spine, 1 - v, B.hips, v] })); yield;
+    // The belly bends as the shirt above it does. Hung on the spine alone, it came out through the back whenever he leant forward.
+    if (!crowd) stamp(S, 'belly' + tag, pal, T => T.limb([0, 1.0, 0], [0, -1, 0], [1, 0, 0], 0.24, [[0, 0.080, 0.112], [0.6, 0.082, 0.112], [1, 0.088, 0.118]], few ? 8 : 14, few ? 2 : 4, { col: dye('skin'), ax: (u, v) => [-1, 0, 1, 1 - S1((v - 0.55) / 0.2)], w: (u, v) => { const a = S1((0.14 - 0.24 * v) / 0.13); return [B.chest, a, B.spine, (1 - a) * (1 - v) + 0.001, B.hips, (1 - a) * v]; } })); yield;
     stamp(S, 'arms|' + long + tag, pal, T => arms(T, o)); yield; stamp(S, 'hands|' + o.glove + tag, pal, T => hands(T, o)); yield; if (L.wrist && !o.glove && !crowd && !(long && L.wrist === 'band')) stamp(S, 'wrist|' + L.wrist + tag, pal, T => wrist(T, L.wrist, few));
     if (pants === 'skirt') skirt(S, L, q); else stamp(S, 'shorts|' + pants + stripe + tag, pal, T => shorts(T, o)); yield;
     stamp(S, 'legs|' + pants + shoe + sock + tag, pal, T => legs(T, o));

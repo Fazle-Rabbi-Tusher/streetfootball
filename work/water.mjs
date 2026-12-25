@@ -37,12 +37,16 @@ function reflect(on,more){
   const rt=new T.WebGLRenderTarget(W,H,{type:T.HalfFloatType,depthBuffer:true}),cam=new T.PerspectiveCamera(),sc=new T.Scene();let n=0,was=-1,ready=false
   tSky.value=rt.texture;cam.projectionMatrix.makePerspective(-SIDE*.5,SIDE*.5,TOP*.5,LOW*.5,.5,400);cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
   cam.position.set(...EYE.map(v=>v*K));cam.updateMatrixWorld()
-  on.onBeforeRender=(r,scene)=>{
+  const fill=scene=>{
     if(!ready){
       let sky;scene.traverse(m=>{if(m.userData.dome||!sky&&m.isMesh&&m.material.side===T.BackSide&&m.geometry.type==='SphereGeometry')sky=m});if(!sky)return
       ready=true;for(const m of [sky,...more]){const c=new T.Mesh(m.geometry,m.material);c.matrixAutoUpdate=false;c.matrixWorldAutoUpdate=false;m.updateWorldMatrix(true,false);c.matrixWorld.copy(m.matrixWorld);c.frustumCulled=false;c.renderOrder=m.renderOrder;sc.add(c)}
     }
-    if(n++%6&&was===night.value)return
+  }
+  // No light shines in that small scene, so its shaders are others. They are asked for before the first picture (warm.mjs).
+  on.userData.inner=scene=>{fill(scene);return [sc,cam]}
+  on.onBeforeRender=(r,scene)=>{
+    fill(scene);if(!ready||n++%6&&was===night.value)return
     was=night.value
     const to=r.getRenderTarget(),auto=r.shadowMap.autoUpdate;r.shadowMap.autoUpdate=false;r.setRenderTarget(rt);r.render(sc,cam);r.setRenderTarget(to);r.shadowMap.autoUpdate=auto
   }

@@ -23,11 +23,11 @@ import { GG } from './gg.mjs';
   }
   FD.rest = () => rest(null);
 
-  // What there is to do to go to a field, in portions of a moment each. The first visit has to build it.
+  // What there is to do to go to a field, a list of jobs (pieces.mjs). The first visit has to build it.
   FD.steps = function (id) {
     const d = FD.list[id]; if (d.ready) return [() => FD.use(d)];
-    return [() => { FD.cur = d; measure(d); d._ground = d.soil ? d.soil() : GG.ground.make(d); }].concat(GG.set.steps(d), [
-      () => { GG.gfx.scene.add(d.scenery.root); if (d.crowdOf) d.crowdOf(d); else GG.life.make(d); },
+    return [function* () { FD.cur = d; measure(d); d._ground = yield* d.soil ? d.soil() : GG.ground.make(d); }].concat(GG.set.steps(d), [
+      () => { GG.gfx.scene.add(d.scenery.root); return d.crowdOf ? d.crowdOf(d) : GG.life.make(d); },
       () => { show(d); d.ready = true; }]);
   };
 })();

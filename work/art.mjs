@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {atOnce} from './pieces.mjs'
 export const PI=Math.PI
 let seed=3983
 export function random(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
@@ -52,10 +53,13 @@ export function brush(){
 }
 // Collapse rigid details into single vertex-coloured draw calls, retaining animated joints.
 export const batchMat=new T.MeshLambertMaterial({vertexColors:true,map:brush()})
-export function batch(g,deep=false){const baked=bake(g,deep);return baked&&shape(g,baked,batchMat,0,0,0)}
+// batchBit, bakeBit and canvasBit are the same as jobs that can be interrupted (pieces.mjs), for what takes longer than a moment.
+export function* batchBit(g,deep=false){const baked=yield* bakeBit(g,deep);return baked&&shape(g,baked,batchMat,0,0,0)}
+export function batch(...a){return atOnce(()=>batchBit(...a))}
 // Merges the meshes of a group into one geometry and removes them. "each" can add more attributes.
-export function bake(g,deep=false,each,only){
-  const geos=[],meshes=[]
+export function bake(...a){return atOnce(()=>bakeBit(...a))}
+export function* bakeBit(g,deep=false,each,only){
+  const geos=[],meshes=[],all=[]
   g.updateWorldMatrix(true,true)
   const inverse=g.matrixWorld.clone().invert()
   function collect(m){
@@ -80,15 +84,18 @@ export function bake(g,deep=false,each,only){
     each?.(geom,m)
     geos.push(geom);meshes.push(m)
   }
-  if(deep)g.traverse(collect);else g.children.forEach(collect)
+  if(deep)g.traverse(m=>all.push(m));else all.push(...g.children)
+  for(const m of all){collect(m);yield}
   if(!geos.length)return
-  const baked=mergeGeometries(geos)
+  const baked=mergeGeometries(geos);yield
   for(const m of meshes)m.removeFromParent()
   for(const v of geos)v.dispose()
   return baked
 }
-export function canvas(w,h,paint){
+/** A picture. paint(g,w,h) draws it; for canvasBit it may be a generator. */
+export function canvas(...a){return atOnce(()=>canvasBit(...a))}
+export function* canvasBit(w,h,paint){
   const c=document.createElement('canvas');c.width=w;c.height=h
-  const ctx=c.getContext('2d',{willReadFrequently:w>=3000});paint(ctx,w,h)
+  const ctx=c.getContext('2d',{willReadFrequently:w>=3000}),job=paint(ctx,w,h);if(job?.next)yield* job
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map
 }

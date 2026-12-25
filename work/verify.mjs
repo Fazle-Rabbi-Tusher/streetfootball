@@ -237,19 +237,20 @@ console.log('Larger squads, bigger pitch and a full two-player match passed.')
   Object.assign(m.b,{x:X-4.56,z:4.5,y:.3,vx:14,vz:0,vy:0,shot:true,last:u,free:.3})
   advance(m,60)
   assert.ok(seen.includes('miss'))
-  // A goalkeeper holds the ball at the chest, then puts it down before playing it out.
+  // A goalkeeper holds the ball at the chest until his men are in their places, then plays it straight out of his hands.
   m.gain(k);advance(m,40)
   assert.ok(k.hands&&m.b.y>.8&&m.owner===k)
   // Observe the first release and distribution. The keeper can legitimately
   // collect a return ball before the end of the observation window.
   const before=seen.length
-  let dropped=false,distributed=false
+  let near=9,distributed=false
   for(let tick=0;tick<260;tick++){
     advance(m,1)
-    if(!k.hands&&m.owner===k)dropped=true
+    if(k.hands&&tick>60)for(const p of m.team(0))near=Math.min(near,Math.hypot(p.x-k.x,p.z-k.z))
     if(seen.slice(before).some(e=>e==='pass'||e==='lob')){distributed=true;break}
   }
-  assert.ok(dropped&&distributed&&!k.hands)
+  assert.ok(distributed&&!k.hands)
+  assert.ok(near>2,'nobody crowds him: '+near)
   // He stands on the line between the ball and the middle of the goal instead of following it sideways.
   const far=new Match(1,60),kp=far.keeper(1)
   far.phase='play';far.owner=null;Object.assign(far.b,{x:0,z:6,y:R,vx:0,vy:0,vz:0,free:9})
@@ -679,6 +680,8 @@ console.log('Celebrations: who, when, how long, how far, the walls, computer sid
     // Hammering the button is judged by the first press.
     assert.ok(!wild.perfect&&wild.seen.filter(e=>e==='early').length===1)
   }
+  // The window is narrow: a press a tenth of a second too early is not a clean one.
+  assert.ok(strike(false,'shoot',.185).perfect&&!strike(false,'shoot',.25).perfect)
   const late=strike(true,'shoot',-.06);assert.ok(!late.perfect&&late.seen.includes('late'))
   // Without a press the pass is simply received, and a lost pass takes the first-time shot with it.
   {
@@ -698,7 +701,7 @@ console.log('Celebrations: who, when, how long, how far, the walls, computer sid
     decode(g,JSON.parse(JSON.stringify(encode(h,[]))))
     const seen=hold(g,'shoot'),real=h.arrival(u)
     assert.ok(Math.abs(seen-real)<.03,'guest '+seen+' host '+real)
-    h.action('shoot',neutral,1,.1);assert.equal(h.pending.clean,1)
+    h.action('shoot',neutral,1,.13);assert.equal(h.pending.clean,1)
     decode(g,JSON.parse(JSON.stringify(encode(h,[]))));assert.ok(g.pending.first&&g.pending.p===g.user)
   }
   assert.ok(CUE>timing(0)[1]+.3)
@@ -749,7 +752,7 @@ console.log('4 v 4: squads, names, kick-off, unknown sizes and one player stayin
   // The perfect shot.
   const {sweetSpot,CHARGE,PERFECT_SPEED}=await import('./match.mjs'),{encode,decode,hold,tick}=await import('./net.mjs')
   const width=l=>{const [a,b]=sweetSpot(l,8);return b-a}
-  assert.ok(width(0)>width(1)&&width(1)>width(2));assert.deepEqual(sweetSpot(1,8).map(v=>+v.toFixed(2)),[.68,.82])
+  assert.ok(width(0)>width(1)&&width(1)>width(2));assert.deepEqual(sweetSpot(1,8).map(v=>+v.toFixed(2)),[.69,.81])
   for(const l of [0,1,2])for(const d of [0,9,16,40]){const [a,b]=sweetSpot(l,d);assert.ok(a>.6&&b<.96)}
   assert.ok(sweetSpot(1,15)[0]>sweetSpot(1,8)[0]+.05)
   const real=Math.random
@@ -820,7 +823,7 @@ console.log('4 v 4: squads, names, kick-off, unknown sizes and one player stayin
     const both=()=>{host.update(1/120,neutral,neutral);for(const w of wire.splice(0))--w[0]>0?wire.push(w):w[1]();wire.push([late,(s=>()=>decode(guest,s))(copy())]);tick(guest,1/120)}
     for(let i=0;i<40;i++)both()
     assert.equal(hold(guest,'shoot'),null);say('shoot',null)
-    assert.ok(guest.ch[1].on,'the meter shows at once');assert.ok(Math.abs(guest.ch[1].hi-guest.ch[1].lo-.14)<1e-9,'both online players get the Normal band')
+    assert.ok(guest.ch[1].on,'the meter shows at once');assert.ok(Math.abs(guest.ch[1].hi-guest.ch[1].lo-.12)<1e-9,'both online players get the Normal band')
     let before=0;while(guest.ch[1].v<at){both();assert.ok(guest.ch[1].on&&guest.ch[1].v>=before,'the meter never jumps back');before=guest.ch[1].v}
     assert.ok(Math.abs(before-at)<2/120*CHARGE)
     const v=hold(guest,'release');assert.ok(Math.abs(v-before)<.001);say('release',v)

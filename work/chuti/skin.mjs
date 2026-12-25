@@ -32,9 +32,10 @@ const pieces={
 const DOODLES=['fish','kid','plane','tea','cup','umbrella','sun','mango','kite','boat']
 const pages=[]
 let dressed
-/** Puts the pages on: the first time it draws the papers and gives them to the style sheet as --m-paper, --m-red and so on. */
-export function dressChuti(){
-  if(dressed)for(const paint of pages)paint()
+/** Puts the pages on: the first time it draws the papers and gives them to the style sheet as --m-paper, --m-red and so on.
+ *  back: the page has just turned to this look, and a box that is open needs its paper. */
+export function dressChuti(back=false){
+  if(dressed){if(back)for(const paint of pages)paint()}
   else{
     dressed=give('--m-',Object.fromEntries([...Object.entries(pieces).map(([k,draw])=>[k,draw()]),...DOODLES.map(k=>[k,drawing(k)])]))
     for(const el of document.querySelectorAll('#dialog,#installPanel'))lay(el)
@@ -47,8 +48,8 @@ function lay(el){
   const c=document.createElement('canvas'),g=c.getContext('2d');c.className='page';c.setAttribute('aria-hidden','true');el.after(c)
   let was=''
   const paint=()=>{
-    const w=el.offsetWidth,h=el.offsetHeight
-    if(!w||!document.body.classList.contains('chuti'))return
+    if(!document.body.classList.contains('chuti'))return
+    const w=el.offsetWidth,h=el.offsetHeight;if(!w)return
     c.style.left=el.offsetLeft-EDGE+'px';c.style.top=el.offsetTop-EDGE+'px'
     const s=min(2,max(1,devicePixelRatio||1)),big=w>430&&h>430,key=[w,h,s].join()
     if(key===was)return

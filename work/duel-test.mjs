@@ -1,7 +1,7 @@
 // The rules of the duels, in plain node: when one starts, who wins, what happens then, and the online copy.
 import assert from 'node:assert/strict'
 import {Match,X,Z,R,MOUTH,SLIDE} from './match.mjs'
-import {grade,PERFECT,GOOD,POOR,NERVES,TRUCE,SETTLE,PATIENCE,SKIP} from './duel.mjs'
+import {grade,PERFECT,GOOD,POOR,NERVES,TRUCE,SETTLE,PATIENCE,SKIP,BOOST,WIDE} from './duel.mjs'
 import {encode,decode,tick,tap,predict,remember,settle,stick,Link} from './net.mjs'
 const still={x:0,z:0},dt=1/120,wire=o=>JSON.parse(JSON.stringify(o)),ok=assert.ok,eq=assert.equal
 const apart=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -101,7 +101,27 @@ for(const [x,z] of [[X-1,Z-1],[1-X,1-Z],[0,Z-.5],[X-.9,4],[2,1]])for(const mine 
   const [easy,mid,mid2,hard]=[rate(0,true),rate(1,true),rate(1,false),rate(2,false)];console.log('  a person who misses by .09 s wins '+[easy,(mid+mid2)/2,hard].map(v=>Math.round(100*v)+'%').join(', ')+' on Easy, Normal and Hard')
   ok(Math.abs((mid+mid2)/2-.5)<.08&&Math.abs(mid-mid2)<.14,'half on Normal, on either side');ok(easy>mid&&hard<mid2);ok(NERVES[0]>NERVES[1]&&NERVES[1]>NERVES[2])
 }
-console.log('Duels: windows, starts, protection, tackles and slides won and lost, walls and fairness passed.')
+// A person's perfect press beats the computer's, however near that one was. Between two persons the nearer one wins.
+for(const mine of [true,false])for(const [me,cpu,win] of [[.028,.004,true],[-.034,0,true],[.05,.02,false],[.05,.09,true]]){
+  const s=tackle({mine});s.m.engage('tackle',s.d,s.a);eq(play(s,mine?[me,cpu]:[cpu,me]).win===(mine?0:1),win,JSON.stringify([mine,me,cpu]))
+}
+{const s=tackle({versus:true});s.m.users=[s.m.players[0],s.m.players[3]];s.m.engage('tackle',s.d,s.a);eq(play(s,[.028,.004]).win,1)}
+// It is paid for: breath for the whole side, and pace for the man with the ball, more with every perfect press in a row.
+{
+  const s=tackle({mine:true}),{m,a,d}=s
+  for(const [e,burst,full] of [[0,BOOST[0],true],[.02,BOOST[1],true],[0,BOOST[2],true],[0,BOOST[2],true],[.08,.9,false],[0,BOOST[0],true]]){
+    for(const p of m.team(0))Object.assign(p,{energy:.3,tired:true})
+    give(m,a,-1,.5,4);Object.assign(d,{x:m.b.x+1.33,z:.8,vx:-3,vz:0,stun:0,wait:0,slide:0});m.duelled=-99;m.truce=0;m.users[0]=a;ok(m.engage('tackle',d,a))
+    eq(play(s,[e,.2]).win,0);ok(Math.abs(a.burst-burst)<.05,'pace for '+a.burst+' s after '+e);ok(m.team(0).every(p=>full?p.energy>.97&&!p.tired:p.energy<.6),'breath after '+e+': '+m.team(0).map(p=>p.energy))
+  }
+}
+// The display says when a press would start a scene, and then it does.
+{
+  const s=tackle(),{m,a,d}=s;eq(m.chance(d),'tackle');eq(m.chance(null),'')
+  for(const f of [m=>m.owner.safe=1,m=>m.truce=.5,m=>m.duelled=m.elapsed-1,m=>m.request(m.owner,'pass',{x:-1,z:0}),m=>m.time=0,m=>m.duels=false,(m,d)=>d.wait=1,(m,d)=>d.stun=1,(m,d)=>d.x-=3,m=>m.phase='goal']){const t=tackle();f(t.m,t.d);eq(t.m.chance(t.d),'',String(f))}
+  let said=0;for(let i=0;i<400;i++){const t=tackle();Object.assign(t.d,{x:t.m.b.x+(Math.random()-.5)*4,z:t.m.b.z+(Math.random()-.5)*4});const says=t.m.chance(t.d);t.m.action('shoot',{x:1,z:0});eq(t.m.duel?'tackle':'',says);said+=!!says}ok(said>60&&said<340)
+}
+console.log('Duels: windows, starts, protection, tackles and slides won and lost, walls, fairness, rewards and the sign for a chance passed.')
 // ---- Pressing
 {
   const s=tackle(),{m}=s;m.action('shoot',{x:1,z:0});const u=m.duel
@@ -143,6 +163,10 @@ const flown=(s,e,o)=>{const u=s.m.duel;let met=null;const w=s.m.update,b=s.m.b;s
   // A better press is a harder shot, nearer to the post.
   const hard=shot({far:9,z:0}),weak=shot({far:9,z:0}),a=flown(hard,[0,.2]),b=flown(weak,[.2,.21])
   ok(a.met.vz>b.met.vz+4&&Math.abs(a.u.at.z)>Math.abs(b.u.at.z)+.4,'hard into the corner, weakly at him')
+  // A held kick let go in the green of the power bar: the shooter's green field is wider, but only a person's.
+  for(const [perfect,mine,win] of [[true,true,0],[false,true,1],[true,false,1]]){const s=shot({mine,perfect});eq(s.m.duel.gate[0],perfect&&mine?WIDE:1);eq(play(s,[.06,.01]).win,win);eq(s.m.duel?.grade[0]??(win?'good':'perfect'),win?'good':'perfect')}
+  // Near the goal, with nobody in the way, the display says so.
+  for(const [far,z,man,says] of [[8,0,null,'shoot'],[14,0,null,''],[8,0,[4,0],''],[8,-5,null,'shoot']]){const s=scene({keep:[0]}),{m}=s;give(m,m.players[0],X-far,z);m.users[0]=m.players[0];if(man)Object.assign(m.players[4],{x:X-man[0],z:man[1],stun:0});eq(m.chance(m.players[0]),says,JSON.stringify([far,z,man]))}
   // Both missed: it goes in sometimes, mostly not.
   let in0=0;for(let i=0;i<60;i++){const s=shot();if(flown(s,[null,null]).u.win===0)in0++}ok(in0>1&&in0<35,'both missed: '+in0+' of 60 went in')
   // Not a scene: wide, a man in the way, a goalkeeper on the ground, and computer against computer.
@@ -246,6 +270,7 @@ for(const side of [1,-1])for(const x of [-9,0,X-.5])for(const e of [[0,.1],[.1,0
   // An opponent with an older copy of the game: he says nothing of duels, so there are none; his pictures have none in them.
   for(const [hello,want] of [[{score:0,duels:1},true],[{score:0},false],[null,false]]){const l=new Link(()=>{});l.seat='host';l.score=1;l.useDirect=false;l.agree(hello);eq(l.duels,want);l.reset();eq(l.duels,false)}
   const {m}=start('shot',0),g=new Match(1,60,()=>{},false,true);g.side=1;g.mirror=true;decode(g,wire(encode(m,[])));ok(g.duel);const old=wire(encode(m,[]));delete old.du;delete old.sp;decode(g,old);ok(!g.duel&&g.speed===1);tick(g,dt)
+  const wide=shot({versus:true,perfect:true}).m;decode(g,wire(encode(wide,[])));eq(g.duel.gate[0],WIDE,'the guest sees the wide field too')
   ok(JSON.stringify(encode(m,[]).du).length<190,'it is small');ok(!('du' in encode(new Match(1,60),[])))
   console.log('Duels online: '+n+' scenes with delay, jitter and loss, repeated, missing and impossible presses, and older copies passed.')
 }

@@ -5,7 +5,7 @@
 //   node film.mjs video clip.mp4    [option=value ...]    30 pictures a second
 // Options: pitch=0..3  theme=1 (1 Chuti, 0 painted)  night=1  lang=bn  size=1280x720  touch=1 (a phone)  play=0 (nobody plays for the person at the keyboard)
 //   frames=24  every=4 (steps of 1/60 s from one picture to the next)  cols=6  seed=1 (another number, another match)
-//   rate=4 (size of a video, in megabits a second)
+//   rate=4 (size of a video, in megabits a second)  menu=1 (the scene behind the menu in place of a match)
 //   do='...'  JavaScript that sets the scene before the first picture, with g (the match), v (the view) and step(n). For example
 //             do='g.duelCount=3;g.phase="play";g.startDuel("tackle",0,4)' or, to park the camera,
 //             do='v.director.hold={at:[2,1.2,4],look:[0,.9,0],fov:34}'
@@ -15,7 +15,7 @@ import fs from 'node:fs'
 import {chromium} from 'playwright-core'
 import {saveVideo} from './mp4.mjs'
 const [mode,out,...rest]=process.argv.slice(2),video=mode==='video'
-const o={pitch:2,theme:1,night:0,lang:'en',size:'1280x720',touch:0,play:1,frames:mode==='still'?1:video?300:24,every:video?2:4,cols:6,seed:1,rate:4,do:''},scenes=[o]
+const o={pitch:2,theme:1,night:0,lang:'en',size:'1280x720',touch:0,play:1,frames:mode==='still'?1:video?300:24,every:video?2:4,cols:6,seed:1,rate:4,menu:0,do:''},scenes=[o]
 for(const a of rest){
   if(a==='+'){scenes.push({...o});continue}
   const i=a.indexOf('=');if(!(a.slice(0,i) in o))throw Error('Unknown option: '+a);scenes.at(-1)[a.slice(0,i)]=a.slice(i+1)
@@ -76,10 +76,14 @@ async function play(o,take){
   page.on('pageerror',e=>errors.push(String(e.stack||e)))
   await page.addInitScript(([p,seed])=>{
     localStorage.setItem('goli-prefs-1',p);let s=seed*7919;Math.random=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)
-  },[JSON.stringify({pitch:+o.pitch,theme:+o.theme,time:+o.night,lang:o.lang,level:1,minutes:3,wide:3,cam:1,sound:0,taught:1}),+o.seed])
-  await page.goto(new URL('test.html',import.meta.url).href);await page.click('#play')
-  await page.waitForFunction(()=>window.checkGame?.game&&document.getElementById('loading').hidden,null,{timeout:120000})
-  await page.evaluate(async([script,pilot,seed])=>{
+  },[JSON.stringify({pitch:+o.pitch,theme:+o.theme,time:+o.night,lang:o.lang,level:1,minutes:3,wide:3,cam:1,sound:0,taught:2}),+o.seed])
+  await page.goto(new URL('test.html',import.meta.url).href+(+o.menu?'?scene=1':''))
+  if(+o.menu){
+    await page.waitForFunction(()=>document.body.classList.contains('alive'),null,{timeout:120000});await page.waitForTimeout(1000)
+    await page.evaluate(()=>{const s=checkGame.scene;s.hand=true;s.m.t=0;checkGame.step=n=>s.step(n/60)})
+  }else await page.click('#play')
+  if(!+o.menu)await page.waitForFunction(()=>window.checkGame?.game&&document.getElementById('loading').hidden,null,{timeout:120000})
+  if(!+o.menu)await page.evaluate(async([script,pilot,seed])=>{
     const C=checkGame,go=n=>C.step(n);C.manual=true;go(20);if(pilot)(0,eval)('('+pilot+')')(C.game)
     // The match has random numbers of its own. So it goes the same way whether many pictures are taken of it or few.
     const {game:g}=C,next=g.update,all=Math.random;let s=seed*7919,own=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)

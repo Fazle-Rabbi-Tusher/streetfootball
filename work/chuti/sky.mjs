@@ -32,7 +32,7 @@ import { GG } from './gg.mjs';
     for (let y = 0; y < h; y++) { const o = y * w, p = Math.min(h - 1, y + r + 1) * w, q = Math.max(0, y - r) * w; for (let x = 0; x < w; x++) { a[o + x] = S[x] * k; S[x] += t[p + x] - t[q + x]; } }
     return a;
   }
-  function cloudSheet() {
+  function* cloudSheet() {
     const s = G.held ? 0.5 : 1, w = 1024 * s, h = 512 * s, out = new Uint8Array(w * 2 * h * 2 * 4), H = h * 0.86, base = h * 0.94, LX = -0.70, LY = 0.66, LZ = -0.28;
     // the big shapes: place across, height, radius, all in cloud heights
     const HEAPS = [
@@ -40,7 +40,7 @@ import { GG } from './gg.mjs';
       [[-0.30, 0.26, 0.26], [0.04, 0.24, 0.27], [0.36, 0.30, 0.27], [0.18, 0.50, 0.19], [0.42, 0.56, 0.18], [-0.36, 0.45, 0.15], [0.66, 0.20, 0.19], [-0.60, 0.14, 0.16], [-0.82, 0.08, 0.09], [0.88, 0.09, 0.10]],
       [[-0.44, 0.19, 0.21], [-0.14, 0.24, 0.25], [0.16, 0.20, 0.22], [0.44, 0.15, 0.18], [-0.20, 0.46, 0.15], [-0.72, 0.10, 0.12], [0.70, 0.09, 0.12], [-0.42, 0.36, 0.12], [0.90, 0.05, 0.07]],
       [[0.20, 0.30, 0.30], [-0.14, 0.24, 0.25], [0.44, 0.23, 0.23], [0.30, 0.62, 0.19], [0.12, 0.54, 0.17], [0.27, 0.80, 0.11], [-0.40, 0.17, 0.19], [-0.64, 0.10, 0.12], [0.68, 0.13, 0.15], [-0.22, 0.42, 0.13], [0.88, 0.06, 0.08]]];
-    HEAPS.forEach((heap, q) => {
+    for (const [q, heap] of HEAPS.entries()) {
       const rng = U.mulberry(90 + q * 7), R = (a, b) => a + rng() * (b - a), N = w * h, V = new Float32Array(N), M = new Float32Array(N), puffs = [];
       // puffs lie over each other like scales, the higher ones behind, so every one shows its round upper edge
       const ball = (x, y, z, r, lit, up) => { puffs.push([x, y, r, lit, y - r * up + R(-0.30, 0.30) * r]); };
@@ -55,26 +55,28 @@ import { GG } from './gg.mjs';
           }
         }
       }
-      puffs.sort((a, b) => a[4] - b[4]); puffs.reverse();                                                       // from the front, so that nothing is painted twice
-      for (const [x, y, r, lit] of puffs) {
+      yield; puffs.sort((a, b) => a[4] - b[4]); puffs.reverse();                                                       // from the front, so that nothing is painted twice
+      const paint = ([x, y, r, lit]) => {
         const x0 = Math.max(0, Math.ceil(x - r)), x1 = Math.min(w - 1, Math.floor(x + r)), y0 = Math.max(0, Math.ceil(y - r)), y1 = Math.min(h - 1, Math.floor(y + r)), rr = r * r, ir = 1 / r, E1 = 0.07 + 0.24 * U.smooth((lit + 0.12) / 0.34);                         // edges burn only where the sun gets to
         for (let j = y0; j <= y1; j++) { const dy = j - y, b = rr - dy * dy; for (let i = x0; i <= x1; i++) { const k = j * w + i; if (M[k]) continue; const dx = i - x, c = b - dx * dx; if (c <= 0) continue; const e = (dx * LX - dy * LY) * ir * 1.04; V[k] = lit * 0.82 + 0.07 * e + E1 * U.smooth((e - 0.52) / 0.40) - 0.045; M[k] = 1; } }
-      }
-      const cov = box(box(M.slice(), w, h, 12 * s), w, h, 6 * s), a1 = box(M.slice(), w, h, 1), v1 = box(V.slice(), w, h, 1), ox = (q & 1) * w, oy = (q >> 1) * h;
+      };
+      for (let i = 0; i < puffs.length; i++) { paint(puffs[i]); if (i % 60 === 59) yield; }
+      const c0 = box(M.slice(), w, h, 12 * s); yield; const cov = box(c0, w, h, 6 * s); yield; const a1 = box(M.slice(), w, h, 1); yield; const v1 = box(V.slice(), w, h, 1), ox = (q & 1) * w, oy = (q >> 1) * h;
       const lump = new Float32Array(w); for (let x = 0; x < w; x++) lump[x] = U.noise1(x / s * 0.017 + q * 9) * 0.10;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const row = y => { for (let x = 0; x < w; x++) {
         const k = y * w + x, j = ((oy + (h - 1 - y)) * w * 2 + ox + x) * 4, a = a1[k], v = U.clamp01(0.43 + (a > 0.02 ? v1[k] / a : 0) * 0.78);
         const kx = Math.max(0, x - 8 * s), ky = Math.max(0, y - Math.round(9 * s)), rim = 1 - cov[ky * w + kx], up = (base - y) / h;
         out[j] = v * 255; out[j + 1] = U.clamp01(rim) * 255; out[j + 2] = U.clamp01(up) * 255; if (a <= 1e-4) continue;                       // clear sky here
         const lit = U.smooth((v - 0.40) / 0.25), foot = U.smooth((up + 0.02 - lump[x]) / 0.10), side = U.smooth(Math.min(x, w - 1 - x) / (30 * s));
         out[j + 3] = 255 * a * U.smooth((cov[k] - 0.40) / U.lerp(0.62, 0.05, lit)) * foot * side;
-      }
-    });
+      } };
+      for (let y = 0; y < h; y++) { row(y); if (y % 32 === 31) yield; }
+    }
     const t = new THREE.DataTexture(out, w * 2, h * 2); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
   }
 
-  S.init = function (scene) {
-    THREE = G.THREE;
+  S.init = function* (scene) {
+    THREE = G.THREE; const clouds = yield* cloudSheet();
     S.dir = new THREE.Vector3(-0.6, 0.6, 0.4);
     S.sun = new THREE.DirectionalLight(0xffffff, 3); S.sun.castShadow = true;
     const c = S.sun.shadow.camera; c.near = 1; c.far = 110;
@@ -85,7 +87,7 @@ import { GG } from './gg.mjs';
     const V3 = () => ({ value: new THREE.Vector3() });
     mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { uNoise: G.uni.uNoise, uBrush: G.uni.uBrush, tC: { value: cloudSheet() }, uTime: G.uni.uTime, zen: V3(), mid: V3(), hor: V3(), c1: V3(), c2: V3(), c3: V3(), c4: V3(), dir: { value: S.dir }, cover: { value: 0.2 }, drift: { value: new THREE.Vector2() }, glow: V3(), dark: { value: 0 } },
+      uniforms: { uNoise: G.uni.uNoise, uBrush: G.uni.uBrush, tC: { value: clouds }, uTime: G.uni.uTime, zen: V3(), mid: V3(), hor: V3(), c1: V3(), c2: V3(), c3: V3(), c4: V3(), dir: { value: S.dir }, cover: { value: 0.2 }, drift: { value: new THREE.Vector2() }, glow: V3(), dark: { value: 0 } },
       vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
       fragmentShader: `varying vec3 d; uniform sampler2D uNoise, uBrush, tC; uniform vec3 zen, mid, hor, c1, c2, c3, c4, dir, glow; uniform float cover, dark, uTime; uniform vec2 drift;
         float cl(vec2 p){ return texture2D(uNoise, p).r * 0.62 + texture2D(uNoise, p * 2.7 + 0.31).r * 0.26 + texture2D(uNoise, p * 7.1 + 0.77).g * 0.12; }

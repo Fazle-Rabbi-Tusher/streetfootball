@@ -4,7 +4,7 @@ Play four-a-side football in Bangladesh against the computer or a friend online.
 
 The game comes in two looks. The one it starts with is taken from ছুটি (Chuti), a street football game by the same author: flat bright paint, a dark line round everything, hand-painted shop signs and menus out of an exercise book. **Look** in the settings changes to the softer painted one.
 
-Every tackle on the player with the ball and every shot at the goalkeeper turns into a duel in slow motion. Each of the two sees a ring close round a circle, and whoever presses nearer to the perfect moment wins the ball, gets past, scores or saves. Attacker and defender always have the same chance. Running the ball straight at the goalkeeper is such a duel too.
+Every tackle on the player with the ball and every shot at the goalkeeper turns into a duel in slow motion. A ball rolls along a track towards a green field, and whoever presses nearer to the perfect moment wins the ball, gets past, scores or saves. Attacker and defender play by the same rules, and the track shows both presses, also the computer's. A perfect press always beats the computer, gives your whole team its energy back and makes the winner of a tackle faster for a while. Running the ball straight at the goalkeeper is such a duel too.
 
 **[Download the offline game](https://github.com/Fazle-Rabbi-Tusher/streetfootball/raw/refs/heads/main/outputs/Goli%20Football.html)** · [Watch a preview](outputs/Footwork.mp4) · [Controls and development guide](work/README.md)
 
@@ -12,11 +12,11 @@ Every tackle on the player with the ball and every shot at the goalkeeper turns 
 
 ## Play
 
-Open the downloaded HTML file in Chrome or Edge with WebGL 2 enabled. Everything needed to play is in that one file. Choose a pitch on the title screen and select **Kick off**. The game is in English and Bangla.
+Open the downloaded HTML file in Chrome or Edge with WebGL 2 enabled. Everything needed to play is in that one file. Choose a pitch on the title screen, where the kids are just measuring the goal with their feet, and select **Kick off**. The game is in English and Bangla.
 
 Attack to the right. Move with the **arrow keys**. Hold **Shift** to sprint or **C** to keep the ball close. Use **A** to pass or switch players and **S** to shoot or tackle. Hold **S** to build power and release to strike. Without the ball, press **S** twice or **F** for a slide tackle. Every key can be changed under **Controls**, and phones can choose between four button layouts under **Button layout**.
 
-In a duel press once, with any of these keys, **Space**, a click or a tap, just as the ring meets the circle. **Slow-motion duels** in the settings switches the scenes off.
+In a duel press once, with any of these keys, **Space**, a click or a tap, just as the ball on the track is in the green. **Slow-motion duels** in the settings switches the scenes off. **Graphics** sets the picture to Low, Medium or High, or leaves the choice to the game (Auto).
 
 Try **W** followed by **S** for a flick and volley. While a lob or flick is in the air, **S** volleys, **Q** heads and **D** attempts a bicycle kick. Press **B** to cycle through the four camera angles. Touch and standard gamepad controls are also supported. Watch the grass and leaves for gusts that can carry a high lob.
 

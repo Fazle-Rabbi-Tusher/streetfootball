@@ -1,6 +1,7 @@
 // Chuti: everything green, and the krishnachura in bloom. Trees are heaps of real leaf shapes, and every
 // leaf is one flat dab of colour picked by where it sits: yellow-green on the sunny shoulders, teal underneath.
 import { GG } from './gg.mjs';
+import { atOnce } from '../pieces.mjs';
 (function () {
   const U = GG.U, G = GG.gfx, E = GG.geo, TAU = U.TAU;
   const P = GG.flora = {};
@@ -37,23 +38,27 @@ import { GG } from './gg.mjs';
       this.m = f + c.length; this.leaf.push(f, c.length);
     }
     // One mesh for each place that cell(x, z) has a number for: the dark hearts first, then its leaves in random order, so that a shorter draw thins the whole crown evenly
-    meshes(cell) {
+    *meshes(cell) {
       const T = G.THREE, bins = new Map(), out = [], r = U.mulberry(9), L = this.leaf;
-      for (let i = 0; i < L.length; i += 2) { const f = L[i] * 3, k = cell(this.p[f], this.p[f + 2]); let q = bins.get(k); if (!q) bins.set(k, q = []); q.push(i); }
-      for (const o of bins.values()) {
+      const sort = (i, end) => { for (; i < end; i += 2) { const f = L[i] * 3, k = cell(this.p[f], this.p[f + 2]); let q = bins.get(k); if (!q) bins.set(k, q = []); q.push(i); } };
+      const mix = o => {
         let h = 0, core = 0; for (let i = 0; i < o.length; i++) if (this.k[L[o[i]] * 4 + 3]) { const t = o[i]; o[i] = o[h]; o[h++] = t; core += L[t + 1] === 4 ? 6 : 3; }
-        for (let i = o.length - 1; i > h; i--) { const j = h + Math.floor(r() * (i + 1 - h)), t = o[i]; o[i] = o[j]; o[j] = t; }
-        let n = 0, e = 0; for (const i of o) { n += L[i + 1]; e += L[i + 1] === 4 ? 6 : 3; } const p = new Float32Array(n * 3), a = new Int8Array(n * 4), b = new Uint8Array(n * 4), idx = new (n > 65535 ? Uint32Array : Uint16Array)(e), P3 = this.p, N4 = this.n, K4 = this.k; let v = 0; e = 0;
-        for (const i of o) {
+        for (let i = o.length - 1; i > h; i--) { const j = h + Math.floor(r() * (i + 1 - h)), t = o[i]; o[i] = o[j]; o[j] = t; } return core;
+      };
+      for (let i = 0; i < L.length; i += 40000) { sort(i, Math.min(L.length, i + 40000)); yield; }
+      for (const o of bins.values()) {
+        const core = mix(o); yield; let n = 0, e = 0; for (const i of o) { n += L[i + 1]; e += L[i + 1] === 4 ? 6 : 3; } const p = new Float32Array(n * 3), a = new Int8Array(n * 4), b = new Uint8Array(n * 4), idx = new (n > 65535 ? Uint32Array : Uint16Array)(e), P3 = this.p, N4 = this.n, K4 = this.k; let v = 0; e = 0;
+        const lay = i => {
           const f = L[i], c = L[i + 1]; for (let j = 0, s = f * 3, d = v * 3; j < c * 3; j++) p[d + j] = P3[s + j]; for (let j = 0, s = f * 4, d = v * 4; j < c * 4; j++) { a[d + j] = N4[s + j]; b[d + j] = K4[s + j]; }
           idx[e++] = v; idx[e++] = v + 1; idx[e++] = v + 2; if (c === 4) { idx[e++] = v; idx[e++] = v + 2; idx[e++] = v + 3; } v += c;
-        }
-        const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('aN', new T.BufferAttribute(a, 4, true)); g.setAttribute('aK', new T.BufferAttribute(b, 4, false)); g.setIndex(new T.BufferAttribute(idx, 1)); g.boundingSphere = E.ball(p, 1.2);
+        };
+        for (let i = 0; i < o.length; i++) { lay(o[i]); if (i % 8000 === 7999) yield; }
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('aN', new T.BufferAttribute(a, 4, true)); g.setAttribute('aK', new T.BufferAttribute(b, 4, true)); g.setIndex(new T.BufferAttribute(idx, 1)); g.boundingSphere = E.ball(p, 1.2);
         const m = new T.Mesh(g, P.material()); m.castShadow = m.receiveShadow = false; m.leaves = idx.length; m.core = core; out.push(m);
       }
       return out;
     }
-    mesh() { const m = this.meshes(() => 0)[0]; m.frustumCulled = false; return m; }
+    mesh() { const m = atOnce(() => this.meshes(() => 0))[0]; m.frustumCulled = false; return m; }
   }
   P.Bag = Bag;
   // the share of the leaves that this machine can ever be asked to show: a phone does not even make the others
@@ -67,15 +72,17 @@ import { GG } from './gg.mjs';
       vertexShader: GG.toon.PARS + `
         attribute vec4 aN, aK; varying vec3 vC, vP, vN; varying vec3 vM; varying float vL; uniform vec3 uPal[${pal.length}];
         void main(){
-          vec3 p = position; float sw = aK.y / 255.0, ph = p.x * 0.33 + p.z * 0.27, s = 0.55 + 0.45 * sin(uTime * 1.6 + ph) + 0.35 * sin(uTime * 3.9 + ph * 2.7 + p.y * 1.3);
+          // Bytes come as 0 to 1. Whole numbers would make Windows build this shader anew at its first use, while the page waits.
+          vec4 K = aK * 255.0;
+          vec3 p = position; float sw = aK.y, ph = p.x * 0.33 + p.z * 0.27, s = 0.55 + 0.45 * sin(uTime * 1.6 + ph) + 0.35 * sin(uTime * 3.9 + ph * 2.7 + p.y * 1.3);
           p.xz += uWind.xy * sw * s + vec2(sin(uTime * 1.3 + p.y * 2.0 + ph), cos(uTime * 1.1 + p.x * 1.7)) * sw * 0.05; p.y -= sw * uWind.z * 0.16 * s * s;
           vec4 w = modelMatrix * vec4(p, 1.0); float D = distance(cameraPosition, w.xyz);
-          vec3 n = mat3(modelMatrix) * aN.xyz; float r = aN.w, b = (aK.z - 128.0) / 127.0;
+          vec3 n = mat3(modelMatrix) * aN.xyz; float r = aN.w, b = (K.z - 128.0) / 127.0;
           float t = dot(normalize(n), uSun) * 0.36 + 0.40 + n.y * 0.16 + r * 0.15 + b * 0.5; t = mix(0.42 + (t - 0.5) * 0.55, t, uSunK);
-          float q = clamp(t, 0.0, 0.999) * 4.0; int i = int(q), k = int(aK.x + 0.5) * 5;
+          float q = clamp(t, 0.0, 0.999) * 4.0; int i = int(q), k = int(K.x + 0.5) * 5;
           vec3 c = mix(uPal[k + i], uPal[k + i + 1], smoothstep(0.30, 0.70, fract(q)));
           vL = lampAt(w.xyz).x; vec3 own = c; c *= mix(uShT, uLit, smoothstep(0.28, 0.62, t)) * mix(1.0, 0.84, uWet); c += own * LAMP * vL * (0.35 + t);
-          vC = hazed(c, D); vP = w.xyz; vN = n; vM = vec3(aK.x * 5.0, aK.w, t); gl_Position = projectionMatrix * viewMatrix * w;
+          vC = hazed(c, D); vP = w.xyz; vN = n; vM = vec3(K.x * 5.0, K.w, t); gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: GG.toon.PARS + `
         varying vec3 vC, vP, vN, vM; varying float vL; uniform vec3 uPal[${pal.length}];
@@ -124,7 +131,9 @@ import { GG } from './gg.mjs';
   };
 
   // S takes wood, L takes leaves
-  P.tree = function (S, L, o) {
+  P.tree = (S, L, o) => atOnce(() => P.grow(S, L, o));
+  // the same, one bough after the other (pieces.mjs)
+  P.grow = function* (S, L, o) {
     const pts = [], rad = [], n = 7, top = o.h, lx = (o.lean || [0, 0])[0], lz = (o.lean || [0, 0])[1], w = o.w || 0.24;
     for (let i = 0; i <= n; i++) { const t = i / n; pts.push([o.x + lx * t * t + Math.sin(t * 5 + o.x) * 0.14 * t, t * top, o.z + lz * t * t + Math.cos(t * 4 + o.z) * 0.10 * t]); rad.push(w * (1.25 - 0.62 * t) * (i === 0 ? 1.7 : 1)); }
     const bark = E.lin(o.bark || '#6b4a35'), cx = o.x + lx, cz = o.z + lz, blobs = [], m = o.blobs || 7;
@@ -139,6 +148,7 @@ import { GG } from './gg.mjs';
       S.tube([q, mid, [c[0], c[1] - b[1] * 0.1, c[2]]], [w * 0.62, w * 0.36, w * 0.12], bark, 7, { d: 0.8, wf: t => 0.03 + t * 0.14 });
       const k = Math.round(o.n * b[1] * b[1] / area); blob(L, c, b[1], k, o.leaf, T);
       if (o.bloom) blob(L, [c[0], c[1] + b[1] * 0.10, c[2]], b[1] * 1.03, Math.round(k * (o.bloomK || 1)), o.bloom, T);
+      yield;
     }
     return blobs;
   };

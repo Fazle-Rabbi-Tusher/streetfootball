@@ -4,14 +4,15 @@ import {GG} from './gg.mjs'
 import './util.mjs'
 import './paint.mjs'
 import {t,lang} from '../lang.mjs'
-import {give} from '../ink.mjs'
+import {giveBit} from '../ink.mjs'
 const P=GG.paint,K=P.K,TAU=Math.PI*2,$=id=>document.getElementById(id),chuti=()=>document.body.classList.contains('chuti')
 const CREAM=K.cream,INK=K.ink
-const drawings={}
-// A drawing w by h units large, with `ratio` pixels to the unit.
-function put(name,w,h,draw,ratio=2){
-  const el=document.createElement('canvas'),c=el.getContext('2d');el.width=Math.ceil(w*ratio);el.height=Math.ceil(h*ratio);c.scale(ratio,ratio);P.use(c,0);draw(c);drawings[name]=el
-}
+const list=[]
+// To be drawn: w by h units large, with `ratio` pixels to the unit.
+const put=(name,w,h,draw,ratio=2)=>list.push([name,()=>{
+  const el=document.createElement('canvas'),c=el.getContext('2d');el.width=Math.ceil(w*ratio);el.height=Math.ceil(h*ratio);c.scale(ratio,ratio);P.use(c,0);draw(c);return el
+}])
+function* drawings(){for(const [name,draw] of list)yield [name,draw()]}
 // ---- What a touch button does, drawn small: a ball, a way to go, in cream with an ink edge. 48 units across, the middle at 0,0.
 const way=(c,path,tip,turn,size=8)=>{
   for(const [col,w,o] of [[INK,10,4],[CREAM,4.4,0]]){c.strokeStyle=c.fillStyle=col;c.lineWidth=w;c.beginPath();path(c);c.stroke();if(tip){c.save();c.translate(...tip);c.rotate(turn);c.beginPath();c.moveTo(size,0);c.lineTo(-size*.7,-size*.9);c.lineTo(-size*.7,size*.9);c.closePath();if(o){c.lineWidth=o*1.6;c.stroke()}c.fill();c.restore()}}
@@ -37,8 +38,9 @@ const signs={
 // Which sign goes with which word. The words are the ones main.mjs writes on the buttons, in English.
 const SIGN={Run:'run',Pass:'pass',Switch:'swap',Throw:'hand',Shoot:'shoot',Tackle:'tackle',Volley:'volley',Drop:'drop',Kick:'shoot',Lob:'lob',Header:'head',Slide:'slide',Feint:'feint','Bicycle#button':'bike',Flick:'flick',Roll:'roll'}
 let drawn=false
-/** Draws everything once and gives it to the style sheet as --c-slate, --c-strip and so on. Call it when the letters are loaded. */
-export function dressHud(){
+/** Draws everything once and gives it to the style sheet as --c-slate, --c-strip and so on. A job (pieces.mjs) to do when the letters are
+ *  loaded: one drawing after the other. */
+export function* dressHud(){
   if(drawn)return;drawn=true
   // The slate with room for its shadow, and the dash between the two numbers.
   put('slate',248,114,()=>{P.slate(12,10,224,86);P.chalk('–',124,63,30,'#eef5ee')},2.5)
@@ -66,7 +68,7 @@ export function dressHud(){
   }]
   put('bubble',...bubble(false));put('yell',...bubble(true));put('tail',28,24,c=>{c.beginPath();c.moveTo(5,0);c.quadraticCurveTo(9,13,14,20);c.quadraticCurveTo(21,11,22,0);c.lineWidth=6;c.strokeStyle=INK;c.stroke();c.fillStyle='#fffdf6';c.fill()})
   for(const [name,draw] of Object.entries(signs))put('s-'+name,52,48,c=>{c.translate(26,24);draw(c)})
-  give('--c-',drawings);listen()
+  yield* giveBit('--c-',drawings());listen()
 }
 // main.mjs writes a word into an element only when it changes. That is the moment to pick the sign of a button, to copy a comic word
 // for its second layer of paint, to draw the keys of a hint as keys and to make a new number of the score jump.

@@ -2,7 +2,7 @@
 // and one picture of what glows at night. lane.mjs and bank.mjs use the small tools of this file too.
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {PI,shape,canvas,random,pick} from './art.mjs'
+import {PI,shape,canvas,canvasBit,random,pick} from './art.mjs'
 import {TEA} from './sky.mjs'
 const TAU=PI*2
 // ---- Smooth noise, the same every time.
@@ -184,21 +184,22 @@ function house(g,e,k,shops){
   g.globalCompositeOperation='multiply';let q=g.createLinearGradient(x,y+300,x+w,y+h);q.addColorStop(0,'#fffaf0');q.addColorStop(.6,'#fff');q.addColorStop(1,'#cfd2ee');g.fillStyle=q;g.fillRect(x,y,w,h)
   g.restore()
 }
-export function pictures(){
+export function* pictures(){
   const glowing=document.createElement('canvas');glowing.width=glowing.height=A
   const e=glowing.getContext('2d');e.fillStyle='#000';e.fillRect(0,0,A,A)
-  const map=canvas(A,A,g=>{
+  const map=yield* canvasBit(A,A,function*(g){
     g.fillStyle='#8a8270';g.fillRect(0,0,A,A)
     const say=(text,color,size=84,y=ROW*.5)=>(c,w)=>letters(c,text,w/2,y,size,color,w-36)
     const advert=(big,small,front,art)=>(c,w)=>{art?.(c);letters(c,big,w/2+(art?54:0),62,78,front,w-(art?170:40));letters(c,small,w/2+(art?54:0),130,40,front,w-(art?170:40))}
     wallRow(g,0,[[470,'#0e6f6a',advert('মেঘলা চা','এক কাপে মন ভালো','#fff3cf',c=>cup(c,78,98,40))],[250,'#d9cfb4',say('মাঠ বাঁচাও',ink[1],70)],[430,'#e8b92e',advert('টুনটুনি সাবান','ধবধবে সাদা, ঝকঝকে','#8a1f1a')],
       [330,'#cfc6ad',c=>{football(c,64,90,42);letters(c,'এসো খেলি',210,92,68,ink[3],210)}],[568,'#24509c',advert('ঝিকিমিকি বাল্ব','আলো জ্বলে সারা রাত','#fff6d8',c=>{c.fillStyle='#ffe37a';c.beginPath();c.arc(84,78,38,0,TAU);c.fill();c.fillStyle='#d8d4c8';c.fillRect(70,112,28,26)})]])
-    wallRow(g,ROW,[[520,'#b8302a',advert('ঘুড়ি বিস্কুট','মচমচে মজা','#fff3d2',c=>{c.save();c.translate(82,82);c.rotate(PI/4);c.fillStyle='#f3c93a';c.fillRect(-34,-34,34,34);c.fillRect(0,0,34,34);c.fillStyle='#fff3d2';c.fillRect(0,-34,34,34);c.fillRect(-34,0,34,34);c.restore()})],
+    yield;wallRow(g,ROW,[[520,'#b8302a',advert('ঘুড়ি বিস্কুট','মচমচে মজা','#fff3d2',c=>{c.save();c.translate(82,82);c.rotate(PI/4);c.fillStyle='#f3c93a';c.fillRect(-34,-34,34,34);c.fillRect(0,0,34,34);c.fillStyle='#fff3d2';c.fillRect(0,-34,34,34);c.fillRect(-34,0,34,34);c.restore()})],
       [420,'#d6ccb2',c=>{letters(c,'অংক শিখুন সহজে',210,62,50,ink[2],380);letters(c,'সন্ধ্যা ৭টা, ক্লাব ঘর',210,120,38,'#39342a',370)}],[300,'#cdbf9a',c=>{for(let i=0;i<4;i++)flower(c,44+i*72,84+(i%2)*18,34,ink[[1,4,2,1][i]])}],
       [430,'#1f7a4a',advert('সবুজ সাথী নার্সারি','চারা, টব, সার','#fff6d2')],[378,'#d8d0ba',say('এখানে ময়লা ফেলবেন না',ink[1],52)]])
-    wallRow(g,2*ROW,[[380,'#d3c8ab',say('দেয়ালে লেখা নিষেধ','#2a2a2a',54)],[560,'#6d3f8f',advert('তারাবাতি আইসক্রিম','গরমে আরাম','#ffe9a8',c=>{c.fillStyle='#f6b7c8';c.beginPath();c.arc(80,62,30,PI,0);c.fill();c.fillRect(50,60,60,44);c.fillStyle='#c79a5a';c.fillRect(74,104,12,38)})],
+    yield;wallRow(g,2*ROW,[[380,'#d3c8ab',say('দেয়ালে লেখা নিষেধ','#2a2a2a',54)],[560,'#6d3f8f',advert('তারাবাতি আইসক্রিম','গরমে আরাম','#ffe9a8',c=>{c.fillStyle='#f6b7c8';c.beginPath();c.arc(80,62,30,PI,0);c.fill();c.fillRect(50,60,60,44);c.fillStyle='#c79a5a';c.fillRect(74,104,12,38)})],
       [470,'#d9cfb6',c=>{for(let i=0;i<3;i++)football(c,60+i*52,112-i*22,20);letters(c,'গোল!',330,90,100,ink[1],220)}],[638,'#d88a24',advert('পালকি পরিবহন','পাড়া থেকে পাড়ায়','#3a1a12')]])
-    wallRow(g,3*ROW,[[450,'#cfc5aa',say('ফুটবল আমার বন্ধু',ink[3],62)],[590,'#a62c56',advert('জোনাকি টেইলার্স','নতুন জামা এক দিনে','#ffeecb')],[420,'#d4c9ad',c=>{for(let i=0;i<5;i++)flower(c,50+i*82,80+(i%2)*22,30,ink[(i*2+1)%5])}],[588,'#1c6f8c',advert('নৌকা ছাতা','রোদে বৃষ্টিতে পাশে','#fff4d0',c=>{c.fillStyle='#f0c63a';c.beginPath();c.arc(80,92,46,PI,0);c.fill();c.strokeStyle='#fff4d0';c.lineWidth=6;c.beginPath();c.moveTo(80,92);c.lineTo(80,146);c.stroke()})]])
+    yield;wallRow(g,3*ROW,[[450,'#cfc5aa',say('ফুটবল আমার বন্ধু',ink[3],62)],[590,'#a62c56',advert('জোনাকি টেইলার্স','নতুন জামা এক দিনে','#ffeecb')],[420,'#d4c9ad',c=>{for(let i=0;i<5;i++)flower(c,50+i*82,80+(i%2)*22,30,ink[(i*2+1)%5])}],[588,'#1c6f8c',advert('নৌকা ছাতা','রোদে বৃষ্টিতে পাশে','#fff4d0',c=>{c.fillStyle='#f0c63a';c.beginPath();c.arc(80,92,46,PI,0);c.fill();c.strokeStyle='#fff4d0';c.lineWidth=6;c.beginPath();c.moveTo(80,92);c.lineTo(80,146);c.stroke()})]])
+    yield
     // Lamplight on the wall below the poles, warm on whatever is painted there.
     e.drawImage(g.canvas,0,0,A,4*ROW,0,0,A,4*ROW)
     const shine=document.createElement('canvas');shine.width=A;shine.height=4*ROW;const l=shine.getContext('2d');l.fillStyle='#080610';l.fillRect(0,0,A,4*ROW);l.globalCompositeOperation='lighter'
@@ -206,11 +207,13 @@ export function pictures(){
     lampAt(u(-6.9),20,420);lampAt(u(1.5),20,420);lampAt(u(TEA.x),30,300);lampAt((11.6-10.5)*128,ROW+20,420)
     for(const [r,s] of [[2,1],[3,-1]])for(const z of [-5,4.6])lampAt(1024+s*z*108,r*ROW+20,330)
     e.globalCompositeOperation='multiply';e.drawImage(shine,0,0);e.globalCompositeOperation='source-over'
+    yield
     // Signs.
     const y=4*ROW+4
     sign(g,'club',0,y,900,150,'#0c4f46','#ffe9a6','পাড়ার মাঠ ক্রীড়া সংঘ','স্থাপিত ১৯৮৭   •   খেলা, বই, বন্ধুত্ব');sign(g,'gate',904,y,420,96,'#a5261f','#fff2cf','পাড়ার মাঠ')
     sign(g,'tea',1328,y,420,84,'#e9b52d','#7a1a14','মন ভালো টি স্টল');sign(g,'school',904,y+100,620,72,'#f1ead2','#1d4a94','জোনাকি বিদ্যানিকেতন');sign(g,'coach',1752,y,290,150,'#f6f2e2','#b3261e','পড়াই','বাংলা • অংক • বিজ্ঞান')
     signs.back=[1528,y+90,220,84];g.fillStyle='#93b7a6';g.fillRect(1528,y+90,220,84)
+    yield
     // The veranda wall of the club: doors, barred windows, a board with results and a shelf of cups.
     const [vx,vy,vw,vh]=signs.veranda=[0,y+156,900,160]
     g.fillStyle='#f0cf7e';g.fillRect(vx,vy,vw,vh);g.fillStyle='#2f7f78';g.fillRect(vx,vy+vh*.62,vw,vh*.38)
@@ -220,11 +223,12 @@ export function pictures(){
     g.fillStyle='#5a3a22';g.fillRect(450,vy+18,160,92);for(let i=0;i<8;i++){const x=470+(i%4)*40,q=vy+54+Math.floor(i/4)*44;g.fillStyle='#e9c14a';g.beginPath();g.moveTo(x-10,q-24);g.lineTo(x+10,q-24);g.lineTo(x+4,q-8);g.lineTo(x-4,q-8);g.fill();g.fillRect(x-2,q-8,4,6);g.fillRect(x-7,q-3,14,4)}
     strokes(g,vx,vy,vw,vh,120);age(g,vx,vy,vw,vh,.5);shade(g,vx,vy,vw-40,34,.6)
     for(const [n,k,tone] of [['club',.75,'#ffe6b8'],['veranda',.8,'#cfe0ee'],['tea',.8,'#ffd08a'],['gate',.5,'#ffd9a0'],['school',.35,'#ffe0b0'],['coach',.25,'#ffd9a0']]){const [a,b,c,d]=signs[n];e.globalAlpha=k;e.drawImage(g.canvas,a,b,c,d,a,b,c,d);e.globalAlpha=1;e.globalCompositeOperation='multiply';e.fillStyle=tone;e.fillRect(a,b,c,d);e.globalCompositeOperation='source-over'}
-    house(g,e,0,[['বকুল ফার্মেসি','#f4f0e0','#187a3f',1],['হাসিখুশি টেইলার্স','#a62c56','#ffe9c0',2],['টিপটপ সেলুন','#1d4a94','#fff',0]])
-    house(g,e,1,[['তিন বন্ধু হোটেল','#b3261e','#ffe9a6',3],['আলোছায়া স্টুডিও','#25272c','#f3d04a',4]])
-    house(g,e,2)
-    house(g,e,3,[['ঝালমুড়ি কর্নার','#e9b52d','#7a1a14',5],['বই ঘর','#0e6f6a','#fff3cf',6],['রঙিন ঘুড়ি','#6d3f8f','#ffe9a8',0]])
+    yield;house(g,e,0,[['বকুল ফার্মেসি','#f4f0e0','#187a3f',1],['হাসিখুশি টেইলার্স','#a62c56','#ffe9c0',2],['টিপটপ সেলুন','#1d4a94','#fff',0]])
+    yield;house(g,e,1,[['তিন বন্ধু হোটেল','#b3261e','#ffe9a6',3],['আলোছায়া স্টুডিও','#25272c','#f3d04a',4]])
+    yield;house(g,e,2)
+    yield;house(g,e,3,[['ঝালমুড়ি কর্নার','#e9b52d','#7a1a14',5],['বই ঘর','#0e6f6a','#fff3cf',6],['রঙিন ঘুড়ি','#6d3f8f','#ffe9a8',0]])
   })
+  yield
   // Half the size is plenty for light.
   const half=canvas(A/2,A/2,g=>{g.imageSmoothingQuality='high';g.drawImage(glowing,0,0,A/2,A/2)})
   const mat=new T.MeshLambertMaterial({map,emissiveMap:half,emissive:0xffffff,emissiveIntensity:0,side:T.DoubleSide})

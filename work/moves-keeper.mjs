@@ -102,7 +102,8 @@ const WAY={gkHigh:[.3,.62,.72],gkMid:[.55,.25,.8],gkLow:[.62,.05,.78]}
 const to=[0,0,0],wayTo=(clip,p,z)=>{const w=WAY[clip];if(!w)return null;to[0]=w[0]*p.dir;to[1]=w[1];to[2]=w[2]*(Math.sign(z-p.z)||1);return to}
 // Small steps that never cross: the feet stay under the hips and shuffle, whichever way he goes. When something else begins they are let go within a tenth of a second.
 function shuffle(rig,m,p,yaw,step,on){
-  const vx=p.vx/S,vz=p.vz/S,v=Math.hypot(vx,vz),L=.26+.08*v,f=m.feet||=[0,0,0,0,0,0]
+  // He turns round into a new direction within a few pictures, or the feet would jump there.
+  const k0=on?1-Math.exp(-step*18):1,vx=m.vx=(m.vx||0)+(p.vx/S-(m.vx||0))*k0,vz=m.vz=(m.vz||0)+(p.vz/S-(m.vz||0))*k0,v=Math.hypot(vx,vz),L=.26+.08*v,f=m.feet||=[0,0,0,0,0,0]
   m.fw=on?Math.min(on,(m.fw||0)+step*7):Math.max(0,m.fw-step*11);m.phase=((m.phase||0)+v/L*step*.5)%1
   const lx=Math.cos(yaw),lz=-Math.sin(yaw),A=L*.5,go=smooth(.1,.6,v),ux=v>.01?vx/v:0,uz=v>.01?vz/v:0
   for(let i=0;i<2;i++){
@@ -118,9 +119,12 @@ function coming(game,p){
 }
 const yell={gkHigh:'effort',gkMid:'effort',gkLow:'effort'}
 
+// What he does standing. When he goes somewhere meanwhile, his legs walk.
+const UP=new Set(['gkSet','gkTake','gkChest','gkScoop','gkHold','gkBowl','gkSling'])
 export function choose(game,p,began,actor){
   if(!p.gk)return undefined
   const m=actor.keep||={fw:0},o=decide(game,p,began,actor,m)
+  if(o&&!o.still&&UP.has(o.clip||actor.anim.playing))o.walk=m.run=Math.hypot(p.vx,p.vz)>(m.run?.3:.7);else m.run=false
   if(!o)m.fw=0
   else if(m.fw>0&&!o.steps){const fix=o.fix;o.fix=(rig,a,step)=>{fix?.(rig,a,step);shuffle(rig,m,p,p.angle,step,0)}}
   return o

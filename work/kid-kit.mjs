@@ -82,7 +82,8 @@ export class Mesher{
     const g=new T.BufferGeometry(),all=k=>list.flatMap(m=>m[k]),parts=[];let from=0,shift=0;const idx=[]
     for(const m of list){for(const i of m.idx)idx.push(i+shift);parts.push([from,m.idx.length]);from+=m.idx.length;shift+=m.pos.length/3}
     g.setAttribute('position',new T.Float32BufferAttribute(all('pos'),3));g.setAttribute('normal',new T.Float32BufferAttribute(all('nor'),3));g.setAttribute('color',new T.Float32BufferAttribute(all('col'),3))
-    g.setAttribute('boneI',new T.Uint8BufferAttribute(all('bi'),4));g.setAttribute('boneW',new T.Uint8BufferAttribute(all('bw'),4,true));g.setAttribute('extra',new T.Float32BufferAttribute(all('ex'),4))
+    // Bytes that come as 0 to 1 (kids.mjs). For whole numbers Windows would build the shader anew at its first use, while the page waits.
+    g.setAttribute('boneI',new T.Uint8BufferAttribute(all('bi'),4,true));g.setAttribute('boneW',new T.Uint8BufferAttribute(all('bw'),4,true));g.setAttribute('extra',new T.Float32BufferAttribute(all('ex'),4))
     g.setIndex(idx);return {geo:g,parts}
   }
 }

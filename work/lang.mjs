@@ -48,6 +48,8 @@ const bn={
   'Sound':'সাউন্ড','Toggle sound':'সাউন্ড চালু বা বন্ধ','Mute sound':'সাউন্ড বন্ধ করো','Enable sound':'সাউন্ড চালু করো',
   'Match settings':'ম্যাচ সেটিংস','Fullscreen':'ফুল স্ক্রিন','Toggle fullscreen':'ফুল স্ক্রিন চালু বা বন্ধ','Pause (Esc)':'বিরতি (Esc)','Pause':'বিরতি',
   'Taking the pitch':'মাঠে নামছি',
+  // The scene behind the title: kids measure the goal with their feet
+  '{n} feet!':'{n} পা!','Just right!':'একদম ঠিক!',
   // Teams and the match screen
   'Shobuj':'সবুজ','Lal':'লাল','Attack right':'ডানে আক্রমণ','Attack left':'বাঁয়ে আক্রমণ','Goal!':'গোল!','Perfect!':'পারফেক্ট!','{team} scores!':'{team} গোল দিল!',
   'Direct':'সরাসরি','Via server':'সার্ভার দিয়ে','ms':'মি.সে.',
@@ -59,15 +61,16 @@ const bn={
   'Beat him!':'কাটিয়ে দিলে!','Too early!':'একটু আগে!','Too late!':'একটু দেরি!',
   'Volley!':'ভলি!','Header!':'হেড!','Bicycle kick!':'বাইসাইকেল কিক!','Volley ready':'ভলি রেডি','Header ready':'হেড রেডি','Bicycle kick ready':'বাইসাইকেল কিক রেডি',
   // Duels
-  'Tap!':'চাপো!','Press':'চাপো','Space':'Space','You':'তুমি','Get ready!':'তৈরি হও!','Press once, just as the ring meets the circle!':'বড় রিংটা গোল দাগে মিললেই একবার চাপো!',
-  'Good!':'ভালো!','Early!':'আগে!','Late!':'দেরি!','Missed!':'চাপোনি!','s#seconds':'সে.',
+  'Tap!':'চাপো!','Shoot!':'শট নাও!','Tackle!':'ট্যাকল করো!','Press':'চাপো','Space':'Space','You':'তুমি','Get ready!':'তৈরি হও!','Press when the ball is in the green!':'বল সবুজ ঘরে এলেই চাপো!','Early':'আগে','Late':'দেরি',
+  'Full energy for your team!':'তোমার পুরো দলের দম ফুল!','Full energy and a speed boost!':'দম ফুল, সঙ্গে বাড়তি গতি!',
+  'Good!':'ভালো!','Early!':'আগে!','Late!':'দেরি!','Missed!':'চাপোনি!','{n} s':'{n} সে.','{n} s early':'{n} সে. আগে','{n} s late':'{n} সে. দেরি',
   'Won the ball!':'বল কেড়ে নিলে!','He got past!':'কাটিয়ে গেল!','Skipped past!':'কাটিয়ে গেলে!','Lost the ball!':'বল হারালে!','Saved!#mine':'ঠেকিয়ে দিলে!','Saved!#theirs':'ঠেকিয়ে দিল!',
   'Slow-motion duels':'স্লো মোশনে লড়াই','On':'চালু',
   // Dialogs
   'Close':'বন্ধ করো','Paused':'বিরতি','Match menu':'ম্যাচ মেনু','Full time':'খেলা শেষ','3D unavailable':'থ্রিডি চলছে না','Play online':'অনলাইনে খেলো','Match ended':'ম্যাচ শেষ','Full screen':'ফুল স্ক্রিন','Touch controls':'টাচ কন্ট্রোল',
   'Got it':'বুঝেছি','Done':'ঠিক আছে','OK':'ঠিক আছে','Back':'ফিরে যাও','Main menu':'মেইন মেনু','Resume':'খেলা চালাও','Restart match':'আবার শুরু করো','Button layout':'বাটন সাজাও',
   // Settings
-  'Look':'সাজ','Chuti':'ছুটি','Painted':'রংতুলি',
+  'Look':'সাজ','Chuti':'ছুটি','Painted':'রংতুলি','Graphics':'গ্রাফিক্স','Auto':'অটো','Low':'কম','Medium':'মাঝারি','High':'বেশি',
   'Time':'সময়','Day':'দিন','Night':'রাত','Switch to night':'রাত করে দাও','Switch to day':'দিন করে দাও',
   'Language':'ভাষা','Match length':'ম্যাচের সময়','{n} min':'{n} মিনিট','Difficulty':'কতটা কঠিন','Easy':'সহজ','Normal':'মাঝারি','Hard':'কঠিন',
   'Camera':'ক্যামেরা','Live':'লাইভ','Street':'নিচু','Follow':'উঁচু','Wide':'দূর','Shouts':'খেলোয়াড়দের ডাক','Off':'বন্ধ','Clean':'ভদ্র','Street#shout':'পাড়ার',
@@ -87,6 +90,8 @@ const bn={
   'Volley (ball in the air)':'ভলি (বল শূন্যে)','Header (ball in the air)':'হেড (বল শূন্যে)','Bicycle kick (ball in the air)':'বাইসাইকেল কিক (বল শূন্যে)',
   'Hold <strong>{shoot}</strong> to build power. Aim up or down and release to shoot: the ball goes where you point, and hard over at full power it can hit the post.':'জোর বাড়াতে <strong>{shoot}</strong> চেপে রাখো। উপরে বা নিচে নিশানা করে ছেড়ে দাও: বল সেদিকেই যাবে। ফুল পাওয়ারে একদম কোনায় মারলে পোস্টেও লাগতে পারে।',
   'Let go while the power bar is inside the <strong>green band</strong> for a <strong>perfect shot</strong>: harder, more accurate and difficult to save.':'পাওয়ার বার <strong>সবুজ দাগের</strong> ভেতরে থাকতে ছেড়ে দিলে <strong>পারফেক্ট শট</strong>: জোরালো, নিখুঁত, আর ঠেকানো কঠিন।',
+  '<strong>Slow-motion duels</strong>: a ball rolls along a track. Tap once, anywhere on the screen, when it is in the <strong>green</strong>. A perfect tap beats the computer and gives your whole team its energy back, and whoever wins a tackle with one is faster for a while. A shot you let go in the green band gets a wider green field.':'<strong>স্লো মোশনে লড়াই:</strong> একটা দাগ ধরে বল গড়িয়ে যায়। বল <strong>সবুজ ঘরে</strong> এলেই স্ক্রিনের যেকোনো জায়গায় একবার চাপো। একদম ঠিক সময়ে চাপলে কম্পিউটার হারবেই, পুরো দলের দম ফুল হবে, আর তাতে ট্যাকল জিতলে কিছুক্ষণ বেশি জোরে দৌড়াবে। শট সবুজ দাগে ছাড়লে সবুজ ঘরটা আরও চওড়া হয়।',
+  '<strong>Slow-motion duels</strong>: a ball rolls along a track. Press any action key once when it is in the <strong>green</strong>. A perfect press beats the computer and gives your whole team its energy back, and whoever wins a tackle with one is faster for a while. A shot you let go in the green band gets a wider green field.':'<strong>স্লো মোশনে লড়াই:</strong> একটা দাগ ধরে বল গড়িয়ে যায়। বল <strong>সবুজ ঘরে</strong> এলেই খেলার যেকোনো বোতাম একবার চাপো। একদম ঠিক সময়ে চাপলে কম্পিউটার হারবেই, পুরো দলের দম ফুল হবে, আর তাতে ট্যাকল জিতলে কিছুক্ষণ বেশি জোরে দৌড়াবে। শট সবুজ দাগে ছাড়লে সবুজ ঘরটা আরও চওড়া হয়।',
   'Hold <strong>{lob}</strong> the same way to lob: a tap finds the nearest teammate in that direction, a full hold the furthest.':'লব করতে একইভাবে <strong>{lob}</strong> চেপে রাখো: অল্প চাপলে সেদিকের কাছের সতীর্থ বল পাবে, পুরো চাপলে সবচেয়ে দূরের জন।',
   'Without the ball the same button tackles: press it <strong>twice</strong> for a slide tackle.':'পায়ে বল না থাকলে শট বাটনেই ট্যাকল: স্লাইড ট্যাকল করতে <strong>দুইবার</strong> চাপো।',
   'Without the ball the same key tackles: press it <strong>twice</strong> for a slide tackle.':'পায়ে বল না থাকলে শট বাটনেই ট্যাকল: স্লাইড ট্যাকল করতে <strong>দুইবার</strong> চাপো।',

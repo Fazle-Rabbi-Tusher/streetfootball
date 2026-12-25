@@ -245,7 +245,7 @@ fragmentShader: 'uniform vec3 uSky; uniform float uA; varying vec2 q; varying fl
     if (!me.has && !B.held) { const a = Math.atan2(B.y - me.y, B.x - me.x); D.mark(5, me.x + Math.cos(a) * 0.86, me.y + Math.sin(a) * 0.86, 0.17, GOLD, 0.85, a); }
   }
 
-  V.init = function () { THREE = G.THREE; makeBall(); makeTrail(); makeParts(); makeRain(); makeGusts(); G.mirrorHide = (G.mirrorHide || []).concat([V.rain, V.crown, V.gust]); };
+  V.init = function* () { THREE = G.THREE; makeBall(); yield; makeTrail(); makeParts(); yield; makeRain(); makeGusts(); G.mirrorHide = (G.mirrorHide || []).concat([V.rain, V.crown, V.gust]); };
   let sq = 0, lastVz = 0; const X = [0, 0, 0];
   V.update = function (dt, ps) {
     const on = ps.length > 0, sp = B.speed; V.ball.visible = on;

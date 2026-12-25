@@ -3,8 +3,9 @@
 // Almost everything moves in shaders: a frame only sets a few numbers and allocates nothing.
 import * as T from 'three'
 import {K,clamp} from './physics.mjs'
-import {canvas} from './art.mjs'
+import {canvas,canvasBit} from './art.mjs'
 import {DAY,NIGHT,dice} from './paint.mjs'
+import {dusk} from './engine/core/math.mjs'
 // gale is the time of the match, for the gust that runs along the pitch: the same as in physics.mjs. Each pitch sets it in animate().
 export const night={value:0},clock={value:0},cheer={value:0},ballAt={value:new T.Vector3()},gale={value:0}
 const PI=Math.PI
@@ -62,13 +63,13 @@ export const along=({a,b,sag},t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t)-4*t*(1-t)*s
 // The shade of trees on the ground, painted leaf by leaf from what stands there: "shades" is what a Garden (nature.mjs) returns.
 // Hang the result on any material of the pitch as mat.canopy; worlds.mjs finds it there. It covers w by h metres around x,z.
 //   dir    towards the sun   extra(g)  paints more in metres on the ground: '#00f' is steady shade, as of a roof
-export function canopyMap(shades,{w=64,h=40,x=0,z=0,dir=DAY.dir,seed=31,px=1536,extra}={}){
+export function* canopyMap(shades,{w=64,h=40,x=0,z=0,dir=DAY.dir,seed=31,px=1536,extra}={}){
   const rnd=dice(seed),s=px/w,sx=-dir[0]/dir[1],sz=-dir[2]/dir[1]
-  const map=canvas(px,Math.round(h*s),(g,W,H)=>{
+  const map=yield* canvasBit(px,Math.round(h*s),function*(g,W,H){
     g.fillStyle='#000';g.fillRect(0,0,W,H);g.translate(W/2,H/2);g.scale(s,s);g.translate(-x,-z);g.globalCompositeOperation='lighter'
     const dab=(u,v,l,b,a,col)=>{g.fillStyle=col;g.beginPath();g.ellipse(u,v,l,b,a,0,2*PI);g.fill()}
     for(const t of shades){
-      const u=t.x+sx*t.y,v=t.z+sz*t.y
+      yield;const u=t.x+sx*t.y,v=t.z+sz*t.y
       if(t.frond){
         // One leaf of a palm: a spine with leaflets on both sides.
         const [x0,z0,x1,z1]=t.frond,ax=x0+sx*t.y,az=z0+sz*t.y,dx=x1-x0,dz=z1-z0,n=Math.hypot(dx,dz)||1
@@ -176,6 +177,8 @@ function flyers(venue){
         float fall=t*move.w+size.w*17.,u=fract(fall),gust=.5+.5*sin(3.15*gale-1.04*p.x);
         p.x=mod(p.x+t*move.x+gust*.35+30.,60.)-30.;p.y=mix(p.y,.03,u)+.16*sin(t*1.9+s);p.z+=move.z*sin(t*.7+s)+.2*sin(t*2.3+s);
         q*=vec2(1.,.25+.75*abs(sin(t*(1.7+size.w)+s)));a=smoothstep(0.,.06,u)*smoothstep(1.,.95,u);solid=1.;
+        // Right before the lens one of them would be a blot over the whole picture.
+        a*=smoothstep(1.6,3.,distance(p,cameraPosition));
       }
       vec4 v=viewMatrix*vec4(p,1.);v.xy+=position.xy*q;
       if(kind<2.5)v.z+=.12;
@@ -365,10 +368,10 @@ export class Sky{
     }
     return {box,at:cam.position.clone()}
   }
-  // Moves toward day (0) or night (1) in about a second, or at once when no time passes.
+  // Moves toward day (0) or night (1), or is there at once when no time passes.
   fade(to,dt){
     if(level===to&&this.shown===level)return
-    level=dt?clamp(level+(to?dt:-dt)/1.1,0,1):to
+    level=dt?dusk(level,to,dt):to
     this.shown=level;night.value=ease(level);this.apply()
   }
   apply(){

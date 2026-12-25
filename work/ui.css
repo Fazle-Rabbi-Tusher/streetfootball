@@ -12,13 +12,16 @@ html,body,button,canvas,#hud,#home,#overlay{touch-action:none;user-select:none;-
 button{appearance:none;cursor:pointer;background:none;border:0;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:.46em;font:400 1em var(--poster);letter-spacing:.03em;text-transform:uppercase;transition:transform .12s,filter .12s;padding:0}
 button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 #home button:focus-visible,#hud button:focus-visible,#tools button:focus-visible{outline-color:#fff;box-shadow:0 0 0 8px var(--ink)}
-button:active{transform:translateY(2px) scale(.97)}
+/* A press belongs to the button, not to the icon on it: the icon may be another one before the finger has left. */
+button *{pointer-events:none}
+/* It gives way the moment it is pressed (press.mjs) and comes back softly. The id that nothing has lifts this above the look of a button under the mouse. */
+button:is(:active,.press):not(#no){transform:translateY(2px) scale(.95);filter:brightness(.9);transition-duration:0s}
 button svg,svg.icon{stroke:currentColor;fill:none;width:1.18em;height:1.18em;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round;flex:none}
 [hidden]{display:none!important}
 #home,#cover,#game,#hud,#overlay,#loading{position:absolute;inset:0;width:100%;height:100%}
 
 /* ---- Plates, slips and stickers */
-.primary,.outline,.dialogBtn,.choice button,#celebrate button,#prompt,.meta,#airHint,#keeperHint,#help,#ping,#turn,.country,#score>*{border:7px solid transparent;border-image:var(--p-pale,linear-gradient(var(--paper),var(--paper))) 32 fill/15px stretch}
+.primary,.outline,.dialogBtn,.choice button,#celebrate button,#prompt,#chance,.meta,#airHint,#keeperHint,#help,#ping,#turn,.country,#score>*{border:7px solid transparent;border-image:var(--p-pale,linear-gradient(var(--paper),var(--paper))) 32 fill/15px stretch}
 .primary{border-image-source:var(--p-red,linear-gradient(var(--red),var(--red)));color:var(--paper);text-shadow:0 2px 0 #24130fb0}
 /* A layer of its own is turned as one picture: otherwise hairlines show between the nine parts of a crooked paper. */
 .row button,.meta,.country,#score>*,#announce,#dialog .dialogBtn,#celebrate button{will-change:transform}
@@ -35,8 +38,17 @@ button svg,svg.icon{stroke:currentColor;fill:none;width:1.18em;height:1.18em;str
 .p1.light{background-image:url(assets/title-1-day.webp)}.p1.dark{background-image:url(assets/title-1-night.webp)}
 .p2.light{background-image:url(assets/title-2-day.webp)}.p2.dark{background-image:url(assets/title-2-night.webp)}
 .p3.light{background-image:url(assets/title-3-day.webp)}.p3.dark{background-image:url(assets/title-3-night.webp)}
-#cover .pic{position:absolute;inset:0;background-size:cover;background-position:72% 60%;animation:show .6s,drift 24s .6s ease-in-out infinite alternate;transform-origin:72% 70%}
+#cover .pic{position:absolute;inset:0;background-size:cover;background-position:72% 60%;animation:show .25s,drift 24s .25s ease-in-out infinite alternate;transform-origin:72% 70%}
 @keyframes show{from{opacity:0}}@keyframes drift{to{transform:scale(1.035)}}
+/* The living picture (menu-scene.mjs) lies under the still one, which leaves when it is there, and at once is back when it goes. */
+#cover .pic{transition:opacity 0s}html body.alive #cover{background:none}.alive #cover .pic{opacity:0;visibility:hidden;transition:opacity .8s,visibility 0s .8s}
+#tale{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#tale b{position:absolute;left:0;top:0;transform-origin:0 0;white-space:nowrap;will-change:translate}
+#tale .count{transform:translate(-50%,-50%);font:400 clamp(30px,4.1vw,76px)/1 var(--poster);color:var(--yellow);-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill;filter:drop-shadow(.06em .08em 0 var(--red));animation:tick .5s both}
+#tale .count:lang(bn){font-size:clamp(38px,5.6vw,104px)}#tale .even{rotate:5deg}#tale .odd{rotate:-6deg}
+#tale :is(.call,.nod){transform:translate(-50%,-100%);font:700 clamp(17px,1.8vw,32px)/1.25 Hind,sans-serif;background:#fffdf5;color:var(--ink);padding:.18em .7em .06em;border:2.5px solid var(--ink);border-radius:1em 1.2em 1em 1.3em;box-shadow:var(--drop);animation:blurt .22s cubic-bezier(.3,1.7,.5,1)}
+#tale :is(.call,.nod):after{content:'';position:absolute;left:46%;top:calc(100% - 2px);width:14px;height:12px;background:var(--ink);clip-path:polygon(0 0,100% 0,20% 100%)}
+@keyframes tick{0%{scale:.2;opacity:0}24%{scale:1.25;opacity:1}42%{scale:1}80%{opacity:1}to{scale:.92;opacity:0}}@keyframes blurt{from{scale:.3}}
 .country,#tools,.front{position:absolute;display:flex;align-items:center}
 .country{left:var(--edge);top:var(--top);gap:.55em;height:44px;padding:0 9px;font:700 clamp(15px,1.3vw,24px) var(--tall);letter-spacing:.08em;text-transform:uppercase;rotate:-1deg}
 .flag{width:2em;height:auto}
@@ -75,8 +87,8 @@ h1{padding:0;margin:0;line-height:0}
 
 /* ---- Pages: every menu */
 #overlay{overflow:hidden;padding:var(--st) var(--sr) var(--sb) var(--sl)}
-#dialog{--wide:calc(100vw - var(--sl) - var(--sr) - 12px);position:relative;width:min(470px,var(--wide));max-height:min(97dvh,calc(100dvh - var(--st) * 1.8 - var(--sb) - 6px));padding:14px 26px 14px 34px;border:18px solid transparent;border-image:var(--p-page,linear-gradient(var(--paper),var(--paper))) 60/30px round;overflow:auto;scrollbar-width:thin;scrollbar-color:#24130f66 #0000;background:linear-gradient(90deg,#0000 18px,#e0302a77 18px 20px,#0000 20px) padding-box,var(--rule) padding-box,linear-gradient(var(--paper),var(--paper)) padding-box;animation:open .2s ease-out}
-@keyframes open{from{transform:translateY(26px) rotate(1.6deg);opacity:0}}
+#dialog{--wide:calc(100vw - var(--sl) - var(--sr) - 12px);position:relative;width:min(470px,var(--wide));max-height:min(97dvh,calc(100dvh - var(--st) * 1.8 - var(--sb) - 6px));padding:14px 26px 14px 34px;border:18px solid transparent;border-image:var(--p-page,linear-gradient(var(--paper),var(--paper))) 60/30px round;overflow:auto;scrollbar-width:thin;scrollbar-color:#24130f66 #0000;background:linear-gradient(90deg,#0000 18px,#e0302a77 18px 20px,#0000 20px) padding-box,var(--rule) padding-box,linear-gradient(var(--paper),var(--paper)) padding-box;animation:open .13s ease-out}
+@keyframes open{from{transform:translateY(16px) rotate(1deg);opacity:.35}}
 #dialog,#dialog *{touch-action:pan-y}
 h2{font:400 40px/1.12 var(--poster);letter-spacing:.015em;text-transform:uppercase;margin:0 52px 14px 0;color:var(--red)}
 #langHere~h2{margin-right:108px}
@@ -148,21 +160,36 @@ kbd,#dialog .key{border:2px solid var(--ink);border-bottom-width:4px;border-radi
 #score b:nth-of-type(1){rotate:1.5deg}#score b:nth-of-type(2){rotate:-2deg}
 #score time{min-width:3.7em;font-variant-numeric:tabular-nums;border-image-source:var(--p-sun,linear-gradient(var(--yellow),var(--yellow)))}
 #ping{position:absolute;left:var(--edge);top:var(--top);height:36px;padding:0 6px;display:flex;align-items:center;font:700 13px var(--tall);letter-spacing:.03em}
-#marker,#power,#shout,#perfect{left:0;top:0}
-#marker,#power{position:absolute;transform:translate(-50%,-100%);will-change:transform}
+#marker,#power,#chance,#shout,#perfect{left:0;top:0}
+#marker,#power,#chance{position:absolute;transform:translate(-50%,-100%);will-change:transform}
 #marker{display:flex;align-items:center;flex-direction:column;filter:drop-shadow(1px 2px 0 #24130f80)}
 #name{font:400 clamp(14px,1.15vw,24px) var(--poster);line-height:1.2;letter-spacing:.03em;padding:1px .55em 2px;background:var(--paper);border:2px solid var(--ink);rotate:-1.2deg}
 .meter{height:6px;width:100%;min-width:44px;margin-top:-2px;background:#fff3d6;border:2px solid var(--ink);border-top:0}
 .meter div{height:100%;background:#1faa55}
+/* Faster for a while */
+#marker.fast .meter div{background:repeating-linear-gradient(105deg,#ff9d14 0 5px,#ffe45c 5px 10px) 0 0/10.36px 100%;animation:flow .22s infinite linear}
+@keyframes flow{to{background-position:10.36px 0}}
 .tip{width:24px;height:16px;margin-top:3px;background:var(--ink);clip-path:polygon(0 0,100% 8%,52% 100%)}
 .tip:after{content:'';display:block;height:100%;background:var(--yellow);clip-path:polygon(17% 13%,82% 18%,52% 79%)}
-/* The power of a held kick. The green band is the sweet spot of a shot: the bar turns green inside it and red past it. */
+/* The power of a held kick. For a shot it is the rail of the slow-motion scenes in small: a ball rolls into a green field, which is a perfect shot.
+   Let go outside of it, the ball stays there for a moment, with the word for it. */
 #power{width:clamp(116px,10vw,190px);height:clamp(17px,1.4vw,25px);border:3px solid var(--ink);border-radius:4px 7px 5px 8px;background:var(--paper);box-shadow:0 0 0 2.5px var(--paper),3px 5px 0 1px #24130f80}
 #power div{height:100%;width:calc(var(--v,0) * 100%);background:repeating-linear-gradient(105deg,var(--yellow) 0 5px,#ffb91c 5px 9px)}
 #power i{display:none;position:absolute;top:-7px;bottom:-7px;left:calc(var(--lo,0) * 100%);width:calc((var(--hi,0) - var(--lo,0)) * 100%);border:3px solid var(--ink);border-radius:4px;background:#27c165c9}
 #power.aim i{display:block}
-#power.in div{background:#35d873}#power.in i{background:#7dffa9;box-shadow:0 0 0 3px #fff}
-#power.over div{background:var(--red)}
+#power.aim{--a:calc(var(--lo,0) * 100%);--b:calc(var(--hi,0) * 100%);background:linear-gradient(90deg,#e0302a calc(var(--a) - 36%),#ff8a2a 0 calc(var(--a) - 16%),#ffc928 0 calc(var(--b) + 7%),#ff8a2a 0 calc(var(--b) + 14%),#e0302a 0)}
+#power.aim i{background:#35c46a}
+#power.aim div{position:absolute;z-index:1;top:50%;left:calc(var(--v,0) * 100%);width:auto;height:165%;aspect-ratio:1;translate:-50% -50%;rotate:calc(var(--v,0) * 1.6turn);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24' fill='%2324130f' stroke='%2324130f'%3E%3Ccircle r='10.4' fill='%23fffdf5' stroke-width='2.6'/%3E%3Cpath stroke-width='1.4' d='M0-4.6 4.4-1.4 2.7 3.7H-2.7L-4.4-1.4ZM0-4.6V-9M4.4-1.4 8.6-2.8M2.7 3.7 5.3 7.3M-2.7 3.7-5.3 7.3M-4.4-1.4-8.6-2.8'/%3E%3C/svg%3E") 50%/contain no-repeat}
+#power.in i{background:#7dffa9;box-shadow:0 0 0 3px #fff}
+#power b{display:none;position:absolute;left:50%;bottom:calc(100% + 6px);translate:-50% 0;rotate:-3deg;font:400 clamp(20px,2vw,38px)/1 var(--poster);white-space:nowrap;color:#ff9a3c;-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill}
+#power.kept b{display:block;animation:open .12s ease-out}
+/* What a press would start right now: a scene in slow motion. */
+#chance{display:flex;align-items:center;gap:.4em;padding:0 .4em 2px;white-space:nowrap;font:400 clamp(16px,1.4vw,29px)/1.4 var(--poster);border-image-source:var(--p-sun,linear-gradient(var(--yellow),var(--yellow)));animation:beckon .3s infinite alternate ease-in-out}
+.touch #hud #chance kbd{display:none}
+@keyframes beckon{to{scale:1.1}}
+.ripe #kickLabel{padding:0 .3em;background:var(--yellow)}
+.ripe #mobile [data-key=shoot]{animation:beckon .3s infinite alternate ease-in-out}
+@media(prefers-reduced-motion:reduce){#chance,.ripe #mobile [data-key=shoot],#marker.fast .meter div{animation:none}}
 /* Lettering over the pitch: paint, a paper edge would hide too much */
 #perfect{position:absolute;transform:translate(-50%,-100%);font:400 clamp(27px,3.2vw,56px)/1.1 var(--poster);white-space:nowrap;color:var(--yellow);rotate:-6deg;-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill;filter:drop-shadow(.07em .09em 0 var(--red));animation:perfect 1s ease-out both;will-change:transform,opacity}
 #perfect.foe{color:#ffb39a}
@@ -258,6 +285,7 @@ kbd,#dialog .key{border:2px solid var(--ink);border-bottom-width:4px;border-radi
  /* Like a film poster: the name across his legs, so that the face stays free. */
  .front h1{margin:auto 0 58px}#logo{width:min(42 * var(--unit),34vh)}.meta{gap:.2em .6em;font-size:clamp(13px,calc(1.4 * var(--unit)),24px)}
  #cover .pic{bottom:auto;height:calc(var(--page,66%) + 20px);background-position:85% 50%}
+ #tale{bottom:auto;height:calc(var(--page,66%) - 14px)}
  #cover:after{content:'';position:absolute;inset:calc(var(--page,66%) - 24px) -20px -24px;border:18px solid #0000;border-image:var(--p-slip,linear-gradient(var(--paper),var(--paper))) 60/30px round;background:var(--rule) padding-box,linear-gradient(var(--paper),var(--paper)) padding-box}
  .country{font-size:0;padding:0 5px}.flag{width:34px}
  .row{justify-content:center}
@@ -303,6 +331,11 @@ kbd,#dialog .key{border:2px solid var(--ink);border-bottom-width:4px;border-radi
  #dialog:has(.sheetGrid) .buttons{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;column-gap:10px}
  #dialog:has(.control:not(.keys *)){width:min(790px,var(--wide))}
  #dialog .control:not(.keys *){display:inline-flex;width:48%;font-size:14.5px;margin-right:2%}
+}
+/* The pause menu of a phone on its side: the choices, and the buttons beside them, so that nothing is below the edge. */
+@media(min-width:620px) and (max-height:560px){
+ #dialog:has(.pauseGrid){width:min(780px,var(--wide))}
+ .pauseGrid{display:grid;grid-template-columns:1.15fr 1fr;column-gap:24px}
 }
 @media(max-width:900px){#help{gap:.7em}#help>span:first-child{display:none}}
 @media(max-width:640px){#help>span:nth-child(2),#help>span:last-child{display:none}.stat b{width:32%}}

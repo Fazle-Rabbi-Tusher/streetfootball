@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clamp } from '../core/math.mjs';
 import { Pace } from './pace.mjs';
+import { warmUp, keep } from '../../warm.mjs';
 
 const VS = 'out vec2 v; void main(){ v = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec4(v*2.-1., 0., 1.); }';
 const pass = (fs, uniforms, defines = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: 'precision highp float; in vec2 v; out vec4 o;\n' + fs, uniforms, defines, depthTest: false, depthWrite: false });
@@ -26,7 +27,7 @@ export class Stage {
   constructor(canvas, plain = false) {
     this.plain = plain; const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: plain, powerPreference: 'high-performance', stencil: false, depth: plain });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; r.toneMapping = plain ? THREE.CustomToneMapping : THREE.NoToneMapping; r.outputColorSpace = plain ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace; r.debug.checkShaderErrors = typeof DIAGNOSTIC !== 'undefined' && DIAGNOSTIC; const gl = r.getContext(), S = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES); this.most = S && S.length ? S[0] : 0;
-    this.mirror = mirror(r); this.grade = GRADES.high; this.pace = new Pace(); this.busy = false; this.fresh = true; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(30, 1, 0.3, 190);
+    this.mirror = mirror(r); this.grade = GRADES.high; this.pace = new Pace(); this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(30, 1, 0.3, 190);
     this.focus = 12; this.aperture = 0.5; this.bloom = 0.55; this.exposure = 1; this.vignette = 0.85; this.fade = 0; this.flash = 0; this.tint = new THREE.Vector3(1, 1, 1); this.shadowTint = new THREE.Vector3(0.94, 0.99, 1.1); this.sat = 1.06; this.ink = 0; this.inkColor = new THREE.Vector3(0.09, 0.045, 0.06); this.contrast = 0.22; this.lines = 0; this.middle = new THREE.Vector2(0.5, 0.5); this.frame = 0; this.auto = true;
     this.tri = new THREE.Mesh(new THREE.BufferGeometry(), null); this.tri.geometry.setDrawRange(0, 3); this.tri.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); this.tri.frustumCulled = false; this.cam0 = new THREE.Camera(); this.sc = new THREE.Scene(); this.sc.add(this.tri);
     const lens = () => ({ tDepth: U(null), uNear: U(0.3), uFar: U(160), uFocus: U(12), uAper: U(1), uMax: U(12) });
@@ -56,6 +57,8 @@ export class Stage {
     this.resize();
   }
   get scale() { return this.pace.scale; }
+  /** The plainest picture there is: low (its place in LEVELS, view.mjs). */
+  get last() { return 2; }
   get fps() { return this.pace.fps; }
   /** high, mid or low; same keeps as many pixels as now. */
   quality(name, same) { const g = GRADES[name]; if (g === this.grade) return; const n = this.W * this.H; this.grade = g; this.mDof.uniforms.uTaps.value = g.taps; const [w, h, d] = this.size(); this.pace.reset(same ? Math.sqrt(n / (w * h)) / d : 1); this.W = 0; this.resize(); }
@@ -72,18 +75,17 @@ export class Stage {
   draw(mat, target, clear = false) { this.tri.material = mat; this.r.setRenderTarget(target); this.r.autoClear = clear; this.r.render(this.sc, this.cam0); this.r.autoClear = true; }
   /** Keep the frame rate up on slower machines by lowering the internal resolution, never the game speed. */
   adapt(dt) { if (this.auto && this.pace.step(dt)) this.resize(); }
-  /** Build every shader the scene needs in the background, so that the page never stands still for it. say(k) hears how far it is, 0 to 1. */
-  async warm(say) {
-    const r = this.r, seen = new Set(r.info.programs), J = [], add = (target, scene, cam) => { r.setRenderTarget(target); J.push(r.compileAsync(scene, cam)); }; this.busy = true; this.fresh = false;
-    add(this.plain ? null : this.main, this.scene, this.camera); if (!this.plain) for (const [m, t] of [[this.mPre, this.pre], [this.mDof, this.dof], [this.mDown, this.gl[0]], [this.mUp, this.gl[0]], [this.mOut, null]]) { this.tri.material = m; add(t, this.sc, this.cam0); }
-    const L = r.info.programs.filter((p) => !seen.has(p)), tell = say && setInterval(() => say(L.filter((p) => p.isReady()).length / (L.length || 1)), 60); try { await Promise.all(J); this.rehearse(); } finally { clearInterval(tell); this.keep(); this.busy = false; }
+  /** Builds every shader the scene needs and draws all of it once (warm.mjs). say(k) hears how far it is, 0 to 1. rest(): in small pieces. */
+  async warm({ say, rest } = {}) {
+    const passes = (f) => { for (const m of [this.mPre, this.mDof, this.mDown, this.mUp, this.mOut]) { this.tri.material = m; f(this.sc, this.cam0); } };
+    // Without one shader something is missing in the picture. There is no plainer look to go to, so the match goes on.
+    await warmUp(this.r, { scene: this.scene, camera: this.camera, target: this.plain ? null : this.main, passes: this.plain ? null : passes, draw: () => this.rehearse(), fail: (text) => console.warn(text), say, rest });
   }
   /** A dress rehearsal behind the curtain: everything is drawn once, in view or not, so that no shadow shader is built and no texture sent to the chip in the middle of a match. */
   rehearse() {
     const L = [], r = this.r; this.scene.traverse((o) => { if (o.isLight) return; L.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); r.setRenderTarget(this.plain ? null : this.main); r.render(this.scene, this.camera); for (const [o, v, f] of L) { o.visible = v; o.frustumCulled = f; } if (this.plain) this.render();
   }
-  /** Finished shaders outlive the table they were made for: the next one uses them again. */
-  keep() { for (const p of this.r.info.programs) if (!p.kept) { p.kept = true; p.usedTimes++; } }
+  keep() { keep(this.r); }
   /** Has the last picture come out black? Call it right after render. */
   dark() { const gl = this.r.getContext(), a = new Uint8Array(this.W * 4); this.r.setRenderTarget(null); gl.readPixels(0, this.H >> 1, this.W, 1, gl.RGBA, gl.UNSIGNED_BYTE, a); return !a.some((v, i) => i % 4 < 3 && v > 12); }
   render(dt = 0.016, time = 0) {

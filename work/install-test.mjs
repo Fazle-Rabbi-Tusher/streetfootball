@@ -16,7 +16,7 @@ const files={
   '/install.mjs':['text/javascript',()=>read('install.mjs')],
   '/style.css':['text/css',()=>fonts.map(([n,p,w])=>`@font-face{font-family:"${n}";src:url(/font/${p}-${w})}`).join('')+read('ui.css')+read('install.css')+read('chuti/skin.css')]
 }
-for(const f of ['ink','chuti/skin','chuti/gg','chuti/util','chuti/paint'])files[`/${f}.mjs`]=['text/javascript',()=>read(f+'.mjs')]
+for(const f of ['ink','pieces','chuti/skin','chuti/gg','chuti/util','chuti/paint'])files[`/${f}.mjs`]=['text/javascript',()=>read(f+'.mjs')]
 for(const [,p,w] of fonts)files[`/font/${p}-${w}`]=['font/woff2',()=>fs.readFileSync(`node_modules/@fontsource/${p}/files/${p}-latin-${w}-normal.woff2`)]
 files['/']=['text/html;charset=utf-8',()=>`<!DOCTYPE html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="/style.css"><body${CHUTI?' class="chuti"':''}>
 <main id="home"><div id="cover"></div><div class="country">Bangladesh</div><div class="front"><h1><canvas id="logo" width="1260" height="885"></canvas></h1>
@@ -150,16 +150,16 @@ try{
     await p.waitForTimeout(1300);if(w!==320)await shot(p,'chip-'+w)
     await p.setViewportSize({width:h,height:w});assert.equal(await sees(p,'#turn'),false,'gone sideways');await p.context().close()
   }
-  // In a match: a card, then a badge, and again after a turn and in the next match.
+  // In a match: a card, then a badge, and again after a turn and in the next match. The page itself takes the time: a test on a busy computer looks late.
   p=await page(390,844)
   const small=()=>p.evaluate(()=>document.querySelector('#turn').classList.contains('badge'))
   await p.evaluate(()=>{loading.hidden=false;match(true)});await p.waitForTimeout(4300);assert.equal(await small(),false,'the time does not run while loading')
-  await p.evaluate(()=>{loading.hidden=true});await p.waitForTimeout(1200)
+  await p.evaluate(()=>{const from=performance.now(),el=document.querySelector('#turn');window.after=0;new MutationObserver(()=>{if(!after&&el.classList.contains('badge'))after=performance.now()-from}).observe(el,{attributes:true});loading.hidden=true});await p.waitForTimeout(1200)
   assert.ok((await box(p,'#turn')).w>200,'card');assert.equal(await sees(p,'#turn span'),true);await shot(p,'card')
   assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#turn')).pointerEvents),'none')
   const c=await box(p,'#turn');assert.equal(await p.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('#turn'),[(c.l+c.r)/2,(c.t+c.b)/2]),false,'touches go through')
-  await p.waitForTimeout(2000);assert.equal(await small(),false,'still a card after 3.2 s')
-  await p.waitForTimeout(1600);assert.equal(await small(),true,'a badge after 4 s')
+  await p.waitForFunction(()=>after);const ms=await p.evaluate(()=>after);assert.ok(ms>3200&&ms<6000,'a badge after four seconds: '+ms)
+  await p.waitForFunction(()=>document.querySelector('#turn').getBoundingClientRect().width<=44)
   const badge=await box(p,'#turn');assert.ok(badge.w<=44&&badge.l<30&&badge.t<200,JSON.stringify(badge));assert.equal(await sees(p,'#turn span'),false)
   for(const s of ['#score','#tools','#stick'])assert.ok(apart(badge,await box(p,s)),'the badge covers '+s)
   await shot(p,'badge')

@@ -22,10 +22,10 @@ import { GG } from './gg.mjs';
   // ------------------------------------------------------------------ noise that repeats without a seam
   function lattice(per, seed) { const r = U.mulberry(seed), g = new Float32Array(per * per * 2); for (let i = 0; i < per * per; i++) { const a = r() * TAU; g[i * 2] = Math.cos(a); g[i * 2 + 1] = Math.sin(a); } return g; }
   // several layers of it, worked out one layer and one row at a time
-  function fbmTile(n, pers, amps, seed) {
+  function* fbmTile(n, pers, amps, seed) {
     const sum = new Float64Array(n * n), out = new Float32Array(n * n), X0 = new Uint16Array(n), X1 = new Uint16Array(n), FX = new Float64Array(n), UX = new Float64Array(n), ease = f => f * f * f * (f * (f * 6 - 15) + 10);
     let lo = 9, hi = -9;
-    pers.forEach((per, k) => {
+    const layer = (per, k) => {
       const g = lattice(per, seed + k * 77), amp = amps[k];
       for (let x = 0; x < n; x++) { const v = (x / n) * per, i = Math.floor(v); X0[x] = i * 2; X1[x] = ((i + 1) % per) * 2; FX[x] = v - i; UX[x] = ease(v - i); }
       for (let y = 0, o = 0; y < n; y++) {
@@ -35,7 +35,8 @@ import { GG } from './gg.mjs';
           sum[o] += ((a + (g[p + e] * gx + g[p + e + 1] * fy - a) * ux) * wy + (c + (g[q + e] * gx + g[q + e + 1] * gy - c) * ux) * uy) * amp;
         }
       }
-    });
+    };
+    for (let k = 0; k < pers.length; k++) { layer(pers[k], k); yield; }
     for (let i = 0; i < sum.length; i++) { const v = sum[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
     for (let i = 0; i < out.length; i++) { out[i] = sum[i]; out[i] = (out[i] - lo) / (hi - lo); }
     return out;
@@ -50,8 +51,8 @@ import { GG } from './gg.mjs';
     }
     return out;
   }
-  X.noise = function () {
-    const n = 256, r = fbmTile(n, [4, 8, 16, 32, 64], [1, 0.55, 0.3, 0.17, 0.09], 11), g = fbmTile(n, [6, 12, 24, 48], [1, 0.6, 0.35, 0.2], 91), b = fbmTile(n, [24, 48, 96], [1, 0.7, 0.5], 37), a = cells(n, 11, 5);
+  X.noise = function* () {
+    const n = 256, r = yield* fbmTile(n, [4, 8, 16, 32, 64], [1, 0.55, 0.3, 0.17, 0.09], 11), g = yield* fbmTile(n, [6, 12, 24, 48], [1, 0.6, 0.35, 0.2], 91), b = yield* fbmTile(n, [24, 48, 96], [1, 0.7, 0.5], 37), a = cells(n, 11, 5);
     const d = new Uint8Array(n * n * 4);
     for (let i = 0; i < n * n; i++) { d[i * 4] = r[i] * 255; d[i * 4 + 1] = g[i] * 255; d[i * 4 + 2] = b[i] * 255; d[i * 4 + 3] = a[i] * 255; }
     X.nr = r; X.nn = n;
@@ -76,7 +77,7 @@ import { GG } from './gg.mjs';
     rickBack: [1040, 0, 500, 340], hood: [1550, 0, 490, 170], hood2: [1550, 176, 490, 164], flag: [0, 670, 400, 240], tolet: [410, 670, 230, 150], poster1: [650, 670, 220, 300], poster2: [880, 670, 220, 300], poster3: [1110, 670, 220, 300], poster4: [1340, 670, 220, 300], poster5: [1570, 670, 220, 300], chips: [410, 830, 230, 140], white: [10, 930, 40, 40], fuchka: [60, 920, 340, 76]
   };
   X.signUV = function (name) { const r = X.SIGN[name]; return [r[0] / 2048, 1 - (r[1] + r[3]) / 1024, (r[0] + r[2]) / 2048, 1 - r[1] / 1024]; };
-  X.signs = function () {
+  X.signs = function* () {
     const c = mk(2048, 1024), g = c.getContext('2d'), at = (n, fn) => { const r = X.SIGN[n]; g.save(); g.beginPath(); g.rect(r[0], r[1], r[2], r[3]); g.clip(); g.translate(r[0], r[1]); fn(r[2], r[3]); g.restore(); };
     g.clearRect(0, 0, 2048, 1024);
     const board = (name, bg, bn, sub, col, o) => at(name, (w, h) => {
@@ -88,15 +89,16 @@ import { GG } from './gg.mjs';
       if (sub) word(g, sub, w / 2, h * 0.80, o.s2 || 30, o.c2 || '#fff7de', { w: 700, mw: w - 60 });
     });
     board('stall', '#e0302c', 'মামা টি স্টল', 'গরম চা  •  সিঙ্গারা  •  বিস্কুট  •  কলা', '#ffd23e', { st: '#5d0f10', band: '#0f7a5a', s: 88, s2: 34 });
-    board('school', '#0f7a5a', 'গলির মোড় সরকারি প্রাথমিক বিদ্যালয়', 'স্থাপিত ১৯৭৩', '#fdf6de', { s: 58, s2: 32, c2: '#ffd86b' });
+    yield; board('school', '#0f7a5a', 'গলির মোড় সরকারি প্রাথমিক বিদ্যালয়', 'স্থাপিত ১৯৭৩', '#fdf6de', { s: 58, s2: 32, c2: '#ffd86b' });
     board('tailor', '#1c5fb4', 'নিউ ফ্যাশন টেইলার্স', 'শার্ট • প্যান্ট • স্কুল ড্রেস', '#ffffff', { s: 62, s2: 28, band: '#c9302c' });
     board('store', '#ffc52a', 'ভাই ভাই স্টোর', 'এখানে মোবাইল রিচার্জ করা হয়', '#b3171d', { s: 74, s2: 28, c2: '#1d2b57', rim: '#b3171d' });
-    board('pharmacy', '#f5f7f2', 'সেবা ফার্মেসি', 'দিন রাত খোলা', '#0b7a4b', { s: 72, s2: 28, c2: '#c21f2a', rim: '#0b7a4b' });
+    yield; board('pharmacy', '#f5f7f2', 'সেবা ফার্মেসি', 'দিন রাত খোলা', '#0b7a4b', { s: 72, s2: 28, c2: '#c21f2a', rim: '#0b7a4b' });
     board('salon', '#8a2f9a', 'রূপসী হেয়ার কাটিং', 'চুল • দাড়ি • মাথা মালিশ', '#ffe06a', { s: 62, s2: 28 });
     board('book', '#138a94', 'জ্ঞানের আলো লাইব্রেরি', 'বই • খাতা • কলম • ফুটবল', '#fff6d8', { s: 58, s2: 28 });
-    board('sweets', '#f0701c', 'আদি মিষ্টান্ন ভাণ্ডার', 'রসগোল্লা • দই • জিলাপি', '#fffbe8', { s: 58, s2: 28, band: '#8c2b13' });
+    yield; board('sweets', '#f0701c', 'আদি মিষ্টান্ন ভাণ্ডার', 'রসগোল্লা • দই • জিলাপি', '#fffbe8', { s: 58, s2: 28, band: '#8c2b13' });
     at('tolet', (w, h) => { g.fillStyle = '#f8f5ea'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c21f2a'; g.lineWidth = 8; g.strokeRect(6, 6, w - 12, h - 12); word(g, 'টু-লেট', w / 2, h * 0.38, 62, '#c21f2a'); word(g, '২ রুম, গ্যাস আছে', w / 2, h * 0.78, 24, '#1d2b57', { w: 700 }); });
     // rickshaw art: peacocks, lotus, a sun over the river
+    yield;
     at('rickBack', (w, h) => {
       const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#1b4fae'); s.addColorStop(0.42, '#f59a35'); s.addColorStop(0.6, '#ffd55c'); s.addColorStop(0.61, '#1f7f9e'); s.addColorStop(1, '#0f4f73'); g.fillStyle = s; g.fillRect(0, 0, w, h);
       g.fillStyle = '#ff5a34'; g.beginPath(); g.arc(w / 2, h * 0.58, 56, Math.PI, 0); g.fill();
@@ -106,13 +108,13 @@ import { GG } from './gg.mjs';
       g.fillStyle = 'rgba(178,26,40,0.95)'; g.fillRect(0, h - 46, w, 46); word(g, 'মায়ের দোয়া', w / 2, h - 21, 40, '#ffe27a');
       g.strokeStyle = '#ffd23e'; g.lineWidth = 11; g.strokeRect(7, 7, w - 14, h - 14); g.strokeStyle = '#d1235e'; g.lineWidth = 4; g.strokeRect(15, 15, w - 30, h - 30);
     });
-    const hood = (n, a, b, d) => at(n, (w, h) => { g.fillStyle = a; g.fillRect(0, 0, w, h); for (let i = 0; i < 9; i++) { const x = 27 + i * 55; g.fillStyle = b; for (let k = 0; k < 8; k++) { const q = (k / 8) * TAU; g.beginPath(); g.ellipse(x + Math.cos(q) * 13, h / 2 + Math.sin(q) * 13, 13, 6, q, 0, TAU); g.fill(); } g.fillStyle = d; g.beginPath(); g.arc(x, h / 2, 7, 0, TAU); g.fill(); g.fillStyle = d; g.beginPath(); g.moveTo(x - 27, 0); g.lineTo(x, 34); g.lineTo(x + 27, 0); g.fill(); g.beginPath(); g.moveTo(x - 27, h); g.lineTo(x, h - 34); g.lineTo(x + 27, h); g.fill(); } g.fillStyle = b; g.fillRect(0, 38, w, 5); g.fillRect(0, h - 43, w, 5); });
+    yield; const hood = (n, a, b, d) => at(n, (w, h) => { g.fillStyle = a; g.fillRect(0, 0, w, h); for (let i = 0; i < 9; i++) { const x = 27 + i * 55; g.fillStyle = b; for (let k = 0; k < 8; k++) { const q = (k / 8) * TAU; g.beginPath(); g.ellipse(x + Math.cos(q) * 13, h / 2 + Math.sin(q) * 13, 13, 6, q, 0, TAU); g.fill(); } g.fillStyle = d; g.beginPath(); g.arc(x, h / 2, 7, 0, TAU); g.fill(); g.fillStyle = d; g.beginPath(); g.moveTo(x - 27, 0); g.lineTo(x, 34); g.lineTo(x + 27, 0); g.fill(); g.beginPath(); g.moveTo(x - 27, h); g.lineTo(x, h - 34); g.lineTo(x + 27, h); g.fill(); } g.fillStyle = b; g.fillRect(0, 38, w, 5); g.fillRect(0, h - 43, w, 5); });
     hood('hood', '#c81f56', '#ffd23e', '#12a07a'); hood('hood2', '#154fa6', '#ff9f3a', '#e8326e');
     at('flag', (w, h) => { g.fillStyle = '#006a4e'; g.fillRect(0, 0, w, h); g.fillStyle = '#f42a41'; g.beginPath(); g.arc(w * 0.45, h / 2, h / 3, 0, TAU); g.fill(); });
     at('chips', (w, h) => { const cs = ['#e63b2e', '#2d8f3f', '#f1b51c', '#2a62c4', '#d43d8a', '#ff7a1f', '#7b3fb0', '#1ca3a3']; for (let i = 0; i < 8; i++) { const x = (i % 4) * (w / 4), y = ((i / 4) | 0) * (h / 2); g.fillStyle = cs[i]; g.fillRect(x + 3, y + 3, w / 4 - 6, h / 2 - 6); g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.ellipse(x + w / 8, y + h / 4, 18, 13, 0, 0, TAU); g.fill(); g.fillStyle = cs[(i + 3) % 8]; g.beginPath(); g.arc(x + w / 8, y + h / 4, 8, 0, TAU); g.fill(); } });
     at('white', (w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); });
     at('fuchka', (w, h) => { g.fillStyle = '#ffc52a'; g.fillRect(0, 0, w, h); word(g, 'ফুচকা • চটপটি', w / 2, h * 0.54, 50, '#b3171d', { mw: w - 20 }); });
-    const post = (n, bg, big, lines, art) => at(n, (w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); art(w, h); word(g, big, w / 2, 44, 46, '#ffffff', { st: 'rgba(20,20,40,0.75)', sw: 9, mw: w - 20 }); for (let i = 0; i < lines.length; i++) word(g, lines[i], w / 2, h - 22 - (lines.length - 1 - i) * 30, 25, '#fff7d8', { st: 'rgba(20,20,40,0.7)', sw: 6, mw: w - 16 }); });
+    yield; const post = (n, bg, big, lines, art) => at(n, (w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); art(w, h); word(g, big, w / 2, 44, 46, '#ffffff', { st: 'rgba(20,20,40,0.75)', sw: 9, mw: w - 20 }); for (let i = 0; i < lines.length; i++) word(g, lines[i], w / 2, h - 22 - (lines.length - 1 - i) * 30, 25, '#fff7d8', { st: 'rgba(20,20,40,0.7)', sw: 6, mw: w - 16 }); });
     post('poster1', '#b8232c', 'কোচিং', ['ইংরেজি • গণিত', '৬ষ্ঠ - ১০ম শ্রেণি'], (w) => { g.fillStyle = '#ffd23e'; g.beginPath(); g.arc(w / 2, 142, 62, 0, TAU); g.fill(); word(g, 'A+', w / 2, 146, 78, '#b8232c'); });
     post('poster2', '#12557a', 'পাড়া কাপ', ['ফাইনাল শুক্রবার', 'বিকাল ৪টা'], (w) => { g.fillStyle = '#f7f3e4'; g.beginPath(); g.arc(w / 2, 144, 56, 0, TAU); g.fill(); g.fillStyle = '#1a1a22'; for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i / 5) * TAU; g.beginPath(); g.arc(w / 2 + Math.cos(a) * 42, 144 + Math.sin(a) * 42, 14, 0, TAU); g.fill(); } g.beginPath(); g.arc(w / 2, 144, 17, 0, TAU); g.fill(); });
     post('poster3', '#5a2a86', 'বৈশাখী মেলা', ['নাগরদোলা', 'পুতুল নাচ'], (w) => { const cs = ['#ffd23e', '#ff6a3a', '#21b08a', '#ff5f9e']; for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; g.fillStyle = cs[i % 4]; g.beginPath(); g.moveTo(w / 2, 150); g.arc(w / 2, 150, 66, a, a + TAU / 12); g.fill(); } g.fillStyle = '#5a2a86'; g.beginPath(); g.arc(w / 2, 150, 17, 0, TAU); g.fill(); });
@@ -164,8 +166,8 @@ import { GG } from './gg.mjs';
     dung: () => (g, P) => { const r = U.mulberry(8); for (let i = 0; i < 26; i++) { const x = ((i % 9) * 0.3 + (((i / 9) | 0) % 2) * 0.15) * P, y = -((i / 9) | 0) * 0.27 * P; g.fillStyle = U.shade('#5d4a2c', r() * 0.2 - 0.1); g.beginPath(); g.ellipse(x, y, 0.115 * P, 0.105 * P, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(30,22,10,0.3)'; for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(x - 5 + k * 3.6, y - 1 + Math.abs(k - 1.5), 1.5, 5, 0, 0, TAU); g.fill(); } } }
   };
 
-  X.init = function () {
-    G.uni.uNoise.value = X.noise();
-    const s = X.signs(); X.tSigns = s; X._signs = s.image;
+  X.init = function* () {
+    G.uni.uNoise.value = yield* X.noise();
+    const s = yield* X.signs(); X.tSigns = s; X._signs = s.image;
   };
 })();

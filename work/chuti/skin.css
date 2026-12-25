@@ -15,6 +15,10 @@ body.chuti .p1.light{background-image:url(assets/chuti-1-day.webp)}body.chuti .p
 body.chuti .p2.light{background-image:url(assets/chuti-2-day.webp)}body.chuti .p2.dark{background-image:url(assets/chuti-2-night.webp)}
 body.chuti #cover{background:#0a2321}
 /* A wide window cuts off above or below: never the ball, which lies on the ground on the first two and flies on the third */
+body.chuti #tale{--c-ink:#10262b;--comic:Atma,"Baloo Da 2",sans-serif}
+body.chuti #tale .count{font:700 clamp(38px,5vw,92px)/1 var(--comic);filter:none;color:#ffe04a;-webkit-text-stroke:.24em var(--c-ink);stroke-linejoin:round;text-shadow:.025em .05em 0 var(--c-ink),.05em .1em 0 var(--c-ink)}
+body.chuti #tale :is(.call,.nod){padding:.42em 1.1em .34em;border:0;border-radius:0;background:none;box-shadow:none;color:var(--c-ink);font:700 clamp(19px,2vw,36px)/1.25 var(--comic);border-image:var(--c-bubble) 0 80 fill/0 1.6em/.22em .12em stretch}
+body.chuti #tale :is(.call,.nod):after{left:calc(50% - .5em);top:calc(100% - .16em);width:1em;height:.86em;background:var(--c-tail) 0 0/100% 100%;clip-path:none}
 body.chuti #cover :is(.p0,.p1){background-position:72% 80%}body.chuti #cover .p2{background-position:72% 0;transform-origin:72% 0}
 body.chuti:not(.wait) #logo{animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
 @keyframes pop{from{transform:scale(.6) rotate(-6deg);opacity:0}}
@@ -57,7 +61,7 @@ body.chuti :is(#overlay,#installSheet) button:focus-visible{outline:3px solid va
 body.chuti .round:focus-visible{border-radius:50%!important;outline-offset:1px!important}
 body.chuti #home button:focus-visible{border-radius:12px}
 body.chuti :is(#overlay,#installSheet){overflow:hidden;background:#0a232185}
-body.chuti .page{position:absolute;z-index:-1;pointer-events:none;animation:open .2s ease-out}
+body.chuti .page{position:absolute;z-index:-1;pointer-events:none;animation:open .13s ease-out}
 body.chuti :is(#dialog,#installPanel){--margin:48;border:solid transparent;border-width:16px 14px 14px;border-image:none;background:none;scrollbar-color:#21459f80 #0000}
 body.chuti #dialog{padding:16px 18px 14px 50px}
 body.chuti h2{color:var(--red);font:700 42px/1.1 Alkatra,"Baloo Da 2",sans-serif;letter-spacing:0;text-transform:none;margin-bottom:12px;margin-left:-4px}
@@ -154,6 +158,10 @@ body.chuti #installPanel #installCopy{width:auto;margin:0 6px;font-size:18px}
  body.chuti #dialog .buttons{bottom:-20px;margin:0 -8px -3px -10px;padding:0;border:solid transparent;border-width:12px 12px 20px;border-image:var(--m-paper) 40 fill/20px round;background:none}
  body.chuti .eyebrow{font-size:18px;margin-bottom:4px}
  body.chuti .stat{padding:1px 0 4px}body.chuti .stamp{font-size:27px}
+}
+/* Four choices in half a page of a small phone. */
+@media(max-width:700px) and (max-height:560px) and (orientation:landscape){
+ body.chuti :is(.sheetGrid,.pauseGrid) .choice{gap:7px}body.chuti :is(.sheetGrid,.pauseGrid) .choice button{font-size:15px}
 }
 
 /* ---- Upright: the page under the picture */

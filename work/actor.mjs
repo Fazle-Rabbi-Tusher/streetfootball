@@ -1,7 +1,7 @@
 // Turns what the match says about one player into a moving body. The match decides where he is and what he does; the actor
 // decides how that looks, and hands out a rig: a boy of 1.56 m, who stands SIZE times larger on the pitch.
 //
-// Every frame it asks who has something to say, in this order: moves-party, moves-duel, moves-keeper, then choose() below.
+// Every frame it asks who has something to say, in this order: moves-menu (only in the scene behind the menu), moves-party, moves-duel, moves-keeper, then choose() below.
 //   choose(game,p,began,actor)   began('dive') is true in the frame in which that countdown of the match starts
 //   undefined   nothing to say, the next one is asked
 //   null        in charge, whatever plays goes on
@@ -13,6 +13,7 @@
 //     mood      the face, see bodies.mjs         look   {x,y,z} instead of the ball, null: straight ahead
 //     ready     0..1 knees bent and hands up     hands  {x,y,z,r} both hands go there, null: they do not
 //     yaw       turned by this much more         still  the feet do not walk, however he is moved
+//     walk      true: the legs run by themselves under the move, false: they are the move's (left out: as the move has it)
 //     fix       fix(rig,actor,step): the last word on the pose, before it is made metres. Use rig.ik() here.
 //                When the next move starts, what a fix did to him fades out like everything else.
 // Lengths in all of this are in the size of the figure: metres on the pitch divided by SIZE.
@@ -25,6 +26,7 @@ import {SLIDE,ROLL,FEINT,leadingLeg,touchFoot,meetHeight,dropTime,BIKE} from './
 import * as keeper from './moves-keeper.mjs'
 import * as duel from './moves-duel.mjs'
 import * as party from './moves-party.mjs'
+import * as menu from './moves-menu.mjs'
 
 for(const m of [keeper,duel,party])addClips(m.MOVES)
 const S=SIZE,{hypot,sin,cos}=Math
@@ -41,8 +43,8 @@ function coming(game,p,o){
     if(w.first){const m=game.meeting({p,z:w.z||0});t=m.t}
     else{
       const x=b.x-p.x,z=b.z-p.z,d=hypot(x,z);t=w.remaining??(1-w.prep)*(SPAN[w.a]||.1)
-      // It waits until the ball is within reach.
-      if(d>.89||b.y>.59)t=Math.max(t,(d-.85)/5,.05)
+      // It waits until the ball is within reach. He runs after it: that takes as long as he needs to make up the distance.
+      if(d>.89||b.y>.59)t=Math.max(t,(d-.86)/Math.max(.7,((p.vx-b.vx)*x+(p.vz-b.vz)*z)/d),.05)
     }
     o.kind=w.a;o.tc=Math.max(0,t);o.x=b.x+b.vx*o.tc;o.y=b.y;o.z=b.z+b.vz*o.tc;o.left=footOf(p,o.x-p.x-p.vx*o.tc,o.z-p.z-p.vz*o.tc);o.dx=p.fx;o.dz=p.fz;return o
   }
@@ -75,7 +77,8 @@ function choose(game,p,began,a){
       const k=w.on&&w.clip===clip?0:1;c.x=next.x/S;c.y=next.y/S;c.z=next.z/S;c.tc=next.tc;a.dir[0]=next.dx;a.dir[1]=next.dz
       if(k||playing!==clip){w.on=true;w.clip=clip;w.t=Math.max(0,t);return {clip,mirror:next.left,scrub:w.t,contact:c,dir:a.dir,blend:clamp(next.tc*.6,.04,.1)}}
       // Never back, and never past the ball before it is struck.
-      w.t=clamp(t,w.t,Math.max(w.t,hit-.012));return {scrub:w.t}
+      // While the ball is out of reach the leg is not drawn back any further: he goes on running after it.
+      const wait=t<w.t-.06;w.t=clamp(t,w.t,Math.max(w.t,hit-.012));return {scrub:w.t,walk:wait}
     }
   }else if(w.on){w.on=false;if(playing===w.clip)anim.stop()}
   if(began('lunging'))return {clip:'poke',mirror:(b.x-p.x)*cos(p.angle)-(b.z-p.z)*sin(p.angle)>.05,contact:null,target:a.ball}
@@ -83,7 +86,7 @@ function choose(game,p,began,a){
   if(began('roll'))return {clip:'drag',mirror:p.rollSide<0,at:ROLL-p.roll}
   if(began('call')&&!playing)return {clip:'call',mirror:(p.x<b.x)===(cos(p.angle)>0)}
 }
-const ORDER=[party.choose,duel.choose,keeper.choose,choose]
+const ORDER=[menu.choose,party.choose,duel.choose,keeper.choose,choose]
 // Every countdown of the match that can start something.
 const TIMERS=['kick','slide','dive','bike','head','volley','lunging','stun','feint','roll','call','tap','celT','grab','block','set','beaten','hands','burst','scoop']
 export class Actor{
@@ -113,12 +116,12 @@ export class Actor{
     const started=o.clip&&(o.scrub===undefined||a.playing!==o.clip)
     if(started)a.play(o.clip,o)
     const act=a.act
-    if(act){act.scrub=o.scrub;if(o.go!==undefined){act.t=o.go;act.struck=true;act.cx=this.contact.x;act.cy=this.contact.y;act.cz=this.contact.z}}
+    if(act){act.scrub=o.scrub;if(o.go!==undefined){act.t=o.go;act.struck=true;act.free=false;act.cx=this.contact.x;act.cy=this.contact.y;act.cz=this.contact.z}}
     for(const k of TIMERS)w[k]=p[k]||0
     this.mood=o.mood||this.feel(game,p,v)
     a.hands=o.hands!==undefined?o.hands:p.hands?Object.assign(this.held||={r:.12},this.ballAt):null
     s.x=p.x/S;s.y=0;s.z=p.z/S;s.yaw=p.angle+(o.yaw||0);s.vx=o.still?0:p.vx/S*real;s.vz=o.still?0:p.vz/S*real
-    s.look=o.look!==undefined?o.look:this.ballAt;s.ready=o.ready!==undefined?o.ready:p.gk?.8:0
+    s.walk=o.walk;s.look=o.look!==undefined?o.look:this.ballAt;s.ready=o.ready!==undefined?o.ready:p.gk?.8:0
     const n=s.touch=o===NONE||!o.clip&&!o.still?this.nextTouch(game,p,v):null;if(n){n.x/=S;n.y/=S;n.z/=S}
     this.around(game,p,v)
     a.update(step,s);if(o.fix)o.fix(a.rig,this,step)

@@ -8,6 +8,7 @@ import {G} from './engine/render/materials.mjs'
 import {air,setAir,setCanopy,setLamps} from './paint.mjs'
 import {mixLens} from './worlds.mjs'
 import {KID} from './bodies.mjs'
+import {dusk} from './engine/core/math.mjs'
 
 // The ink line is for the players alone: everything on the table is left out of it (see patch in materials.mjs).
 const DAY={aperture:.5,bloom:.55,exposure:1,vignette:.85,sat:1.06,contrast:.22,ink:.5,tint:[1,1,1],shade:[.94,.99,1.1]}
@@ -19,15 +20,16 @@ const SHAVINGS=['#f3d6a2','#f7e2ba','#e6bd84'],colors=team=>[team?'#d3222a':'#0c
 const CLEAR=[0,0,999,0]
 const ROOM={sun:'#ffdfae',power:2,sky:'#9fb4da',ground:'#7f9a55',amb:.74,rim:'#ffbe85',edge:.6,turn:'#ff8f42',fog:CLEAR,dir:[-.62,.70,-.1],canopy:0}
 const BULBS={sun:'#ffc98a',power:1.55,sky:'#6f7fd0',ground:'#6d7440',amb:.6,rim:'#93a8ff',edge:.6,turn:'#ff8a4a',fog:CLEAR,dir:[.16,.93,.2],canopy:0}
-export function table({scene,stage}){
+export function* table({scene,stage}){
   setCanopy(null);setLamps()
-  const world=new World(),arena=new Arena(stage,world),fx=new Fx(scene);let hour=0,puff=0
+  const world=new World(),arena=new Arena(stage,world);yield* arena.build()
+  const fx=new Fx(scene);let hour=0,puff=0;yield
   fx.surface('felt')
   const side=p=>p.team?1:-1
   return {kind:'wood',body:KID,boards:{x:18.36,z:9.54,h:.62},
     ball(scene){const b=new BallMesh(),g=b.mesh;scene.add(g);return g},
     fade(to,dt){
-      const was=hour;hour=dt?hour+Math.sign(to-hour)*Math.min(Math.abs(to-hour),dt/1.2):to
+      const was=hour;hour=dt?dusk(hour,to,dt):to
       if(hour!==was||!dt){arena.night(hour);setAir(hour,ROOM,BULBS)}return hour
     },
     lens:k=>mixLens(DAY,NIGHT,k),

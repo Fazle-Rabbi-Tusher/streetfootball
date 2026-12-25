@@ -16,15 +16,17 @@ import {Director,roomy} from './director.mjs'
 import {Trail} from './trail.mjs'
 import {phone} from './engine/core/device.mjs'
 import {ChutiStage} from './chuti/stage.mjs'
-import {chutiPitch,prepare} from './chuti/pitch.mjs'
+import {chutiPitch} from './chuti/pitch.mjs'
+import {atOnce,inPieces} from './pieces.mjs'
 
-const LEVELS=['high','mid','low','mini']
+const LEVELS=['high','mid','low','mini'],NONE={}
 const ring=(inner,outer,color,y)=>{
   const m=new T.Mesh(new T.RingGeometry(inner,outer,56),new T.MeshBasicMaterial({color,side:T.DoubleSide,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=y;m.renderOrder=3;return m
 }
 
 export class View{
-  constructor(canvas){
+  /** graphics: 0 the game chooses, 1 low, 2 medium, 3 high (see setGraphics). */
+  constructor(canvas,graphics=0){
     // plain: a few phones cannot run the lens and show black. They get the picture without it (see draw).
     // unable: those that cannot run the Chuti look get the painted one.
     let plain=false;this.unable=false;try{plain=localStorage.getItem('goli-plain')==='1';this.unable=localStorage.getItem('goli-painted')==='1'}catch{}
@@ -32,81 +34,98 @@ export class View{
     this.director=new Director(this.stage);this.director.top=i=>this.actors[i].rig.p[P.head*3+1]+.36*SIZE;this.tmp=new T.Vector3()
     // tall: how much what floats above a player is raised.
     this.tall=.16;this.dark=0;this.actors=[]
-    this.level=phone()?1:0;this.stage.quality(LEVELS[this.level]);this.resize()
+    // level: the picture there is now, a place in LEVELS. found: the best one this machine has been able to keep up with.
+    this.found=phone()?1:0;this.graphics=0;this.level=-1;this.setGraphics(graphics);this.resize()
   }
+  /** 0: the best picture this machine keeps up with. 1 low, 2 medium, 3 high: that one, and it stays. Takes effect at once. */
+  setGraphics(n){
+    n=[1,2,3].includes(n)?n:0;if(n===this.graphics&&this.level>=0)return
+    this.graphics=n;this.level=n?3-n:this.found;this.show()
+  }
+  show(same){this.grade(same);this.world?.shade?.()}
+  grade(same){const s=this.stage;s.quality(LEVELS[Math.min(this.level,s.last)],same)}
   resize(){this.w=innerWidth;this.h=innerHeight;this.stage.resize()}
-  /** Fewer pixels when the graphics chip falls behind, then a simpler picture, never a slower game. */
+  /** Fewer pixels when the graphics chip falls behind, then a simpler picture, never a slower game. A picture that the player
+   *  has chosen stays: only its pixels become fewer. Below Low there is one more, for machines that cannot do even that. */
   adapt(dt){
     const s=this.stage;s.adapt(dt)
-    if(s.pace.spent&&this.level<(s.most||2)){s.quality(LEVELS[++this.level],true);this.world?.shade?.()}
+    if(!s.pace.spent||this.level>=s.last||this.graphics>1)return
+    this.level++;if(!this.graphics)this.found=this.level;this.show(true)
   }
   /** chuti or painted: how the pitch will look that is loaded next. */
   setTheme(name){this.theme=name}
   look(venue){return this.theme==='chuti'&&venue<3&&!this.first.plain&&!this.unable?'chuti':'painted'}
-  /** Builds what a pitch of the Chuti look needs before load, bit by bit, so that the page goes on. say(k): how far it is, 0 to 1. */
-  async prepare(venue,say){
-    if(this.look(venue)!=='chuti')return
-    try{this.use('chuti');await this.making;await (this.making=prepare(venue,say).finally(()=>{this.making=null}))}catch(e){this.drop(e)}
+  /** Builds the pitch and the players of a match bit by bit, so that the page goes on. how: see inPieces (pieces.mjs). Call load after it. */
+  async prepare(game,venue,how){
+    const chuti=this.look(venue)==='chuti'
+    try{await this.making;await (this.making=inPieces(()=>this.raise(game,venue),how).finally(()=>{this.making=null}))}catch(e){if(!chuti)throw e;this.drop(e)}
   }
   /** The Chuti look does not work on this device: the painted one it is, until the page is opened again. */
   drop(e){console.warn('Playing in the painted look.',e);this.unable=true;this.use('painted')}
   /** Which stage draws. The other one leaves the graphics chip. */
   use(look){
     let s=this.first
-    if(look==='chuti'){if(!this.second){this.second=new ChutiStage(s);this.level=Math.max(this.level,LEVELS.indexOf(this.second.guess()))}s=this.second}
+    if(look==='chuti'){if(!this.second){this.second=new ChutiStage(s);this.found=Math.max(this.found,LEVELS.indexOf(this.second.guess()));if(!this.graphics)this.level=this.found}s=this.second}
     if(s===this.stage)return
-    this.stage.release();this.stage=this.director.stage=s;s.quality(LEVELS[Math.min(this.level,s.most||2)]);s.resize()
+    this.stage.release();this.stage=this.director.stage=s;this.grade();s.resize()
   }
-  /** Gets everything ready to be drawn without holding up the page. say(k) hears how far it is, 0 to 1. */
-  async warm(say){
-    const go=()=>{this.world.shade?.();return this.stage.warm(say)}
-    try{await go()}catch(e){if(this.shows!=='chuti')throw e;this.drop(e);this.load(this.game,this.venue);await go()}
+  /** Gets everything ready to be drawn. how: {say,rest}, see warm.mjs. */
+  async warm(how){
+    const go=()=>{this.world.shade?.();return this.stage.warm(how)}
+    try{await go()}catch(e){
+      if(this.shows!=='chuti')throw e
+      const {game,venue}=this;this.drop(e);await this.prepare(game,venue,how);this.load(game,venue);await go()
+    }
   }
   get quality(){return this.stage.scale}
   get poses(){return this.actors}
-  load(game,venue){
+  /** Shows a match on a pitch. What is not there yet is built at once. */
+  load(game,venue){atOnce(()=>this.raise(game,venue));this.game=game;this.reset()}
+  // Builds the pitch, unless it is there, and dresses the players, unless they are the same. A job that can be interrupted (pieces.mjs).
+  *raise(game,venue){
     const names=game.players.map(p=>p.name).join(),look=this.look(venue)
     if(!this.scene||venue!==this.venue||look!==this.shows){
-      this.clear();this.venue=venue;this.shows=look;this.use(look)
+      let scene;this.clear();this.venue=venue;this.shows=look;this.use(look);yield
       if(look==='chuti'){
         // Its scene stays for the next match. What is ours in it goes into a group that can be thrown away.
-        const scene=this.scene=new T.Group();this.stage.scene.add(scene);this.world=chutiPitch(venue,{view:this,scene})
-        this.ball=this.world.ball(scene);this.trail=this.contacts=this.sel=this.target=null
+        scene=new T.Group();this.stage.scene.add(scene);this.world=yield* chutiPitch(venue,{view:this})
+        this.ball=this.world.ball();this.trail=this.wake=this.contacts=this.sel=this.target=null
       }else{
-        initTextures()
-        const scene=this.scene=this.stage.scene=new T.Scene()
-        this.world=build(venue,{scene,stage:this.stage,renderer:this.renderer,venue})
+        yield* initTextures();yield
+        // Nobody knows how far it is, only that it goes on.
+        let n=0;scene=this.stage.scene=new T.Scene();const job=build(venue,{scene,stage:this.stage,renderer:this.renderer,venue})
+        for(let v=job.next();;v=job.next()){if(v.done){this.world=v.value;break}yield .9*++n/(n+30)}
         this.contacts=new Contacts(96);scene.add(this.contacts.mesh)
-        this.ball=this.world.ball?this.world.ball(scene):football(scene);this.trail=new Trail(scene)
+        this.ball=this.world.ball?this.world.ball(scene):football(scene);this.trail=new Trail(scene);this.wake=new Trail(scene);this.wake.wide=.2
         this.sel=new T.Group();this.sel.add(ring(.42,.58,0x2b1320,.018),ring(.45,.55,0xffd21f,.024));scene.add(this.sel)
         this.target=new T.Group();this.target.add(ring(.33,.45,0xffe95d,.032));scene.add(this.target)
       }
-      this.stage.fresh=true;this.director.boards=this.world.boards||null;this.director.room=this.world.room||roomy();this.names=''
+      this.director.boards=this.world.boards||null;this.director.room=this.world.room||roomy();this.names='';this.scene=scene;yield
     }
     if(names!==this.names){
-      this.names=names
       for(const b of this.bodies||[]){this.scene.remove(b.mesh);b.dispose()}
-      this.actors=game.players.map(p=>new Actor(p))
-      const make=this.world.body||makeBody
-      this.bodies=game.players.map((p,i)=>make({team:p.team,keeper:!!p.gk,i,name:p.name,number:p.gk?1:2+i%(game.n||3)*4,seed:i*7+3}))
-      for(const b of this.bodies)this.scene.add(b.mesh)
+      const make=this.world.body||makeBody,all=game.players;this.names='';this.actors=all.map(p=>new Actor(p));this.bodies=[]
+      for(const [i,p] of all.entries()){
+        const b=make({team:p.team,keeper:!!p.gk,i,name:p.name,number:p.gk?1:2+i%(game.n||3)*4,seed:i*7+3})
+        this.bodies.push(b);this.scene.add(b.mesh);yield
+      }
+      this.names=names
     }
-    this.game=game;this.reset()
   }
   clear(){
     if(!this.scene)return
     for(const b of this.bodies||[]){this.scene.remove(b.mesh);b.dispose()}
-    this.bodies=[];this.actors=[];this.world.dispose?.()
+    this.bodies=[];this.actors=[];this.world?.dispose?.()
     this.scene.traverse(m=>{
       if(m.geometry)m.geometry.dispose()
       for(const k of [].concat(m.material||[])){k.userData?.grain?.dispose();k.map?.dispose();k.dispose()}
       m.shadow?.dispose?.();m.skeleton?.dispose()
     })
-    this.scene.removeFromParent()
+    this.scene.removeFromParent();this.scene=this.world=null
   }
   reset(){
     this.roll=new T.Vector3();this.bx=this.bz=0;this.flying=false
-    this.director.reset();this.world?.reset?.();this.trail?.clear();for(const a of this.actors)a.reset()
+    this.director.reset();this.world?.reset?.();this.trail?.clear();this.wake?.clear();for(const a of this.actors)a.reset()
   }
   flash(e,p){
     const b=this.game?.b;if(!this.world||!b)return
@@ -119,8 +138,11 @@ export class View{
     const {game,world,stage}=this,{b,user}=game,g=dt*(game.speed??1)
     this.hour=world.fade(this.dark,dt);Object.assign(this.shown||={},{hour:this.hour});this.lens(world.lens(this.hour))
     for(const [i,a] of this.actors.entries()){
-      const p=game.players[i],body=this.bodies[i],rig=a.update(game,t,p,g)
-      body.update(rig,g);const turn=Math.atan2(b.x-p.x,b.z-p.z)-p.angle;body.express(a.mood,dt,Math.sin(turn),Math.max(-1,Math.min(1,(b.y-1.2)*.4)));body.night(this.hour)
+      const p=game.players[i],body=this.bodies[i]
+      // Not in the scene behind the menu (menu-scene.mjs). There an actor also says himself where he looks.
+      if(p.away){body.mesh.visible=false;continue}
+      const rig=a.update(game,t,p,g),e=a.eyes
+      body.update(rig,g);const turn=Math.atan2(b.x-p.x,b.z-p.z)-p.angle;body.express(a.mood,dt,e?e[0]:Math.sin(turn),e?e[1]:Math.max(-1,Math.min(1,(b.y-1.2)*.4)));body.night(this.hour)
       body.mesh.visible=!this.director.blocks(p,i)
     }
     this.moveBall(g,b)
@@ -128,6 +150,8 @@ export class View{
     else{
       this.marks(t,game,user,b);this.shade();world.update(dt,t,game,this.camera)
       this.director.update(dt,t,game,wide);this.trail.update(g,b,this.camera)
+      // Whoever runs faster for a while (burst) draws the same strokes behind his heels.
+      const q=game.owner,fast=q?.burst>0&&Math.hypot(q.vx,q.vz)>3&&!game.duel;this.wake.update(g,fast?{x:q.x,y:.24,z:q.z,shot:true,perfect:true}:NONE,this.camera)
     }
     stage.render(dt,t)
     if(!this.seen&&!stage.plain&&dt){this.seen=true;if(stage.dark())try{localStorage.setItem(this.shows==='chuti'?'goli-painted':'goli-plain','1');location.reload()}catch{}}

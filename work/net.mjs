@@ -33,15 +33,16 @@ export function encode(g,ev){
     ...(g.duel?{du:fight(g,g.duel),sp:r(g.speed)}:{}),
     ev}
 }
-// The last number is only for a guest whose first-time shot opened the scene: he has pressed already, and this is how well.
-const fight=(g,u)=>{const over=u.done>=0;return [u.id,fights.indexOf(u.kind),u.a,u.d,r(u.x),r(u.z),u.from,r(u.t),+u.struck,u.at?[r(u.at.x),r(u.at.y),r(u.at.z)]:0,u.hand,over?[u.win,r(u.end-u.done),grades.indexOf(u.grade[0]),grades.indexOf(u.grade[1]),u.err[0]===null?9:r(u.err[0]),u.err[1]===null?9:r(u.err[1]),outs.indexOf(u.out),r(u.turn)]:0,+u.flip,r(u.beat[1]),u.pa?[u.nx,u.nz,u.pa.x1,u.pa.z1,u.pb.x1,u.pb.z1].map(r):0,u.from>=1&&u.err[0]!==null&&g.players[u.a].team===1?r(u.err[0]):9]}
+// The last but one is only for a guest whose first-time shot opened the scene: he has pressed already, and this is how well. The last: how wide the shooter's green field is.
+const fight=(g,u)=>{const over=u.done>=0;return [u.id,fights.indexOf(u.kind),u.a,u.d,r(u.x),r(u.z),u.from,r(u.t),+u.struck,u.at?[r(u.at.x),r(u.at.y),r(u.at.z)]:0,u.hand,over?[u.win,r(u.end-u.done),grades.indexOf(u.grade[0]),grades.indexOf(u.grade[1]),u.err[0]===null?9:r(u.err[0]),u.err[1]===null?9:r(u.err[1]),outs.indexOf(u.out),r(u.turn)]:0,+u.flip,r(u.beat[1]),u.pa?[u.nx,u.nz,u.pa.x1,u.pa.z1,u.pb.x1,u.pb.z1].map(r):0,u.from>=1&&u.err[0]!==null&&g.players[u.a].team===1?r(u.err[0]):9,u.gate[0]]}
 // The guest's copy runs on his own clock from the moment he first sees it; only the verdict comes from the host.
 function watch(g,s){
-  if(!Array.isArray(s)){g.duel=null;g.speed=1;return}
-  const [id,kind,a,d,x,z,from,t,struck,at,hand,over,flip,beat,line,own=9]=s
+  // seen, duelled: this match has scenes, and when the last one ended (see chance in match.mjs).
+  if(!Array.isArray(s)){if(g.duel){g.seen=true;g.duelled=g.elapsed}g.duel=null;g.speed=1;return}
+  const [id,kind,a,d,x,z,from,t,struck,at,hand,over,flip,beat,line,own=9,gate=1]=s
   let u=g.duel
-  if(u?.id!==id){u=g.duel=begin(id,fights[kind]||'tackle',a,d,[true,true],x,z,from);u.t=t;if(own!==9)u.err[0]=own}
-  // A first picture that came late would leave his clock behind for the whole scene. It catches up before the ring starts.
+  if(u?.id!==id){u=g.duel=begin(id,fights[kind]||'tackle',a,d,[true,true],x,z,from);u.t=t;if(own!==9)u.err[0]=own;u.gate[0]=clamp(+gate||1,1,2)}
+  // A first picture that came late would leave his clock behind for the whole scene. It catches up before a press counts.
   else if(t>u.t&&u.t<u.beat[0]-u.lead)u.t=t
   // The line between the two at the beat, and where the first of them and the ball will be: the moves are set to it.
   if(line)Object.assign(u,{nx:line[0],nz:line[1],pa:{x1:line[2],z1:line[3]},pb:{x1:line[4],z1:line[5]}})

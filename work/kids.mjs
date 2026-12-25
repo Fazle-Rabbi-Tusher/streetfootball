@@ -29,8 +29,8 @@ const BEND=`
 attribute vec4 boneI,boneW,extra;uniform vec4 uQ[${NP}],uD[${NP}];uniform vec3 uCloth;uniform vec4 uFlap;uniform vec2 uShrug;
 vec4 bR,bD;
 void bones(){
-  vec4 q=uQ[int(boneI.x+.5)];bR=q*boneW.x;bD=uD[int(boneI.x+.5)]*boneW.x;
-  for(int i=1;i<4;i++){float w=i==1?boneW.y:i==2?boneW.z:boneW.w;if(w<=0.)break;int b=int((i==1?boneI.y:i==2?boneI.z:boneI.w)+.5);if(dot(uQ[b],q)<0.)w=-w;bR+=uQ[b]*w;bD+=uD[b]*w;}
+  vec4 n=boneI*255.+.5,q=uQ[int(n.x)];bR=q*boneW.x;bD=uD[int(n.x)]*boneW.x;
+  for(int i=1;i<4;i++){float w=i==1?boneW.y:i==2?boneW.z:boneW.w;if(w<=0.)break;int b=int(i==1?n.y:i==2?n.z:n.w);if(dot(uQ[b],q)<0.)w=-w;bR+=uQ[b]*w;bD+=uD[b]*w;}
   float l=1./length(bR);bR*=l;bD*=l;
 }
 vec3 bent(vec3 v){return v+2.*cross(bR.xyz,cross(bR.xyz,v)+bR.w*v)+2.*(bR.w*bD.xyz-bD.w*bR.xyz+cross(bR.xyz,bD.xyz));}

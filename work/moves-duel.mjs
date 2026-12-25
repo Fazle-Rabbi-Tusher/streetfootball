@@ -221,25 +221,30 @@ export const MOVES={
 }
 
 // ---- Feet that stay where they are put: clip -> [foot (0 left, 1 right), from, to, seconds to let go] on the clock of the clip
-const STAND={duelGlide:[[0,.26,.3,.26]],duelLeap:[[0,.3,.4,.2],[1,.62,.88]],duelShield:[[0,.42,9]],duelLunge:[[0,.46,9]],duelShot:[[0,.42,1.14]],duelTripped:[[0,0,.12]],duelDrag:[[0,0,.22]],duelHop:[[0,0,.13]],duelHook:[[0,0,.12]],duelThrough:[[0,0,.1]]}
+// from 0: it stands where the move before had it.
+const STAND={duelGlide:[[0,.26,.3,.26]],duelLeap:[[0,.3,.4,.2],[1,.62,.88]],duelShield:[[0,.42,9]],duelLunge:[[0,.46,9]],duelShot:[[0,.42,1.74,.16],[1,1.88,9],[0,2.14,9]],duelAgony:[[0,0,9],[1,0,9]],duelJoy:[[0,0,.2],[1,0,.2],[0,.64,9],[1,.64,9]],duelTripped:[[0,0,.12]],duelDrag:[[0,0,.22]],duelHop:[[0,0,.13]],duelHook:[[0,0,.12]],duelThrough:[[0,0,.1]]}
+// From this second of the move on the winner's legs are his own: he has let go of the ball, or has landed, and runs.
+const RUNS={duelDrag:.27,duelHop:.52,duelHurdle:.48,duelHook:.3,duelThrough:.22,duelSwept:.8}
+// And until this second they still are: the last steps of his run, before the move takes them over.
+const COMES={duelShield:.28,duelLunge:.3,duelLeap:.2,duelGlide:.16,duelShot:.26}
 // The right foot on the ball after the decision: clip -> [until, forward, up, left] in metres from the middle of the ball. The sole on top drags it, the toe under it lifts it.
 const HOLD={duelDrag:[.26,-.03,.235,0],duelHook:[.28,-.05,.235,0],duelHop:[.13,-.2,-.04,0],duelThrough:[.09,-.19,-.02,0],duelSwept:[.22,-.06,0,-.2]}
 const BEAT=1.05,FAR=(DIM.thigh+DIM.shin)*.85,ON=[P.thL,P.thR]
 // Puts feet on the ball and on the ground, after the pose is made. Everything here is in the size of the engine.
 function feet(rig,actor,clip,t,u){
   const p=actor.p,S=SIZE,m=actor.duel,side=m.side,yaw=p.angle+m.yaw,fx=Math.sin(yaw),fz=Math.cos(yaw),lx=fz*side,lz=-fx*side
-  for(const [f0,from,to,off=.12] of STAND[clip]||[]){
+  for(const [i,[f0,from,to,off=.12]] of (STAND[clip]||[]).entries()){
     if(t<from||t>to+off)continue
-    const foot=side<0?1-f0:f0,th=ON[foot],f=(th+2)*3
-    if(m.foot!==foot){
-      m.foot=foot;m.stand=rig.p[f];m.standZ=rig.p[f+2];m.turn=p.angle+(foot?-.35:.35)
+    const foot=side<0?1-f0:f0,th=ON[foot],f=(th+2)*3,key=clip+i,at=m.at||=[null,null];let s=at[foot]
+    if(!s||from&&s.key!==key){
+      s=at[foot]={key,x:rig.p[f],z:rig.p[f+2],turn:p.angle+(foot?-.35:.35)}
       // The standing foot of a shot goes beside the place where the ball is struck.
-      if(clip==='duelShot'&&u){m.stand=(u.pb.x1+lx*.24-fx*.07)/S;m.standZ=(u.pb.z1+lz*.24-fz*.07)/S;m.turn=yaw}
+      if(clip==='duelShot'&&!i&&u){s.x=(u.pb.x1+lx*.24-fx*.07)/S;s.z=(u.pb.z1+lz*.24-fz*.07)/S;s.turn=yaw}
     }
     const w=(from?smooth(from,from+.06,t):1)*(1-smooth(to,to+off,t))
     // A leg that would have to stretch too far lets go and is dragged along.
-    const dx=m.stand-rig.p[th*3],dz=m.standZ-rig.p[th*3+2],far=Math.hypot(dx,dz);if(far>FAR&&clip!=='duelShot'){m.stand=rig.p[th*3]+dx/far*FAR;m.standZ=rig.p[th*3+2]+dz/far*FAR}
-    rig.ik(th,m.stand,Math.max(DIM.ankle,rig.p[f+1]-.04),m.standZ,Math.sin(m.turn),.2,Math.cos(m.turn),w)
+    const dx=s.x-rig.p[th*3],dz=s.z-rig.p[th*3+2],far=Math.hypot(dx,dz);if(far>FAR&&clip!=='duelShot'){s.x=rig.p[th*3]+dx/far*FAR;s.z=rig.p[th*3+2]+dz/far*FAR}
+    rig.ik(th,s.x,Math.max(DIM.ankle,rig.p[f+1]-.04),s.z,Math.sin(s.turn),.2,Math.cos(s.turn),w)
   }
   const b=m.ball,kick=side<0?P.thL:P.thR,hold=HOLD[clip]
   if(hold&&t<hold[0]+.07){
@@ -277,21 +282,24 @@ function shoot(game,p,actor,u){
   let m=actor.duel;const S=SIZE
   if(!m||m.id!==u.id){
     // A header or a ball struck out of the air has begun before the scene: that move goes on.
-    if(u.from>=1)return u.done<0?undefined:react(game,p,actor,u)
+    if(u.from>=1)return u.done<0||p.bike>.15||p.head>.22||p.volley>.15?undefined:react(game,p,actor,u)
     const n=(u.pb.x1-u.pa.x1)*u.nz-(u.pb.z1-u.pa.z1)*u.nx
-    m=actor.duel={id:u.id,side:n>0?-1:1,yaw:0,ball:{x:0,y:0,z:0},clip:'duelShot',foot:-1}
+    m=actor.duel={id:u.id,side:n>0?-1:1,yaw:0,ball:{x:0,y:0,z:0},clip:'duelShot',at:null}
   }
   if(u.done>=0)return react(game,p,actor,u)
   m.ball.x=game.b.x/S;m.ball.y=game.b.y/S;m.ball.z=game.b.z/S
   m.yaw=round(p.angle,Math.atan2(u.nx,u.nz))
   // The clock hangs at the strike as long as the other side has not pressed: so does he, a hair before the ball is gone.
   const t=u.struck?u.t:Math.min(u.t,.995)
-  return {clip:'duelShot',mirror:m.side<0,scrub:t,blend:.18,yaw:m.yaw,still:true,mood:FACE.duelShot(t),fix:r=>feet(r,actor,'duelShot',t,u)}
+  const walk=t<COMES.duelShot
+  return {clip:'duelShot',mirror:m.side<0,scrub:t,blend:.18,yaw:m.yaw,still:!walk,walk,mood:FACE.duelShot(t),fix:r=>feet(r,actor,'duelShot',t,u)}
 }
 function react(game,p,actor,u){
-  const m=actor.duel&&actor.duel.id===u.id?actor.duel:actor.duel={id:u.id,side:1,yaw:0,ball:{x:0,y:0,z:0},foot:-1}
+  const m=actor.duel&&actor.duel.id===u.id?actor.duel:actor.duel={id:u.id,side:1,yaw:0,ball:{x:0,y:0,z:0},at:null}
   const clip=u.win?'duelAgony':'duelJoy',t=(u.t-u.done)*1.05;m.clip=clip;m.yaw=u.from<1?round(p.angle,Math.atan2(u.nx,u.nz)):0
-  return {clip,mirror:m.side<0,scrub:t,blend:.16,yaw:m.yaw,still:true,mood:FACE[clip](t),fix:u.win?r=>clutch(r,grip(t)):null}
+  // One who was still on the run when he struck it walks on.
+  const walk=m.walk||=Math.hypot(p.vx,p.vz)>.25
+  return {clip,mirror:m.side<0,scrub:t,blend:.16,yaw:m.yaw,still:!walk,walk,mood:FACE[clip](t),fix:r=>{if(!walk)feet(r,actor,clip,t,u);if(u.win)clutch(r,grip(t))}}
 }
 export function choose(game,p,began,actor){
   const u=game.duel,S=SIZE,role=u&&u.kind!=='shot'?p.i===u.a?0:p.i===u.d?1:-1:-1
@@ -299,11 +307,17 @@ export function choose(game,p,began,actor){
   if(role<0){
     // It is over. Who lies on the ground gets up first; the other one runs on until something new begins.
     const m=actor.duel;if(!m)return undefined
+    const watch=m.clip in WATCH,v=Math.hypot(p.vx,p.vz)
     if(actor.anim.playing!==m.clip&&m.won&&!p.cel&&!p.kick&&!actor.anim.playing&&game.phase==='play'){m.won=false;m.clip=m.id&1?'duelSlap':'duelFist';return {clip:m.clip,blend:.16,mood:'shout'}}
-    if(actor.anim.playing!==m.clip||p.cel||!DOWN.has(m.clip)&&(began('kick')||began('dive')||m.clip==='duelShot'||m.clip in WATCH&&Math.hypot(p.vx,p.vz)>2.2)){actor.duel=null;return undefined}
+    if(actor.anim.playing!==m.clip||p.cel||!DOWN.has(m.clip)&&(began('kick')||began('dive')||m.clip==='duelShot'||watch&&v>3)){
+      if(watch&&actor.anim.playing===m.clip)actor.anim.stop()
+      actor.duel=null;return undefined
+    }
     const t=actor.anim.act.t;if(m.ball){m.ball.x=game.b.x/S;m.ball.y=game.b.y/S;m.ball.z=game.b.z/S}
     if(m.clip==='duelFelled'&&t>1.45){m.clip='duelRise';return {clip:'duelRise',mirror:m.side<0,blend:.08,still:true,mood:'sad'}}
-    return {mood:FACE[m.clip]?.(t),still:DOWN.has(m.clip)||m.clip in WATCH,yaw:m.clip==='duelDrag'?m.yaw:m.clip in WATCH?m.yaw*=.93:0,fix:m.clip==='duelFist'||m.clip==='duelSlap'?undefined:m.clip==='duelAgony'?r=>clutch(r,grip(t)):r=>feet(r,actor,m.clip,t,null)}
+    // As soon as he moves again his legs walk, whatever the rest of him is still doing.
+    const walk=watch?m.walk||=v>.25:t>RUNS[m.clip]
+    return {mood:FACE[m.clip]?.(t),still:!walk&&(watch||DOWN.has(m.clip)),walk,yaw:m.clip==='duelDrag'?m.yaw:watch?m.yaw*=.93:0,fix:m.clip==='duelFist'||m.clip==='duelSlap'?undefined:r=>{if(!watch||!walk)feet(r,actor,m.clip,t,null);if(m.clip==='duelAgony')clutch(r,grip(t))}}
   }
   let m=actor.duel;if(!m||m.id!==u.id)m=actor.duel={id:u.id,side:flipped(u)?-1:1,yaw:0,ball:{x:0,y:0,z:0}}
   m.ball.x=game.b.x/S;m.ball.y=game.b.y/S;m.ball.z=game.b.z/S
@@ -312,7 +326,8 @@ export function choose(game,p,began,actor){
   if(u.done<0){clip=u.kind==='slide'?role?'duelGlide':'duelLeap':role?'duelLunge':'duelShield';t=u.t;blend=.16}
   else{const l=ENDS[u.kind==='slide'?role?'slide':'jump':role?'tackle':'carry'][u.win];clip=l[u.id%l.length];t=warp(u,u.t-u.done);blend=.05;m.won=role===u.win}
   // A foot that stands when it is decided goes on standing there.
-  if(m.clip!==clip){m.clip=clip;if(u.done<0)m.foot=-1}
+  if(m.clip!==clip){m.clip=clip;if(u.done<0)m.at=null}
   m.yaw=clip==='duelDrag'?-2*Math.PI*smooth(.06,.66,t)*m.side:0
-  return {clip,mirror:m.side<0,scrub:t,blend,yaw:m.yaw,still:true,mood:FACE[clip](t),fix:r=>feet(r,actor,clip,t,u)}
+  const walk=u.done>=0?t>RUNS[clip]:t<COMES[clip]
+  return {clip,mirror:m.side<0,scrub:t,blend,yaw:m.yaw,still:!walk,walk,mood:FACE[clip](t),fix:r=>feet(r,actor,clip,t,u)}
 }

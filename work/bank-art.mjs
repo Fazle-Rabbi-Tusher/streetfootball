@@ -33,12 +33,12 @@ const wetOut=(x,z)=>{let d=9;for(const [cx,cz,rx,rz] of patches(1)){const dx=(x-
   return d>8?d:d+noise(x*1.5+3,z*2.3)*.5+noise(x*4.3,z*6.1+9)*.22}
 export const wetness=(x,z)=>1-smooth(.95,1.5,wetOut(x,z))
 const S=64,GW=2048,GH=1110
-function silt(){
+function* silt(){
   const [g,c]=sheet(GW,GH);g.fillStyle='#ab957a';g.fillRect(0,0,GW,GH);g.lineCap='round'
   // Broad pulls of a wide brush first, then narrower ones: cream, clay, pink and cool grey, mostly along the pitch.
   const wide=['#cdb48c','#93806a','#bf9a74','#877f80','#d6bc8e','#a07a60','#8f8786']
-  for(let i=0;i<620;i++){g.globalAlpha=.10+rnd()*.16;pull(g,rnd()*GW,rnd()*GH,90+rnd()*300,(rnd()-.5)*.5,24+rnd()*70,pick(wide))}
-  for(let i=0;i<3600;i++){g.globalAlpha=.12+rnd()*.22;pull(g,rnd()*GW,rnd()*GH,18+rnd()*80,(rnd()-.5)*.6,3+rnd()*11,pick(wide))}
+  for(let i=0;i<620;i++){if(i%200===199)yield;g.globalAlpha=.10+rnd()*.16;pull(g,rnd()*GW,rnd()*GH,90+rnd()*300,(rnd()-.5)*.5,24+rnd()*70,pick(wide))}
+  for(let i=0;i<3600;i++){if(i%700===0)yield;g.globalAlpha=.12+rnd()*.22;pull(g,rnd()*GW,rnd()*GH,18+rnd()*80,(rnd()-.5)*.6,3+rnd()*11,pick(wide))}
   g.globalAlpha=1;g.save();g.translate(GW/2,GH/2);g.scale(S,S)
   // The van and the bicycles that cross the pitch on their way to the ferry: two soft ruts with a lit rim.
   const track=(x0,z0,x1,z1,bend,wide)=>{for(const [o,w,c] of [[.03,wide*1.5,'#f3e2c03a'],[0,wide,'#5f493a55'],[-.012,wide*.4,'#4a3a3440']]){
@@ -46,6 +46,7 @@ function silt(){
   for(const o of [-.42,.42])track(-16,-5.2+o,16,-6.9+o,.9,.10);track(-16,7.4,16,5.2,-1,.06);track(-16,1.2,16,3.4,1.4,.05)
   // Bare feet: a sole, a ball and five toes, pressed in with a bright edge.
   for(let w=0;w<46;w++){
+    if(w%15===0)yield
     let x=rnd()*30-15,z=rnd()*16-8,a=rnd()*TAU
     for(let i=0;i<8+rnd()*14;i++){
       a+=(rnd()-.5)*.3;x+=Math.cos(a)*.42;z+=Math.sin(a)*.42;if(Math.abs(x)>15.6||Math.abs(z)>8.4)break
@@ -57,6 +58,7 @@ function silt(){
   }
   // Shells, bits of brick, straw and dry leaves, most of them near the edges.
   for(let i=0;i<900;i++){
+    if(i%300===0)yield
     const far=rnd()<.7,x=far?rnd()*31-15.5:(13+rnd()*2.6)*pick([-1,1]),z=far?(5.9+rnd()*2.6)*pick([-1,-1,1]):rnd()*16-8,k=rnd(),a=rnd()*TAU
     g.save();g.translate(x,z);g.rotate(a);const r=.014+rnd()**2*.034
     g.fillStyle='#3d2f3a55';g.beginPath();g.ellipse(r*.6,r*.5,r*1.2,r*.8,0,0,TAU);g.fill()
@@ -70,25 +72,28 @@ function silt(){
   g.restore();return c
 }
 // Red: standing water, green: damp silt, blue: where the wind has combed ripples.
-function wetMask(){
+function* wetMask(){
   const W=1024,H=555,[g,c]=sheet(W,H),d=g.createImageData(W,H),p=d.data
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    if(!x&&y%32===0)yield
     const u=(x-W/2)/32,v=(y-H/2)/32,m=wetOut(u,v),k=(x+y*W)*4
     p[k]=255*(1-smooth(.62,.86,m));p[k+1]=m<8?255*(1-smooth(.82,1.75,m)):0;p[k+2]=255*smooth(-.05,.22,noise(u*.42+2,v*.6+7)+noise(u*1.3,v*1.6)*.35);p[k+3]=255
   }
   g.putImageData(d,0,0);return c
 }
 // A tile without a seam. Red: ripples as pairs of light and dark strokes. Green: grains. Blue: plates of dried mud.
-function combed(){
+function* combed(){
   const Q=512,[g,c]=sheet(Q,Q),[e]=sheet(Q,Q);g.fillStyle=e.fillStyle='#808080';g.fillRect(0,0,Q,Q);e.fillRect(0,0,Q,Q);g.lineCap='round'
   for(let j=0;j<34;j++)for(let i=0;i<11;i++){
     const y=(j+.5*(i%2))*Q/34+(rnd()-.5)*7,x=(i+rnd())*Q/11,l=26+rnd()*44,k=(rnd()-.5)*9,w=2.4+rnd()*3.4
     again(Q,x,y,60,(u,v)=>{for(const [o,t] of [[w*.55,'#30303088'],[-w*.45,'#f0f0f0a0']]){g.strokeStyle=t;g.lineWidth=w;g.beginPath();g.moveTo(u,v+o);g.quadraticCurveTo(u+l/2,v+o+k,u+l,v+o+k*.2);g.stroke()}})
   }
-  for(let i=0;i<5200;i++){const v=rnd()<.5?40+rnd()*50:170+rnd()*85;e.fillStyle='rgba('+v+','+v+','+v+',.7)';const r=.5+rnd()**4*2.6;again(Q,rnd()*Q,rnd()*Q,4,(x,y)=>{e.beginPath();e.ellipse(x,y,r*1.2,r*.8,0,0,TAU);e.fill()})}
+  for(let i=0;i<5200;i++){if(i%1300===0)yield;const v=rnd()<.5?40+rnd()*50:170+rnd()*85;e.fillStyle='rgba('+v+','+v+','+v+',.7)';const r=.5+rnd()**4*2.6;again(Q,rnd()*Q,rnd()*Q,4,(x,y)=>{e.beginPath();e.ellipse(x,y,r*1.2,r*.8,0,0,TAU);e.fill()})}
+  yield
   const a=g.getImageData(0,0,Q,Q),b=e.getImageData(0,0,Q,Q).data,p=a.data,N=11,px=new Float32Array(N*N),py=new Float32Array(N*N)
   for(let i=0;i<N*N;i++){px[i]=.12+rnd()*.76;py[i]=.12+rnd()*.76}
   for(let y=0;y<Q;y++)for(let x=0;x<Q;x++){
+    if(!x&&y%48===0)yield
     const u=x/Q*N,v=y/Q*N,cx=Math.floor(u),cy=Math.floor(v),k=(x+y*Q)*4;let m=9,n=9
     for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){const q=(cy+j+N)%N*N+(cx+i+N)%N,dx=cx+i+px[q]-u,dy=cy+j+py[q]-v,r=Math.sqrt(dx*dx+dy*dy);if(r<m){n=m;m=r}else if(r<n)n=r}
     p[k+1]=b[k];p[k+2]=255*clamp((n-m)*2.2,0,1)
@@ -97,7 +102,7 @@ function combed(){
 }
 // The shade over the pitch. The sun is low at the left, so every crown lies stretched to the right. Red and green are two
 // layers of leaves that sway against each other, blue is steady shade (roofs, trunks).
-function shade(){
+function* shade(){
   const w=1024,h=555,s=w/32,[g,c]=sheet(w,h);g.fillStyle='#000';g.fillRect(0,0,w,h);g.translate(w/2,h/2);g.scale(s,s);g.globalCompositeOperation='lighter';g.lineCap='round'
   const leaves=['255,0,0','0,255,0'],trunk=(x0,z0,x1,z1,a,b)=>{g.strokeStyle='#00f';for(let i=0;i<8;i++){g.lineWidth=mix(a,b,i/7);g.beginPath();g.moveTo(mix(x0,x1,i/8),mix(z0,z1,i/8)+.12*Math.sin(i*.8));g.lineTo(mix(x0,x1,(i+1)/8),mix(z0,z1,(i+1)/8)+.12*Math.sin(i*.8+.8));g.stroke()}}
   // A crown: heaps of leaves, thick in the middle, torn at the rim, with a few holes of sun.
@@ -112,15 +117,15 @@ function shade(){
     for(let j=1;j<19;j++){const t=j/19,px=x+Math.cos(a)*l*t*1.35,pz=z+Math.sin(a)*l*t*.72+.22*t*t*r,q=.24*r*Math.sin(PI*Math.min(1,t*.85+.12));for(const e of [-1,1]){g.beginPath();g.moveTo(px,pz);g.lineTo(px+Math.cos(a+e*.8)*q*1.3,pz+Math.sin(a+e*.8)*q*.8);g.stroke()}}
   }}
   // The rain tree along the back at the left, the palms before the huts, big trees behind the camera, two long palms across the near side.
-  tree(-9.4,-6.9,7.6,2.3,58);tree(-14.6,-4.4,3,2,44);tree(-.6,-7.7,4.4,1.1,40);tree(9.4,-7.7,5.4,1.1,42)
-  tree(-9.4,6.2,7.4,2.9,64);tree(-15,2.6,2.6,2.4,40);tree(-.8,7.5,5.2,1.7,50);tree(14.4,6.9,3.6,2.4,46);tree(7.6,8.3,5.4,1.2,42);tree(15.2,-3.2,2,2.8,36)
-  trunk(-2,7.6,5.4,4.6,.20,.12);palm(5.8,4.45,2.5);trunk(4,8.4,10.9,4.1,.18,.11);palm(11.2,3.9,2.2);palm(6.2,-6.3,2.3);palm(12.2,-6.4,2.5)
+  tree(-9.4,-6.9,7.6,2.3,58);tree(-14.6,-4.4,3,2,44);tree(-.6,-7.7,4.4,1.1,40);yield;tree(9.4,-7.7,5.4,1.1,42)
+  yield;tree(-9.4,6.2,7.4,2.9,64);tree(-15,2.6,2.6,2.4,40);yield;tree(-.8,7.5,5.2,1.7,50);tree(14.4,6.9,3.6,2.4,46);tree(7.6,8.3,5.4,1.2,42);tree(15.2,-3.2,2,2.8,36)
+  yield;trunk(-2,7.6,5.4,4.6,.20,.12);palm(5.8,4.45,2.5);trunk(4,8.4,10.9,4.1,.18,.11);palm(11.2,3.9,2.2);palm(6.2,-6.3,2.3);palm(12.2,-6.4,2.5)
   return c
 }
 const colour=x=>{const c=new T.Color(x);return 'vec3('+[c.r,c.g,c.b].map(v=>v.toFixed(4))+')'}
 /** The material of all land here: silt, turf, lines, puddles. The mesh gives `lay`: x how grassy, y how much darker (old shade). */
-export function ground(){
-  const macro=picture(silt()),mask=picture(wetMask(),false),tile=picture(combed(),false),canopy=picture(shade(),false)
+export function* ground(){
+  const macro=picture(yield* silt()),mask=picture(yield* wetMask(),false),tile=picture(yield* combed(),false),canopy=picture(yield* shade(),false)
   macro.wrapS=macro.wrapT=T.MirroredRepeatWrapping;tile.wrapS=tile.wrapT=T.RepeatWrapping
   const m=new T.MeshLambertMaterial();m.canopy=canopy;m.addEventListener('dispose',()=>{for(const t of [macro,mask,tile,canopy])t.dispose()})
   m.userData.more={key:'silt',uniforms:{tMacro:{value:macro},tMask:{value:mask},tTile:{value:tile},...mirror()},
@@ -176,7 +181,7 @@ export function ground(){
 
 // ---- The far bank: three rows of trees, each paler and bluer, painted once and set up as three long screens in the haze.
 const FW=2048,FH=1024
-export function farBank(scene){
+export function* farBank(scene){
   const [g,c]=sheet(FW,FH);g.lineCap='round'
   const blob=(x,y,rx,ry,n,tone,r0,r1)=>{for(let i=0;i<n;i++){const a=rnd()*TAU,r=Math.sqrt(rnd());g.fillStyle=pick(tone);g.beginPath();g.ellipse(x+Math.cos(a)*rx*r,y+Math.sin(a)*ry*r,r0+rnd()*(r1-r0),(r0+rnd()*(r1-r0))*.7,rnd()*3,0,TAU);g.fill()}}
   // A crown is laid in dark first; the sun then touches the upper left in three smaller and brighter layers.
@@ -194,8 +199,8 @@ export function farBank(scene){
     [['#86a9c6','#8fb1ca'],['#9dbdd0','#a5c4d2'],['#bcd0cd','#c6d5ca'],['#e6dcc2'],'#93a9bd']]
   // Farthest first: a low blue line, the second row with groves, then the bank itself with its village.
   sway(600,58,tones[2],20,22);for(const x of [180,640,1210,1720])palm(x,598,62,rnd()*16-8,tones[2])
-  sway(450,96,tones[1],30,30);for(let i=0;i<17;i++)palm(60+i*122+rnd()*60,448,92+rnd()*34,rnd()*26-13,tones[1]);for(const x of [420,980,1560,1890])bamboo(x,448,84,tones[1])
-  const A=236,t=tones[0]
+  yield;sway(450,96,tones[1],30,30);for(let i=0;i<17;i++)palm(60+i*122+rnd()*60,448,92+rnd()*34,rnd()*26-13,tones[1]);for(const x of [420,980,1560,1890])bamboo(x,448,84,tones[1])
+  yield;const A=236,t=tones[0]
   // The temple with its curved spire and the chimney of the brick kiln stand behind the first trees.
   const tower=(x,w,h,lit,dark,top)=>{g.fillStyle=dark;g.beginPath();g.moveTo(x-w/2,A);g.lineTo(x-w*top/2,A-h);g.lineTo(x+w*top/2,A-h);g.lineTo(x+w/2,A);g.fill();g.fillStyle=lit;g.beginPath();g.moveTo(x-w/2,A);g.lineTo(x-w*top/2,A-h);g.lineTo(x-w*top*.02,A-h);g.lineTo(x-w*.04,A);g.fill()}
   tower(735,24,143,'#e08a5c','#8c4a50',.55);g.fillStyle='#f3dcb6';g.fillRect(727,115,8,11);g.fillStyle='#a8877f';g.fillRect(735,115,7,11)
@@ -203,18 +208,22 @@ export function farBank(scene){
   for(const [o,c1] of [[0,'#8d6f86'],[-1,'#f0d6b4']]){g.fillStyle=c1;g.beginPath();const q=o?.02:1;g.moveTo(1490-22,A-20);g.quadraticCurveTo(1490-24,A-92,1490,A-128);g.quadraticCurveTo(1490+24*q,A-92,1490+22*q,A-20);g.fill()}
   g.fillStyle='#d6a24a';g.fillRect(1488.5,A-142,3,15);g.fillStyle='#b98f86';for(let i=0;i<5;i++)g.fillRect(1470,A-34-i*17,39,2)
   for(let x=-10;x<FW+10;x+=26+rnd()*34){
+    yield
     if(Math.abs(x-850)<150||Math.abs(x-1172)<84||Math.abs(x-1745)<60)continue
     const r=(24+rnd()*30)*(.95+.55*Math.sin(x*.0125+.6));g.strokeStyle='#3b3440';g.lineWidth=4;g.beginPath();g.moveTo(x,A);g.lineTo(x+3,A-r);g.stroke();crown(x,A-r*1.02,r*(.9+rnd()*.5),r*.78,t)
   }
-  for(const [x,h,l] of [[92,118,14],[136,96,-10],[300,126,-16],[610,120,18],[650,98,-12],[704,132,8],[858,112,-16],[960,126,12],[1106,104,-9],[1150,128,20],[1322,116,-14],[1420,98,10],[1610,130,-12],[1668,108,14],[1838,122,18],[1960,112,-12]])palm(x,A-4,h,l,t)
+  yield;for(const [x,h,l] of [[92,118,14],[136,96,-10],[300,126,-16],[610,120,18],[650,98,-12],[704,132,8],[858,112,-16],[960,126,12],[1106,104,-9],[1150,128,20],[1322,116,-14],[1420,98,10],[1610,130,-12],[1668,108,14],[1838,122,18],[1960,112,-12]])palm(x,A-4,h,l,t)
   for(const x of [236,1050,1384,1900])bamboo(x,A-6,94,t)
+  yield
   // The village: tin and straw roofs, lit on the left, with a window here and there.
   const house=(x,w,h,roof,roof2,wall)=>{const y=A-6;g.fillStyle=wall;g.fillRect(x-w/2,y-h,w,h);g.fillStyle='#5b4a6466';g.fillRect(x-w/2,y-h,w,h*.35);g.fillStyle='#3b2c3a';g.fillRect(x+w*.05,y-h*.72,w*.16,h*.72);g.fillStyle='#ffd678';g.fillRect(x-w*.28,y-h*.6,w*.14,h*.3);g.fillStyle=roof2;g.beginPath();g.moveTo(x-w*.62,y-h);g.lineTo(x-w*.4,y-h*1.8);g.lineTo(x+w*.42,y-h*1.8);g.lineTo(x+w*.62,y-h);g.fill();g.fillStyle=roof;g.beginPath();g.moveTo(x-w*.62,y-h);g.lineTo(x-w*.4,y-h*1.8);g.lineTo(x+w*.12,y-h*1.8);g.lineTo(x+w*.04,y-h);g.fill()}
   for(const h of [[836,34,20,'#e9bd74','#a87f56','#d8b48c'],[878,44,24,'#c9d6d2','#7d93a6','#e8d8b8'],[926,36,20,'#e2815a','#a2505a','#cfb08e'],[966,30,17,'#e9bd74','#a87f56','#c99e78'],[1118,34,20,'#e9bd74','#a87f56','#d8b48c'],[1166,46,26,'#d96a4e','#96465a','#efe0c0'],[1216,36,19,'#c9d6d2','#7d93a6','#d8b48c'],[1722,40,22,'#e9bd74','#a87f56','#e1c79c'],[1768,32,18,'#c9d6d2','#7d93a6','#cfb08e'],[1339,30,17,'#e9bd74','#a87f56','#d8b48c'],[362,34,20,'#e2815a','#a2505a','#e1c79c']])house(...h)
+  yield
   // Bushes, the sandy foot of the bank, and boats drawn up on it.
   for(let x=0;x<FW;x+=15+rnd()*26)crown(x,A-7,12+rnd()*12,6+rnd()*6,t,2)
   for(let i=0;i<420;i++){g.globalAlpha=.75;pull(g,rnd()*FW,A+1+rnd()*9,20+rnd()*70,0,2+rnd()*3,pick(['#f0d3a0','#d9b288','#b48c7c','#8d7480']))}g.globalAlpha=1
   for(const x of [560,905,1290,1560,1810]){g.fillStyle='#3a2c3a';g.beginPath();g.moveTo(x-22,A-1);g.quadraticCurveTo(x,A+12,x+22,A-1);g.quadraticCurveTo(x,A+4,x-22,A-1);g.fill();g.fillStyle='#d8a862';g.beginPath();g.ellipse(x-2,A+2,9,6,0,PI,TAU);g.fill()}
+  yield
   // Cards for the river: the old paddle steamer, and two boats under sail far out.
   const hullAt=(x,y,w,h,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x-w/2,y-h);g.quadraticCurveTo(x-w*.36,y,x-w*.2,y);g.lineTo(x+w*.3,y);g.quadraticCurveTo(x+w*.42,y,x+w/2,y-h*1.15);g.lineTo(x-w/2,y-h);g.fill()}
   hullAt(170,1000,300,30,'#7a3f4c');g.fillStyle='#f6e6c6';g.fillRect(40,936,250,36);g.fillStyle='#c9b7c4';g.fillRect(60,936,230,8);g.fillStyle='#fdf0d2';g.fillRect(62,904,196,32);g.fillStyle='#c9b7c4';g.fillRect(74,904,184,7)
@@ -300,7 +309,7 @@ const parts={thatch:[0,0,512,512],mat:[512,0,512,256],hood:[512,256,512,256],mud
   sail:[0,512,384,512],sail2:[384,512,384,512],plank:[768,512,256,256],net:[768,768,256,256],saree0:[1024,768,256,512],saree1:[1280,768,256,512],saree2:[1536,768,256,512],saree3:[1792,768,256,512],
   tea:[0,1024,768,144],ghat:[0,1168,512,128],wish:[512,1168,384,96],door:[0,1296,192,320],window:[192,1296,160,160],shutter:[192,1456,160,160],quilt:[352,1296,320,256],quilt2:[672,1296,320,256],hay:[0,1616,512,384],prow:[512,1616,512,128],kite:[1024,1280,256,256]}
 const letters=(g,text,x,y,size,color,wide)=>{g.font='700 '+size+'px Hind, sans-serif';g.textAlign='center';g.textBaseline='middle';const w=g.measureText(text).width,k=w>wide?wide/w:1;g.save();g.translate(x,y);g.scale(k,1);g.fillStyle=color;g.fillText(text,0,0);g.restore()}
-export function stuffs(){
+export function* stuffs(){
   const [e,glow]=sheet(A/2,A/2),[g,c]=sheet(A,A);e.fillStyle='#000';e.fillRect(0,0,A,A);e.scale(.5,.5);g.lineCap='round'
   const inside=(name,back,fn)=>{const [x,y,w,h]=parts[name];g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.translate(x,y);if(back){g.fillStyle=back;g.fillRect(0,0,w,h)}fn(w,h);g.restore()}
   const wash=(w,h,n,tones,wide,long,a,turn=.4)=>{for(let i=0;i<n;i++){g.globalAlpha=.16+rnd()*.3;pull(g,rnd()*w,rnd()*h,long*(.5+rnd()),a+(rnd()-.5)*turn,wide*(.4+rnd()),pick(tones))}g.globalAlpha=1}
@@ -310,38 +319,39 @@ export function stuffs(){
   const straw=(w,h,rows)=>{wash(w,h,160,['#7f6048','#987656','#655047'],26,120,PI/2,.3);for(let r=0;r<rows;r++){const y=r*h/rows,q=h/rows
     for(let i=0;i<w*.9;i++){const x=rnd()*w,l=q*(.5+rnd()*.75);g.strokeStyle=pick(['#d3b27c','#bd9563','#e6cd9c','#a07a54','#b08a66','#84654c']);g.globalAlpha=.55+rnd()*.4;g.lineWidth=1.3+rnd()*2.4;g.beginPath();g.moveTo(x,y+rnd()*q*.3);g.lineTo(x+(rnd()-.5)*12,y+l);g.stroke()}
     g.globalAlpha=.5;for(let i=0;i<w/14;i++)pull(g,i*14+rnd()*8,y+q*.98,22,0,5+rnd()*7,pick(['#5b4358','#6d4f50']));g.globalAlpha=1}}
-  inside('thatch','#947253',(w,h)=>straw(w,h,6));inside('hay','#a98555',(w,h)=>straw(w,h,3))
+  yield;inside('thatch','#947253',(w,h)=>straw(w,h,6));yield;inside('hay','#a98555',(w,h)=>straw(w,h,3))
   // Split bamboo woven in herringbone.
   const woven=(w,h,a,b,dark,q)=>{wash(w,h,40,[a,b],30,120,0);for(let y=0;y<h/q+1;y++)for(let x=0;x<w/q+1;x++){const up=(x+y)%4<2;g.fillStyle=pick(up?[a,'#d9b878',a]:[b,'#a88450',b]);g.fillRect(x*q,y*q,q*(up?.8:1),q*(up?1:.8));g.fillStyle=dark;g.fillRect(x*q+(up?q*.8:0),y*q+(up?0:q*.8),up?2.4:q,up?q:2.4)}}
-  inside('mat','#b8935a',(w,h)=>{woven(w,h,'#cdaa6a','#b48e56','#6b4d3c99',13);for(let x=0;x<w;x+=64){g.fillStyle='#8f6c40';g.fillRect(x,0,9,h);g.fillStyle='#e2c27e';g.fillRect(x,0,3,h)}eaves(w,h,.62)})
-  inside('hood','#a98448',(w,h)=>{woven(w,h,'#c29a58','#a47c48','#5b3f3899',11);for(let y=0;y<h;y+=42){g.fillStyle='#6b4a32';g.fillRect(0,y,w,6);g.fillStyle='#e0bc74';g.fillRect(0,y,w,2)}})
+  yield;inside('mat','#b8935a',(w,h)=>{woven(w,h,'#cdaa6a','#b48e56','#6b4d3c99',13);for(let x=0;x<w;x+=64){g.fillStyle='#8f6c40';g.fillRect(x,0,9,h);g.fillStyle='#e2c27e';g.fillRect(x,0,3,h)}eaves(w,h,.62)})
+  yield;inside('hood','#a98448',(w,h)=>{woven(w,h,'#c29a58','#a47c48','#5b3f3899',11);for(let y=0;y<h;y+=42){g.fillStyle='#6b4a32';g.fillRect(0,y,w,6);g.fillStyle='#e0bc74';g.fillRect(0,y,w,2)}})
   // Mud plaster with an alpona: white rice paste drawn by hand on red clay.
   const lotus=(x,y,r,col)=>{g.strokeStyle=g.fillStyle=col;g.lineWidth=r*.09;for(let i=0;i<8;i++){g.save();g.translate(x,y);g.rotate(i*TAU/8);g.beginPath();g.moveTo(0,-r*.25);g.quadraticCurveTo(r*.3,-r*.6,0,-r);g.quadraticCurveTo(-r*.3,-r*.6,0,-r*.25);g.stroke();g.beginPath();g.arc(0,-r*1.18,r*.07,0,TAU);g.fill();g.restore()}g.beginPath();g.arc(x,y,r*.16,0,TAU);g.fill();g.beginPath();g.arc(x,y,r*1.36,0,TAU);g.stroke()}
   const vine=(w,y,col)=>{g.strokeStyle=g.fillStyle=col;g.lineWidth=3.4;g.beginPath();for(let x=0;x<=w;x+=6)g.lineTo(x,y+9*Math.sin(x*TAU/64));g.stroke();for(let x=16;x<w;x+=32){const s=Math.sin(x*TAU/64)>0?-1:1;for(const o of [-8,0,8]){g.beginPath();g.ellipse(x+o,y+s*(10+(o?0:5)),3,6.5,o*.07,0,TAU);g.fill()}}}
-  for(const name of ['mud','mudside'])inside(name,'#cf9f72',(w,h)=>{wash(w,h,240,['#e0b688','#bd8a62','#d9a878','#c08c6c','#eac79a'],22,110,0,1.4);g.fillStyle='#9c4a35';g.fillRect(0,h*.72,w,h*.28);
+  yield;for(const name of ['mud','mudside'])inside(name,'#cf9f72',(w,h)=>{wash(w,h,240,['#e0b688','#bd8a62','#d9a878','#c08c6c','#eac79a'],22,110,0,1.4);g.fillStyle='#9c4a35';g.fillRect(0,h*.72,w,h*.28);
     g.save();g.beginPath();g.rect(0,h*.72,w,h*.28);g.clip();wash(w,h,120,['#b45a3e','#84393a','#a5523c'],18,90,0,.6);g.restore();vine(w,h*.68,'#fff3da');g.fillStyle='#fff3da';g.fillRect(0,h*.725,w,4);for(let x=0;x<w;x+=22){g.beginPath();g.moveTo(x,h*.735);g.lineTo(x+11,h*.79);g.lineTo(x+22,h*.735);g.fill()}
     if(name==='mudside'){lotus(w*.26,h*.40,34,'#fff3da');lotus(w*.76,h*.40,34,'#fff3da')}else for(const x of [.08,.92])lotus(w*x,h*.45,25,'#fff3da');eaves(w,h,.5)})
   const sheetMetal=(w,h,base,tones,rust)=>{g.fillStyle=base;g.fillRect(0,0,w,h);wash(w,h,120,tones,28,130,PI/2,.2);for(let x=0;x<w;x+=16){g.fillStyle='#4a567099';g.fillRect(x,0,5,h);g.fillStyle='#ffffff55';g.fillRect(x+8,0,3,h)}for(let i=0;i<rust;i++){const x=rnd()*w;g.globalAlpha=.4;pull(g,x,rnd()*h,30+rnd()*120,PI/2,4+rnd()*14,pick(['#b5623a','#8f4a38','#d2844a']),.02)}g.globalAlpha=1;for(const y of [h*.02,h*.5]){g.fillStyle='#3b425a88';g.fillRect(0,y,w,5)}}
-  inside('tin','',(w,h)=>sheetMetal(w,h,'#a9b9be',['#c4d0cf','#8b9dab','#b5c4c4'],34));inside('rust','',(w,h)=>sheetMetal(w,h,'#b8785a',['#cf8a62','#9a5a50','#d9a27a'],90))
+  yield;inside('tin','',(w,h)=>sheetMetal(w,h,'#a9b9be',['#c4d0cf','#8b9dab','#b5c4c4'],34));inside('rust','',(w,h)=>sheetMetal(w,h,'#b8785a',['#cf8a62','#9a5a50','#d9a27a'],90))
   // Sails sewn from old cloth: one rust and ochre, one indigo.
   const patched=(w,h,main,odd)=>{for(let j=0;j<6;j++)for(let i=0;i<4;i++){g.fillStyle=pick((i*3+j*5)%7===2?odd:main);g.fillRect(i*w/4,j*h/6,w/4+1,h/6+1)}wash(w,h,160,['#fff6d6','#5a2f4a',main[0]],16,80,PI/2,.3);g.strokeStyle='#4a2838aa';g.lineWidth=3;g.setLineDash([9,7]);for(let j=0;j<6;j++)for(let i=0;i<4;i++)g.strokeRect(i*w/4+4,j*h/6+4,w/4-8,h/6-8);g.setLineDash([])}
-  inside('sail','',(w,h)=>patched(w,h,['#cf5a34','#dd7038','#b94a34','#e4883f'],['#f0d290','#4a8a90','#edb03e']));inside('sail2','',(w,h)=>patched(w,h,['#2f6f8a','#3a8495','#285c7c','#4a98a0'],['#f0d290','#d9623c','#edb03e']))
-  inside('plank','#8a6544',(w,h)=>{for(let i=0;i<8;i++){g.fillStyle=pick(['#94704c','#7c5a40','#a57e54','#6f5040']);g.fillRect(0,i*32,w,30);g.fillStyle='#38262e';g.fillRect(0,i*32+29,w,3)}wash(w,h,90,['#d0a872','#5b4038'],3,80,0,.04)})
-  inside('net','',(w,h)=>{g.clearRect(0,0,w,h);for(const [c1,o] of [['#6f7f8c',2],['#f4ecd2',0]]){g.strokeStyle=c1;g.lineWidth=2.6;for(let i=-16;i<34;i++){g.beginPath();g.moveTo(i*16,o);g.lineTo(i*16+h,h+o);g.moveTo(i*16,h+o);g.lineTo(i*16+h,o);g.stroke()}}g.fillStyle='#d9c48c';g.fillRect(0,0,w,7);g.fillStyle='#d9502e';for(let i=0;i<9;i++)g.fillRect(i*30,0,13,11)})
+  yield;inside('sail','',(w,h)=>patched(w,h,['#cf5a34','#dd7038','#b94a34','#e4883f'],['#f0d290','#4a8a90','#edb03e']));inside('sail2','',(w,h)=>patched(w,h,['#2f6f8a','#3a8495','#285c7c','#4a98a0'],['#f0d290','#d9623c','#edb03e']))
+  yield;inside('plank','#8a6544',(w,h)=>{for(let i=0;i<8;i++){g.fillStyle=pick(['#94704c','#7c5a40','#a57e54','#6f5040']);g.fillRect(0,i*32,w,30);g.fillStyle='#38262e';g.fillRect(0,i*32+29,w,3)}wash(w,h,90,['#d0a872','#5b4038'],3,80,0,.04)})
+  yield;inside('net','',(w,h)=>{g.clearRect(0,0,w,h);for(const [c1,o] of [['#6f7f8c',2],['#f4ecd2',0]]){g.strokeStyle=c1;g.lineWidth=2.6;for(let i=-16;i<34;i++){g.beginPath();g.moveTo(i*16,o);g.lineTo(i*16+h,h+o);g.moveTo(i*16,h+o);g.lineTo(i*16+h,o);g.stroke()}}g.fillStyle='#d9c48c';g.fillRect(0,0,w,7);g.fillStyle='#d9502e';for(let i=0;i<9;i++)g.fillRect(i*30,0,13,11)})
   // Sarees: a field of one strong colour, small flowers, and a broad border with a worked end (anchal).
-  for(const [i,[a,b,d]] of [['#d8262f','#f4c542','#fff0c8'],['#0f7f78','#f08a2c','#fbe6a6'],['#f0a81e','#b0243e','#fff4d6'],['#5b2f8c','#f05f86','#ffe08a']].entries())inside('saree'+i,a,(w,h)=>{
+  yield;for(const [i,[a,b,d]] of [['#d8262f','#f4c542','#fff0c8'],['#0f7f78','#f08a2c','#fbe6a6'],['#f0a81e','#b0243e','#fff4d6'],['#5b2f8c','#f05f86','#ffe08a']].entries())inside('saree'+i,a,(w,h)=>{
     wash(w,h,120,[a,'#ffffff','#2b1440',a],14,130,PI/2,.2);g.fillStyle=d;for(let y=14;y<h*.76;y+=30)for(let x=y%60>30?34:50;x<w-30;x+=32){g.beginPath();g.arc(x,y,3.2,0,TAU);g.fill()}
     for(const x of [0,w-22]){g.fillStyle=b;g.fillRect(x,0,22,h);g.fillStyle=d;for(let y=4;y<h;y+=14){g.beginPath();g.moveTo(x+4,y);g.lineTo(x+11,y+7);g.lineTo(x+18,y);g.lineTo(x+11,y-7);g.fill()}}
     g.fillStyle=b;g.fillRect(0,h*.78,w,h*.22);g.fillStyle=d;for(const y of [.795,.86,.93])g.fillRect(0,h*y,w,5);g.fillStyle=a;for(let x=12;x<w;x+=26){g.beginPath();g.ellipse(x,h*.90,8,13,0,0,TAU);g.fill()}})
   const board=(name,back,front,text,size)=>inside(name,back,(w,h)=>{wash(w,h,50,[back,'#ffffff','#20304a'],14,120,0,.1);g.strokeStyle=front;g.lineWidth=5;g.strokeRect(7,7,w-14,h-14);for(const s of [0,1])for(const t of [0,1])lotus(30+s*(w-60),24+t*(h-48),9,front);letters(g,text,w/2,h*.55,size,front,w-110);wash(w,h,16,['#7a5a48'],2,60,0,.2)})
-  board('tea','#0c6f6a','#ffe9a6','নদীর পাড় টি স্টল',84);board('ghat','#f2b92c','#8a1a1c','খেয়া ঘাট',74);board('wish','#1b4f96','#ffe27a','মায়ের দোয়া',52)
-  inside('door','#6b4a34',(w,h)=>{g.fillStyle='#24182a';g.fillRect(12,12,w-24,h);g.fillStyle='#d9502e';g.fillRect(12,12,w*.36,h);g.fillStyle='#f4c542';for(let y=30;y<h;y+=34)g.fillRect(12,y,w*.36,5);wash(w*.36,h,20,['#8f2a3a','#f08a5c'],7,120,PI/2,.1)})
+  yield;board('tea','#0c6f6a','#ffe9a6','নদীর পাড় টি স্টল',84);board('ghat','#f2b92c','#8a1a1c','খেয়া ঘাট',74);board('wish','#1b4f96','#ffe27a','মায়ের দোয়া',52)
+  yield;inside('door','#6b4a34',(w,h)=>{g.fillStyle='#24182a';g.fillRect(12,12,w-24,h);g.fillStyle='#d9502e';g.fillRect(12,12,w*.36,h);g.fillStyle='#f4c542';for(let y=30;y<h;y+=34)g.fillRect(12,y,w*.36,5);wash(w*.36,h,20,['#8f2a3a','#f08a5c'],7,120,PI/2,.1)})
   inside('window','#94703c',(w,h)=>{g.fillStyle='#24182a';g.fillRect(14,14,w-28,h-28);g.fillStyle='#b98f4c';for(let i=1;i<6;i++)g.fillRect(14+i*22,14,6,h-28)})
   inside('shutter','#1f7a78',(w,h)=>{for(let y=12;y<h-10;y+=16){g.fillStyle='#165a62';g.fillRect(12,y,w-24,8);g.fillStyle='#46a398';g.fillRect(12,y,w-24,3)}g.fillStyle='#14484f';g.fillRect(w/2-3,0,6,h)})
-  for(const [name,back] of [['quilt','#b02a48'],['quilt2','#1f6f86']])inside(name,back,(w,h)=>{for(let j=0;j<4;j++)for(let i=0;i<5;i++)lotus(i*64+32,j*64+32,19,pick(['#fff0c8','#f4c542','#f7a3a0','#9fd6b0']));g.strokeStyle='#fff8';g.lineWidth=2;g.setLineDash([5,5]);for(let j=0;j<=8;j++){g.beginPath();g.moveTo(0,j*32);g.lineTo(w,j*32);g.stroke()}g.setLineDash([])})
+  yield;for(const [name,back] of [['quilt','#b02a48'],['quilt2','#1f6f86']])inside(name,back,(w,h)=>{for(let j=0;j<4;j++)for(let i=0;i<5;i++)lotus(i*64+32,j*64+32,19,pick(['#fff0c8','#f4c542','#f7a3a0','#9fd6b0']));g.strokeStyle='#fff8';g.lineWidth=2;g.setLineDash([5,5]);for(let j=0;j<=8;j++){g.beginPath();g.moveTo(0,j*32);g.lineTo(w,j*32);g.stroke()}g.setLineDash([])})
   // The painted end of a boat: bands, a row of petals and the eye that finds the way.
   inside('prow','#d9392e',(w,h)=>{g.fillStyle='#f4c542';g.fillRect(0,0,w,16);g.fillRect(0,h-20,w,20);g.fillStyle='#0f7f78';g.fillRect(0,20,w*.30,h-44);g.fillStyle='#fff0c8';for(let i=0;i<5;i++){g.beginPath();g.ellipse(20+i*30,h*.5,10,24,0,0,TAU);g.fill()}for(let i=0;i<7;i++)lotus(w*.40+i*22,h*.5,7,'#ffe08a');const x=w*.84,y=h*.48;g.fillStyle='#fff8e8';g.beginPath();g.ellipse(x,y,44,30,0,0,TAU);g.fill();g.fillStyle='#17131f';g.beginPath();g.arc(x+6,y,18,0,TAU);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(x,y-7,6,0,TAU);g.fill();g.strokeStyle='#17131f';g.lineWidth=6;g.beginPath();g.ellipse(x,y,46,32,0,0,TAU);g.stroke()})
   inside('kite','#d9262f',(w,h)=>{g.fillStyle='#fbe6a6';g.fillRect(w/2,0,w/2,h/2);g.fillRect(0,h/2,w/2,h/2);lotus(w/2,h/2,34,'#0f7f78')})
+  yield
   // Light: signs, doors and windows, and a warm bloom through the woven walls.
   const shine=(name,a,tone,own=true)=>{const [x,y,w,h]=parts[name];e.globalAlpha=a;if(own){e.drawImage(c,x,y,w,h,x,y,w,h);e.globalAlpha=1;e.globalCompositeOperation='multiply';e.fillStyle=tone;e.fillRect(x,y,w,h);e.globalCompositeOperation='source-over'}
     else{const q=e.createRadialGradient(x+w*.55,y+h*.35,3,x+w/2,y+h/2,Math.max(w,h)*.7);q.addColorStop(0,tone);q.addColorStop(1,'#5a2408');e.fillStyle=q;e.fillRect(x+12,y+12,w-24,h-24)}e.globalAlpha=1}

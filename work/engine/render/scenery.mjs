@@ -44,7 +44,7 @@ function soften(a, w, h, s) {
   for (let y = 0; y < h; y++) for (let k = 0; k < n; k++) { const c = K[k]; let q = Math.min(h - 1, Math.max(0, y + k - R)) * w; for (let x = 0, o = y * w; x < w; x++) out[o++] += mid[q++] * c; } return out;
 }
 /** What the light passes through on its way to the pitch: flags, window bars, leaves; by night the pools of the bulbs. White = lit. `at(x,z)` maps a spot on the pitch to a pixel. Each layer is one colour, drawn sharp and softened in one go: blurring shape by shape takes seconds, and some phones cannot blur while they paint. */
-export function cookie(night, matrix) {
+export function* cookie(night, matrix) {
   const n = 512, [c, g] = canvas(n, n), r = rng(41), v = new THREE.Vector4(), at = (x, z) => { v.set(x, 0, z, 1).applyMatrix4(matrix); return [(v.x / v.w) * n, (1 - v.y / v.w) * n]; }, im = g.createImageData(n, n), D = im.data; let x0 = 0, y0 = 0, x1 = 0, y1 = 0;
   const ink = (a) => (g.fillStyle = `rgba(0,0,0,${a})`), base = (R, G, B) => { for (let i = 0; i < D.length; i += 4) { D[i] = R; D[i + 1] = G; D[i + 2] = B; D[i + 3] = 255; } };
   const layer = (R, G, B, s, draw) => {
@@ -55,12 +55,12 @@ export function cookie(night, matrix) {
   const oval = (cx, cz, rx, rz) => poly(Array.from({ length: 40 }, (_, i) => [cx + Math.cos((i / 40) * TAU) * rx, cz + Math.sin((i / 40) * TAU) * rz])), leaves = (cx, cz, R0, k) => { for (let i = 0; i < k; i++) { const a = r() * TAU, d = Math.sqrt(r()) * R0, x = cx + Math.cos(a) * d * 1.3, z = cz + Math.sin(a) * d * 0.8, t = r() * TAU, s = r.range(0.35, 0.85), dx = Math.cos(t) * s, dz = Math.sin(t) * s; ink(r.range(0.45, 0.85)); poly([[x - dx, z - dz], [x - dz * 0.42, z + dx * 0.42], [x + dx, z + dz], [x + dz * 0.42, z - dx * 0.42]]); } };
   if (!night) {
     base(59, 49, 72); layer(255, 240, 215, 11, () => { ink(0.72); poly([[-30, -10], [30, -10], [30, -24], [-30, -24]]); });
-    for (const odd of [0, 1]) layer(255, 255, 255, 2, () => { ink(1); for (const [i, x] of [-20.6, -11.3, -2, 7.3].entries()) for (const [j, [z0, z1]] of [[-8.6, -2.1], [-1.75, 4.9]].entries()) { if ((i + j) % 2 !== odd) continue; const q = (z) => x - z * 0.42; poly([[q(z0), z0], [q(z0) + 8.75, z0], [q(z1) + 8.75, z1], [q(z1), z1]]); } });
-    layer(64, 52, 76, 1.25, () => { leaves(-9.5, -4.6, 3.6, 78); leaves(9.4, 1.6, 3.3, 62); leaves(1.6, -6.6, 2.4, 30); leaves(-3.4, 5.0, 3.4, 60); });
-    layer(30, 26, 46, 1.5, () => { for (const [z0, z1, sag] of [[-6.4, -4.2, 1.5], [1.6, 3.4, 1.6]]) { const P = (t) => [lerp(-15, 15, t), lerp(z0, z1, t) + sag * 4 * t * (1 - t)]; ink(0.6); for (let i = 0; i < 24; i++) bar(...P(i / 24), ...P((i + 1) / 24), 0.05); ink(0.62); for (let i = 0; i < 17; i++) { const [x, z] = P((i + 0.5) / 17); poly([[x - 0.5, z], [x + 0.5, z + 0.04], [x - 1.0, z - 1.05]]); } } });
+    yield; for (const odd of [0, 1]) layer(255, 255, 255, 2, () => { ink(1); for (const [i, x] of [-20.6, -11.3, -2, 7.3].entries()) for (const [j, [z0, z1]] of [[-8.6, -2.1], [-1.75, 4.9]].entries()) { if ((i + j) % 2 !== odd) continue; const q = (z) => x - z * 0.42; poly([[q(z0), z0], [q(z0) + 8.75, z0], [q(z1) + 8.75, z1], [q(z1), z1]]); } });
+    yield; layer(64, 52, 76, 1.25, () => { leaves(-9.5, -4.6, 3.6, 78); leaves(9.4, 1.6, 3.3, 62); leaves(1.6, -6.6, 2.4, 30); leaves(-3.4, 5.0, 3.4, 60); });
+    yield; layer(30, 26, 46, 1.5, () => { for (const [z0, z1, sag] of [[-6.4, -4.2, 1.5], [1.6, 3.4, 1.6]]) { const P = (t) => [lerp(-15, 15, t), lerp(z0, z1, t) + sag * 4 * t * (1 - t)]; ink(0.6); for (let i = 0; i < 24; i++) bar(...P(i / 24), ...P((i + 1) / 24), 0.05); ink(0.62); for (let i = 0; i < 17; i++) { const [x, z] = P((i + 0.5) / 17); poly([[x - 0.5, z], [x + 0.5, z + 0.04], [x - 1.0, z - 1.05]]); } } });
   } else {
-    base(40, 37, 58); layer(255, 255, 255, 9, () => { ink(0.8); oval(-6.6, 0.4, 8.4, 6.6); oval(6.6, 0.4, 8.4, 6.6); }); layer(255, 255, 255, 14, () => { ink(0.6); oval(0, 0.6, 13.6, 7.6); });
-    layer(34, 32, 52, 2, () => { ink(0.5); bar(-15, -1.4, 15, -0.6, 0.12); for (const x of [-10.5, -3.4, 3.6, 10.2]) oval(x, -1 + x * 0.027, 0.3, 0.3); });
+    base(40, 37, 58); layer(255, 255, 255, 9, () => { ink(0.8); oval(-6.6, 0.4, 8.4, 6.6); oval(6.6, 0.4, 8.4, 6.6); }); yield; layer(255, 255, 255, 14, () => { ink(0.6); oval(0, 0.6, 13.6, 7.6); });
+    yield; layer(34, 32, 52, 2, () => { ink(0.5); bar(-15, -1.4, 15, -0.6, 0.12); for (const x of [-10.5, -3.4, 3.6, 10.2]) oval(x, -1 + x * 0.027, 0.3, 0.3); });
   }
   g.putImageData(im, 0, 0); return tex(c, { srgb: false });
 }
