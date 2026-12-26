@@ -14,7 +14,7 @@ const crouch={px:0,py:-.17,pz:0,pitch:.16,yaw:0,roll:0,sp:.34,sy:0,sr:0,hp:-.35,
 const ready={...crouch,py:-.1,kL:.7,kR:.7,lLf:.42,lRf:.42}
 export const MOVES={
   // The leg out to the side, as in a kung-fu film. He leans far away from it, lands on his other side and comes up on a knee.
-  gkKick:{dur:1.38,hit:.4,air:1,keys:[[0,crouch],
+  gkKick:{dur:1.38,hit:.4,keys:[[0,crouch],
     [.1,{px:.05,py:-.3,roll:.22,sr:-.05,pitch:.12,sp:.3,yaw:.1,aLf:.3,aRf:.5,aLo:.8,aRo:.7,eL:.5,eR:.8,lLf:.8,lLo:.4,kL:1.4,lRf:.3,lRo:.4,kR:.8,fR:.4}],
     [.22,{px:0,py:.02,roll:-.2,sr:-.15,hr:.15,pitch:0,sp:.15,yaw:.05,aLf:.5,aLo:1.1,eL:.6,aRf:.2,aRo:1.2,eR:.5,lLf:.9,lLo:.7,kL:1.5,fL:0,lRf:.25,lRo:.15,kR:.7,fR:.7}],
     [.32,{py:.14,roll:-.62,sr:-.2,hr:.35,lLf:.4,lLo:1,kL:.6,lRf:.55,lRo:.2,kR:1.5}],
@@ -33,14 +33,14 @@ export const MOVES={
     [.92,{py:-.5,roll:-.05,pitch:.24,sp:.4,sr:0,hr:0,lLf:.95,lLo:.8,lLt:.1,kL:.95,fL:0,lRf:.55,lRo:.3,lRt:.2,kR:2.2,aLf:.8,aLo:.6,aRf:.9,aRo:.5,eL:.7,eR:.7}],
     [1.12,{py:-.33,pitch:.34,sp:.38,lLf:1.38,lLo:.2,kL:1.62,lRf:.35,lRo:.1,kR:1.95,aLf:.9,aLo:.4,aRf:.5,aRo:.6,eL:.8,eR:.6}],[1.35,ready]]},
   // Off one foot, both fists straight through the ball.
-  gkPunch:{dur:1,hit:.3,air:1,keys:[[0,crouch],
+  gkPunch:{dur:1,hit:.3,keys:[[0,crouch],
     [.12,{py:-.28,pitch:.12,sp:.3,hp:-.35,aLf:.9,aRf:.9,aLo:.25,aRo:.25,eL:2.1,eR:2.1,kL:1.35,kR:1.35,lLf:.85,lRf:.85}],
     [.21,{py:.04,pitch:.06,sp:.05,hp:-.4,aLf:1.6,aRf:1.6,aLo:.12,aRo:.12,eL:1.8,eR:1.8,lLf:.1,lLo:.08,kL:.2,fL:.7,lRf:.9,lRo:.08,kR:1.4}],
     [.3,{py:.2,pitch:.14,sp:.12,hp:-.4,aLf:2.2,aRf:2.2,aLo:.05,aRo:.05,eL:.08,eR:.08,lLf:-.15,kL:.3,fL:.7,lRf:1.05,kR:1.6}],
     [.44,{py:.06,pitch:.2,sp:.2,aLf:1.7,aRf:1.7,eL:.25,eR:.25,lLf:.05,lRf:.6,kR:1}],
     [.6,{py:-.22,pitch:.16,sp:.34,hp:-.3,aLf:1,aRf:1,eL:1.2,eR:1.2,aLo:.5,aRo:.5,lLf:.75,kL:1.15,fL:0,lRf:.7,kR:1.15,fR:0,lLo:.2,lRo:.2}],[.8,crouch],[1,crouch]]},
   // He throws himself forward under the ball, and his heels come up over his back and kick it away.
-  gkScorpion:{dur:1.8,hit:.42,air:1,keys:[[0,crouch],
+  gkScorpion:{dur:1.8,hit:.42,keys:[[0,crouch],
     [.12,{py:-.34,pitch:.4,sp:.4,hp:-.6,aLf:-.6,aRf:-.6,aLo:.5,aRo:.5,eL:.3,eR:.3,lLf:1,lRf:1,kL:1.6,kR:1.6}],
     [.24,{py:-.04,pitch:.85,sp:.05,hp:-.65,aLf:1.6,aRf:1.6,aLo:.4,aRo:.4,eL:.3,eR:.3,lLf:.1,lRf:.1,kL:.35,kR:.35,fL:.8,fR:.8}],
     [.34,{py:-.02,pz:.05,pitch:1.38,sp:-.3,hp:-.6,aLf:2.2,aRf:2.2,lLf:-.35,lRf:-.35,lLo:.15,lRo:.15,lLt:0,lRt:0,kL:1.2,kR:1.2,fL:.3,fR:.3}],
@@ -58,7 +58,7 @@ export const SAVES=new Map([
   {id:84,key:'splits',name:['Splits save','স্প্লিট সেভ'],stars:4,high:[0,.6],clip:'gkSplit',by:'foot',beside:.82,away:[5.5,4,2.4],fall:true},
   {id:85,key:'safe',name:['Safe hands','নিরাপদ হাত'],stars:3,side:false,high:[0,9],by:'hands'},
   {id:86,key:'punch',name:['Double punch','জোড়া ঘুষি'],stars:3,side:false,high:[1.05,9],clip:'gkPunch',by:'fists',away:[8,2.5,4.4]},
-  {id:87,key:'scorpion',name:['Scorpion kick','বিচ্ছু কিক'],stars:5,side:false,high:[.85,1.95],clip:'gkScorpion',by:'heels',away:[7.5,2,4],fall:true}
+  {id:87,key:'scorpion',name:['Scorpion save','বিচ্ছু সেভ'],stars:5,side:false,high:[.85,1.95],clip:'gkScorpion',by:'heels',away:[7.5,2,4],fall:true}
 ].map(s=>[s.id,s]))
 const fits=(s,side,y)=>(s.side===undefined||s.side===side)&&y>=s.high[0]&&y<=s.high[1]
 /** The save of this scene. An older page may send none: then the usual one. */

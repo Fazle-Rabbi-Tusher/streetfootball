@@ -54,20 +54,26 @@ function blown(scene){
 // ---- The ground: one big picture, small stones over it, and puddles that mirror the houses and the sky.
 const flat=(scene,w,h,mat,x,y,z)=>{const m=shape(scene,new T.PlaneGeometry(w,h),mat,x,y,z);m.rotation.x=-PI/2;m.castShadow=false;return m}
 // What stands along the far side is looked at once from low down in the middle of the pitch, when it is there and
-// whenever the hour changes, and the puddles find it again in that picture. Players are not in it.
+// whenever the hour changes, and the puddles find it again in that picture. Players are not in it. A camera that looks along the
+// lane sees its ends in the water, which are not in that picture: they come from a smaller one that looks all round, one side a frame.
+const EYES=[0,.6,0],ENDS=[25,-36,30] // from where it looks round; and how far off the right end, the left end and what lies behind the viewer are taken to be
 class Glass{
   constructor(){
     this.rt=new T.WebGLRenderTarget(1024,512,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});this.cam=new T.PerspectiveCamera(56,2,.5,120);this.cam.position.set(0,.6,Z*K);this.cam.lookAt(0,8.4,FRONT*K)
-    this.m=new T.Matrix4();this.uniforms={tGlass:{value:this.rt.texture},uGlass:{value:this.m}};this.age=0;this.hour=-1;this.busy=false;this.hidden=[]
+    this.all=new T.WebGLCubeRenderTarget(384,{type:T.HalfFloatType});const e=this.eyes=new T.CubeCamera(.5,120,this.all);e.position.set(...EYES);e.coordinateSystem=T.WebGLCoordinateSystem;e.updateCoordinateSystem();e.updateMatrixWorld(true)
+    this.m=new T.Matrix4();this.uniforms={tGlass:{value:this.rt.texture},uGlass:{value:this.m},tRound:{value:this.all.texture}};this.age=this.left=this.turn=0;this.hour=-1;this.busy=false;this.hidden=[]
   }
   look(r,scene,ground){
-    if(this.busy||(++this.age!==3&&this.age!==40&&Math.abs(night.value-this.hour)<.02))return
-    this.busy=true;this.hour=night.value;const {cam}=this,was=r.getRenderTarget(),auto=r.shadowMap.autoUpdate,off=[ground,...this.hidden].filter(m=>m.visible)
+    if(this.busy)return
+    const fresh=++this.age===3||this.age===40||Math.abs(night.value-this.hour)>=.02;if(fresh){this.hour=night.value;this.left=5}else if(!this.left)return
+    this.busy=true;const {cam}=this,was=r.getRenderTarget(),auto=r.shadowMap.autoUpdate,off=[ground,...this.hidden].filter(m=>m.visible)
     // The players, the ball and the marks are thrown in with whatever is not part of the place.
     for(const m of scene.children)if(m.visible&&!m.userData.place&&!m.isLight&&m.renderOrder!==9)off.push(m)
     cam.updateMatrixWorld();this.m.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse)
     for(const m of off)m.visible=false
-    r.shadowMap.autoUpdate=false;r.setRenderTarget(this.rt);r.clear();r.render(scene,cam);r.setRenderTarget(was);r.shadowMap.autoUpdate=auto
+    const draw=(cam,to,side)=>{r.setRenderTarget(to,side);r.clear();r.render(scene,cam)};r.shadowMap.autoUpdate=false;if(fresh)draw(cam,this.rt)
+    // Never the one that looks down.
+    const side=[0,1,4,5,2][this.turn=(this.turn+1)%5];this.left--;draw(this.eyes.children[side],this.all,side);r.setRenderTarget(was);r.shadowMap.autoUpdate=auto
     for(const m of off)m.visible=true
     this.busy=false
   }
@@ -76,18 +82,21 @@ const WATER=`
   float deep=(1.-texture2D(map,vMapUv).a)*2.+brushAt(vPW*1.7)*.16+(texture2D(tGrit,vMapUv*vec2(32.,17.333)/3.).r-.5)*.3,pool=smoothstep(.5,.62,deep);
   if(pool>.001){
     vec3 r=reflect(-toEye,normalize(vec3(.0035*sin(vPW.x*7.+uClock*1.6)+.002*sin(vPW.z*17.-uClock*2.3),1.,.004*sin(vPW.z*9.+uClock*1.9))));
-    float t=(${(FRONT*K).toFixed(3)}-vPW.z)/min(r.z,-.05);vec4 q=uGlass*vec4(vPW+r*t,1.);vec3 mirror=texture2D(tGlass,clamp(q.xy/q.w,.004,.996)).rgb;
+    float t=(${(FRONT*K).toFixed(3)}-vPW.z)/min(r.z,-.05);vec4 q=uGlass*vec4(vPW+r*t,1.);vec2 g=q.xy/q.w,rim=min(g,1.-g);
+    vec3 way=vPW+r*min(((r.x>0.?${ENDS[0].toFixed(1)}:${ENDS[1].toFixed(1)})-vPW.x)/r.x,((r.z>0.?${ENDS[2].toFixed(1)}:${(FRONT*K).toFixed(3)})-vPW.z)/r.z)-vec3(${EYES.map(v=>v.toFixed(2))});
+    vec3 mirror=mix(textureCube(tRound,way).rgb,texture2D(tGlass,clamp(g,.004,.996)).rgb,smoothstep(.0,.06,min(rim.x,rim.y))*smoothstep(.05,.12,-r.z));
     float f=.15+.8*pow(1.-max(toEye.y,0.),2.2);
     c=mix(c,c*.2+mirror*f+uSun*.05*smoothstep(.5,.56,deep)*(1.-smoothstep(.56,.66,deep)),pool*.94);
   }`
 function* ground(scene){
   const map=yield* road(),stones=yield* grit(),glass=new Glass(),mat=new T.MeshLambertMaterial({map});map.anisotropy=8
-  repaint(mat,{key:'lane road',uniforms:{tGrit:{value:stones},...glass.uniforms},fragPars:'uniform sampler2D tGrit,tGlass;uniform mat4 uGlass;',
-    albedo:'diffuseColor.rgb*=.42+1.16*texture2D(tGrit,vMapUv*vec2(32.,17.333)/3.).r;',light:WATER})
-  mat.addEventListener('dispose',()=>{stones.dispose();glass.rt.dispose()})
+  repaint(mat,{key:'lane road',uniforms:{tGrit:{value:stones},...glass.uniforms},fragPars:'uniform sampler2D tGrit,tGlass;uniform samplerCube tRound;uniform mat4 uGlass;',
+    // The tar is darker and cooler than its dust; the chalk stays white.
+    albedo:'diffuseColor.rgb*=.42+1.16*texture2D(tGrit,vMapUv*vec2(32.,17.333)/3.).r;diffuseColor.rgb*=mix(vec3(.70,.72,.80),vec3(1.),smoothstep(.42,.72,diffuseColor.g));',light:WATER})
+  mat.addEventListener('dispose',()=>{stones.dispose();glass.rt.dispose();glass.all.dispose()})
   const main=flat(scene,32,1664/96,mat,0,0,0);main.onBeforeRender=(r,sc)=>glass.look(r,sc,main)
   // The lane beyond the pitch and the yards behind the houses.
-  const W=128,H=96,outer=flat(scene,W,H,repaint(new T.MeshLambertMaterial({color:0x8a7f76}),{key:'lane yards',uniforms:{tGrit:{value:stones}},fragPars:'uniform sampler2D tGrit;',albedo:'diffuseColor.rgb*=(.42+1.16*texture2D(tGrit,vPW.xz*.21).r)*(.8+.4*texture2D(tGrit,vPW.zx*.023).r);'}),0,-.014,0)
+  const W=128,H=96,outer=flat(scene,W,H,repaint(new T.MeshLambertMaterial({color:0x776e6b}),{key:'lane yards',uniforms:{tGrit:{value:stones}},fragPars:'uniform sampler2D tGrit;',albedo:'diffuseColor.rgb*=(.42+1.16*texture2D(tGrit,vPW.xz*.21).r)*(.8+.4*texture2D(tGrit,vPW.zx*.023).r);'}),0,-.014,0)
   return {main,outer,glass}
 }
 

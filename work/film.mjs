@@ -8,7 +8,8 @@
 //                                                         menu-day-wide, only these. Make them anew when the kids or Para Field change.
 // Options: pitch=0..3  night=1  lang=bn  size=1280x720  touch=1 (a phone)  play=0 (nobody plays for the person at the keyboard)
 //   frames=24  every=4 (steps of 1/60 s from one picture to the next)  cols=6  seed=1 (another number, another match)
-//   rate=4 (size of a video, in megabits a second)  menu=1 (the scene behind the menu in place of a match)
+//   rate=4 (size of a video, in megabits a second)  q=30 (in its place: every picture equally good; 24 very good and large, 36 small)
+//   menu=1 (the scene behind the menu in place of a match)
 //   do='...'  JavaScript that sets the scene before the first picture, with g (the match), v (the view) and step(n). For example
 //             do='g.duelCount=3;g.phase="play";g.startDuel("tackle",0,4)' or, to park the camera,
 //             do='v.director.hold={at:[2,1.2,4],look:[0,.9,0],fov:34}'
@@ -18,7 +19,7 @@ import fs from 'node:fs'
 import {chromium} from 'playwright-core'
 import {saveVideo} from './mp4.mjs'
 const [mode,out,...rest]=process.argv.slice(2),video=mode==='video'
-const o={pitch:2,night:0,lang:'en',size:'1280x720',touch:0,play:1,frames:mode==='still'?1:video?300:24,every:video?2:4,cols:6,seed:1,rate:4,menu:0,do:''},scenes=[o]
+const o={pitch:2,night:0,lang:'en',size:'1280x720',touch:0,play:1,frames:mode==='still'?1:video?300:24,every:video?2:4,cols:6,seed:1,rate:4,q:0,menu:0,do:''},scenes=[o]
 if(mode!=='menu')for(const a of rest){
   if(a==='+'){scenes.push({...o});continue}
   const i=a.indexOf('=');if(!(a.slice(0,i) in o))throw Error('Unknown option: '+a);scenes.at(-1)[a.slice(0,i)]=a.slice(i+1)
@@ -26,11 +27,11 @@ if(mode!=='menu')for(const a of rest){
 if(!['still','strip','video','menu'].includes(mode)||mode!=='menu'&&!out)throw Error('node film.mjs still|strip|video file [option=value ...]   or   node film.mjs menu [name ...]')
 const [w,h]=o.size.split('x').map(Number),fps=30
 
-// Plays for the person at the keyboard: runs at the ball, dribbles, passes, shoots and presses in duels, not always on time.
+// Plays for the person at the keyboard: runs at the ball, shows tricks, passes, lobs, shoots and presses in the scenes, not always on time.
 function autopilot(g){
   const old=g.update.bind(g),X=18.2,off=()=>{let s=0;for(let i=0;i<12;i++)s+=Math.random();return (s-6)*.075}
   const to=(x,z,sprint)=>{const m=Math.hypot(x,z)||1;return {x:x/m,z:z/m,sprint}}
-  let k={x:0,z:0},duel=null,plan=0,i=0,wait=0,aim=1
+  let k={x:0,z:0},duel=null,plan=0,i=0
   if(g.phase==='ready')g.action('pass',{x:0,z:1})
   g.update=dt=>{
     const p=g.user,b=g.b,u=g.duel,fast=i%600<360
@@ -40,12 +41,13 @@ function autopilot(g){
       if(g.owner===p){
         const foe=g.closest(g.team(1),p),near=Math.hypot(foe.x-p.x,foe.z-p.z)
         k=to(X-p.x,-p.z*.5+(near<2.6&&foe.x>p.x?(p.z>foe.z?1:-1)*6:0),fast)
-        if(g.charging){if(g.charge>wait)g.action('release',{x:1,z:aim})}
-        else if(X-b.x<8&&Math.abs(p.z)<6){aim=Math.random()<.5?-.8:.8;wait=.3+Math.random()*.5;g.action('shoot',k)}
-        else if(near<2.2&&Math.random()<.22||p.held>2.5&&Math.random()<.14)g.action('pass',{x:1,z:Math.random()*2-1})
+        if(X-b.x<9&&Math.abs(p.z)<6)g.action('shoot',{x:1,z:Math.random()<.5?-.8:.8})
+        else if(p.x>0&&Math.abs(p.z)>3.5&&Math.random()<.3)g.action('lob',{x:1,z:-Math.sign(p.z)})
+        else if(Math.random()<(near<2.6?.3:.1))g.action('skill',k)
+        else if(near<2.6&&Math.random()<.3||p.held>2.5&&Math.random()<.14)g.action('pass',{x:1,z:Math.random()*2-1})
       }else{
         k=to(b.x+b.vx*.2-p.x,b.z+b.vz*.2-p.z,fast)
-        if(g.owner?.team===1&&Math.hypot(b.x-p.x,b.z-p.z)<1.7&&Math.random()<.6)g.action(Math.random()<.2?'slide':'shoot',k)
+        if(g.owner?.team===1&&Math.hypot(b.x-p.x,b.z-p.z)<3&&Math.random()<.5)g.action(Math.random()<.3?'skill':'shoot',k)
       }
       if(g.owner===g.keeper(0)&&Math.random()<.1)g.action('pass',{x:1,z:0})
     }
@@ -53,7 +55,7 @@ function autopilot(g){
   }
 }
 // Collects pictures and packs them as H.264 in the browser, which has the encoder.
-async function recorder([w,h,fps,rate]){
+async function recorder([w,h,fps,rate,q]){
   const text=a=>{let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
   const S=window.film={n:0,list:[]},c=document.createElement('canvas');c.width=w;c.height=h;const d=c.getContext('2d',{alpha:false})
   const enc=new VideoEncoder({error:e=>{S.error=e.message},output(ch,m){
@@ -61,11 +63,11 @@ async function recorder([w,h,fps,rate]){
     const a=new Uint8Array(ch.byteLength);ch.copyTo(a);S.list.push({key:ch.type==='key',time:ch.timestamp,data:text(a)})
   }})
   // The high profile looks better at the same size. Where the encoder does not have it, the plainest does.
-  const how=codec=>({codec,width:w,height:h,bitrate:rate*1e6,framerate:fps,avc:{format:'avc'}}),high=how('avc1.640028')
+  const how=codec=>({codec,width:w,height:h,framerate:fps,...q?{bitrateMode:'quantizer'}:{bitrate:rate*1e6},avc:{format:'avc'}}),high=how('avc1.640028')
   enc.configure((await VideoEncoder.isConfigSupported(high)).supported?high:how('avc1.42001f'))
   S.add=async list=>{for(const jpg of list){
     d.drawImage(await createImageBitmap(await (await fetch('data:image/jpeg;base64,'+jpg)).blob()),0,0,w,h)
-    const f=new VideoFrame(c,{timestamp:Math.round(S.n*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(f,{keyFrame:S.n++%60===0});f.close()
+    const f=new VideoFrame(c,{timestamp:Math.round(S.n*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(f,{keyFrame:S.n++%60===0,...q?{avc:{quantizer:q}}:{}});f.close()
     if(enc.encodeQueueSize>6)await new Promise(r=>enc.addEventListener('dequeue',r,{once:true}))
   }}
   S.end=async()=>{await enc.flush();if(S.error)throw Error(S.error);return {setup:S.setup,list:S.list}}
@@ -84,7 +86,8 @@ async function play(o,take){
   if(+o.menu){
     await page.waitForFunction(()=>document.body.classList.contains('alive'),null,{timeout:120000});await page.waitForTimeout(1000)
     await page.evaluate(()=>{const s=checkGame.scene;s.hand=true;s.m.t=0;checkGame.step=n=>s.step(n/60)})
-  }else await page.click('#play')
+  // Stopped before it begins, so that it goes the same way every time, however fast this computer is.
+  }else{await page.evaluate(()=>{checkGame.manual=true});await page.click('#play')}
   if(!+o.menu)await page.waitForFunction(()=>window.checkGame?.game&&document.getElementById('loading').hidden,null,{timeout:120000})
   if(!+o.menu)await page.evaluate(async([script,pilot,seed])=>{
     const C=checkGame,go=n=>C.step(n);C.manual=true;go(20);if(pilot)(0,eval)('('+pilot+')')(C.game)
@@ -147,7 +150,7 @@ try{
   if(mode==='menu')await menu([out,...rest].filter(Boolean))
   else{
     const sheet=await browser.newPage();await sheet.goto(new URL('index.html',import.meta.url).href)
-    if(video)await sheet.evaluate(recorder,[w&~1,h&~1,fps,+o.rate])
+    if(video)await sheet.evaluate(recorder,[w&~1,h&~1,fps,+o.rate,+o.q])
     const take=async()=>{if(video)await sheet.evaluate(l=>film.add(l),shots.splice(0))}
     for(const scene of scenes)await play(scene,take)
     if(video){

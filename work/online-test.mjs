@@ -41,15 +41,15 @@ try{
   // The names are dealt at random by the host, and the guest shows the same ones.
   const called=p=>p.evaluate(()=>checkGame.game.players.map(q=>q.name).join())
   assert.equal(await called(guest),await called(host),'both screens show the same names')
-  // Both copies know duels, so they are on. The steps up to the duel below look at everything else, without scenes in between.
-  assert.equal(await host.evaluate(()=>checkGame.net.duels&&checkGame.game.duels),true);await host.evaluate(()=>{checkGame.game.duels=false})
+  // The steps up to the slide below look at everything else, without scenes in between.
+  // Nor does control pass by itself to a man who is nearer to the ball: the one he steers is measured.
+  await host.evaluate(()=>{checkGame.game.duels=false;checkGame.game.switchWait=[99,99]})
   // Equal devices: the player who made the room hosts. The two browsers then connect to each other.
   for(const p of [host,guest])await p.waitForFunction(()=>checkGame.net.direct,null,LONG)
   // The guest (red, attacking left) kicks off second, so the host starts. Host passes, guest runs.
   await host.bringToFront()
   await host.keyboard.down('ArrowRight');await host.waitForTimeout(900);await host.keyboard.up('ArrowRight')
   await guest.bringToFront()
-  // Control may pass to a nearer man meanwhile, so the one he starts with is followed.
   const before=await guest.evaluate(()=>({i:checkGame.game.user.i,x:checkGame.game.user.x,ball:checkGame.game.b.x,time:checkGame.game.time}))
   await guest.keyboard.down('ArrowLeft');await guest.waitForFunction(t=>checkGame.game.time<t-1.2,before.time,LONG);await guest.keyboard.up('ArrowLeft')
   await guest.waitForTimeout(300)
@@ -59,10 +59,9 @@ try{
   let onHost=await look();for(let i=0;i<40&&Math.abs(onHost.x-after.x)>=1.5;i++){await guest.waitForTimeout(250);after.x=await guest.evaluate(i=>checkGame.game.players[i].x,before.i);onHost=await look()}
   console.log({before,after,onHost})
   assert.ok(after.time<before.time,'guest clock follows the host')
-  assert.ok(ran<before.x-1,'guest player moved left on the guest screen')
+  assert.ok(ran<before.x-1,'guest player moved left on the guest screen');await host.evaluate(()=>{checkGame.game.switchWait=[1,1]})
   assert.ok(Math.abs(onHost.x-after.x)<1.5,'host and guest agree on the position')
   assert.match(after.ping,/^Direct/)
-  await guest.keyboard.press('s')
   // The guest sees the pitch the same way round as the host:
   // the guest's own player and the ball are in the picture, and left on the pitch is left on the screen.
   const picture=await guest.evaluate(()=>{const {view:v,game:g}=checkGame,u=g.user,at=(x,y,z)=>v.project(x,y,z).map((n,i)=>n/(i?innerHeight:innerWidth));return {ball:at(g.b.x,g.b.y,g.b.z),me:at(u.x,1,u.z),left:at(u.x-1,1,u.z)}})
@@ -70,14 +69,38 @@ try{
   assert.ok(picture.left[0]<picture.me[0]-.02)
   await guest.screenshot({path:'snapshots/online-guest.jpg',type:'jpeg',quality:80})
   await host.bringToFront();await host.screenshot({path:'snapshots/online-host.jpg',type:'jpeg',quality:80})
-  // The guest's slide tackle happens on the host and shows on both screens. The others stand still and he is three metres from the ball, so it cannot be his before he slides.
-  await host.evaluate(()=>{const g=checkGame.game,u=g.users[0];g.owner=null;g.pending=null;g.air=null;g.phase='play';const o=g.users[1];for(const q of g.players)if(q!==u&&q!==o)q.stun=9;Object.assign(u,{x:0,z:0,stun:0});Object.assign(o,{x:3,z:0,slideWait:0,stun:0,kick:0});Object.assign(g.b,{x:u.x,z:u.z,y:.137,vx:0,vy:0,vz:0})})
-  // The page in the background draws few pictures and could finish the slide between two looks, so each page notes it as it draws.
-  for(const p of [host,guest])await p.evaluate(()=>{const v=checkGame.view,draw=v.draw;v.draw=function(...a){if(checkGame.game?.users[1]?.slide>0)window.slid=true;return draw.apply(this,a)}})
-  await guest.bringToFront();await guest.waitForTimeout(250)
-  await guest.keyboard.press('f')
-  for(const p of [host,guest])await p.waitForFunction(()=>window.slid,null,LONG)
-  await guest.waitForFunction(()=>checkGame.game.user.slide===0,null,LONG)
+  // i: his part in the scene, late: how long after the perfect moment he presses. What he sees in the end. Whoever is not asked anything (i null) only looks.
+  const fight=(p,i,late=0)=>p.evaluate(([i,late])=>new Promise((done,no)=>{
+    let u=null,shown=null;const from=performance.now(),look=()=>{
+      const d=checkGame.game.duel;u??=d
+      if(u&&i!==null&&d===u&&u.err[i]===null&&u.t>=u.beat[i]+late&&(u.kind!=='shot'||!i||u.struck))dispatchEvent(new KeyboardEvent('keydown',{code:'Space'}))
+      if(u&&u.done>=0)shown??={kind:u.kind,win:u.win,out:u.out,move:u.move,style:u.style,hot:u.hot,leap:u.leap,grade:u.grade.join(),err:u.err.map(v=>v===null?null:+v.toFixed(3)),flip:u.flip}
+      if(shown&&d!==u)return done({...shown,speed:checkGame.game.speed});if(performance.now()-from>20000)return no(Error('no scene: '+JSON.stringify(u)))
+      requestAnimationFrame(look)
+    };look()
+  }),[i,late])
+  const same2=(a,b,what)=>{for(const k of ['kind','win','out','move','style','hot','leap','grade','flip','speed'])assert.deepEqual(b[k],a[k],what+': both see the same '+k);assert.ok(a.err.every((v,i)=>v===b.err[i]||v!==null&&b.err[i]!==null&&Math.abs(v-b.err[i])<.02),what+': the host counts what the guest saw '+[a.err,b.err])}
+  // Only the two of them, the ball at the feet of one, and scenes again. who: 0 the host's man, 1 the guest's. gap: how far the other one is from him.
+  const pair=(who,x,gap,josh=0)=>host.evaluate(([who,x,gap,josh])=>{
+    const g=checkGame.game,u=g.players[0],p=g.players[g.n],w=who?p:u,o=who?u:p;g.restart(who);Object.assign(g,{phase:'play',truce:0,duels:true,nerve:99,duelled:g.elapsed,opening:false,josh:who?[0,josh]:[josh,0]});g.users=[u,p];for(const q of g.players)if(!q.gk&&q!==u&&q!==p)Object.assign(q,{x:q.dir*-14,stun:20})
+    Object.assign(w,{x,z:1,vx:0,vz:0,safe:0,stun:0});Object.assign(o,{x:x+w.dir*gap,z:1,vx:0,vz:0,stun:0,safe:0});Object.assign(g.b,{x:x+w.dir*.45,z:1,y:.137,vx:0,vy:0,vz:0,shot:false});g.owner=g.hit=w
+  },[who,x,gap,josh])
+  const his1=()=>guest.waitForFunction(()=>{const g=checkGame.game;return g.phase==='play'&&g.owner&&!g.duel&&g.user===g.players[g.n]},null,LONG)
+  // The guest slides in with F: the scene begins on both screens, and everybody sees him go down.
+  for(const p of [host,guest])await p.evaluate(()=>{const v=checkGame.view,draw=v.draw;v.draw=function(...a){if(checkGame.game?.players[checkGame.game.n].slide>0)window.slid=true;return draw.apply(this,a)}})
+  await pair(0,0,2.6);await his1();await guest.bringToFront();let both=Promise.all([fight(host,0,.12),fight(guest,1)]);await guest.keyboard.press('f');let [mine,his]=await both;same2(mine,his,'slide');assert.deepEqual([mine.kind,mine.win],['slide',1]);for(const p of [host,guest])assert.ok(await p.evaluate(()=>window.slid))
+  // His shot: one press starts it, one more in the gold, and it is in. Then the big one, from far away, and his flame is seen to burn on both screens.
+  for(const hot of [false,true]){
+    await pair(1,hot?-2:-10,-9,+hot);await his1();if(hot)for(const p of [host,guest])await p.waitForFunction(()=>document.querySelectorAll('#score .josh')[1].classList.contains('full'),null,LONG)
+    both=Promise.all([fight(host,null),fight(guest,0)]);await guest.keyboard.press('s');[mine,his]=await both;same2(mine,his,'shot');assert.deepEqual([mine.kind,mine.out,mine.hot],['shot','goal',hot],JSON.stringify(mine))
+    await host.waitForFunction(()=>checkGame.game.phase==='goal',null,LONG);await guest.waitForFunction(()=>checkGame.game.phase==='goal',null,LONG)
+  }
+  // A trick of his, alone: the same one on both screens, and only he reads its name.
+  await pair(1,4,-9);await his1();for(const p of [host,guest])await p.evaluate(()=>{window.trick=0;window.told='';const pop=document.querySelector('#pop');new MutationObserver(()=>{if(!pop.hidden)told=pop.textContent}).observe(pop,{attributes:true,childList:true,characterData:true,subtree:true});const look=()=>{const t=checkGame.game.trick;if(t)window.trick=t.move;else requestAnimationFrame(look)};look()})
+  await guest.keyboard.press('d');for(const p of [host,guest])await p.waitForFunction(()=>window.trick,null,LONG);assert.equal(await host.evaluate(()=>trick),await guest.evaluate(()=>trick));await guest.waitForFunction(()=>told,null,LONG);assert.equal(await guest.evaluate(()=>told),await guest.evaluate(()=>checkGame.skills.SKILLS.get(trick).name[0]+'!'));assert.equal(await host.evaluate(()=>told),'');for(const p of [host,guest])await p.waitForFunction(()=>!checkGame.game.trick,null,LONG)
+  // A draw goes on until the next goal, and both read it.
+  await pair(1,4,-9);await host.evaluate(()=>{const g=checkGame.game;g.points=[2,2];g.time=.3});for(const p of [host,guest])await p.waitForFunction(()=>checkGame.game.golden&&checkGame.game.josh.join()==='1,1'&&!document.querySelector('#announce').hidden&&/next goal/i.test(document.querySelector('#announce').textContent),null,LONG)
+  await host.evaluate(()=>{const g=checkGame.game;g.golden=false;g.time=150;g.points=[0,0];g.duels=false})
   // The guest scores and picks a celebration: both screens show it, and only the guest is offered the buttons. The five are the same ones on both sides.
   const party=(p,kind)=>p.waitForFunction(kind=>checkGame.game.players[checkGame.game.n].cel===kind,kind,LONG)
   await host.evaluate(()=>{const g=checkGame.game,p=g.players[g.n],goal=Math.abs(g.keeper(0).x)+.75;g.restart(0);g.phase='play';g.owner=null;Object.assign(g.keeper(0),{z:4,stun:9});Object.assign(p,{x:-8,z:2});g.hit=p;Object.assign(g.b,{x:1-goal,z:0,y:.137,vx:-16,vy:0,vz:0,last:p,shot:true})
@@ -94,48 +117,17 @@ try{
   await guest.waitForTimeout(500);await guest.screenshot({path:'snapshots/online-celebrate.jpg',type:'jpeg',quality:80})
   await host.waitForFunction(()=>checkGame.game.phase!=='goal',null,LONG)
   await guest.waitForFunction(()=>checkGame.game.phase!=='goal'&&checkGame.game.players.every(p=>!p.cel),null,LONG)
-  // The guest's held lob: the charge shows on the guest and the release reaches the host.
+  // The guest's lob: one press, and it is on its way on the host.
   await host.evaluate(()=>{const g=checkGame.game;g.restart(1);for(const p of g.team(0))p.stun=20})
-  await guest.waitForFunction(()=>checkGame.game.owner===checkGame.game.user,null,LONG)
-  await guest.keyboard.down('q');await guest.waitForFunction(()=>checkGame.game.charging&&checkGame.game.ch[1].kind==='lob'&&checkGame.game.charge>.2,null,LONG);await guest.keyboard.up('q')
-  await host.waitForFunction(()=>checkGame.game.lobs[1]===1,null,LONG)
-  // The guest's perfect shot: his own meter runs at once on his own screen, the host counts the charge he saw, and "Perfect!" shows only to the one who hit it.
-  // The word stays for a second only, so each page notes it when it appears.
-  for(const p of [host,guest])await p.evaluate(()=>{const e=document.querySelector('#perfect');new MutationObserver(()=>{if(!e.hidden)window.flashed=e.textContent}).observe(e,{attributes:true,childList:true})})
-  let perfect=false
-  for(let i=0;i<8&&!perfect;i++){
-    await host.evaluate(()=>{const g=checkGame.game,u=g.players[g.n],x=5.45-Math.abs(g.keeper(0).x);g.restart(1);g.phase='play';g.users[1]=u;for(const q of g.players)if(q!==u)q.stun=9;Object.assign(u,{x:x+.45,z:0});Object.assign(g.b,{x,z:0,vx:0,vy:0,vz:0});g.owner=u;window.perfects=0;g.eventWas??=g.event;g.event=(e,p)=>{if(e==='perfect')perfects++;g.eventWas(e,p)}})
-    await guest.waitForFunction(()=>checkGame.game.owner===checkGame.game.user&&checkGame.game.phase==='play'&&Math.abs(checkGame.game.user.z)<.3,null,LONG);await guest.waitForTimeout(300)
-    const r=await guest.evaluate(()=>new Promise(done=>{
-      const c=checkGame.game.ch[1],key=t=>dispatchEvent(new KeyboardEvent(t,{code:'KeyS'}));key('keydown')
-      const first=c.on,look=()=>{if(!c.on||c.v>c.hi){key('keyup');return done({first,ok:false})}if(c.v>=c.lo){key('keyup');return done({first,ok:true})}requestAnimationFrame(look)};look()
-    }))
-    assert.ok(r.first,'the meter starts with the press')
-    if(r.ok){
-      await guest.waitForFunction(()=>window.flashed==='Perfect!',null,LONG);await host.waitForFunction(()=>perfects===1,null,LONG);await host.waitForTimeout(300)
-      assert.equal(await host.evaluate(()=>window.flashed||''),'','what the other one does well is not shown as mine');perfect=true;await guest.screenshot({path:'snapshots/perfect-online-guest.jpg',type:'jpeg',quality:82})
-    }else await guest.waitForTimeout(900)
-  }
-  assert.ok(perfect,'the guest hit a perfect shot')
+  await guest.waitForFunction(()=>checkGame.game.owner===checkGame.game.user,null,LONG);const lobs=await host.evaluate(()=>checkGame.game.lobs[1])
+  await guest.keyboard.press('q');await host.waitForFunction(n=>checkGame.game.lobs[1]===n+1,lobs,LONG);await guest.waitForFunction(()=>checkGame.game.b.y>1,null,LONG)
   await host.evaluate(()=>checkGame.game.restart(1));await guest.waitForTimeout(300)
   // A duel: the host goes in on the guest. Each presses on his own screen, and both see the same verdict.
   await host.evaluate(()=>{
-    const g=checkGame.game,u=g.players[0],p=g.players[g.n];g.restart(1);g.phase='play';g.truce=0;g.duels=true;g.users=[u,p];for(const q of g.players)if(q!==u&&q!==p)q.stun=9
+    const g=checkGame.game,u=g.players[0],p=g.players[g.n];g.restart(1);g.phase='play';g.truce=0;g.duels=true;g.duelled=-99;g.nerve=99;g.opening=false;g.users=[u,p];for(const q of g.players)if(q!==u&&q!==p)q.stun=9
     Object.assign(p,{x:0,z:0,vx:-3,vz:0,safe:0});Object.assign(g.b,{x:-.5,z:0,y:.137,vx:-3,vy:0,vz:0});g.owner=p;Object.assign(u,{x:-2,z:.3,vx:3,vz:0});g.engage('tackle',u,p)
   })
-  // i: his part in the duel, late: how long after the perfect moment he presses.
-  const fight=(p,i,late)=>p.evaluate(([i,late])=>new Promise((done,no)=>{
-    let u=null,shown=null;const from=performance.now(),look=()=>{
-      const d=checkGame.game.duel;u??=d
-      if(u&&d===u&&u.err[i]===null&&u.t>=u.beat[i]+late)dispatchEvent(new KeyboardEvent('keydown',{code:'Space'}))
-      if(u&&u.done>=0)shown??={win:u.win,out:u.out,grade:u.grade.join(),err:u.err.map(v=>v===null?null:+v.toFixed(3)),flip:u.flip}
-      if(shown&&d!==u)return done({...shown,speed:checkGame.game.speed});if(performance.now()-from>15000)return no(Error('no duel: '+JSON.stringify(u)))
-      requestAnimationFrame(look)
-    };look()
-  }),[i,late])
-  const [mine,his]=await Promise.all([fight(host,1,.12),fight(guest,0,0)]);console.log({mine,his})
-  for(const k of ['win','out','grade','flip','speed'])assert.deepEqual(his[k],mine[k],'both see the same '+k)
-  assert.ok(mine.err.every((v,i)=>v!==null&&Math.abs(v-his.err[i])<.02),'the host counts what the guest saw')
+  ;[mine,his]=await Promise.all([fight(host,1,.12),fight(guest,0,0)]);console.log({mine,his});same2(mine,his,'tackle')
   assert.equal(mine.win,+(Math.abs(mine.err[0])>Math.abs(mine.err[1])));await host.evaluate(()=>{checkGame.game.duels=false;checkGame.game.restart(1)});await guest.waitForTimeout(300)
   // A pause by one player stops the match for both; only that player can resume early, and only twice.
   const state=p=>p.evaluate(()=>({dialog:checkGame.dialog,time:checkGame.game.time,left:checkGame.halt.left,note:document.querySelector('#haltNote')?.textContent||''}))
@@ -198,6 +190,13 @@ try{
   assert.deepEqual(roles,[{role:'guest',mirror:true,players:8,minutes:5},{role:'host',mirror:false,players:8,minutes:5}])
   await phone.screenshot({path:'snapshots/online-phone.jpg',type:'jpeg',quality:80})
   console.log('Faster device hosts with the room maker\'s settings passed.')
+  await phone.context().close();await pc.context().close()
+
+  // ---- 4. Two different versions of the game do not play each other: both are told to reload the page.
+  const newer=await make('?server=localhost:8797'),older=await make('?server=localhost:8797',false,p=>p.evaluate(()=>{const send=WebSocket.prototype.send;WebSocket.prototype.send=function(d){return send.call(this,typeof d==='string'?d.replace(/"moves":\d+/,'"moves":1'):d)}}))
+  await newer.click('#makeRoom');await newer.waitForFunction(()=>/Room code: [A-Z]{4}/.test(document.querySelector('#netStatus').textContent));await older.fill('#code',(await newer.textContent('#netStatus')).match(/Room code: ([A-Z]{4})/)[1]);await older.click('#join')
+  await newer.waitForFunction(()=>/different versions/.test(document.querySelector('#netStatus').textContent),null,LONG);assert.equal(await newer.evaluate(()=>checkGame.game??null),null)
+  console.log('Different versions passed.')
 }finally{
   await browser.close()
   for(const s of servers)s.kill()

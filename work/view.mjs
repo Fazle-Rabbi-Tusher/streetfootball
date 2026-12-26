@@ -100,7 +100,6 @@ export class View{
   }
   flash(e,p){
     const b=this.game?.b;if(!this.world||!b)return
-    if(e==='perfect')this.trail?.strike(b)
     this.world.flash(e,p,b);this.director.flash?.(e,p,b,this.game)
   }
   setNight(on){this.dark=on?1:0}
@@ -121,15 +120,16 @@ export class View{
     this.moveBall(g,b,game)
     this.marks(t,game,user,b);this.shade();world.update(dt,t,game,this.camera)
     this.director.update(dt,t,game,wide);this.trail.update(g,b,this.camera)
-    // Whoever runs faster for a while (burst) draws the same strokes behind his heels, and the ball does when a perfect press has won him a skill move.
-    const q=game.owner,fast=q?.burst>0&&Math.hypot(q.vx,q.vz)>3&&!game.duel,u=game.duel,trick=u?.kind!=='shot'&&u?.done>=0&&u.human[u.win]&&u.grade[u.win]==='perfect',w=this.wake
+    // Whoever runs faster for a while (burst) or has a side on fire draws the same strokes behind his heels, and the ball does when a perfect press has won
+    // him a skill move.
+    const q=game.owner,fast=!!q&&(q.burst>0||game.josh?.[q.team]>=1)&&Math.hypot(q.vx,q.vz)>3&&!game.duel,u=game.duel,trick=u?.kind!=='shot'&&u?.done>=0&&u.human[u.win]&&u.grade[u.win]==='perfect',w=this.wake
     if(trick!==this.trick){this.trick=trick;w.clear();w.life=trick?.62:.34;w.wide=trick?.145:.2}
     w.update(trick?dt:g,trick||fast?Object.assign(this.mark,trick?{x:b.x,y:b.y,z:b.z}:{x:q.x,y:.24,z:q.z}):NONE,this.camera)
     stage.render(dt,t)
     if(!this.seen&&!stage.plain&&dt){this.seen=true;if(stage.dark())try{localStorage.setItem('goli-plain','1');location.reload()}catch{}}
   }
   lens(l){
-    const s=this.stage;s.aperture=l.aperture;s.bloom=l.bloom;s.exposure=l.exposure;s.vignette=l.vignette;s.sat=l.sat;s.contrast=l.contrast;s.ink=l.ink;s.tint.set(...l.tint);s.shadowTint.set(...l.shade)
+    const s=this.stage;s.aperture=l.aperture;s.bloom=l.bloom;s.exposure=l.exposure;s.open=1+l.open[0];s.dim=l.open[1];s.vignette=l.vignette;s.sat=l.sat;s.contrast=l.contrast;s.ink=l.ink;s.tint.set(...l.tint);s.shadowTint.set(...l.shade)
     this.director.lensed?.(s)
   }
   moveBall(dt,b,game){

@@ -17,16 +17,25 @@ import {SIZE} from './engine/config.mjs'
 import {clamp,smooth} from './engine/core/math.mjs'
 import {clutch} from './moves-party.mjs'
 import {offBall,offBody} from './moves-clear.mjs'
-import {MOVES as SKILL_MOVES,skill,when,places,flipped,turned} from './skills.mjs'
-import {TEASE,STALK,SLID,top} from './poses.mjs'
-import {MOVES as SHOT_MOVES,shot,spun} from './moves-shots.mjs'
+import {MOVES as SKILL_MOVES,skill,moment,places,flipped,turned} from './skills.mjs'
+import {TEASE,STALK,SLID,UPF,UPB,top,at} from './poses.mjs'
+import {MOVES as SHOT_MOVES,shot,foot,spun} from './moves-shots.mjs'
+import {SEAT,FRONT} from './moves-leaps.mjs'
 import {step,on,by,via,air} from './footwork.mjs'
 
 export const MOVES={...SKILL_MOVES,...SHOT_MOVES,
   // Saved: he bends back with both hands on his head, folds up, and lets the arms drop.
   duelAgony:{dur:2.6,keys:[[0,{py:-.07,pitch:.16,yaw:0,sp:.12,hp:-.35,aLf:.7,aLo:.5,eL:1.75,aRf:.7,aRo:.5,eR:1.75,lLf:.12,lLo:.12,kL:.5,fL:.4,lRf:.5,lRo:.12,kR:.55,fR:.15}],[.16,{py:-.03,pitch:0,sp:-.05,hp:-.3,aLf:1.4,aRf:1.4,aLo:.8,aRo:.8,lLf:.15,lRf:.28,kL:.35,kR:.35,fL:0,fR:0}],[.4,{py:-.1,pitch:-.12,sp:-.22,hp:-.42,aLf:1.9,aRf:1.9,aLo:.9,aRo:.9,eL:2,eR:2,lLf:.36,lRf:.45,kL:.62,kR:.6}],[.85,{sp:-.16,hy:.15}],[1.25,{py:-.17,pitch:.3,sp:.42,hp:.25,hy:0,lLf:.72,lRf:.8,kL:.9,kR:.9}],[1.8,{py:-.12,pitch:.2,sp:.34,hp:.3}],[2.6,{py:-.05,pitch:.05,sp:.16,hp:.15,aLf:.1,aRf:.1,aLo:.25,aRo:.25,eL:.4,eR:.4,lLf:.18,lRf:.14,kL:.36,kR:.34,lLo:.08,lRo:.08}]]},
   // In: a crouch, and up with both fists.
-  duelJoy:{dur:2.2,air:1,keys:[[0,{py:-.07,pitch:.16,yaw:0,sp:.12,hp:-.35,aLf:.7,aLo:.5,eL:1.75,aRf:.7,aRo:.5,eR:1.75,lLf:.12,lLo:.12,kL:.5,fL:.4,lRf:.5,lRo:.12,kR:.55,fR:.15}],[.16,{py:-.26,pitch:.24,sp:.4,hp:-.4,aLf:.3,aRf:.3,eL:2.1,eR:2.1,lLf:.75,lRf:.85,kL:1.35,kR:1.35,fL:0,fR:0}],[.34,{py:.1,pitch:-.06,sp:-.12,hp:-.3,aLf:2.6,aRf:2.6,aLo:.5,aRo:.5,eL:.3,eR:.3,lLf:.05,lRf:.3,kL:.3,kR:.9,fL:.7,fR:.5}],[.46,{py:.12,aLf:2.8,aRf:2.8}],[.62,{py:-.17,pitch:.08,sp:.1,hp:-.3,lLf:.55,lRf:.55,kL:.95,kR:.95,fL:0,fR:0,lLo:.2,lRo:.2,aLf:2.5,aRf:2.5}],[.8,{py:-.08,pitch:-.04,sp:-.14,aLf:2.2,aRf:2.2,aLo:.8,aRo:.8,eL:1.3,eR:1.3,lLf:.24,lRf:.24,kL:.45,kR:.45}],[1.5,{sp:-.1}],[2.2,{py:-.05,pitch:.03,sp:.08,hp:-.05,aLf:.1,aRf:.1,aLo:.25,aRo:.25,eL:.35,eR:.35,lLf:.18,lRf:.14,kL:.36,kR:.34}]]},
+  duelJoy:{dur:2.2,keys:[[0,{py:-.07,pitch:.16,yaw:0,sp:.12,hp:-.35,aLf:.7,aLo:.5,eL:1.75,aRf:.7,aRo:.5,eR:1.75,lLf:.12,lLo:.12,kL:.5,fL:.4,lRf:.5,lRo:.12,kR:.55,fR:.15}],[.16,{py:-.26,pitch:.24,sp:.4,hp:-.4,aLf:.3,aRf:.3,eL:2.1,eR:2.1,lLf:.75,lRf:.85,kL:1.35,kR:1.35,fL:0,fR:0}],[.34,{py:.1,pitch:-.06,sp:-.12,hp:-.3,aLf:2.6,aRf:2.6,aLo:.5,aRo:.5,eL:.3,eR:.3,lLf:.05,lRf:.3,kL:.3,kR:.9,fL:.7,fR:.5}],[.46,{py:.12,aLf:2.8,aRf:2.8}],[.62,{py:-.17,pitch:.08,sp:.1,hp:-.3,lLf:.55,lRf:.55,kL:.95,kR:.95,fL:0,fR:0,lLo:.2,lRo:.2,aLf:2.5,aRf:2.5}],[.8,{py:-.08,pitch:-.04,sp:-.14,aLf:2.2,aRf:2.2,aLo:.8,aRo:.8,eL:1.3,eR:1.3,lLf:.24,lRf:.24,kL:.45,kR:.45}],[1.5,{sp:-.1}],[2.2,{py:-.05,pitch:.03,sp:.08,hp:-.05,aLf:.1,aRf:.1,aLo:.25,aRo:.25,eL:.35,eR:.35,lLf:.18,lRf:.14,kL:.36,kR:.34}]]},
+  // The same for somebody whose shot has ended on the ground, and how he gets up from there. In: both fists up as he sits.
+  floorJoySeat:{dur:2.05,keys:[[0,SEAT],[.2,{pitch:-.62,roll:0,sp:.4,sy:0,hp:-.35,hy:.2,aLf:.8,aLo:.7,eL:1.6,aRf:.8,aRo:.7,eR:1.6}],[.38,{pitch:-.34,sp:.02,hp:-.45,hy:0,aLf:2.7,aLo:.5,eL:.25,aRf:2.7,aRo:.5,eR:.25,lLf:1.35,kL:1.3,lRf:1.25,kR:1}],[.56,{aLf:2.4,eL:1,aRf:2.4,eR:1}],[.72,{aLf:2.8,eL:.2,aRf:2.8,eR:.2}],[.9,{aLf:2.4,eL:1,aRf:2.4,eR:1}],[1.04,{pitch:-.36,aLf:2.75,aRf:2.75,eL:.25,eR:.25}],...at(1.24,UPB)]},
+  // Saved: both hands on his head, and he lets himself fall on his back.
+  floorSadSeat:{dur:2.4,keys:[[0,SEAT],[.24,{pitch:-.3,roll:0,sp:.3,sy:0,hp:-.35,hy:0,aLf:1.8,aLo:.85,eL:2,aRf:1.8,aRo:.85,eR:2}],[.7,{pitch:-.34,sp:.22,hp:-.5}],[1,{py:-.56,pitch:-1.1,sp:.25,hp:.1}],[1.18,{py:-.567,pitch:-1.48,sp:.12,hp:.2,aLf:1.9,aRf:1.9,lLf:.95,kL:1.5,lRf:.4,kR:.6}],[1.5,{pitch:-1.48,aLf:1.4,aLo:1.2,eL:1.2,aRf:1.4,aRo:1.2,eR:1.2}],...at(1.68,UPB)]},
+  // On his front: he drums on the ground with both fists, and his feet drum with them.
+  floorJoyFront:{dur:2.1,keys:[[0,FRONT],[.16,{sp:-.5,hp:-1,aLf:1.9,eL:1.1,aRf:1.4,eR:1.5,kL:1.4,kR:.4}],[.3,{aLf:1.35,eL:1.4,aRf:1.95,eR:1.1,kL:.4,kR:1.4}],[.44,{aLf:1.95,eL:1.1,aRf:1.35,eR:1.4,kL:1.4,kR:.4}],[.58,{aLf:1.35,eL:1.4,aRf:1.95,eR:1.1,kL:.4,kR:1.4}],[.72,{aLf:1.95,eL:1.1,aRf:1.35,eR:1.4,kL:1.4,kR:.4}],[.88,{aLf:1.35,eL:1.4,aRf:1.95,eR:1.1,kL:.4,kR:1.3}],[1.06,{sp:-.3,hp:-.8,aLf:1.5,aRf:1.5,eL:1.4,eR:1.4,kL:.3,kR:.3}],...at(1.24,UPF)]},
+  // His face goes down into the grass, one fist hits the ground.
+  floorSadFront:{dur:2.4,keys:[[0,FRONT],[.3,{pitch:1.5,sp:0,hp:.1,aLf:2.1,aLo:.75,eL:1.9,aRf:2.1,aRo:.75,eR:1.9,kL:.25,kR:.3}],[.62,{aRf:2.3,eR:1.2,hp:.12}],[.74,{aRf:1.9,eR:1.75}],[.95,{aRf:2.3,eR:1.2}],[1.07,{aRf:1.9,eR:1.75}],[1.4,{hp:0}],...at(1.62,UPF)]},
   // Up again after he was fooled, and the other one is gone: a hand in his hair, and his head goes to and fro.
   duelDazed:{dur:1.5,keys:[
     [0,{px:0,py:-.04,pz:0,pitch:.06,yaw:0,roll:0,sp:.14,sy:0,sr:0,hp:.05,hy:0,hr:0,aLf:.05,aLo:.2,aLt:0,eL:.5,aRf:.2,aRo:.25,aRt:0,eR:.8,lLf:.08,lLo:.1,lLt:.15,kL:.14,fL:0,lRf:.06,lRo:.1,lRt:.15,kR:.12,fR:0}],
@@ -109,18 +118,29 @@ function tap(p,part,s,t,m,c,anim){
 // ---- The shot
 // Feet that stay where they are put: clip -> [foot (0 left, 1 right), from, to, seconds to let go] on the clock of the clip. from 0: it stands where the move before had it.
 const STRIKE=[[0,.42,1.74,.16],[1,1.88,9],[0,2.14,9]],STAND={duelAgony:[[0,0,9],[1,0,9]],duelJoy:[[0,0,.2],[1,0,.2],[0,.64,9],[1,.64,9]]}
-// Until this second the shooter's legs are the last steps of his own run.
-const COMES=.26,FAR=(DIM.thigh+DIM.shin)*.85,ON=[P.thL,P.thR]
+// How he takes what becomes of his shot: in, or saved.
+const REACT={'':['duelJoy','duelAgony'],seat:['floorJoySeat','floorSadSeat'],front:['floorJoyFront','floorSadFront']}
+// Until this second the shooter's legs are the last steps of his own run. So long he takes to turn to where the shot wants him.
+const COMES=.26,TURNS=.34,FAR=(DIM.thigh+DIM.shin)*.85,ON=[P.thL,P.thR],BROW={x:0,y:0,z:0}
 // Puts feet on the ball and on the ground, after the pose is made. Everything here is in the size of the engine. s: the shot, while he is at it.
 function feet(rig,actor,clip,t,u,shot=null){
   const p=actor.p,S=SIZE,m=actor.duel,side=m.side,yaw=p.angle+m.yaw,fx=Math.sin(yaw),fz=Math.cos(yaw),lx=fz*side,lz=-fx*side
-  for(const [i,[f0,from,to,off=.12]] of (shot?STRIKE:STAND[clip]||[]).entries()){
+  if(shot?.leap&&u&&t<1.4){
+    // He leaps as high as the ball is, and meets it with his forehead where the shot is a header.
+    let y=(u.y1-shot.leap)/S,x=0,z=0;const w=smooth(.42,.94,t)*(1-smooth(1.04,1.36,t))
+    if(shot.nod){
+      const [f,h]=shot.nod,near=.137/S+DIM.headR-.012,n=smooth(.8,.99,t)*(1-smooth(1.01,1.1,t));rig.point(P.head,0,DIM.headY,0,BROW)
+      x=(m.ball.x-fx*near*f-BROW.x)*n;z=(m.ball.z-fz*near*f-BROW.z)*n;y=y*w*(1-n)+(m.ball.y-near*h-BROW.y)*n
+    }else y*=w
+    for(let i=0;i<45;i+=3){rig.p[i]+=x;rig.p[i+1]+=y;rig.p[i+2]+=z}
+  }
+  for(const [i,[f0,from,to,off=.12]] of (shot?shot.plan||STRIKE:STAND[clip]||[]).entries()){
     if(t<from||t>to+off)continue
     const foot=side<0?1-f0:f0,th=ON[foot],f=(th+2)*3,key=clip+i,at=m.at||=[null,null];let s=at[foot]
     if(!s||from&&s.key!==key){
       s=at[foot]={key,x:rig.p[f],z:rig.p[f+2],turn:p.angle+(foot?-.35:.35)}
       // The standing foot of a shot goes beside the place where the ball is struck.
-      if(shot&&!i&&u){const [f,q,turn]=shot.stand;s.x=(u.pb.x1+lx*q+fx*f)/S;s.z=(u.pb.z1+lz*q+fz*f)/S;s.turn=yaw+turn*side}
+      if(shot?.stand&&!i&&u){const [f,q,turn]=shot.stand;s.x=(u.pb.x1+lx*q+fx*f)/S;s.z=(u.pb.z1+lz*q+fz*f)/S;s.turn=yaw+turn*side}
     }
     if(shot?.pivot&&!i)s.turn=yaw+spun(shot,t)*side
     const w=(from?smooth(from,from+.06,t):1)*(1-smooth(to,to+off,t))
@@ -137,52 +157,54 @@ function feet(rig,actor,clip,t,u,shot=null){
   }
   const k=m.kept||=[new Float64Array(6),new Float64Array(6)];if(!shot||!u||u.struck)offBall(rig,b,k[0])
 }
-const STRIKES=t=>t<.5?'focus':t<1.5?'effort':'focus',WATCH={duelAgony:t=>t<.3?'ouch':t<1.2?'shout':'sad',duelJoy:t=>t<.2?'happy':'shout'}
+const STRIKES=t=>t<.5?'focus':t<1.5?'effort':'focus',SAD=t=>t<.3?'ouch':t<1.2?'shout':'sad',GLAD=t=>t<.2?'happy':'shout',WATCH={duelAgony:SAD,duelJoy:GLAD,floorSadSeat:SAD,floorJoySeat:GLAD,floorSadFront:SAD,floorJoyFront:GLAD}
+const SADLY=new Set(['duelAgony','floorSadSeat'])
 const round=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from)),grip=t=>smooth(.16,.4,t)*(1-smooth(1.9,2.3,t))
 // The shooter. Which foot depends on the side on which the ball lies when he gets to it, and on the shot: some are done with the other one.
 function shoot(game,p,actor,u){
   let m=actor.duel;const S=SIZE
   if(!m||m.id!==u.id){
-    // A header or a ball struck out of the air has begun before the scene: that move goes on.
-    if(u.from>=1)return u.done<0||p.bike>.15||p.head>.22||p.volley>.15?undefined:react(game,p,actor,u)
-    const n=(u.pb.x1-u.pa.x1)*u.nz-(u.pb.z1-u.pa.z1)*u.nx,s=shot(u)
-    m=actor.duel={id:u.id,side:n*s.beside>0?-1:1,yaw:0,ball:{x:0,y:0,z:0},shot:s,clip:s.clip,at:null}
+    const s=shot(u),to=Math.atan2(u.nx,u.nz)
+    m=actor.duel={id:u.id,side:foot(u),yaw:0,ball:{x:0,y:0,z:0},shot:s,clip:s.clip,at:null,off:round(to,p.angle)}
   }
   if(u.done>=0)return react(game,p,actor,u)
   m.ball.x=game.b.x/S;m.ball.y=game.b.y/S;m.ball.z=game.b.z/S
-  m.yaw=round(p.angle,Math.atan2(u.nx,u.nz))
   // The clock hangs at the strike as long as the other side has not pressed: so does he, a hair before the ball is gone.
-  const t=u.struck?u.t:Math.min(u.t,.995),walk=t<COMES
-  const s=m.shot;return {clip:s.clip,mirror:m.side<0,scrub:t,blend:.18,yaw:m.yaw+spun(s,t)*m.side,still:!walk,walk,mood:t>.5&&s.mood||STRIKES(t),fix:r=>feet(r,actor,s.clip,t,u,s)}
+  const t=u.struck?u.t:Math.min(u.t,.995),walk=t<COMES&&(!m.shot.leap||t<.14),s=m.shot
+  // He turns to where the shot wants him in his last steps, also when that is with his back to the goal.
+  m.yaw=round(p.angle,Math.atan2(u.nx,u.nz))+m.off*(1-smooth(0,TURNS,t-u.from))
+  return {clip:s.clip,mirror:m.side<0,scrub:t,blend:.18,yaw:m.yaw+spun(s,t)*m.side,still:!walk,walk,mood:t>.5&&s.mood||STRIKES(t),fix:r=>feet(r,actor,s.clip,t,u,s)}
 }
 function react(game,p,actor,u){
-  const m=actor.duel&&actor.duel.id===u.id?actor.duel:actor.duel={id:u.id,side:1,yaw:0,ball:{x:0,y:0,z:0},at:null}
-  const clip=u.win?'duelAgony':'duelJoy',t=(u.t-u.done)*1.05;m.clip=clip;m.yaw=u.from<1?round(p.angle,Math.atan2(u.nx,u.nz)):0
+  const s=shot(u),m=actor.duel&&actor.duel.id===u.id?actor.duel:actor.duel={id:u.id,side:foot(u),yaw:0,ball:{x:0,y:0,z:0},shot:s,at:null}
+  const clip=REACT[s.floor||''][u.win],t=(u.t-u.done)*1.05;m.clip=clip;m.face=Math.atan2(u.nx,u.nz)+spun(s,9)*m.side;m.yaw=round(p.angle,m.face)
   // One who was still on the run when he struck it walks on.
-  const walk=m.walk||=Math.hypot(p.vx,p.vz)>.25
-  return {clip,mirror:m.side<0,scrub:t,blend:.16,yaw:m.yaw,still:!walk,walk,mood:WATCH[clip](t),fix:r=>{if(!walk)feet(r,actor,clip,t,u);if(u.win)clutch(r,grip(t))}}
+  const walk=m.walk||=!s.floor&&Math.hypot(p.vx,p.vz)>.25
+  return {clip,mirror:m.side<0,scrub:t,blend:.16,yaw:m.yaw,still:!walk,walk,mood:WATCH[clip](t),fix:r=>{if(!walk)feet(r,actor,clip,t,u);if(SADLY.has(clip))clutch(r,grip(t))}}
 }
 
 // The rigs of the two in the duel of a match: each keeps his hands out of the other.
 const PAIR=new WeakMap()
 export function choose(game,p,began,actor){
-  const u=game.duel,S=SIZE,role=u&&u.kind!=='shot'?p.i===u.a?0:p.i===u.d?1:-1:-1
+  const u=game.duel||(game.trick?.a===p.i?game.trick:null),S=SIZE,role=u&&u.kind!=='shot'?p.i===u.a?0:p.i===u.d?1:-1:-1
   if(u&&u.kind==='shot'&&p.i===u.a){const o=shoot(game,p,actor,u);if(o!==undefined)return o}
   if(role<0)return after(game,p,began,actor)
   let m=actor.duel;if(!m||m.id!==u.id)m=actor.duel={id:u.id,side:flipped(u)?-1:1,yaw:0,ball:{x:0,y:0,z:0}}
   m.side=flipped(u)?-1:1;m.ball.x=game.b.x/S;m.ball.y=game.b.y/S;m.ball.z=game.b.z/S
-  let two=PAIR.get(game);if(!two)PAIR.set(game,two=[null,null]);two[role]=actor.anim.rig;m.foe=two[1-role]
+  let two=PAIR.get(game);if(!two)PAIR.set(game,two=[null,null]);two[role]=actor.anim.rig;m.foe=u.solo?null:two[1-role]
+  // A move that he shows on the run grows out of his running.
+  m.hold=u.solo?smooth(.12,.3,u.t):1
   if(u.done<0){
     // The clip and the plan are those of the beat: a press that comes late finds the two waiting there.
     const slide=u.kind==='slide'&&role,part=BEFORE[slide?2:role],t=u.t,clip=slide?'duelGlide':role?'duelStalk':'duelTease',walk=t<part.comes,c=scene(game,u,role,m.side,null,actor)
     m.clip=clip;return {clip,mirror:m.side<0,scrub:t,blend:.16,still:!walk,walk,mood:said(part.mood,t),fix:walk&&!part.feet.R?undefined:(r,a,dt)=>{if(!walk)touch(r,actor,part,t,c,null,dt,false)}}
   }
-  const s=skill(u),t=when(s,u.t-u.done),won=role===u.win,part=won?s.won:s.lost,walk=t>(part.runs??1e9),c=scene(game,u,role,m.side,s,actor)
+  const s=skill(u),t=moment(s,u),won=role===u.win,part=won?s.won:s.lost,walk=t>(part.runs??1e9)||m.hold<1,c=scene(game,u,role,m.side,s,actor)
   m.clip=part.clip;m.part=part;m.won=won
-  const next=walk&&won?tap(p,part,s,t,m,c,actor.anim):null
+  const next=walk&&won&&m.hold===1?tap(p,part,s,t,m,c,actor.anim):null
   // The clip of the winner is over: from here on all of him runs by himself.
-  if(walk&&won&&t>=MOVES[part.clip].dur){if(actor.anim.playing===part.clip)actor.anim.stop();return {walk,touch:next,mood:said(part.mood,t),look:eyes(part,t,two[1-role],p),fix:(r,a,dt)=>touch(r,actor,part,t,c,s,dt,true)}}
-  return {clip:part.clip,mirror:m.side<0,scrub:t,blend:.05,still:!walk,walk,touch:next,mood:said(part.mood,t),look:eyes(part,t,two[1-role],p),fix:(r,a,dt)=>touch(r,actor,part,t,c,s,dt,part.runs!==undefined)}
+  if(walk&&won&&t>=MOVES[part.clip].dur){if(actor.anim.playing===part.clip)actor.anim.stop();return {walk,touch:next,mood:said(part.mood,t),look:eyes(part,t,m.foe,p),fix:(r,a,dt)=>touch(r,actor,part,t,c,s,dt,true)}}
+  return {clip:part.clip,mirror:m.side<0,scrub:t,blend:u.solo?.18:.05,still:!walk,walk,touch:next,mood:said(part.mood,t),look:eyes(part,t,m.foe,p),fix:m.hold?(r,a,dt)=>touch(r,actor,part,t,c,s,dt,part.runs!==undefined):undefined}
 }
 const FOE={x:0,y:0,z:0},NOWHERE=null
 // Where he looks: undefined is the ball.
@@ -194,12 +216,12 @@ function eyes(part,t,foe,p){
 // It is over. Who lies on the ground gets up first; the other one runs on until something new begins.
 function after(game,p,began,actor){
   const m=actor.duel,S=SIZE;if(!m)return undefined
-  const watch=m.clip in WATCH,v=Math.hypot(p.vx,p.vz),anim=actor.anim,down=m.part&&!m.won
+  const watch=m.clip in WATCH,v=Math.hypot(p.vx,p.vz),anim=actor.anim,down=m.part&&!m.won,lies=watch&&m.shot?.floor
   // On his feet again, but he has not got over it yet.
   if(down&&anim.playing!==m.clip&&!anim.playing&&p.stun>.2&&!p.cel&&game.phase==='play'){m.part=null;m.clip='duelDazed';return {clip:m.clip,blend:.18,mood:'dizzy',still:true}}
   if(m.clip==='duelDazed'&&(p.stun<=0||v>.4)&&anim.playing===m.clip){anim.stop();actor.duel=null;return undefined}
   if(m.won&&anim.playing!==m.clip&&!p.cel&&!p.kick&&!anim.playing&&game.phase==='play'){m.won=false;m.part=null;m.clip=m.id&1?'duelSlap':'duelFist';return {clip:m.clip,blend:.16,mood:'shout'}}
-  if(anim.playing!==m.clip||p.cel||!down&&(began('kick')||began('dive')||m.clip===m.shot?.clip||watch&&v>3)){
+  if(anim.playing!==m.clip||p.cel||!down&&!(lies&&p.bike)&&(began('kick')||began('dive')||m.clip===m.shot?.clip||watch&&v>3)){
     if(watch&&anim.playing===m.clip)anim.stop()
     actor.duel=null;return undefined
   }
@@ -209,6 +231,8 @@ function after(game,p,began,actor){
     // As soon as he moves again his legs walk, whatever the rest of him is still doing.
     return {mood:said(part.mood,t),still:down,walk:!down,fix:r=>{const k=m.kept;if(k){offBall(r,m.ball,k[0]);if(down&&m.foe)offBody(r,null,k[1])}}}
   }
-  const walk=m.walk||=v>.25
-  return {mood:WATCH[m.clip](t),still:!walk,walk,yaw:m.yaw*=.93,fix:r=>{if(!walk)feet(r,actor,m.clip,t,null);if(m.clip==='duelAgony')clutch(r,grip(t))}}
+  // Where the scene has left him looking he goes on looking, until he turns round himself.
+  if(m.face!==undefined){m.yaw=round(p.angle,m.face);m.face=undefined}
+  const walk=m.walk||=!lies&&v>.25
+  return {mood:WATCH[m.clip](t),still:!walk,walk,yaw:m.yaw*=.93,fix:r=>{if(!walk)feet(r,actor,m.clip,t,null);if(SADLY.has(m.clip))clutch(r,lies?smooth(.16,.4,t)*(1-smooth(.95,1.2,t)):grip(t))}}
 }

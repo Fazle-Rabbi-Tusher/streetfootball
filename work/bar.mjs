@@ -16,6 +16,6 @@ export function bar(seed,room=1.6,level=1){
   const [a,b]=GAPS[level]||GAPS[1],gap=clamp(a+(b-a)*r(),.2,Math.max(.2,(room-.22)/WAY)),run=gap*WAY,at=.6+.16*r(),speed=(at-FROM)/run
   return {gap,run,at,speed,marks:[3,2,1].map(n=>-n*gap),place:t=>clamp(at+speed*Math.max(t,-run),0,1)}
 }
-/** The green field and the gold in the middle of it, as places on the bar: [from, gold from, gold to, to]. gate: how many times as wide the gold
- * is as usual. size: how many times as long everything is. */
-export const field=(w,gate=1,size=1)=>[-GOOD*size,-PERFECT*gate*size,PERFECT*gate*size,GOOD*size].map(t=>w.at+w.speed*t)
+/** The green field and the gold in the middle of it, as places on the bar: [from, gold from, gold to, to]. size: how many
+ * times as long as usual all of it is. */
+export const field=(w,size=1)=>[-GOOD*size,-PERFECT*size,PERFECT*size,GOOD*size].map(t=>w.at+w.speed*t)

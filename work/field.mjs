@@ -261,7 +261,7 @@ export function* field(root){
   line(race,0xb39f52,[.3,.72,.14],[.86,.5,.12],.014);batch(race,true);yield
   yield* people(race,[[0,0,.74],[-1.5,.12,.68],[-2.7,-.1,.78]].map(([x,z,scale],i)=>({g:person(null,0,0,0,{run:true,scale}),x,z,turn:PI/2,mood:MOOD.run,seed:i*2.1,keen:.3})));yield
   const ride=traffic(root,{z:-13.9*k,from:-23*k,to:23*k,secs:13,every:21});yield
-  return {mirror:null,bare,air:{day:{dir:SUN}},lens:{day:{sat:1.02,contrast:.14}},
+  return {mirror:null,bare,air:{day:{dir:SUN}},lens:{day:{sat:1.12,contrast:.36}},
     night(v){mat.emissiveIntensity=back.emissiveIntensity=v*1.15;for(const net of nets)net.night(v)},
     animate(game,t){
       gale.value=game.elapsed;lawn.update(game)

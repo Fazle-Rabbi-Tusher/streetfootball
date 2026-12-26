@@ -11,7 +11,8 @@ process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 fs.mkdirSync('snapshots',{recursive:true})
 const runs=part=>!process.argv[2]||process.argv[2]===part
 const PORT=8793,url=new URL('test-c.html',import.meta.url).href,errors=[]
-const server=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT},stdio:'ignore'})
+// Only for the part that needs it, so that the parts can run side by side.
+const server=runs('rest')?spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT},stdio:'ignore'}):null
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
 const IPHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
 const FACEBOOK=IPHONE.replace(/Version.*/,'Mobile/15E148 [FBAN/FBIOS;FBAV/465.0.0.38.103]')
@@ -36,7 +37,7 @@ async function check(p,name){
     const free='kbd,.key,#lang,#langHere,[data-lang=en],#installUrl,script,style'
     const keys=/(?<![A-Za-z0-9])(?:[A-Z]|[1-5]|RT|LT|RB|LB|Esc|Space|Shift|Start)(?![A-Za-z0-9])/g
     const read=(text,where)=>{
-      const hint=where.closest('#airHint,#keeperHint,strong')||where.closest('.control')
+      const hint=where.closest('#chance,#keeperHint,strong')||where.closest('.control')
       let s=text;if(hint)s=s.replace(keys,'')
       if(where.closest('#netStatus'))s=s.replace(/(কোড: )[A-Z]{4}/,'$1')
       if(/[A-Za-z]/.test(s))out.push('Latin: '+text.trim())
@@ -104,7 +105,7 @@ const score=(p,side=0)=>p.evaluate(side=>{
   Object.assign(g.b,{x:s*(goal-1),z:0,y:.137,vx:16*s,vy:0,vz:0,last:q,shot:true})
 },side)
 const keeperBall=p=>p.evaluate(()=>{const g=checkGame.game,k=g.players[2*g.n];g.restart(0);g.phase='play';for(const q of g.team(1))Object.assign(q,{x:10,z:q.role*2-2,stun:60});g.gain(k)})
-const HUD='#mobile button,#tools button,#score,#prompt,#airHint,#keeperHint'
+const HUD='#mobile button,#tools button,#score,#prompt,#keeperHint'
 const TITLE='#home button,#tools button'
 // All the text of the title screen, to compare before and after.
 const words=p=>p.evaluate(()=>[document.querySelector('#home').innerText,document.querySelector('#tools').innerText,...[...document.querySelectorAll('[title],[aria-label]')].map(e=>e.title+'|'+e.getAttribute('aria-label')),document.querySelector('#installSheet').innerHTML,document.querySelector('#hud').innerHTML,document.documentElement.lang].join('\n'))
@@ -127,7 +128,6 @@ try{
   await p.click('#lang');await p.waitForTimeout(100);assert.ok(await words(p)===english,'English comes back exactly');assert.ok(differ(await logo(p),drawn)<1,'and the English logo')
   // In the settings menu, while it is open.
   await p.click('#settings');await p.click('[data-lang=bn]');assert.equal(await p.innerText('#heading'),'ম্যাচ সেটিংস')
-  assert.equal(await p.locator('[data-opt=duels]').count(),2,'slow-motion duels can be switched off')
   await p.click('[data-lang=en]');assert.match(await p.innerText('#heading'),/match settings/i);await p.click('#close')
   // In a running match, from the pause menu.
   await p.click('#play');await ready(p);await p.keyboard.press('Escape');await p.click('#langHere')
@@ -173,19 +173,33 @@ try{
       await p.waitForTimeout(60);await check(p,at('defending, layout '+l+' size '+s))
     }
     await p.evaluate(()=>{const c=document.body.classList;for(let i=0;i<4;i++)c.toggle('lay-'+i,!i);c.remove('pad-s','pad-l')});await shot(p,name+'-defend')
-    // The ball in the air.
-    await freeze(p,false);await p.evaluate(()=>{const g=checkGame.game;g.restart(0);g.phase='play';for(const q of g.team(1))q.stun=60;g.action('flick',{x:0,z:0})})
-    await p.waitForFunction(()=>checkGame.game.air&&!document.querySelector('#airHint').hidden,null,{timeout:5000});await freeze(p);await p.waitForTimeout(80)
-    for(const l of touch?[0,1,2]:[0])for(const s of [0,1,2]){
-      await p.evaluate(([l,s])=>{const c=document.body.classList;for(let i=0;i<4;i++)c.toggle('lay-'+i,i===l);c.toggle('pad-s',s===0);c.toggle('pad-l',s===2)},[l,s])
-      await p.waitForTimeout(60);await check(p,at('in the air, layout '+l+' size '+s));await apart(p,HUD,at('in the air, layout '+l+' size '+s))
+    // The signs over the player's head, one after the other: what a press would do now, that his side is fired up, what his trick is called, and that the next goal wins.
+    await freeze(p,false)
+    const sign=o=>p.evaluate(({mine,x,foe,josh})=>{
+      const g=checkGame.game,u=g.players[0],q=g.players[g.n];if(g.phase!=='play')g.restart(0);Object.assign(g,{phase:'play',duel:null,trick:null,pending:null,air:null,receiver:null,truce:0,nerve:99,duelled:g.elapsed,opening:false,josh:[josh,0]});g.users[0]=u
+      for(const o of g.team(0).concat(g.team(1)))if(o!==u&&o!==q)Object.assign(o,{x:-12,z:o.i-3,stun:60});Object.assign(u,{x,z:1,vx:0,vz:0,stun:0,bike:0,next:null});Object.assign(q,{rethink:9,x:foe?x+2:-12,z:1,vx:0,vz:0,stun:foe?0:60,safe:0});const w=mine?u:q
+      g.owner=g.hit=w;Object.assign(g.b,{x:w.x+(mine?.45:-.45),z:1,y:.137,vx:0,vy:0,vz:0,shot:false})
+    },{mine:true,x:0,foe:false,josh:0,...o})
+    // The word is there for a moment only, or the match goes on: so it stands still as soon as the word shows.
+    const size=name,still=async(sel,name)=>{await p.waitForFunction(s=>{const e=document.querySelector(s);if(e.hidden)return false;checkGame.game.update=()=>{};return true},sel,{timeout:6000,polling:'raf'});await check(p,at(name));await apart(p,HUD,at(name));await shot(p,size+'-'+name);await freeze(p,false)}
+    for(const [o,name] of [[{mine:false,foe:true},'sign-tackle'],[{foe:true},'sign-skill'],[{x:9},'sign-shoot'],[{josh:1},'sign-super']]){await sign(o);await p.waitForTimeout(320);await sign(o);await still('#chance',name)}
+    await sign({josh:.99});await p.evaluate(()=>checkGame.game.cheer(0,.5));await still('#pop','super-ready')
+    for(const id of [0,1,2,5]){await p.waitForFunction(()=>document.querySelector('#pop').hidden);await sign({});await p.evaluate(()=>{const g=checkGame.game;g.truce=0;g.action('skill',{x:1,z:0})});await still('#pop','trick-'+id)}
+    await sign({});await p.evaluate(()=>checkGame.game.event('golden'));await still('#announce','next-goal')
+    // A scene: the page around it, and once every word that is painted on the picture, for each way it can go.
+    await sign({x:9});await p.evaluate(()=>checkGame.game.action('shoot',{x:1,z:0}));await p.waitForTimeout(250);await freeze(p);await check(p,at('a scene'));await p.evaluate(()=>{checkGame.game.duel=null});await freeze(p,false)
+    if(name==='pc'){
+      const said=await p.evaluate(()=>{
+        const H=checkGame.duelHud,g=checkGame.game,out=new Set();let now=1e6;checkGame.manual=true;H.word=function(t,...a){out.add(String(t));return Object.getPrototypeOf(H).word.call(H,t,...a)}
+        for(const [kind,a,d] of [['tackle',0,4],['tackle',4,0],['slide',0,4],['slide',4,0],['shot',0,7],['shot',3,6]])for(const hot of kind==='shot'?[0,1]:[0])for(const e of [0,.09,-.19,.19,null]){
+          const me=a>2?1:0;g.phase='play';g.duel=null;g.josh=[hot,hot];H.stop();g.phase='play';for(const q of g.players)if(!q.gk&&q.i!==a&&q.i!==d)q.stun=9;g.startDuel(kind,a,d);const u=g.duel
+          // Only the bar and its words are painted, one time in five.
+          for(let i=0;i<700&&g.duel===u;i++){if(e!==null&&u.err[me]===null&&u.t>=u.beat[me]+e*u.size[me]-.004&&(!me||kind!=='shot'||u.struck))g.press(0);for(const n of [1,2])g.update(1/120,{x:0,z:0});if(i%5===0)H.draw(g,checkGame.view,now+=5/60)}
+        }
+        H.stop();delete H.word;checkGame.manual=false;return [...out]
+      })
+      assert.ok(said.length>25,said.length+' words');assert.deepEqual(said.filter(t=>/[A-Za-z0-9]/.test(t.replace('Space',''))),[],'painted words');checked.push('the words in the scenes')
     }
-    await p.evaluate(()=>{const c=document.body.classList;for(let i=0;i<4;i++)c.toggle('lay-'+i,!i);c.remove('pad-s','pad-l')});await shot(p,name+'-air')
-    for(const f of ['volley','head','bike']){await p.evaluate(f=>{checkGame.game.user[f]=.3},f);await p.waitForTimeout(60);await check(p,at(f));await p.evaluate(f=>{checkGame.game.user[f]=0},f)}
-    // A shot being held, and the word over a perfect one, for either side.
-    await p.evaluate(()=>{const g=checkGame.game;g.air=null;Object.assign(g.ch[0],{on:true,v:.75,kind:'shot',lo:.68,hi:.82})});await p.waitForTimeout(60);assert.ok(await p.isVisible('#power i'));await apart(p,'#power,#tools button,#score',at('power bar'))
-    for(const s of [0,1]){await p.evaluate(s=>checkGame.game.event('perfect',checkGame.game.team(s)[0]),s);await p.waitForTimeout(200);assert.equal(await p.textContent('#perfect'),'পারফেক্ট!');await check(p,at('perfect shot by side '+s))}
-    await p.evaluate(()=>{checkGame.game.ch[0].on=false})
     // Our goalkeeper has the ball, first in his hands and then at his feet.
     await freeze(p,false);await keeperBall(p);await p.waitForFunction(()=>checkGame.game.players[2*checkGame.game.n].hands);await freeze(p);await p.waitForTimeout(80);await check(p,at('keeper'));await apart(p,HUD,at('keeper'));await shot(p,name+'-keeper')
     await p.evaluate(()=>{checkGame.game.players[2*checkGame.game.n].hands=0});await p.waitForTimeout(60);await check(p,at('keeper, ball down'))
@@ -219,7 +233,7 @@ try{
   // ---- Online: two players, both in Bangla, on a computer and a phone
   const query='?lang=bn&server=localhost:'+PORT
   const a=await make(1280,720,{query}),b=await make(667,375,{touch:true,query})
-  for(const q of [a,b])await q.waitForFunction(()=>checkGame.live,null,{timeout:15000})
+  for(const q of [a,b])await q.waitForFunction(()=>checkGame.live,null,{timeout:60000})
   await a.evaluate(()=>checkGame.pingLive());await a.waitForFunction(()=>checkGame.live.online===2)
   await check(a,'title with the player count');await apart(a,TITLE,'player count');await shot(a,'live')
   for(const [w,h] of [[390,844],[360,640],[844,390]]){const c=await make(w,h,{touch:true,query});await c.waitForFunction(()=>checkGame.live);await check(c,'player count '+w);await apart(c,TITLE,'player count '+w);await shot(c,'live-'+w);await c.context().close()}
@@ -236,11 +250,11 @@ try{
   assert.ok(/^[A-Z][a-z]+$/.test(await guest.evaluate(()=>checkGame.game.players[0].name)),'names travel in Latin letters')
   await guest.bringToFront();await press(host,'#pause');await guest.waitForFunction(()=>checkGame.dialog==='pause');await check(host,'online pause');await check(guest,'paused by the other');await shot(guest,'online-pause');await press(host,'#okay')
   await guest.waitForFunction(()=>checkGame.dialog==='')
-  await host.bringToFront();await host.evaluate(()=>{const g=checkGame.game;g.phase='play';g.time=.01})
+  await host.bringToFront();await host.evaluate(()=>{const g=checkGame.game;g.phase='play';g.points=[2,1];g.time=.01})
   for(const q of [host,guest])await q.waitForFunction(()=>checkGame.dialog==='end',null,{timeout:15000})
   await check(host,'online full time');await check(guest,'guest full time')
   await host.context().close();await guest.waitForFunction(()=>checkGame.dialog==='gone',null,{timeout:9000});await check(guest,'match ended');await shot(guest,'gone');await guest.context().close()
   }
   assert.deepEqual(errors,[]);assert.deepEqual(problems,[])
   console.log('Bangla: '+checked.length+' screens without English text, English digits or cut-off words.')
-}finally{await browser.close();server.kill()}
+}finally{await browser.close();server?.kill()}

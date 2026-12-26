@@ -2,7 +2,8 @@
 //   kind                      'painted' or 'wood'
 //   update(dt,t,game,camera)  once a frame: wind, crowd, traffic, nets
 //   night(k)                  0 day, 1 night; called while the hour changes
-//   lens(k)                   the lens for that hour: {aperture,bloom,exposure,vignette,sat,contrast,ink,tint:[r,g,b],shade:[r,g,b]}
+//   lens(k)                   the lens for that hour: {aperture,bloom,exposure,vignette,sat,contrast,ink,tint:[r,g,b],shade:[r,g,b],
+//                             open:[most,below]: how much further it may open, and where it begins to: below that brightness, in the shade}
 //   excite(much,side)         the crowd reacts: 0 to 1, for the side -1, 1 or both (0)
 //   flash(event,player,b)     something happened in the match (events of match.mjs)
 //   ball(scene)               optional: a ball of its own
@@ -22,8 +23,8 @@ import {air,setAir,setCanopy,setLamps,brushes,repaint} from './paint.mjs'
 import {table} from './table.mjs'
 import {shadeMap} from './engine/render/shade.mjs'
 
-const DAYLENS={aperture:.2,bloom:.5,exposure:1.12,vignette:.55,sat:1.16,contrast:.2,ink:.55,tint:[1.02,1,.97],shade:[.9,1,1.06]}
-const NIGHTLENS={aperture:.24,bloom:.85,exposure:1.25,vignette:.8,sat:1.12,contrast:.16,ink:.5,tint:[1,1,1.02],shade:[.88,.95,1.12]}
+const DAYLENS={aperture:.2,bloom:.28,exposure:.96,open:[.9,.2],vignette:.5,sat:1.2,contrast:.38,ink:.55,tint:[1,.99,.98],shade:[.86,.97,1.13]}
+const NIGHTLENS={aperture:.24,bloom:.85,exposure:1.25,open:[.5,.09],vignette:.8,sat:1.12,contrast:.16,ink:.5,tint:[1,1,1.02],shade:[.88,.95,1.12]}
 export const mixLens=(a,b,k)=>{const o={};for(const n in a)o[n]=Array.isArray(a[n])?a[n].map((v,i)=>v+(b[n][i]-v)*k):a[n]+(b[n]-a[n])*k;return o}
 
 function* painted(venue,ctx){
@@ -48,8 +49,8 @@ function* painted(venue,ctx){
       dirt.update(dt*(game.speed??1),game,ctx.stage.H)
     },
     flash(e,p,b){
-      if(['pass','shot','lob','flick','bounce','tap','wall'].includes(e)&&b.y<.37)dirt.emit(b.x,b.z,b.vx,b.vz,{shot:3.1,pass:1.7,lob:2.17,flick:1.6,bounce:1.07,tap:.52,wall:.98}[e])
-      if(['lunge','take','skill','volley','block','slide'].includes(e))dirt.emit(p.x,p.z,p.vx,p.vz,e==='volley'?2.37:1.9,true)
+      if(['pass','shot','lob','bounce','tap','wall'].includes(e)&&b.y<.37)dirt.emit(b.x,b.z,b.vx,b.vz,{shot:3.1,pass:1.7,lob:2.17,bounce:1.07,tap:.52,wall:.98}[e])
+      if(['take','trick','block','fall'].includes(e))dirt.emit(p.x,p.z,p.vx,p.vz,e==='fall'?2.6:1.9,true)
     },
     reset(){sky.petals.visible=false;sky.was=false;sky.joy=0;dirt.reset()},dispose(){}}
 }

@@ -106,10 +106,12 @@ export function places(s,m,o={}){
   o.af=along(s.a,m,1);o.as=along(s.a,m,2);o.df=along(s.d,m,1);o.ds=along(s.d,m,2);o.bf=along(s.b,m,1);o.bs=along(s.b,m,2);o.bh=Math.max(0,along(s.b,m,3));return o
 }
 const at0={}
+/** Which second of its move a scene is at. A move that somebody shows on the run (solo) goes at the speed of the match. */
+export const moment=(s,u)=>u.solo?u.t:when(s,u.t-u.done)
 /** Where everybody is `t` real seconds after the decision, in metres from the ball at that moment, as places() has it but mirrored where it has to be.
  * u.turn bends the way of the winner to his left (radians) from a certain moment on; o.turn is how much of it is done. */
 export function stage(u,t,o={}){
-  const s=skill(u),m=when(s,t),side=flipped(u)?-1:1,end=s.long-.04,k=clamp((m-s.bend)/(end-s.bend),0,1);places(s,m,o);o.turn=(u.turn||0)*k*k*(3-2*k)
+  const s=skill(u),m=u.solo?t:when(s,t),side=flipped(u)?-1:1,end=s.long-.04,k=clamp((m-s.bend)/(end-s.bend),0,1);places(s,m,o);o.turn=(u.turn||0)*k*k*(3-2*k)
   if(o.turn){
     const c=Math.cos(o.turn),n=Math.sin(o.turn)*side,z=places(s,s.bend,at0),f0=u.win?z.df:z.af,s0=u.win?z.ds:z.as
     const f=(u.win?o.df:o.af)-f0,q=(u.win?o.ds:o.as)-s0,x=f0+f*c-q*n,y=s0+f*n+q*c;if(u.win){o.df=x;o.ds=y}else{o.af=x;o.as=y}

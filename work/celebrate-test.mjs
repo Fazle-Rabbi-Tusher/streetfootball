@@ -1,4 +1,4 @@
-// Goal celebrations and the held lob in the browser, on a computer, with a gamepad and on phones.
+// Goal celebrations and the lob in the browser, on a computer, with a gamepad and on phones.
 // Build the page first: node build.mjs --test --out=test-b.html
 // It is long. In parts: node celebrate-test.mjs all14|pc|phones
 import {chromium} from 'playwright-core'
@@ -16,7 +16,6 @@ const ready=page=>page.waitForFunction(()=>checkGame.game&&document.querySelecto
 // How long a celebration lasts is a matter of verify.mjs: here the rest of it is left out.
 const kickoff=async page=>{await page.evaluate(()=>{const g=checkGame.game;if(g.phase==='goal')g.delay=Math.min(g.delay,.1)});await page.waitForFunction(()=>checkGame.game.phase==='ready',null,LONG)}
 const cheering=(page,seconds)=>page.waitForFunction(s=>checkGame.game.players[0].celT>s,seconds,LONG)
-const charged=(page,much)=>page.waitForFunction(v=>checkGame.game.ch[0].on&&checkGame.game.charge>=v,much,LONG)
 const lobbed=(page,n)=>page.waitForFunction(n=>checkGame.game.lobs[0]>=n,n,LONG)
 const shot=(page,name)=>page.screenshot({path:'snapshots/'+name+'.jpg',type:'jpeg',quality:85})
 // Roll the ball into a goal: side 0 scores in the far one, side 1 in the other. One begins by itself after two seconds,
@@ -57,13 +56,13 @@ const seen=page=>page.evaluate(()=>{
   const over=[...document.querySelectorAll('#celebrate button')].some(b=>{const q=b.getBoundingClientRect();return [head,chest].some(([x,y])=>x>q.left&&x<q.right&&y>q.top&&y<q.bottom)})
   return {x:chest[0]/innerWidth,y:chest[1]/innerHeight,high:(low-top)/innerHeight,over}
 })
-// Holding Lob: one near and one far team-mate in front of the player with the ball.
+// A lob: the player has the ball, and two friends are in front of him, one on either side.
 const lobbing=p=>p.evaluate(()=>{
   const g=checkGame.game,[u,a,b]=g.team(0);g.restart(0);g.phase='play'
   for(const q of g.team(1))Object.assign(q,{x:-12,z:q.role*2-2,stun:60})
-  Object.assign(a,{x:4,z:.5});Object.assign(b,{x:11,z:-.5})
+  Object.assign(a,{x:3,z:-5});Object.assign(b,{x:3,z:5})
 })
-const after=p=>p.evaluate(()=>({i:checkGame.game.receiver?.i,lobs:checkGame.game.lobs[0],shots:checkGame.game.stats[0].shots,on:checkGame.game.ch[0].on}))
+const after=p=>p.evaluate(()=>({i:checkGame.game.receiver?.i,lobs:checkGame.game.lobs[0],shots:checkGame.game.stats[0].shots}))
 try{
   // ---- Computer
   const size={width:1280,height:720},page=await browser.newPage({viewport:size});watch(page)
@@ -108,28 +107,25 @@ try{
   await page.waitForFunction(()=>checkGame.game.players[0].cel,null,LONG);assert.ok(five.includes((await state(page)).cel[0][1]),'by itself')
   await kickoff(page);await page.waitForTimeout(60)
   assert.ok((await state(page)).hidden,'gone at the kick-off')
-  // ---- Holding Lob on the keyboard
-  await lobbing(page);await page.keyboard.down('q');await charged(page,.45)
-  assert.ok(await page.isVisible('#power'),'the power bar shows');assert.ok(await page.evaluate(()=>checkGame.game.ch[0].kind==='lob'&&checkGame.game.charge>.4&&!checkGame.game.pending))
-  await shot(page,'lob-power');await charged(page,.8);await page.keyboard.up('q');await lobbed(page,1)
-  let l=await after(page);assert.equal(l.lobs,1);assert.equal(l.i,2,'a long hold finds the far one')
-  await lobbing(page);await page.keyboard.press('q');await lobbed(page,2)
-  l=await after(page);assert.equal(l.lobs,2);assert.equal(l.i,1,'a tap finds the near one');assert.equal(l.shots,0)
+  // ---- One press of Lob: at once, and to the friend the stick points at
+  for(const [n,key,to] of [[1,'ArrowDown',2],[2,'ArrowUp',1]]){
+    await lobbing(page);await page.keyboard.down(key);await page.keyboard.press('q');await page.keyboard.up(key);await lobbed(page,n)
+    const l=await after(page);assert.equal(l.lobs,n);assert.equal(l.i,to,'to the one he points at');assert.equal(l.shots,0);if(n===1){await page.waitForFunction(()=>checkGame.game.b.y>1,null,LONG);await shot(page,'lob')}
+  }
   // ---- Gamepad
   await page.evaluate(()=>{
     const pad=window.pad={connected:true,mapping:'standard',axes:[0,0],buttons:Array.from({length:17},()=>({pressed:false}))}
     Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});dispatchEvent(new Event('gamepadconnected'))
   })
   const hold=(n,on)=>page.evaluate(([n,on])=>{pad.buttons[n].pressed=on},[n,on])
-  await lobbing(page);await hold(3,true);await charged(page,.1);await hold(3,false);await lobbed(page,3)
-  assert.equal((await after(page)).lobs,3,'the gamepad lobs on release')
+  await lobbing(page);await hold(3,true);await lobbed(page,3);await hold(3,false);assert.equal((await after(page)).lobs,3,'Y lobs')
   // X, Y, B, LB and RB choose, and stand on the buttons.
   await score(page);await inGoal(page);await open(page);five=await page.evaluate(()=>{checkGame.step(1);return checkGame.party.keys})
   assert.deepEqual(await page.$$eval('#celebrate button kbd',l=>l.map(b=>b.textContent)),['X','Y','B','LB','RB'])
   for(const [i,n] of [[1,3],[4,5]]){await hold(n,true);await page.waitForFunction(k=>checkGame.game.party===k,five[i],LONG);await hold(n,false);await step(page,60);assert.deepEqual((await state(page)).cel,[[0,five[i]]],'button '+n+' on a gamepad')}
   await go(page)
   await page.close()
-  console.log('Mouse, gamepad and music of the celebrations, and the held lob on a computer passed.')
+  console.log('Mouse, gamepad and music of the celebrations, and the lob on a computer passed.')
   }
   if(runs('pc')){
   // ---- The 4 v 4 kick-off, for looking at. A team size saved by an earlier version changes nothing and is forgotten.
@@ -161,18 +157,10 @@ try{
     }
     if(name==='land'){
       await p.evaluate(()=>document.body.classList.remove('lefty'))
-      // The Lob button fills while it is held, and lobs when it is let go.
-      await lobbing(p);await p.waitForTimeout(80)
-      const box=await p.locator('[data-key=lob]').boundingBox(),cdp=await ctx.newCDPSession(p)
-      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]})
-      await charged(p,.4)
-      const fill=await p.evaluate(()=>['lob','shoot'].map(k=>+document.querySelector('[data-key='+k+']').style.getPropertyValue('--p')))
-      assert.ok(fill[0]>.3&&fill[1]===0,'only the Lob button fills: '+fill);await shot(p,'lob-power-phone')
-      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await lobbed(p,1)
-      assert.equal((await after(p)).lobs,1)
+      await lobbing(p);await p.waitForTimeout(80);await p.tap('[data-key=lob]');await lobbed(p,1);await p.waitForFunction(()=>checkGame.game.b.y>1,null,LONG);await shot(p,'lob-phone');assert.equal((await after(p)).lobs,1)
     }
     await ctx.close()
   }
   assert.deepEqual(errors,[])
-  if(runs('phones'))console.log('Celebration buttons on three phone screens and the held lob on a phone passed.')
+  if(runs('phones'))console.log('Celebration buttons on three phone screens and the lob on a phone passed.')
 }finally{await browser.close()}

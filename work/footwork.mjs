@@ -86,7 +86,8 @@ function swing(list,n,t,c,sg,st,o){
   if(free)o.y+=(e.h!==undefined?e.h/S:clamp(.02+.2*far,.03,.14))*sin(PI*u)
   o.y=max(SOLE*max(0,o.ly)-min(0,o.ty)*TOE+.003,o.y);return o
 }
-/** Puts both feet where the plan has them at second t. c: the scene (moves-duel.mjs). m.feet: what is remembered from picture to picture.
+/** Puts both feet where the plan has them at second t. c: the scene (moves-duel.mjs). m.feet: what is remembered from picture to picture. m.hold, 0 to 1:
+ * how much of the plan holds yet.
  * Returns how much of it holds, 1 to 0: after the last entry a foot goes back to the pose, or to his own running. */
 export function step(rig,anim,plan,t,c,m,dt,free){
   const feet=m.feet||=[0,1].map(()=>({list:null,from:key(),at:0,now:key(),live:false,own:null,yaw:0,x:0,z:0,miss:0}));let drop=0
@@ -124,6 +125,7 @@ export function step(rig,anim,plan,t,c,m,dt,free){
       st.tilt=a
     }
   }
+  if(m.hold<1)for(const st of feet)st.k*=m.hold
   if(anim)for(let i=0;i<2;i++)anim.planned[i]=feet[i].k
   drop=max(0,drop);m.sink=drop>(m.sink||0)?drop:(m.sink||0)+(drop-(m.sink||0))*(1-Math.exp(-14*dt));if(m.sink<.0005)m.sink=0
   if(m.sink)for(let i=1;i<45;i+=3)rig.p[i]-=m.sink

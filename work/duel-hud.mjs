@@ -11,16 +11,18 @@ import {t,num,who,lang} from './lang.mjs'
 const TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v,ease=(a,b,v)=>{const k=clamp((v-a)/(b-a),0,1);return k*k*(3-2*k)}
 const tones={perfect:C.sun,good:'#35c46a',poor:'#ff8a2a',miss:C.red},sits=g=>g==='perfect'||g==='good'
 /** What to call an error of e seconds: [word, colour]. null: he did not press at all. */
-export const verdict=(e,gate,size)=>e===null?['Missed!',tones.miss]:(g=>[g==='perfect'?'Perfect!':g==='good'?'Good!':e<0?'Too early!':'Too late!',tones[g]])(grade(e,gate,size))
+export const verdict=(e,size)=>e===null?['Missed!',tones.miss]:(g=>[g==='perfect'?'Perfect!':g==='good'?'Good!':e<0?'Too early!':'Too late!',tones[g]])(grade(e,size))
 /** What came of it, seen from this side: [text, good for us]. */
 export function outcome(u,me){
   const won=u.win===me,shot=u.kind==='shot'
-  return [shot?me?won?'Saved!#mine':'Goal!':won?'Goal!':'Saved!#theirs':me?won?'Won the ball!':'Got past you!':won?'Skipped past!':'Lost the ball!',won]
+  return [u.out==='block'?'Blocked!':shot?me?won?'Saved!#mine':'Goal!':won?'Goal!':'Saved!#theirs':me?won?'Won the ball!':'Got past you!':won?'Skipped past!':'Lost the ball!',won]
 }
+/** What the scene is about, for this side. It stands in the upper band until the ball rolls. */
+export const heading=(u,me)=>u.kind==='shot'?u.hot?me?'Super shot! Save it!':'Super shot!':me?'Save it!':'Shoot!':me?'Win the ball!':'Get past!'
 /** What a perfect press has earned, or that he was lucky, or ''. */
 export function reward(u,me){
   if(u.win!==me)return ''
-  const g=grade(u.err[me],u.gate[me],u.size[me]);return g==='perfect'?u.kind==='shot'?'Full energy for your team!':'Full energy and a speed boost!':sits(g)||!solo(u)?'':'Lucky!'
+  const g=grade(u.err[me],u.size[me]);return g==='perfect'?u.kind==='shot'?'Full energy for your team!':'Full energy and a speed boost!':sits(g)||!solo(u)?'':'Lucky!'
 }
 export const sideOf=(game,u)=>game.players[u.a].team===game.side?0:1
 export class DuelHud{
@@ -43,11 +45,13 @@ export class DuelHud{
     const word=(text,size,color,tilt)=>()=>this.word(t(text),size,color,tilt)
     this.todo=[()=>this.strip(),()=>this.rail(),()=>this.ball(),()=>this.flag(false),()=>this.flag(true),...[3,2,1].flatMap(n=>[()=>this.digit(n,false),()=>this.digit(n,true)]),
       ...[0,.1,-.2,.2,null].map(e=>{const [text,color]=verdict(e,1);return word(text,this.H*1.1,color,-.05)}),
+      ...[[{kind:'shot'},0],[{kind:'shot'},1],[{kind:'tackle'},0],[{kind:'tackle'},1],[{kind:'shot',hot:true},0]].map(([u,me])=>word(heading(u,me),this.title0,u.hot?C.sun:C.paper,-.02)),word('Blocked!',this.loud,C.red,-.03),
       ...['tackle','shot'].flatMap(kind=>[0,1].flatMap(me=>[0,1].map(win=>{const [text,won]=outcome({kind,win},me);return word(text,this.loud,won?C.sun:C.red,-.03)})))]
   }
   warm(){this.todo?.shift()?.()}
   // The size of the words that say what came of it.
   get loud(){return clamp(Math.min(this.w*.065,this.h*.1),26,66)}
+  get title0(){return Math.round(this.loud*.72)}
   /** The words are drawn once and then only stamped. */
   word(text,size,fill,tilt=0){
     if(lang()==='bn')size*=1.12;else text=text.toUpperCase()
@@ -85,18 +89,22 @@ export class DuelHud{
       if(this.gone>.55||game.phase==='ready'||game.phase==='end'){this.stop();return false}
     }else return false
     this.canvas.hidden=false
-    const {w,h,bar:top,safe,me,ratio,H}=this,d=old,T=d.t+this.gone,out=ease(0,.4,this.gone),on=ease(0,.18,now-this.begun)*(1-out),mine=d.err[me],over=d.done>=0,shot=d.kind==='shot',size=d.size[me],gate=d.gate[me]
+    const {w,h,bar:top,safe,me,ratio,H}=this,d=old,T=d.t+this.gone,out=ease(0,.4,this.gone),on=ease(0,.18,now-this.begun)*(1-out),mine=d.err[me],over=d.done>=0,shot=d.kind==='shot',size=d.size[me]
     c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,w,h)
     // The lower band makes room for the move when the bar has done its work.
     const strip=this.strip(),dy=(1-on)*(top+12),slim=this.stuck?ease(.42,.7,now-this.stuck):0,low=this.low+(top-safe[0]+safe[2]-this.low)*slim;c.drawImage(strip,0,-dy,w,top+10);c.save();c.translate(0,h+(1-on)*(low+12));c.scale(1,-1);c.drawImage(strip,0,0,w,low+10);c.restore()
-    if(over&&!this.told){this.told=true;this.run=grade(mine,gate,size)==='perfect'?this.run+1:0;this.hear.done?.(d.win===me)}
-    // My bar stands there from the beginning. That of a goalkeeper waits until the ball is struck. A first-time shot was my press already.
-    const first=shot&&!me&&d.from>=1,turn=!first&&d.human[me],ready=!(shot&&me)||d.struck,late=ready?-left(d,me):-9
+    if(over&&!this.told){this.told=true;this.run=grade(mine,size)==='perfect'?this.run+1:0;this.hear.done?.(d.win===me)}
+    // My bar stands there from the beginning. That of a goalkeeper waits until the ball is struck.
+    const turn=d.human[me],ready=!(shot&&me)||d.struck,late=ready?-left(d,me):-9
     if(turn&&!this.line){this.line=bar((d.seed||d.id*7919)+(shot?me*31:0),shot&&me?1.28:left(d,me),this.easy?0:d.human[0]&&d.human[1]?3:game.level);this.hear.shown?.()}
     // Its sounds begin when its clock does.
     if(turn&&ready&&!this.heard){this.heard=true;if(mine===null&&late<0)this.hear.turn?.(-late,this.line.marks.map(s=>s-late).filter(s=>s>0))}
     if(turn)this.track(d,mine,late,now,out,(1-ease(0,.18,now-this.begun))*(this.low+12))
-    else if(first&&T<d.beat[0]+.75){const [text,color]=verdict(mine,gate,size),k=T-d.beat[0];this.stamp(this.word(t(text),H*1.5,color,-.05),w/2,h-this.low/2-safe[2]/2,1.4-.4*ease(0,.1,k),ease(0,.06,k)*(1-ease(.5,.75,k)))}
+    if(turn&&!over){
+      // What it is about, until his ball is on its way.
+      const age=now-this.begun,k=ease(.1,.24,age)*(1-ease(-.34,-.12,shot&&me&&!ready?-9:late)),img=this.word(t(heading(d,me)),this.title0,d.hot?C.sun:C.paper,-.02)
+      if(k>.01)this.stamp(img,w/2,(top+safe[0])/2-dy,Math.min(1,(top-safe[0]+4)/img.h)*(1.35-.35*ease(.1,.26,age)+(d.hot?.05*Math.sin(now*12):0)),k)
+    }
     if(this.lesson&&turn&&mine===null&&late<POOR*size){
       const now2=late>-GOOD*size,img=this.word(t(this.keyName()?now2?'Press now!':'Press when the ball is in the green!':now2?'Tap now!':'Tap when the ball is in the green!'),clamp(top*.55,19,34),now2?'#7dff9e':C.sun);this.stamp(img,w/2,top+img.h*.62-dy,now2?1.15+.08*Math.sin(now*14):1,on)
     }
@@ -105,12 +113,12 @@ export class DuelHud{
       const mid=(top+safe[0])/2,[text,won]=outcome(d,me),k=T-d.done,word=this.word(t(text),this.loud,won?C.sun:C.red,-.03),fits=Math.min(1,(top-safe[0]+6)/word.h)
       this.stamp(word,w/2,mid+(1-ease(0,.12,k))*top*.5,fits*(1.7-.7*ease(0,.14,k)+.06*Math.sin(Math.PI*clamp((k-.14)/.14,0,1))),ease(0,.05,k)*(1-out))
       // And under it what a perfect press has earned, or why a good one was not enough.
-      const g=grade(mine,gate,size),paid=d.human[me]&&(reward(d,me)?t(reward(d,me)):!won&&d.human[1-me]&&sits(g)?t('{name} was even closer!',{name:who(this.names[1-me])}):'')
+      const g=grade(mine,size),paid=d.human[me]&&(reward(d,me)?t(reward(d,me)):!won&&d.human[1-me]&&sits(g)?t('{name} was even closer!',{name:who(this.names[1-me])}):'')
       if(paid&&k>.5){const img=this.word(paid,clamp(top*.36,15,27),won?C.sun:C.paper);this.stamp(img,w/2,top+img.h*.62-dy,1,ease(.52,.68,k)*(1-ease(1.9,2.1,k))*(1-out))}
-      if(won&&d.human[me]&&(!shot||me||!sits(grade(mine,gate,size))))this.name(d,k,out)
+      if(won&&d.human[me]&&(!shot||me||!sits(grade(mine,size))))this.name(d,k,out)
     }
     // A shot that was struck well gets its name at once, whatever comes of it; one that was only lucky when it is in.
-    if(shot&&!me&&d.human[0]&&d.struck&&mine!==null&&sits(grade(mine,gate,size)))this.name(d,T-d.beat[0]-(first&&this.tall?.35:0),out)
+    if(shot&&!me&&d.human[0]&&d.struck&&mine!==null&&sits(grade(mine,size)))this.name(d,T-d.beat[0],out)
     return true
   }
   /** What a move, a shot or a save of mine is called, k seconds after it was decided, with its stars: in the lower corner, on an upright screen in the middle, where nothing is in the way. */
@@ -130,18 +138,18 @@ export class DuelHud{
   }
   /** The bar at this moment. late: seconds after the perfect moment, below 0 before it. dy: how far it is still below its place. */
   track(d,mine,late,now,out,dy){
-    const {c,H,L,line:W}=this,me=this.me,gate=d.gate[me],size=d.size[me],spent=mine!==null||late>POOR*size,x0=this.x,y=this.y+dy
+    const {c,H,L,line:W}=this,me=this.me,size=d.size[me],spent=mine!==null||late>POOR*size,x0=this.x,y=this.y+dy
     // It stops where he pressed, and is gone a moment later.
     if(spent&&!this.stuck)this.stuck=now;if(!spent)this.stuck=0
-    const still=spent?now-this.stuck:0,g=grade(mine,gate,size),good=spent&&sits(g),alpha=(1-ease(.5,.66,still))*(1-out);if(alpha<.01)return
+    const still=spent?now-this.stuck:0,g=grade(mine,size),good=spent&&sits(g),alpha=(1-ease(.5,.66,still))*(1-out);if(alpha<.01)return
     const at=mine===null?Math.min(late,POOR*size):mine,X=k=>x0+L*k,bx=X(W.place(at)),mid=X(W.at),inside=!spent&&Math.abs(late)<=GOOD*size,near=ease(-.5,-GOOD*size,late),up=y-H*1.42
     const put=(img,x,y,s=1,a=1)=>{c.globalAlpha=alpha*a;c.drawImage(img,x-img.w/2*s,y-img.h/2*s,img.w*s,img.h*s);c.globalAlpha=1}
     // It shakes when he missed.
     c.save();if(spent&&!good)c.translate(Math.sin(still*60)*H*.14*Math.max(0,1-still/.3),0)
     put(this.rail(),x0+L/2,y)
-    const beat=1+(inside?.05+.04*Math.sin(now*40):0)+(good?.14*Math.sin(Math.PI*clamp(still/.2,0,1)):0),green=this.patch(W,gate,size)
+    const beat=1+(inside?.05+.04*Math.sin(now*40):0)+(good?.14*Math.sin(Math.PI*clamp(still/.2,0,1)):0),green=this.patch(W,size)
     // The green shines as the ball comes.
-    if(near>0&&!spent||good){c.globalAlpha=alpha*(good?1-ease(.1,.45,still):near*.75);const a=X(field(W,gate,size)[0]),b=X(field(W,gate,size)[3]),r=H*1.25,f=c.createRadialGradient(0,0,0,0,0,1);f.addColorStop(0,good&&g==='perfect'?'#ffd84aee':'#5dff94dd');f.addColorStop(1,'#35c46a00');c.save();c.translate((a+b)/2,y);c.scale((b-a)/2+r,r*1.25);c.fillStyle=f;c.beginPath();c.arc(0,0,1,0,TAU);c.fill();c.restore();c.globalAlpha=1}
+    if(near>0&&!spent||good){c.globalAlpha=alpha*(good?1-ease(.1,.45,still):near*.75);const a=X(field(W,size)[0]),b=X(field(W,size)[3]),r=H*1.25,f=c.createRadialGradient(0,0,0,0,0,1);f.addColorStop(0,good&&g==='perfect'?'#ffd84aee':'#5dff94dd');f.addColorStop(1,'#35c46a00');c.save();c.translate((a+b)/2,y);c.scale((b-a)/2+r,r*1.25);c.fillStyle=f;c.beginPath();c.arc(0,0,1,0,TAU);c.fill();c.restore();c.globalAlpha=1}
     put(green,mid,y,beat)
     // 3, 2, 1: each one jumps as the ball passes under it.
     for(const [i,m] of W.marks.entries()){const n=3-i,hit=at>=m,k=hit?clamp((at-m)/.22,0,1):0;put(this.digit(n,hit),X(W.place(m)),up+H*.12,hit?1.55-.45*ease(0,1,k):.86,(spent?1-ease(0,.12,still):1)*(hit?1:.75))}
@@ -154,7 +162,7 @@ export class DuelHud{
     const ball=this.ball(),squash=spent?1+.22*Math.sin(Math.PI*clamp(still/.16,0,1)):1;c.save();c.globalAlpha=alpha;c.translate(bx,y-hop);c.scale(squash,2-squash);c.rotate((bx-x0)/R);c.drawImage(ball,-ball.w/2,-ball.h/2,ball.w,ball.h);c.restore()
     c.restore()
     if(!spent)return
-    const [text,color]=verdict(mine,gate,size),runs=this.told?this.run:this.run+1
+    const [text,color]=verdict(mine,size),runs=this.told?this.run:this.run+1
     this.stamp(this.word(t(text)+(g==='perfect'&&runs>1?' ×'+num(runs):''),H*1.1,color,-.05),mine===null?mid:bx,up-H*.05,1.6-.6*ease(0,.09,still),ease(0,.04,still)*alpha)
   }
   /** A star of paper, age seconds after a press of grade g. */
@@ -177,10 +185,10 @@ export class DuelHud{
     })
   }
   // The green field with the gold in it, higher than the groove, so it is seen at the first look. Its middle is the perfect moment.
-  patch(W,gate,size){
-    const {H,L}=this,[a,b,e,f]=field(W,gate,size).map(v=>(v-W.at)*L),half=Math.max(-a,f)
+  patch(W,size){
+    const {H,L}=this,[a,b,e,f]=field(W,size).map(v=>(v-W.at)*L),half=Math.max(-a,f)
     // Every bar has its own. The one before it is not needed any more.
-    const id='patch'+[a,b,e,f].map(v=>v.toFixed(1));if(id!==this.gate){this.made.delete(this.gate);this.gate=id}
+    const id='patch'+[a,b,e,f].map(v=>v.toFixed(1));if(id!==this.laid){this.made.delete(this.laid);this.laid=id}
     return this.make(id,half*2+H*.7,H*1.9,c=>{
       const box=(x0,x1,q,e,color)=>{c.fillStyle=color;c.beginPath();c.roundRect(x0-e,-q/2-e,x1-x0+e*2,q+e*2,Math.min(H*.2,(x1-x0)/2)+e);c.fill()},q=H*1.04
       box(a,f,q,H*.15,C.ink);box(a,f,q,H*.09,C.paper);box(a,f,q,0,tones.good)

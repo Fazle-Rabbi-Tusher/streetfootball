@@ -16,15 +16,16 @@
 //   hop        [t, h]: at t he flicks the ball up, and strikes it in the air, h metres above the ground
 //   ball       what the ball does: curve, how far it bends on its way, in radians, above 0 to the side of his standing foot; fast, times the usual
 //              speed; high, how high it is at the goal; air, how many seconds it takes to get there, for one that is lifted over the goalkeeper
-//   air        a first-time shot. It is over when its scene begins: it only has a name and stars
+// The ones that meet a ball on its way to them are in moves-leaps.mjs, which tells what else there is.
 import {clamp} from './engine/core/math.mjs'
+import {MOVES as LEAP_MOVES,LEAPS} from './moves-leaps.mjs'
 const GO={px:0,py:-.06,pz:0,pitch:.14,yaw:0,roll:0,sp:.12,sy:.1,sr:0,hp:-.15,hy:0,hr:0,aLf:-.45,aLo:.3,aLt:0,eL:1.1,aRf:.6,aRo:.3,aRt:0,eR:1.1,lLf:.35,lLo:.03,lLt:0,kL:.75,fL:.2,lRf:-.2,lRo:.03,lRt:0,kR:.5,fR:.55}
 // Down on the foot he shot with, and he watches where it goes.
 const CALM=[[1.92,{px:0,py:-.15,pz:.02,pitch:.2,yaw:0,roll:0,sp:.26,sy:0,sr:0,hp:-.35,hy:0,hr:0,aLf:.45,aLo:.55,aLt:0,eL:1.5,aRf:.45,aRo:.55,aRt:0,eR:1.5,lLf:.1,lLo:.12,lLt:0,kL:.75,fL:.35,lRf:.72,lRo:.12,lRt:0,kR:.85,fR:.1}],
   [2.15,{py:-.07,pitch:.16,sp:.12,aLf:.7,aLo:.5,eL:1.75,aRf:.7,aRo:.5,eR:1.75,lLf:.12,kL:.5,fL:.4,lRf:.5,kR:.55,fR:.15}],[9,{py:-.07}]]
 const LAND=[[1.72,{py:-.08,pz:.08,pitch:.02,yaw:.22,roll:0,sp:.3,sy:.25,hp:-.2,hy:-.2,aLf:-.2,aLo:.75,eL:.6,aRf:.6,aRo:.6,eR:.6,lLf:-.25,kL:.45,fL:.45,lRf:.7,lRo:0,lRt:0,kR:.4,fR:0}],...CALM]
 const STRIDE=[.28,{py:-.03,pitch:.02,yaw:-.2,sy:-.25,sp:0,aLf:1,aLo:.8,eL:.5,aRf:-.35,aRo:.6,eR:.8,lLf:.95,lLo:.3,kL:.6,fL:-.15,lRf:-.42,kR:.8,fR:.7}]
-export const MOVES={
+export const MOVES={...LEAP_MOVES,
   // One long last step, the standing foot goes in beside the ball while the other leg is far behind him, then the whole body goes through the ball,
   // and he hangs in the follow-through on the toes of one foot.
   duelShot:{dur:9,hit:1,keys:[[0,GO],STRIDE,
@@ -120,30 +121,33 @@ export const SHOTS=new Map([
   {id:66,key:'nolook',name:['No-look shot','না-দেখা শট'],stars:4,clip:'shotNolook',range:[0,13],step:.35,ball:{},mood:'cheeky'},
   {id:67,key:'chip',name:['Chip','চিপ'],stars:4,clip:'shotChip',range:[5.5,99],reach:.4,beside:.13,pace:1,step:.15,stand:[-.02,.22,0],hits:[[1,-.17,0,-.06]],ball:{air:.95,high:1.45}},
   {id:68,key:'flickup',name:['Flick-up volley','তুলে ভলি'],stars:5,clip:'shotFlick',range:[3,99],reach:.5,beside:.24,pace:1,step:.3,stand:[-.14,.27,.3],hits:[[.49,-.13,0,-.05],[1,-.19,-.02,.01]],knee:[.6,-.8],hop:[.5,.42],ball:{high:1.15}},
-  {id:71,key:'bicycle',name:['Bicycle kick','বাইসাইকেল কিক'],stars:5,air:'bicycle'},
-  {id:72,key:'header',name:['Header','হেড'],stars:3,air:'head'},
-  {id:73,key:'volley',name:['Volley','ভলি'],stars:4,air:'volley'},
-  {id:74,key:'onetouch',name:['One-touch shot','এক ছোঁয়ার শট'],stars:3,air:'shot'}
-].map(s=>[s.id,s.air?s:{...PLAIN,...s}]))
+].map(s=>({...PLAIN,...s})).concat(LEAPS).map(s=>[s.id,s]))
 /** The shot of this scene. An older page may send none: then the plain one. */
-export const shot=u=>{const s=SHOTS.get(u.style);return s&&!s.air?s:SHOTS.get(61)}
-/** The number of a first-time shot, by its kind in match.mjs. */
-export const airborne=kind=>[...SHOTS.values()].find(s=>s.air===kind)?.id||74
+export const shot=u=>SHOTS.get(u.style)||SHOTS.get(61)
+/** On which side the shooter strikes it: 1 as it is written, with the right foot, -1 mirrored. */
+export const foot=u=>((u.pb.x1-u.pa.x1)*u.nz-(u.pb.z1-u.pa.z1)*u.nx)*shot(u).beside>0?-1:1
 // As from a pack of cards: nobody sees a shot twice before he has seen all the others that can be done from there.
-const pack={left:[],last:0}
-/** The number of the next shot from a place d metres before the goal line and z beside the middle of the goal. From a steep angle only a straight one goes in. */
-export function deal(d,z){
-  const far=Math.hypot(d,z),steep=Math.abs(z)>d,fits=id=>{const {range:[a,b],ball}=SHOTS.get(id);return far>=a&&far<=b&&!(steep&&(ball.curve||ball.air))}
+const pack=()=>({left:[],last:0}),GROUND=pack(),AIR=pack()
+function draw(p,all,fits){
   for(let go=0;go<2;go++){
-    const i=pack.left.findIndex(id=>fits(id)&&(id!==pack.last||pack.left.filter(fits).length<2));if(i>=0)return pack.last=pack.left.splice(i,1)[0]
+    const i=p.left.findIndex(id=>fits(id)&&(id!==p.last||p.left.filter(fits).length<2));if(i>=0)return p.last=p.left.splice(i,1)[0]
     // Those that are still left could not be done from where he was. They come first now.
-    pack.left=[...pack.left,...[...SHOTS.values()].filter(s=>!s.air&&!pack.left.includes(s.id)).map(s=>[Math.random(),s.id]).sort((a,b)=>a[0]-b[0]).map(v=>v[1])]
+    p.left=[...p.left,...all.filter(id=>!p.left.includes(id)).map(id=>[Math.random(),id]).sort((a,b)=>a[0]-b[0]).map(v=>v[1])]
   }
-  return 61
+  return 0
+}
+const ids=f=>[...SHOTS.values()].filter(f).map(s=>s.id),PLACED=ids(s=>!s.air),FLYING=ids(s=>s.leap)
+/** How a cross is struck out of the air d metres from the goal: one of the shots with a leap. */
+export const airborne=d=>SHOTS.get(draw(AIR,FLYING,id=>d<=SHOTS.get(id).range[1])||73)
+/** The number of the next shot from a place d metres before the goal line and z beside the middle of the goal. From a steep angle only a straight one goes in.
+ * hot: the big shot of a side that is fired up, which is never a gentle chip. */
+export function deal(d,z,hot=false){
+  const far=Math.hypot(d,z),steep=Math.abs(z)>d,fits=id=>{const {range:[a,b],ball}=SHOTS.get(id);return far>=a&&far<=b&&!(steep&&(ball.curve||ball.air))&&!(hot&&ball.air)}
+  return draw(GROUND,PLACED,fits)||61
 }
 /** How far he has turned to his left at second t, not mirrored. */
 export function spun(s,t){
-  const k=s.turn;if(!k||t<=k[0][0])return 0;const n=k.length-1;if(t>=k[n][0])return 0
+  const k=s.turn;if(!k||t<=k[0][0])return 0;const n=k.length-1;if(t>=k[n][0])return k[n][1]%(2*Math.PI)
   let i=0;while(k[i+1][0]<t)i++;const g=j=>(k[j+1][1]-k[j][1])/(k[j+1][0]-k[j][0]),m=j=>j===0||j===n?0:(g(j-1)+g(j))/2,h=k[i+1][0]-k[i][0],u=(t-k[i][0])/h,v=u*u,w=v*u
   return k[i][1]*(2*w-3*v+1)+m(i)*h*(w-2*v+u)+k[i+1][1]*(3*v-2*w)+m(i+1)*h*(w-v)
 }

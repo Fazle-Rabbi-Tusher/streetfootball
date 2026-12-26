@@ -27,26 +27,26 @@ export const MOVES={...SAVE_MOVES,
   // Waiting for the shot in a duel: up and down on his toes, fingers spread, and down lower and lower.
   gkWait:{dur:4,keys:[[0,crouch],[.22,{py:-.13,kL:.9,kR:.9,lLf:.55,lRf:.55,fL:.35,fR:.35,aLo:.72,aRo:.72}],[.44,{py:-.2,kL:1.1,kR:1.1,lLf:.68,lRf:.68,fL:.1,fR:.1,aLo:.6,aRo:.6}],[.66,{py:-.14,kL:.92,kR:.92,lLf:.56,lRf:.56,fL:.35,fR:.35,aLo:.75,aRo:.75}],[.92,{py:-.22,kL:1.18,kR:1.18,lLf:.72,lRf:.72,fL:.1,fR:.1}],
     [1.05,{py:-.05,kL:.62,kR:.62,lLf:.42,lRf:.42,fL:.7,fR:.7,aLo:.9,aRo:.9,sp:.24}],[1.24,{py:-.28,kL:1.38,kR:1.38,lLf:.86,lRf:.86,lLo:.36,lRo:.36,fL:.1,fR:.1,sp:.46,hp:-.45,aLf:.75,aRf:.75,aLo:.85,aRo:.85,eL:.7,eR:.7}],[1.5,{py:-.24,kL:1.25,kR:1.25,lLf:.8,lRf:.8}],[4,{py:-.24,kL:1.25,kR:1.25,lLf:.8,lRf:.8,lLo:.36,lRo:.36}]]},
-  gkHigh:{dur:DIVE+.05,hit:STRETCH,air:1,keys:[
+  gkHigh:{dur:DIVE+.05,hit:STRETCH,keys:[
     [0,crouch],[.09,{px:.06,py:-.27,roll:.34,sr:-.1,hr:-.12,pitch:.1,sp:.3,yaw:.12,aLf:.2,aRf:.5,aLo:.75,aRo:.4,eL:.6,eR:.9,lLf:.72,lLo:.42,kL:1.3,fL:.1,lRf:.2,lRo:.42,kR:.62,fR:.45}],
     [.21,{px:.02,py:-.03,roll:.72,sr:.1,hr:-.1,hp:-.2,pitch:0,sp:.1,yaw:.1,aLf:1.75,aRf:2,aLo:.35,aRo:.3,eL:.65,eR:.8,lLf:.02,lLo:.1,kL:.12,fL:.75,lRf:.95,lRo:.25,kR:1.35,fR:.4}],
     [.31,{py:.08,roll:1.02,sr:.18,aLf:2.55,aRf:2.65,aLo:.12,aRo:.28,eL:.2,eR:.3,lLf:-.12,kL:.2,lRf:.85,kR:1.3}],
     [STRETCH,{py:.1,roll:1.2,sr:.22,hr:-.5,hp:-.28,sp:-.08,aLf:2.85,aRf:2.8,aLo:.05,aRo:.3,eL:.02,eR:.05,lLf:-.16,lLo:.02,kL:.32,fL:.7,lRf:.5,lRo:.28,kR:1.05,fR:.6}],
     [.5,{py:-.08,roll:1.38,sr:.18,aLf:2.8,aRf:2.6,eL:.05,eR:.12,lLf:.05,kL:.6,lRf:.25,kR:.75}],...down(.61,.06)]},
-  gkMid:{dur:DIVE+.05,hit:STRETCH,air:1,keys:[
+  gkMid:{dur:DIVE+.05,hit:STRETCH,keys:[
     [0,crouch],[.09,{px:.06,py:-.29,roll:.42,sr:-.08,hr:-.14,pitch:.1,sp:.3,yaw:.12,aLf:.4,aRf:.6,aLo:.7,aRo:.35,eL:.5,eR:.8,lLf:.78,lLo:.42,kL:1.38,fL:.1,lRf:.15,lRo:.44,kR:.55,fR:.45}],
     [.21,{px:.02,py:-.2,roll:.95,sr:.06,hr:-.15,hp:-.2,pitch:0,sp:.12,yaw:.08,aLf:1.8,aRf:2,aLo:.25,aRo:.25,eL:.45,eR:.6,lLf:.1,lLo:.08,kL:.3,fL:.7,lRf:.85,lRo:.25,kR:1.2,fR:.4}],
     [.31,{py:-.17,roll:1.25,sr:.1,aLf:2.45,aRf:2.5,aLo:.08,aRo:.2,eL:.12,eR:.2,lLf:-.08,kL:.3,lRf:.7,kR:1.1}],
     [STRETCH,{py:-.2,roll:1.42,sr:.12,hr:-.55,hp:-.25,sp:-.05,aLf:2.75,aRf:2.7,aLo:.02,aRo:.2,eL:.02,eR:.05,lLf:-.1,lLo:0,kL:.4,fL:.7,lRf:.42,lRo:.26,kR:.9,fR:.6}],
     [.48,{py:-.36,roll:1.5,sr:.1,aLf:2.7,aRf:2.55,eL:.05,eR:.12,lLf:.1,kL:.65,lRf:.25,kR:.7}],...down(.56,.05)]},
-  gkLow:{dur:DIVE+.05,hit:STRETCH,air:1,keys:[
+  gkLow:{dur:DIVE+.05,hit:STRETCH,keys:[
     [0,crouch],[.09,{px:.05,py:-.36,roll:.4,sr:.1,hr:-.2,pitch:.2,sp:.4,yaw:.1,aLf:.6,aRf:.8,aLo:.75,aRo:.2,eL:.35,eR:.6,lLf:.95,lLo:.5,kL:1.75,fL:.2,lRf:.2,lRo:.5,kR:.5,fR:.4}],
     [.2,{px:.05,py:-.45,roll:1,sr:.12,hr:-.35,hp:-.2,pitch:.12,sp:.25,yaw:.05,aLf:1.6,aRf:1.7,aLo:.25,aRo:.15,eL:.25,eR:.35,lLf:.8,lLo:.15,kL:1.5,lRf:.3,lRo:.35,kR:.45,fR:.6}],
     [.3,{py:-.53,roll:1.4,sr:.04,sp:.1,aLf:2.2,aRf:2.25,aLo:.05,aRo:.15,eL:.1,eR:.15,lLf:.35,kL:1,lRf:.35,kR:.6}],
     [STRETCH,{py:-.56,roll:1.52,sr:-.02,hr:-.6,hp:-.2,sp:.05,aLf:2.6,aRf:2.55,aLo:.02,aRo:.18,eL:.02,eR:.06,lLf:.1,lLo:0,kL:.6,fL:.7,lRf:.45,lRo:.22,kR:.85,fR:.6}],
     [.52,{py:-.565,roll:1.52,aLf:2.5,aRf:2.4,lLf:.3,kL:.8,lRf:.3,kR:.7}],...down(.6,.02)]},
   // Straight at him: above the head off one foot, against the chest, and low with a knee down behind the ball.
-  gkTake:{dur:1.05,hit:TAKE,air:1,keys:[[0,crouch],[.12,{py:-.28,sp:.4,aLf:.2,aRf:.2,aLo:.5,aRo:.5,eL:.9,eR:.9,kL:1.35,kR:1.35,lLf:.85,lRf:.85}],[.21,{py:.02,pitch:0,sp:.02,hp:-.35,aLf:1.9,aRf:1.9,aLo:.25,aRo:.25,eL:.8,eR:.8,lLf:.1,kL:.2,fL:.7,lRf:.8,kR:1.2,lLo:.08,lRo:.08}],
+  gkTake:{dur:1.05,hit:TAKE,keys:[[0,crouch],[.12,{py:-.28,sp:.4,aLf:.2,aRf:.2,aLo:.5,aRo:.5,eL:.9,eR:.9,kL:1.35,kR:1.35,lLf:.85,lRf:.85}],[.21,{py:.02,pitch:0,sp:.02,hp:-.35,aLf:1.9,aRf:1.9,aLo:.25,aRo:.25,eL:.8,eR:.8,lLf:.1,kL:.2,fL:.7,lRf:.8,kR:1.2,lLo:.08,lRo:.08}],
     [TAKE,{py:.16,sp:-.1,hp:-.45,aLf:2.75,aRf:2.75,aLo:.1,aRo:.1,eL:.12,eR:.12,lLf:-.08,kL:.25,fL:.7,lRf:1,kR:1.45,fR:.3}],[.42,{py:.06,aLf:2.3,aRf:2.3,eL:.7,eR:.7,sp:0,hp:-.2,lRf:.6,kR:1}],[.58,{py:-.2,sp:.4,hp:0,aLf:1,aRf:1,eL:1.6,eR:1.6,aLo:.15,aRo:.15,lLf:.7,kL:1.1,fL:0,lRf:.65,kR:1.1,fR:0,lLo:.18,lRo:.18}],[.8,{py:-.09,sp:.26,aLf:.75,aRf:.75,eL:1.65,eR:1.65,kL:.6,kR:.6,lLf:.36,lRf:.36}],[1.05,{...UPRIGHT,aLf:.7,aRf:.7,eL:1.6,eR:1.6}]]},
   gkChest:{dur:1,hit:TAKE,keys:[[0,crouch],[.16,{py:-.15,sp:.25,aLf:1.05,aRf:1.05,aLo:.3,aRo:.3,eL:.5,eR:.5}],[TAKE,{py:-.13,pitch:.06,sp:.22,hp:-.1,aLf:1.25,aRf:1.25,aLo:.05,aRo:.05,eL:.55,eR:.55}],[.4,{py:-.22,pz:-.1,pitch:-.04,sp:.5,hp:.25,aLf:.85,aRf:.85,aLo:.1,aRo:.1,eL:1.6,eR:1.6,aLt:.45,aRt:.45,kL:1.15,kR:1.15,lLf:.72,lRf:.72}],[.58,{py:-.16,pz:-.06,sp:.45,hp:.1}],[1,{...UPRIGHT,aLf:.7,aRf:.7,eL:1.6,eR:1.6,aLt:.4,aRt:.4}]]},
   gkScoop:{dur:1.1,hit:TAKE,keys:[[0,crouch],[.15,{py:-.3,pitch:.3,sp:.5,hp:-.5,aLf:.9,aRf:.9,aLo:.2,aRo:.2,eL:.2,eR:.2,lLf:1.1,kL:1.6,lRf:.45,lRo:.3,lRt:.4,kR:1.6}],[TAKE,{py:-.42,pz:-.12,pitch:.2,sp:.48,hp:-.4,aLf:.95,aRf:.95,aLo:.02,aRo:.02,eL:.1,eR:.1,lLf:1.5,lLo:.22,kL:1.8,lRf:.55,lRo:.28,lRt:.5,kR:2.05,fR:.7}],[TAKE+.1,{py:-.2,pitch:0,sp:.12,hp:-.1,kL:1.3,lLf:.95,kR:1.35,lRf:.3,fR:.4,aLf:.9,aRf:.9,eL:1.4,eR:1.4,aLt:.4,aRt:.4}],[.6,{py:-.13,pitch:.02,sp:.1,hp:-.15,kL:.85,lLf:.5,kR:1,eL:1.6,eR:1.6,aLf:.85,aRf:.85}],[1.1,{...UPRIGHT,aLf:.7,aRf:.7,eL:1.6,eR:1.6,lRt:0,fR:0}]]},

@@ -4,9 +4,11 @@ Play four-a-side football in Bangladesh against the computer or a friend online.
 
 Everything in it looks painted by hand: soft brushwork in warm light, a thin line of ink round the kids, grass that bends in the wind, and menus and signs like the art on the back of a rickshaw.
 
-Every tackle on the player with the ball and every shot at the goalkeeper turns into a short scene in slow motion. A football rolls along a bar at the bottom of the screen, over 3, 2 and 1 and into the green. Press once while it is in the green and you win; in the gold, in the middle, your timing is perfect. You see your own timing only, and it is another moment every time.
+There are no ordinary tackles and shots here. Every tackle, every opponent you take on, every shot and every save is a short scene in slow motion. A football rolls along a bar at the bottom of the screen, over 3, 2 and 1 and into the green. Press once while it is in the green and you win; in the gold, in the middle, your timing is perfect. You see your own timing only, and it is another moment every time.
 
-Whoever wins does a street skill move, and never the same one twice in a row: a rainbow flick, a panna, a roulette, a seal dribble, an elastico, a scissor steal and thirty more. The better the timing, the greater the move. Shots and saves come in many ways as well, from a rabona to a scorpion kick. All 55 have a name and one to five stars, and the game keeps count of the ones you have done. A perfect press also gives your whole team its energy back and makes the winner of a tackle faster for a while. Get past the goalkeeper with the ball, and the goal is empty.
+Whoever wins does a street skill move, and never the same one twice in a row: a rainbow flick, a panna, a roulette, a seal dribble, an elastico, a scissor steal and thirty more. The better the timing, the greater the move. A cross is struck out of the air, with a bicycle kick, a diving header or a scorpion kick. All 58 moves, shots and saves have a name and one to five stars, and the game keeps count of the ones you have done. Get past the goalkeeper with the ball, and the goal is empty.
+
+Good timing, street tricks and passes fire your team up. When the flame under its name is full, you have a super shot, from anywhere on the pitch. A goal against you fills half of it at once. And nobody goes home with a draw: the next goal wins.
 
 **[Download the offline game](https://github.com/Fazle-Rabbi-Tusher/streetfootball/raw/refs/heads/main/outputs/Goli%20Football.html)** · [Watch a preview](outputs/Footwork.mp4) · [Controls and development guide](work/README.md)
 
@@ -16,13 +18,22 @@ Whoever wins does a street skill move, and never the same one twice in a row: a 
 
 Open the downloaded HTML file in Chrome or Edge with WebGL 2 enabled. Everything needed to play is in that one file. Choose a pitch on the title screen, where the kids are just measuring the goal with their feet, and select **Kick off**. The game is in English and Bangla.
 
-Attack to the right. Move with the **arrow keys**. Hold **Shift** to sprint or **C** to keep the ball close. Use **A** to pass or switch players and **S** to shoot or tackle. Hold **S** to build power and release to strike. Without the ball, press **S** twice or **F** for a slide tackle. Every key can be changed under **Controls**, and phones can choose between four button layouts under **Button layout**.
+Attack to the right. Move with the **arrow keys** and hold **Shift** to sprint. There are only four more keys, and one press is enough for each of them:
 
-In a slow-motion scene press once, with any of these keys, **Space**, a click or a tap, while the football on the bar is in the green. **Slow-motion duels** in the settings switches the scenes off. **Graphics** sets the picture to Low, Medium or High, or leaves the choice to the game (Auto).
+| Key | With the ball | Without it |
+| --- | --- | --- |
+| **A** | Pass | Take another player |
+| **S** | Shoot, from anywhere in the other half | Go in on the ball, or run after it |
+| **D** | Take on the opponent in front of you; with nobody near, a street trick | Slide |
+| **Q** | Lob: near the goal a friend strikes it out of the air | |
+
+In a slow-motion scene press any letter, **Space**, the mouse or the screen once while the football on the bar is in the green.
+
+Every key can be changed under **Controls**. On a phone there are five round buttons, in four layouts to choose from under **Button layout**. Standard gamepads work too. **Graphics** sets the picture to Low, Medium or High, or leaves the choice to the game (Auto).
 
 After a goal you are offered five celebrations: press **1** to **5**, or tap one on a phone. There are fourteen, from a rickshaw ride to a boat race on dry land, and the team-mates join in. They were first made for ছুটি (Chuti), a street football game by the same author.
 
-Try **W** followed by **S** for a flick and volley. While a lob or flick is in the air, **S** volleys, **Q** heads and **D** attempts a bicycle kick. Press **B** to cycle through the four camera angles. Touch and standard gamepad controls are also supported. Watch the grass and leaves for gusts that can carry a high lob.
+Press **S** while a pass is on its way to you for a first-time shot. Press **B** to cycle through the four camera angles. Watch the grass and leaves for gusts that can carry a high ball.
 
 ## Play online
 
@@ -48,4 +59,4 @@ npm run build
 
 Open `work/dist/Goli Football.html` from the repository root to try your build. The checked-in game in `outputs/` is the standalone release. To refresh it after a successful build, copy the new HTML file into `outputs/`.
 
-The [source guide](work/README.md) describes the engine, the duels, the pitches and the tests. All pitches, players and title pictures are drawn in code; the engine and the Workbench pitch come from Woodwork, and the goal celebrations from ছুটি (Chuti), both by the same author. Where the recorded sounds come from is in [CREDITS.md](work/assets/sounds/CREDITS.md).
+The [source guide](work/README.md) describes the engine, the scenes, the pitches and the tests. All pitches, players and title pictures are drawn in code; the engine and the Workbench pitch come from Woodwork, and the goal celebrations from ছুটি (Chuti), both by the same author. Where the recorded sounds come from is in [CREDITS.md](work/assets/sounds/CREDITS.md).

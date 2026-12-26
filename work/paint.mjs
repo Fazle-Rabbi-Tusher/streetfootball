@@ -30,7 +30,8 @@ export const air={
   uLampP:U(Array.from({length:LAMPS},()=>new T.Vector4(0,-99,0,.01))),uLampC:U(Array.from({length:LAMPS},()=>new T.Color(0,0,0)))
 }
 // What a pitch may ask for. Every colour is an ordinary screen colour; "power" multiplies it. Missing entries come from here.
-export const DAY={sun:'#fff0cc',power:1.85,sky:'#86abd0',ground:'#64806a',amb:.80,rim:'#fff0c4',edge:.30,turn:'#ff9a3c',haze:'#b9d8ea',hazeSun:'#ffe6bb',fog:[.011,.03,24,.72],dir:[-.60,.66,.45],canopy:.96,flood:'#000000',wash:0}
+// By day the sun is warm but not white, the shade is blue and the haze thin: whatever is white stays the brightest thing in the picture, and nothing else gets near it.
+export const DAY={sun:'#ffeec4',power:1.66,sky:'#6188d0',ground:'#5c7466',amb:.62,rim:'#ffecc0',edge:.26,turn:'#ff9440',haze:'#8cb9e6',hazeSun:'#ffdfae',fog:[.011,.03,27,.37],dir:[-.60,.66,.45],canopy:.96,flood:'#000000',wash:0}
 export const NIGHT={sun:'#8f9dff',power:.42,sky:'#4a52b8',ground:'#2c2f6e',amb:.62,rim:'#a9b4ff',edge:.5,turn:'#5a4cff',haze:'#3b3f86',hazeSun:'#5b61a8',fog:[.012,.035,20,.8],dir:[-.36,.78,.5],canopy:.55,flood:'#ffc24a',wash:.66}
 
 const A=new T.Color(),B=new T.Color(),va=new T.Vector3(),vb=new T.Vector3(),fa=new T.Vector4(),fb=new T.Vector4()

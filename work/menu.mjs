@@ -179,15 +179,10 @@ export class AudioFX{
     const boot=(name,amp,rate,thump,offset=0)=>{this.take(name,amp,{rate,offset});this.tone(150+Math.random()*20,46,.08+.07*thump,thump*1.3,offset)}
     switch(e){
       case 'shot':{if(!has('kick'))return false;const f=Math.min(1,speed/28);boot(f>.72?'hard':'kick',.9+.9*f,1.05-.2*f,.25+.75*f);return true}
-      case 'volley':if(!has('hard'))return false;boot('hard',1.9,.88,1);return true
-      case 'bicycle':
-        if(!has('hard'))return false
-        this.hiss(.2,700,.5,0,{to:2600});boot('hard',1.9,.84,1);this.take('react',.7,{offset:.05,rise:.1,length:1.6,tail:.7})
-        // His back on the grass.
-        this.hiss(.09,260,1.2,.42,{type:'lowpass',rise:.004});this.tone(92,44,.14,.9,.42);return true
+      // Struck out of the air: the leg through the air first, and people who see it coming.
+      case 'volley':if(!has('hard'))return false;this.hiss(.2,700,.5,0,{to:2600});boot('hard',1.9,.86,1);this.take('react',.6,{offset:.05,rise:.1,length:1.6,tail:.7});return true
       case 'pass':return has('pass')?(boot('pass',.55+Math.min(.5,speed/30),1.05,.16),true):false
       case 'lob':if(!has('pass'))return false;boot('pass',.95,.9,.35);this.hiss(.24,900,.14,.03,{to:2200});return true
-      case 'flick':return this.take('touch',.6,{rate:1.1})
       case 'touch':return this.take('touch',.55)
       case 'tap':return this.take('touch',.3,{rate:1.08,vary:.1})
       case 'take':return this.take('pass',.6,{rate:.95})
@@ -220,13 +215,19 @@ export class AudioFX{
     const now=this.ctx.currentTime;if(now-(this.last[e]??-1)<.03)return
     this.last[e]=now
     const speed=at.speed??10
+    if(e==='shot'){
+      // The big shot of a side on fire: thunder under the kick, and a flame that goes with the ball.
+      if(at.hot){this.tone(86,27,.75,2.1);this.tone(172,54,.3,1,.01);this.hiss(1.15,420,1.05,0,{rise:.05,to:2300});this.hiss(.8,2600,.3,.05,{rise:.12,to:900})}
+      e={head:'head',volley:'volley',bicycle:'volley'}[at.air]||e
+    }
     if(this.recorded(e,speed))return
     if(e==='shot')this.kick(.45+speed/32)
     if(e==='pass')this.kick(.18+speed/60)
-    if(e==='volley')this.kick(1.25)
-    if(e==='bicycle'){this.hiss(.2,700,.5,0,{to:2600});this.kick(1.3);this.voices(210,300,.8,1.3,.06);this.hiss(.09,260,1.2,.42,{type:'lowpass',rise:.004});this.tone(92,44,.14,.9,.42)}
+    if(e==='volley'){this.hiss(.2,700,.5,0,{to:2600});this.kick(1.3);this.voices(210,300,.8,1.3,.06)}
+    // Somebody lands on his back or his chest.
+    if(e==='fall'){this.hiss(.09,260,1.2,0,{type:'lowpass',rise:.004});this.tone(92,44,.14,.9);this.hiss(.2,900,.2,.02,{to:400})}
     if(e==='head'){this.tone(345,165,.075,1.15,0,'triangle');this.tone(150,82,.09,.8);this.hiss(.03,760,.75,0,{rise:.001})}
-    if(e==='lob'||e==='flick'){this.kick(e==='lob'?.42:.16);this.hiss(.24,900,.16,.03,{to:2200})}
+    if(e==='lob'){this.kick(.42);this.hiss(.24,900,.16,.03,{to:2200})}
     if(e==='touch'||e==='take')this.kick(e==='touch'?.16:.3)
     if(e==='tap'){this.tone(196,84,.06,.42);this.hiss(.022,950,.26,0,{rise:.001})}
     if(e==='bounce'){this.tone(236,104,.085,.55);this.tone(472,300,.05,.14,0,'triangle');this.hiss(.03,640,.25,0,{rise:.001})}
@@ -243,15 +244,17 @@ export class AudioFX{
     if(e==='save'){this.hiss(.05,1500,1.5,0,{rise:.001,to:700});this.tone(182,66,.13,1.2);this.voices(230,330,.75,1,.05);this.claps(1.2,.4,.2)}
     if(e==='dive'||e==='spread'){this.hiss(.22,480,.4,0,{to:1300});this.tone(86,46,.13,.7,.3);this.hiss(.16,420,.5,.3,{type:'lowpass',rise:.008})}
     if(e==='drop')this.tone(150,80,.08,.4)
+    // Somebody slides over the ground: cloth and soles scrape along it.
+    if(e==='slide'){this.tone(120,58,.1,.55);this.hiss(.75,1500,.5,0,{rise:.05,to:420});this.hiss(.6,3600,.16,.04,{rise:.1,to:1500})}
     if(e==='miss'){this.voices(330,170,1.15,1.7,.12,0);this.hiss(1,600,.22,.1,{rise:.25})}
     if(e==='tick')this.tone(560,745,.107,.17)
-    // On top of the sound of the kick: a deep thump and a short bright ring.
-    if(e==='perfect'){this.tone(112,34,.3,1.9);this.tone(988,1480,.24,.2,.03,'triangle')}
-    if(e==='lunge')this.hiss(.2,1500,.42,0,{to:600})
-    // The sole brushing over the ball, twice.
-    if(e==='skill'){this.hiss(.11,1900,.32,0,{to:900});this.hiss(.13,1300,.26,.13,{to:2400})}
+    // The sole brushing over the ball, twice, and the leg after it.
+    if(e==='trick'){this.hiss(.11,1900,.36,.05,{to:900});this.hiss(.13,1300,.3,.2,{to:2400});this.hiss(.3,520,.4,.3,{rise:.14,to:1900})}
+    // A side is on fire: the flame catches, and a dhol tells everybody.
+    if(e==='josh'){this.hiss(.7,360,.9,0,{rise:.3,to:2700});this.tone(110,330,.5,.35,0,'triangle');for(const [i,deep] of [0,0,1].entries())this.dhol(.34+i*.12,deep,.9)}
+    // A draw: the next goal wins.
+    if(e==='golden'){this.whistle(0,.3);this.whistle(.42,.7);for(const [i,deep] of [1,0,0,1,0,1].entries())this.dhol(.7+i*.19,deep,.9);this.voices(240,370,1.2,1.4,.6)}
     if(e==='beaten'){this.hiss(.26,700,.45,0,{to:2800});this.voices(240,370,.85,1.5,.05);this.claps(.9,.35,.25)}
-    if(e==='slide'){this.hiss(.55,1250,.5,0,{rise:.04,to:380});this.hiss(.3,3400,.14)}
     if(e==='ready'||e==='end')for(const [at,len] of e==='end'?[[0,.2],[.3,.2],[.6,.75]]:[[0,.42]])this.whistle(at,len)
     // Celebrations: an arm or a body through the air, feet that land, a bat on a tennis ball, an oar on dry ground, the bell of a rickshaw, a camera.
     if(e==='cheer'){this.voices(260,360,1.2,1.7);this.claps(1.7,.55)}

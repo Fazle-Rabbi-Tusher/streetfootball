@@ -70,6 +70,8 @@ const jobs={
   async thumbs(){
     const p=await make({},true);await p.touch('touchStart',await middle(p,'#play'));assert.equal(await p.evaluate(()=>!!checkGame.game),false);await p.touch('touchEnd')
     await p.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden&&document.body.classList.contains('live'));await p.waitForTimeout(400)
+    // No scene in between: there the round buttons make room for the bar.
+    await p.evaluate(()=>{checkGame.game.duels=false})
     const thumb=[150,260],pushed=[195,260],steers=()=>p.evaluate(()=>checkGame.input.x),time=await middle(p,'#time'),pause=await middle(p,'#pause')
     await p.touch('touchStart',thumb);await p.touch('touchMove',pushed);assert.ok(await steers()>.5,'steers: '+await steers())
     for(const n of [1,0,1]){

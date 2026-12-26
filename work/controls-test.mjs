@@ -1,4 +1,4 @@
-// Changing keys on a computer, the slide tackle from the keyboard and from a phone, and the phone button layouts.
+// Changing keys on a computer, what they do then, the slide tackle from the keyboard and from a phone, and the phone button layouts.
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -9,14 +9,16 @@ const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chr
 const url=new URL('test.html',import.meta.url).href
 const errors=[]
 const watch=page=>page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message)})
-// An opponent stands still with the ball in front of the user, everyone else is out of the way.
-const scene=(page,x=-4.4)=>page.evaluate(x=>{
-  const g=checkGame.game,u=g.user,o=g.players[g.n]
-  // Here the slide itself is looked at, not the slow-motion scene that may come of it.
-  g.duels=false;g.phase='play';g.owner=o;o.safe=0;g.b.last=o
-  for(const p of g.players)if(p!==u&&p!==o)Object.assign(p,{x:p.dir*-11,z:5,stun:30})
-  Object.assign(u,{x,z:1,vx:0,vz:0,slide:0,slideWait:0,wait:0,again:0,stun:0});Object.assign(o,{x:-1,z:1,stun:30});Object.assign(g.b,{x:-1.35,z:1,y:.137,vx:0,vy:0,vz:0})
-},x)
+// The person at the controls and an opponent, with nobody else near them: the ball is at the feet of one of the two.
+// key: pressed in the same moment, before anybody can take a step. near: so far apart are they in place of 2.6 m.
+const scene=(page,{x=-4.4,mine=false,key='',near=2.6}={})=>page.evaluate(([x,mine,key,near])=>{
+  const g=checkGame.game,u=g.players[0],o=g.players[g.n],w=mine?u:o;Object.assign(g,{phase:'play',duel:null,trick:null,pending:null,air:null,receiver:null,truce:0,nerve:99,opening:false,josh:[0,0]});g.users[0]=u;g.owner=g.hit=g.b.last=w
+  for(const p of g.players)if(p!==u&&p!==o&&!p.gk)Object.assign(p,{x:p.dir*-11,z:5,stun:30})
+  Object.assign(u,{x,z:1,vx:0,vz:0,slide:0,wait:0,stun:0,bike:0,next:null});Object.assign(o,{x:x+near,z:1,vx:0,vz:0,stun:0,safe:0,rethink:30});if(mine)Object.assign(o,{x:-12,stun:30})
+  Object.assign(g.b,{x:mine?x+.45:o.x-.45,z:1,y:.137,vx:0,vy:0,vz:0,shot:false});if(key)for(const type of ['keydown','keyup'])dispatchEvent(new KeyboardEvent(type,{code:key}))
+},[x,mine,key,near])
+// Which scene runs, and whether this side has pressed already.
+const running=page=>page.evaluate(()=>{const g=checkGame.game,u=g.duel;return u&&{kind:u.kind,mine:g.players[u.a].team===0,err:u.err[g.players[u.a].team===0?0:1]}})
 try{
   // ---- Computer: change keys
   const ctx=await browser.newContext({viewport:{width:1280,height:720}})
@@ -24,7 +26,7 @@ try{
   await page.goto(url)
   const keyOf=(a,i=0)=>page.textContent(`#dialog .key[data-act="${a}"][data-slot="${i}"]`)
   await page.click('#how')
-  assert.equal(await keyOf('pass'),'A');assert.equal(await keyOf('shoot',1),'Space');assert.equal(await keyOf('slide'),'F')
+  assert.equal(await keyOf('pass'),'A');assert.equal(await keyOf('shoot',1),'Space');assert.equal(await keyOf('skill'),'D');assert.equal(await keyOf('skill',1),'F');assert.equal(await page.locator('#dialog .key').count(),20)
   await page.screenshot({path:'snapshots/keys.jpg',type:'jpeg',quality:80})
   // Pass moves to J. Esc while waiting cancels without closing the menu.
   await page.click('#dialog .key[data-act="pass"][data-slot="0"]')
@@ -47,27 +49,14 @@ try{
   // The keys survive a reload and drive the game.
   await page.reload()
   await page.click('#play');await page.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:40000})
-  assert.equal(await page.evaluate(()=>[...document.querySelectorAll('#help kbd')].map(k=>k.textContent).join('|')),'W A S D|Shift|↓|J|F|→|Q|↑|E')
+  assert.equal(await page.evaluate(()=>[...document.querySelectorAll('#help kbd')].map(k=>k.textContent).join('|')),'W A S D|Shift|↓|J|→|Q')
   await page.screenshot({path:'snapshots/keys-game.jpg',type:'jpeg',quality:80})
-  await page.keyboard.down('j');await page.waitForTimeout(200)
-  assert.ok(await page.evaluate(()=>checkGame.game.ch[0].on),'J charges a shot')
-  await page.keyboard.up('j')
-  // The perfect shot, with the real key: the bar shows the green band, and letting go inside it says "Perfect!".
-  const perfect=async(down,up)=>{
-    for(let i=0;i<8;i++){
-      await page.evaluate(()=>{const g=checkGame.game,u=g.players[0];g.level=0;g.restart(0);g.phase='play';g.users[0]=u;for(const q of g.players)if(q!==u)q.stun=9;const x=Math.abs(g.keeper(1).x)-7;Object.assign(u,{x,z:0});Object.assign(g.b,{x:x+.45,z:0,vx:0,vy:0,vz:0});g.owner=u})
-      await down();await page.waitForFunction(()=>checkGame.game.ch[0].v>.3||!checkGame.game.ch[0].on)
-      assert.ok(await page.isVisible('#power i'),'the green band shows')
-      // Let go from inside the page, on the first picture that is in the band. A slow computer can jump over it, then try again.
-      const hit=await page.evaluate(()=>new Promise(done=>{const look=()=>{const c=checkGame.game.ch[0];if(!c.on||c.v>c.hi)return done(false);if(c.v>=c.lo)return done(true);requestAnimationFrame(look)};look()}).then(ok=>{if(ok)dispatchEvent(new KeyboardEvent('keyup',{code:'KeyJ'}));return ok}))
-      await up()
-      if(hit){await page.waitForSelector('#perfect',{state:'visible',timeout:3000});assert.equal(await page.textContent('#perfect'),'Perfect!');return}
-      await page.waitForTimeout(700)
-    }
-    assert.fail('never inside the band')
-  }
-  await perfect(()=>page.keyboard.down('j'),()=>page.keyboard.up('j'))
-  await scene(page)
+  // A shot with the real key: J starts the scene, J again when the ball is in the gold, and it is in.
+  await scene(page,{x:9,mine:true,key:'KeyJ'});let u=await running(page);assert.deepEqual([u?.kind,u?.mine,u?.err],['shot',true,null],'J shoots')
+  const off=await page.evaluate(()=>new Promise(done=>{const g=checkGame.game,u=g.duel,look=()=>{if(u.t>=u.beat[0]-.012){dispatchEvent(new KeyboardEvent('keydown',{code:'KeyJ'}));done(u.err[0])}else requestAnimationFrame(look)};look()}))
+  assert.ok(typeof off==='number'&&Math.abs(off)<.13,'the same key is the press in it: '+off);await page.waitForFunction(()=>checkGame.game.phase==='goal',null,{timeout:20000})
+  await page.evaluate(()=>checkGame.game.restart(0))
+  await scene(page,{x:-9,mine:true})
   const x0=await page.evaluate(()=>checkGame.game.user.x)
   await page.keyboard.down('d');await page.waitForTimeout(500);await page.keyboard.up('d')
   assert.ok(await page.evaluate(()=>checkGame.game.user.x)>x0+1,'D moves right')
@@ -83,41 +72,28 @@ try{
     assert.deepEqual(await p.$$eval('[data-opt="wide"]',l=>l.map(b=>b.textContent)),['Live','Street','Follow','Wide'])
     await c.close()
   }
-  // ---- Slide tackle: the tackle key twice. From here he reaches the ball however late a busy computer hears of the keys.
-  await scene(page,-5.8)
-  await page.keyboard.down('d');await page.waitForTimeout(350)
-  await page.keyboard.press('j');await page.waitForTimeout(90);await page.keyboard.press('j')
-  await page.waitForFunction(()=>checkGame.game.user.slide>0,null,{timeout:2000})
-  await page.waitForTimeout(260)
-  await page.screenshot({path:'snapshots/slide-game.jpg',type:'jpeg',quality:85})
-  // Watch the whole slide: the player must stay on the pitch and on screen.
+  // ---- The tackle, and the slide with the key of the skill, whose second key is still F. Watch the whole slide: he stays on the pitch and on the screen, and does not jump.
+  await scene(page,{key:'KeyJ'});assert.equal((await running(page))?.kind,'slide','a slide when he is too far away to stand')
+  await scene(page,{x:-4,near:1.3,key:'KeyJ'});assert.equal((await running(page))?.kind,'tackle')
+  await scene(page,{key:'KeyF'});assert.equal((await running(page))?.kind,'slide','F slides');assert.ok(await page.evaluate(()=>checkGame.game.user.slide>0))
   const track=await page.evaluate(async()=>{
-    const g=checkGame.game,v=checkGame.view,u=g.user,out={far:0,off:0,bad:0,frames:0}
-    let px=u.x,pz=u.z
-    while(u.slide>0){
+    const g=checkGame.game,v=checkGame.view,p=g.user,u=g.duel,out={far:0,off:0,bad:0,frames:0};let px=p.x,pz=p.z
+    while(g.duel===u){
+      if(u.err[1]===null&&u.t>=u.beat[1]-.012)dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF'}))
       await new Promise(r=>requestAnimationFrame(r))
-      const [sx,sy]=v.project(u.x,.5,u.z)
-      out.frames++
-      out.far=Math.max(out.far,Math.hypot(u.x-px,u.z-pz));px=u.x;pz=u.z
-      if(sx<0||sx>innerWidth||sy<0||sy>innerHeight)out.off++
-      if(!Number.isFinite(u.x+u.z))out.bad++
+      const [sx,sy]=v.project(p.x,.5,p.z);out.frames++;out.far=Math.max(out.far,Math.hypot(p.x-px,p.z-pz));px=p.x;pz=p.z
+      if(sx<0||sx>innerWidth||sy<0||sy>innerHeight)out.off++;if(!Number.isFinite(p.x+p.z))out.bad++
     }
-    return {...out,owner:g.owner===u}
+    return {...out,win:u.win,owner:g.owner===p}
   })
-  await page.keyboard.up('d')
   console.log('slide',track)
-  assert.equal(track.off,0,'never off screen');assert.equal(track.bad,0);assert.ok(track.far<.5,'no jump between frames: '+track.far)
-  assert.ok(track.owner,'won the ball')
-  await page.waitForTimeout(250)
+  assert.equal(track.off,0,'never off screen');assert.equal(track.bad,0);assert.ok(track.far<.5,'no jump between frames: '+track.far);assert.ok(track.win===1&&track.owner,'won the ball')
   await page.screenshot({path:'snapshots/slide-up.jpg',type:'jpeg',quality:85})
-  // The slide key, and Default keys.
-  await scene(page)
-  await page.keyboard.press('f')
-  assert.ok(await page.evaluate(()=>checkGame.game.user.slide>0),'F slides')
+  // Default keys.
   await page.keyboard.press('Escape');await page.click('#instructions');await page.click('#resetKeys')
   assert.equal(await keyOf('pass'),'A');assert.equal(await keyOf('up'),'↑');assert.equal(await keyOf('shoot',1),'Space')
   await ctx.close()
-  console.log('Changing keys, saving them, default keys and the keyboard slide tackle passed.')
+  console.log('Changing keys, saving them, a shot and a slide with them, and default keys passed.')
 
   // ---- Phone: layouts
   for(const [name,size] of [['land',{width:844,height:390}],['small',{width:667,height:330}],['port',{width:390,height:844}]]){
@@ -132,7 +108,7 @@ try{
       if(name!=='small'&&pad===1&&hand===0){await p.waitForTimeout(350);await p.screenshot({path:`snapshots/layout-menu-${name}-${lay}.jpg`,type:'jpeg',quality:80})}
       await p.tap('#okay');await p.tap('#okay')
       const boxes=await p.evaluate(()=>[...document.querySelectorAll('#mobile button')].filter(b=>getComputedStyle(b).display!=='none').map(b=>{const r=b.getBoundingClientRect();return {k:b.dataset.key,x:r.x+r.width/2,y:r.y+r.height/2,r:r.width/2,l:r.left,t:r.top,rt:r.right,b:r.bottom}}))
-      assert.equal(boxes.length,lay===3?4:7)
+      assert.equal(boxes.length,lay===3?4:5)
       const tools=await p.evaluate(()=>{const r=document.querySelector('#tools').getBoundingClientRect();return {l:r.left,b:r.bottom}})
       for(const a of boxes){
         assert.ok(a.l>=0&&a.t>=0&&a.rt<=size.width&&a.b<=size.height,`${name} layout ${lay} hand ${hand} size ${pad}: ${a.k} is off screen`)
@@ -152,23 +128,17 @@ try{
       await p.waitForTimeout(500)
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
       assert.ok(await p.evaluate(()=>checkGame.game.user.x)>before+.8,'left-handed stick steers')
-      // Back to the classic layout on the right. Without the ball, Lob reads Slide and slides.
+      // Back to the classic layout on the right. The words on the buttons say what they do now: Shoot is Tackle without the ball, and Skill slides.
       await p.tap('#pause');await p.tap('#layout');await p.tap('[data-opt="lay"][data-val="0"]');await p.tap('[data-opt="hand"][data-val="0"]');await p.tap('#okay');await p.tap('#okay')
-      await scene(p);await p.waitForTimeout(120)
-      assert.equal(await p.textContent('[data-key=lob]'),'Slide');assert.equal(await p.textContent('[data-key=shoot]'),'Tackle')
-      await p.tap('[data-key=lob]')
-      assert.ok(await p.evaluate(()=>checkGame.game.user.slide>0),'the Slide button slides')
+      const text=k=>p.textContent('[data-key='+k+']')
+      await scene(p,{x:-9,mine:true});await p.waitForTimeout(120);assert.deepEqual(await Promise.all(['pass','shoot','skill','lob'].map(text)),['Pass','Shoot','Skill','Lob'])
+      await scene(p);await p.waitForTimeout(120);assert.deepEqual(await Promise.all(['pass','shoot','skill'].map(text)),['Switch','Tackle','Slide'])
+      await scene(p);await p.tap('[data-key=skill]');assert.equal((await running(p))?.kind,'slide','the Slide button slides')
       await p.waitForTimeout(300);await p.screenshot({path:'snapshots/slide-phone.jpg',type:'jpeg',quality:85})
-      // Tackle tapped twice slides too. The match is held meanwhile and goes on by a twelfth of a second between the taps: a busy computer taps
-      // too slowly for that.
-      await p.waitForTimeout(1900);await scene(p);await p.waitForTimeout(120)
-      await p.evaluate(()=>{checkGame.manual=true});await p.tap('[data-key=shoot]');await p.evaluate(()=>checkGame.step(5));await p.tap('[data-key=shoot]');await p.evaluate(()=>{checkGame.step(1);checkGame.manual=false})
-      assert.ok(await p.evaluate(()=>checkGame.game.user.slide>0),'a double tap on Tackle slides')
-      // The Simple layout hides Lob, Flick and Roll; a swipe up on Feint still flicks the ball.
       assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('goli-prefs-1')).lay),0)
     }
     await c.close()
   }
   assert.deepEqual(errors,[])
-  console.log('Phone layouts: four layouts, both hands and three sizes fit every screen, and the slide buttons passed.')
+  console.log('Phone layouts: four layouts, both hands and three sizes fit every screen, and the words and the slide on them passed.')
 }finally{await browser.close()}

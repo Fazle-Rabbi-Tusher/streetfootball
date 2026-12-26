@@ -20,10 +20,10 @@
 // Lengths in all of this are in the size of the figure: metres on the pitch divided by SIZE.
 import {Animator} from './engine/doll/animator.mjs'
 import {CLIPS,addClips} from './engine/doll/clips.mjs'
-import {Rig,qslerp} from './engine/doll/skeleton.mjs'
+import {P,Rig,qslerp} from './engine/doll/skeleton.mjs'
 import {SIZE} from './engine/config.mjs'
 import {clamp,smooth} from './engine/core/math.mjs'
-import {SLIDE,ROLL,FEINT,leadingLeg,touchFoot,meetHeight,dropTime,BIKE} from './match.mjs'
+import {SLIDE,BIKE,SPAN,touchFoot} from './match.mjs'
 import * as keeper from './moves-keeper.mjs'
 import * as duel from './moves-duel.mjs'
 import * as party from './moves-party.mjs'
@@ -31,30 +31,20 @@ import * as menu from './moves-menu.mjs'
 
 for(const m of [keeper,duel,party])addClips(m.MOVES)
 const S=SIZE,{hypot,sin,cos}=Math
-const CLIP={shot:'drive',pass:'pass',lob:'chip',flick:'flick',volley:'volley',head:'header',bicycle:'overhead'}
-// How long the match takes from asking for a kick to the kick itself. Online only the part that is over is known.
-const SPAN={shot:.13,flick:.072}
+// The move for each kind of kick in the match. The last three are passes with some flair (see flair in match.mjs).
+const CLIP={shot:'drive',pass:'pass',lob:'chip',heel:'heel',out:'trivela',look:'nolook'},FLAIR=['heel','out','look']
 // The foot of a kick: the one on the side of the ball as he will stand to it, his better one when it lies in front of him.
 const footOf=(p,x,z)=>{const side=x*p.fz-z*p.fx;return Math.abs(side)>.14?side>0:p.strikeFoot>0}
 /** The kick that is coming: what it is, in how many seconds the ball is met and where. Null when there is none. */
 function coming(game,p,o){
-  const b=game.b,w=game.pending,f=game.volley
-  if(w?.p===p){
-    let t
-    if(w.first){const m=game.meeting({p,z:w.z||0});t=m.t}
-    else{
-      const x=b.x-p.x,z=b.z-p.z,d=hypot(x,z);t=w.remaining??(1-w.prep)*(SPAN[w.a]||.1)
-      // It waits until the ball is within reach. He runs after it: that takes as long as he needs to make up the distance.
-      if(d>.89||b.y>.59)t=Math.max(t,(d-.86)/Math.max(.7,((p.vx-b.vx)*x+(p.vz-b.vz)*z)/d),.05)
-    }
-    o.kind=w.a;o.tc=Math.max(0,t);o.x=b.x+b.vx*o.tc;o.y=b.y;o.z=b.z+b.vz*o.tc;o.left=footOf(p,o.x-p.x-p.vx*o.tc,o.z-p.z-p.vz*o.tc);o.dx=p.fx;o.dz=p.fz;return o
-  }
-  if(f?.p===p&&!game.owner&&(game.air||b.y>.3)){
-    const kind=f.kind||'volley',h=meetHeight(kind,b),t=dropTime(b,h),back=kind==='bicycle'?-1:1
-    o.kind=kind;o.tc=Math.max(0,t);o.x=b.x+b.vx*o.tc;o.y=t>0?h:b.y;o.z=b.z+b.vz*o.tc;o.dx=p.fx*back;o.dz=p.fz*back
-    o.left=(o.x-p.x-p.vx*o.tc)*cos(p.angle)-(o.z-p.z-p.vz*o.tc)*sin(p.angle)>0;return o
-  }
-  return null
+  const b=game.b,w=game.pending;if(w?.p!==p)return null
+  // Online only the part that is over is known.
+  const x=b.x-p.x,z=b.z-p.z,d=hypot(x,z),kind=w.flair||w.a,to=w.flair&&w.chosen;let t=w.remaining??(1-w.prep)*SPAN[kind]
+  // It waits until the ball is within reach. He runs after it: that takes as long as he needs to make up the distance.
+  if(d>.89||b.y>.59)t=Math.max(t,(d-.86)/Math.max(.7,((p.vx-b.vx)*x+(p.vz-b.vz)*z)/d),.05)
+  o.kind=kind;o.tc=Math.max(0,t);o.x=b.x+b.vx*o.tc;o.y=b.y;o.z=b.z+b.vz*o.tc;o.dx=p.fx;o.dz=p.fz
+  if(to){const m=hypot(to.x-o.x,to.z-o.z)||1;o.dx=(to.x-o.x)/m;o.dz=(to.z-o.z)/m}
+  o.left=to?p.strikeFoot>0:footOf(p,o.x-p.x-p.vx*o.tc,o.z-p.z-p.vz*o.tc);return o
 }
 // The moves everybody has.
 function choose(game,p,began,a){
@@ -68,9 +58,16 @@ function choose(game,p,began,a){
     const clip=CLIP[p.kind],since=clamp(.31-p.kick,0,.06),hit=CLIPS[clip][0].hit,v=hypot(b.vx,b.vz)||1
     const c=a.contact;c.x=(b.x-b.vx*since)/S;c.y=(b.y-b.vy*since)/S;c.z=(b.z-b.vz*since)/S;c.tc=0;a.dir[0]=b.vx/v;a.dir[1]=b.vz/v
     if(w.on&&playing===clip){w.on=false;return {go:hit+since}}
-    w.on=false;return {clip,mirror:footOf(p,c.x*S-p.x,c.z*S-p.z),at:hit-.03+since,contact:c,dir:a.dir,blend:.07,go:hit+since}
+    w.on=false;return {clip,mirror:FLAIR.includes(p.kind)?p.strikeFoot>0:footOf(p,c.x*S-p.x,c.z*S-p.z),at:hit-.03+since,contact:c,dir:a.dir,blend:.07,go:hit+since}
   }
-  if(began('slide')){w.on=false;return {clip:'slide',mirror:leadingLeg(p)>0,at:SLIDE-p.slide}}
+  // Somebody throws himself in the way of a shot. His boot ends where the ball will come.
+  const u=game.duel
+  if(u?.man===p.i&&p.slide){
+    const left=(b.x-p.x)*cos(p.angle)-(b.z-p.z)*sin(p.angle)>0,T=SLIDE-p.slide,o=began('slide')?{clip:'slide',mirror:left,at:T}:{};w.on=false
+    o.fix=rig=>{const act=anim.act;if(act&&u.leg)rig.ik(act.c.mirror?P.thL:P.thR,u.leg[0]/S,.13,u.leg[1]/S,sin(p.angle),.5,cos(p.angle),smooth(.06,.22,T)*smooth(.62,.42,T))}
+    return o
+  }
+  if(began('slide')){w.on=false;return {clip:'slide',mirror:false,at:SLIDE-p.slide}}
   const free=!p.stun&&!p.slide&&!p.bike,next=free?coming(game,p,a.next):null
   if(next){
     const clip=CLIP[next.kind],hit=CLIPS[clip][0].hit,t=hit-next.tc,c=a.contact
@@ -82,14 +79,11 @@ function choose(game,p,began,a){
       const wait=t<w.t-.06;w.t=clamp(t,w.t,Math.max(w.t,hit-.012));return {scrub:w.t,walk:wait}
     }
   }else if(w.on){w.on=false;if(playing===w.clip)anim.stop()}
-  if(began('lunging'))return {clip:'poke',mirror:(b.x-p.x)*cos(p.angle)-(b.z-p.z)*sin(p.angle)>.05,contact:null,target:a.ball}
-  if(began('feint'))return {clip:'stepover',mirror:true,at:FEINT-p.feint}
-  if(began('roll'))return {clip:'drag',mirror:p.rollSide<0,at:ROLL-p.roll}
   if(began('call')&&!playing)return {clip:'call',mirror:(p.x<b.x)===(cos(p.angle)>0)}
 }
 const ORDER=[menu.choose,party.choose,duel.choose,keeper.choose,choose]
 // Every countdown of the match that can start something.
-const TIMERS=['kick','slide','dive','bike','head','volley','lunging','stun','feint','roll','call','tap','celT','grab','block','set','beaten','hands','burst','scoop']
+const TIMERS=['kick','slide','dive','bike','stun','call','tap','celT','grab','block','set','beaten','hands','burst','scoop']
 export class Actor{
   constructor(p){
     this.p=p;this.anim=new Animator()
@@ -141,15 +135,10 @@ export class Actor{
   /** The next touch of the ball: which foot, where (in metres on the pitch) and in how many seconds. The rules are those of dribble() in match.mjs. */
   nextTouch(game,p,v){
     const b=game.b,o=this.touch,x=b.x-p.x,z=b.z-p.z,d=hypot(x,z)||1,sn=sin(p.angle),cs=cos(p.angle),across=x*cs-z*sn
-    if(game.phase!=='play'||p.hands||p.stun||p.slide||p.feint||p.kick>.12||game.pending?.p===p||d>1.5)return null
+    if(game.phase!=='play'||p.hands||p.stun||p.slide||p.kick>.12||game.pending?.p===p||d>1.5)return null
     o.soon=.11
-    if(p.roll){
-      // The sole stays on the ball while it crosses in front of him.
-      if(p.roll<.1)return null
-      o.tc=0;o.left=p.rollSide<0;o.kind='sole';o.x=b.x;o.y=b.y;o.z=b.z;o.dx=sn;o.dz=cs;return o
-    }
     const owner=game.owner===p
-    if(owner?b.y>.5:game.receiver!==p||game.volley?.p===p)return null
+    if(owner?b.y>.5:game.receiver!==p)return null
     if(this.began('tap')||p.tap>.15&&p.tap<=.16){
       const since=.16-p.tap;o.tc=0;o.left=p.foot>0;o.x=b.x-b.vx*since;o.z=b.z-b.vz*since;o.y=b.y;if(b.y>.95)return null
     }else{
@@ -169,16 +158,15 @@ export class Actor{
     if(owner&&v>.4){o.dx=p.vx/v;o.dz=p.vz/v}else{o.dx=x/d;o.dz=z/d}
     return o
   }
-  /** What goes on around him: a shoulder against an opponent, a body between him and the ball, a kick being held. */
+  /** What goes on around him: a shoulder against an opponent, a body between him and the ball. */
   around(game,p,v){
-    const s=this.s,own=game.owner===p&&!p.hands,ch=game.ch[p.team],busy=p.gk||p.slide||p.stun||game.duel||game.phase!=='play'
+    const s=this.s,own=game.owner===p&&!p.hands,busy=p.gk||p.slide||p.stun||game.duel||game.phase!=='play'
     let near=null,d=1.7;if(!busy)for(const q of game.players)if(q.team!==p.team&&!q.gk&&!q.slide){const e=hypot(q.x-p.x,q.z-p.z);if(e<d){d=e;near=q}}
     s.push=s.shield=0
     if(near){
       const side=((near.x-p.x)*cos(p.angle)-(near.z-p.z)*sin(p.angle))/d
       s.shield=own?smooth(1.7,.9,d):0;s.push=side*smooth(.5,.8,Math.abs(side))*smooth(1,.72,d)*smooth(.6,2,v)
     }
-    s.load=own&&ch.on&&game.users[p.team]===p?.35+.65*ch.v:0;s.loadLeft=p.strikeFoot>0
     // Off the ball he looks about him now and then.
     const idle=!own&&game.receiver!==p&&!p.gk&&v<2.5&&game.phase==='play',look=sin(this.anim.t*.9+p.i*2.3);s.glance=idle?smooth(.82,.97,Math.abs(look)):0;s.gaze=Math.sign(look)*.9
   }
@@ -187,13 +175,12 @@ export class Actor{
     if(game.phase==='end'){const [x,y]=game.points,d=(x-y)*p.dir;return d>0?'happy':d<0?'sad':'calm'}
     if(p.stun>.5)return p.stun>.7?'ouch':'dizzy'
     if(p.stun)return 'ouch'
-    if(p.kick||p.slide>.7||p.lunging||p.volley||p.head||p.bike>BIKE-.5)return 'effort'
+    if(p.kick||p.slide>.7||p.bike>BIKE-.5)return 'effort'
     if(p.bike)return 'ouch'
     if(p.call)return 'shout'
-    if(p.burst)return 'cheeky'
-    if(p.roll||p.feint)return 'cheeky'
+    if(p.burst||FLAIR.includes(p.kind)&&p.wait>0)return 'cheeky'
     if(v>5.4)return 'effort'
-    const b=game.b;return game.owner===p||game.receiver===p||game.pending?.p===p||game.volley?.p===p||hypot(b.x-p.x,b.z-p.z)<4?'focus':'calm'
+    const b=game.b;return game.owner===p||game.receiver===p||game.pending?.p===p||hypot(b.x-p.x,b.z-p.z)<4?'focus':'calm'
   }
 }
 const NONE={}

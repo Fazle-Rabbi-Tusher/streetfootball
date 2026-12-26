@@ -18,9 +18,9 @@ const X=13,Z=6.7,TAU=PI*2,mix=(a,b,t)=>a+(b-a)*t
 
 // The light of this pitch: a low sun from the left, gold on the silt and blue in the shade; by night the moon over the water.
 const AIR={
-  day:{sun:'#ffd49a',power:2.15,sky:'#7296d4',ground:'#86695e',amb:.74,rim:'#ffe2ae',edge:.42,turn:'#ff7a3a',haze:'#b3bfe2',hazeSun:'#ffd6a6',fog:[.0085,.026,24,.74],dir:[-.80,.50,.24],canopy:.96},
+  day:{sun:'#ffd89e',power:1.84,sky:'#6188d0',ground:'#7c6258',amb:.62,rim:'#ffe2ae',edge:.36,turn:'#ff7a3a',haze:'#88a6e0',hazeSun:'#ffd29e',fog:[.0085,.026,26,.43],dir:[-.80,.50,.24],canopy:.96},
   night:{sun:'#9fb4ff',power:.62,sky:'#4256b4',ground:'#2a2c66',amb:.60,rim:'#b4c4ff',edge:.6,haze:'#2f3a80',hazeSun:'#5b61a8',fog:[.010,.03,22,.78],dir:[-.36,.78,.5],canopy:.55}}
-const LENS={day:{tint:[1.02,1,.98],shade:[.92,.99,1.08],sat:1.14},night:{}}
+const LENS={day:{sat:1.16},night:{}}
 
 // Thin rods without end caps, which nobody sees and which cost as much as the sides. Bamboo has a joint every half metre.
 const up=new T.Vector3(0,1,0)

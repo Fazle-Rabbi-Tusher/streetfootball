@@ -1,5 +1,5 @@
-// Duels. A tackle on the ball carrier and a shot at the goalkeeper turn into a short scene in slow motion. A person has one press in it, at the
-// moment that a bar shows him (bar.mjs, duel-hud.mjs): he stops a ball in a green field.
+// Duels. A tackle on the ball carrier, a man taken on and a shot at the goalkeeper turn into a short scene in slow motion. A person has one press in it,
+// at the moment that a bar shows him (bar.mjs, duel-hud.mjs): he stops a ball in a green field.
 // Against the computer that is all there is to it: in the green he wins. Nothing is decided by dice after that. How hard a scene is shows in the
 // length of the green (see length), and what the computer does is settled when he has pressed, so nobody ever waits for it or sees it aim.
 // Two people online have the same green, and whoever is nearer to its middle wins.
@@ -8,22 +8,21 @@
 // The scene also moves the two players and the ball: smoothly to their places for the beat, and out of it as the winner deserves.
 // The fields of game.duel are described where they are made, in begin().
 import {X,Z,MOUTH,BAR,R,POST,G,CURL,clamp,integrate,boundaries} from './physics.mjs'
-import {DIVE,SLIDE,stride,keepOff} from './match.mjs'
-import {START,stage,places,pick,skill,lasts,speedAt,turned,when,flipped} from './skills.mjs'
-import {deal,shot as shotOf,airborne,hopped} from './moves-shots.mjs'
+import {DIVE,SLIDE,BIKE,stride,keepOff} from './match.mjs'
+import {START,SKILLS,stage,places,pick,skill,lasts,speedAt,turned,moment,flipped} from './skills.mjs'
+import {deal,shot as shotOf,foot as footOf,hopped,spun,SHOTS} from './moves-shots.mjs'
 import {choose,saved} from './moves-saves.mjs'
 export const LEAD=.45,PERFECT=.04,GOOD=.13,POOR=.22
 // So long before a beat the clock of a scene shows real seconds again, whatever it did until then (see clock).
 export const EVEN=.34
-// A held kick that was let go in the green of the power bar makes the gold of the shooter's bar in the scene this many times as wide.
-export const WIDE=1.7
 // Against the computer the green of a person is this many times as long, on Easy, Normal and Hard. After every duel he loses it grows by the first of
-// FORM, at most three times; after every one he wins it shrinks by the second, at most four times.
-export const HELP=[1.5,1.15,.84],FORM=[.15,.06]
+// FORM, at most three times; after every one he wins it shrinks by the second, at most four times. By AHEAD it shrinks for every goal he is ahead by
+// more than one, and by BEHIND it grows for every goal he is behind, so that a match stays open.
+export const HELP=[1.5,1.15,.84],FORM=[.15,.06],LEADS=[.08,.55],TRAILS=[.1,1.35]
 // How often a person who missed the green gets away with it all the same: just beside it, and further off.
 export const LUCK=[[.45,.3,.15],[.2,.1,.05]]
-// And how often a first-time shot goes in that was struck just beside its moment.
-const VOLLEY=[.8,.65,.5]
+// What good timing is worth for the josh of a side (see cheer in match.mjs): perfect, good, and anything else.
+export const CHEER=[.3,.16,.04]
 // Seconds a person runs faster after winning a tackle with a perfect press: with the first one, the second in a row, the third and all after it.
 export const BOOST=[2.2,3,4]
 // How good the computer is in a scene on Easy, Normal and Hard: how often perfect, good, and poor; the rest misses. A better shot of his leaves the
@@ -31,21 +30,25 @@ export const BOOST=[2.2,3,4]
 export const NERVES=[[.04,.2,.44],[.1,.4,.36],[.2,.5,.24]]
 // Real seconds that a scene waits longer for its beat than its clock says, at least and at most: nobody can learn the moment by heart. First for a
 // scene from its beginning, then for a shortened one. And how much later than the ball needs the goalkeeper's beat comes.
-export const HOLD=[[.25,.95],[.35,.8]],REACT=[0,.45]
+export const HOLD=[[.25,.95],[.15,.55]],REACT=[0,.45]
 // Seconds of play after a duel in which nobody can start a new tackle, and the longest wait for a press from far away.
-export const TRUCE=1.2,PATIENCE=.55
-// A tackle within this many seconds of play after a scene is settled at once, without one of its own. A shot always gets its scene.
-export const SETTLE=4.5
+export const TRUCE=1,PATIENCE=.55
+// So many seconds of play after a scene nobody goes in by himself, on Easy, Normal and Hard. Who presses for it need not wait.
+export const SETTLE=[5,3.6,2.6]
 // A scene that follows soon after the last one, or the fifth and later of its kind in a match, skips its first part.
-export const AGAIN=8,FULL=4,SKIP={tackle:.3,slide:.3,shot:.25}
-const BOLD=[6.5,4.8,3.8],BREATH=3
+export const AGAIN=8,FULL=4,SKIP={tackle:.35,slide:.35,shot:.3}
+const BOLD=[6.5,4.2,3],BREATH=1.8
 // At the verdict everything stops for a blink: HIT. Once a person has pressed the clock runs RUSH times as fast to the beat.
 const HIT=.07,STOP=.12,RUSH=3
 // How long the one who was beaten is out of the match after the scene, at least: the better the press that beat him, the longer.
 const DAZED={perfect:1.15,good:.85}
 const SLOW=.2,HANG=.04,IN=.16,OUT=.45
+// When whoever threw himself at a ball in the air comes down on the ground, on the clock of the scene.
+const DOWN=1.39
 // Where the two stand when it is decided, measured from the ball: see START in skills.mjs. The computer's shooter begins his scene WIND seconds before the strike.
 const AHEAD=-START.a,APART=START.d+AHEAD,FOOT=START.slide,WIND=.5
+// A man in the way of a shot: how near to its line he has to be, and how near he gets to it with his hips when he throws himself down.
+const NEARBY=1.5,LEG=1.02
 // A goalkeeper meets the man with the ball this far in front of his line, and not far beside the middle: whoever gets past him has the goal before him.
 const RUSH_OUT=2.9,ASIDE=1
 export const begin=(id,kind,a,d,human,x,z,from=0)=>({
@@ -55,35 +58,36 @@ export const begin=(id,kind,a,d,human,x,z,from=0)=>({
   wait:[0,0],              // real seconds added before the beat of a tackle or shot, and before the goalkeeper's: the clock runs slower for them
   seed:0,                  // the bar follows from this number, the same one on both screens (bar.mjs)
   x,z,                     // where it happens on the pitch
-  from,                    // the clock starts here: above 0 when a scene is shortened, and at the strike for a first-time shot
+  from,                    // the clock starts here: above 0 when a scene is shortened
   t:from,                  // the clock of the scene: real seconds, this does not slow down
   beat:kind==='shot'?[1,2.15]:[1.05,1.05], // [a,d]: the perfect moment to press, on that clock. The goalkeeper's follows from the way the
                            // ball has to fly (see FLIGHT) and is settled before the last `lead` seconds
   lead:LEAD,               // a press counts from this long before the beat on
-  gate:[1,1],              // [a,d]: how many times as wide as usual the gold on his bar is
   size:[1,1],              // [a,d]: how many times as long as usual his green is, with everything that belongs to it
   err:[null,null],         // [a,d]: how many seconds too early (-) or too late (+) he pressed; null: not yet, or he is the computer's
   grade:['',''],           // [a,d]: 'perfect', 'good', 'poor' or 'miss', once known. The computer's is dealt out
   move:0,                  // tackle, slide, once decided: the number of the move that ends it (skills.mjs)
   style:0,                 // a shot: the number of the way he strikes it (moves-shots.mjs), known from the start. Tools ask for one with game.style
+  leap:false,              // a shot: he strikes a ball that is still on its way to him, out of the air or along the ground
+  hot:false,               // a shot: the big one of a side that is fired up
+  man:-1,block:false,      // a shot: the number of the opponent who throws himself in its way, and whether it hits him
   save:0,                  // a shot: the number of the way the goalkeeper goes for it (moves-saves.mjs), known from the strike on, or game.save
   win:-1,done:-1,          // 0: a wins, 1: d wins, -1: open; and when it was decided
   end:kind==='shot'?3:2.5, // when the scene is over; settled with the verdict
   cut:0,                   // a shot has two parts: 0 the shooter's, 1 the goalkeeper's
-  struck:kind==='shot'&&from>=1, // a shot: the ball has left the foot
+  struck:false,            // a shot: the ball has left the foot
   at:null,                 // a shot: {x,y,z} where glove and ball meet at beat[1]. Known from the strike on; a shooter who presses
                            // after the strike can still move it, until beat[0]+POOR
   hand:0,                  // a shot: the goalkeeper's side to which he goes for it: 1 his right, -1 his left, 0 it comes at him
-  out:'',                  // how it ended: 'steal' or 'past' (tackle, slide), 'hold', 'push' or 'goal' (shot)
-  nx:0,nz:0,pa:null,pb:null, // unless the ball is in the air already: the way the carrier or shooter looks at the beat, and the ways of him
-                           // and of the ball there, which end at (x1,z1)
+  out:'',                  // how it ended: 'steal' or 'past' (tackle, slide), 'hold', 'push', 'block' or 'goal' (shot)
+  nx:0,nz:0,pa:null,pb:null, // the way the carrier or shooter looks at the beat, and the ways of him and of the ball there, which end at (x1,z1)
   flip:false,              // tackle, slide: played mirrored, so that the winner comes out where there is room (see stage() in skills.mjs)
   turn:0                   // tackle, slide, once decided: how far the winner's way out bends to his left, in radians
 })
-/** How good a press with an error of e seconds is. gate, size: see the duel. */
-export const grade=(e,gate=1,size=1)=>e===null?'miss':(e=Math.abs(e)/size,e<=PERFECT*gate?'perfect':e<=GOOD?'good':e<=POOR?'poor':'miss')
+/** How good a press with an error of e seconds is. size: see the duel. */
+export const grade=(e,size=1)=>e===null?'miss':(e=Math.abs(e)/size,e<=PERFECT?'perfect':e<=GOOD?'good':e<=POOR?'poor':'miss')
 /** How good the press of side i was. */
-export const mark=(u,i)=>grade(u.err[i],u.gate[i],u.size[i])
+export const mark=(u,i)=>grade(u.err[i],u.size[i])
 /** Whether one person plays against the computer. */
 export const solo=u=>u.human[0]!==u.human[1]
 const ease=(a,b,v)=>{const k=clamp((v-a)/(b-a),0,1);return k*k*(3-2*k)}
@@ -92,11 +96,17 @@ const STEPS=[0,PERFECT,GOOD,POOR,.34]
 export const guess=game=>{let r=Math.random(),i=0;for(const n of NERVES[game.level])if((r-=n)<0)break;else i++;return (Math.random()<.5?-1:1)*(STEPS[i]+(STEPS[i+1]-STEPS[i])*Math.random())}
 // How long the green of a person is who plays against the computer. Everything that makes a scene easier or harder is in here, so he sees it.
 function length(game,u,me){
-  const p=game.players[u.a],f=game.form[game.players[me?u.d:u.a].team]
+  const p=game.players[u.a],side=game.players[me?u.d:u.a].team,f=game.form[side],lead=game.points[side]-game.points[1-side]
   let n=HELP[game.level]*(1+(f<0?Math.min(3,-f)*FORM[0]:-Math.min(4,f)*FORM[1]))*(.92+.16*Math.random())
-  // From far out it is harder to beat the goalkeeper, and a better shot is harder to save.
-  if(u.kind==='shot')n*=me?{perfect:.74,good:.9,poor:1.1,miss:1.25}[grade(u.err[0])]:clamp(1.22-.05*Math.hypot(p.dir*X-game.b.x,game.b.z),.5,1)
-  return clamp(n,.45,2.2)
+  n*=lead>1?Math.max(LEADS[1],1-LEADS[0]*(lead-1)):lead<0?Math.min(TRAILS[1],1-TRAILS[0]*lead):1
+  // To slide in from far away is harder than to go in on his feet.
+  if(u.kind!=='shot')return clamp(n*(u.kind==='slide'&&me?.8:1),.4,2.2)
+  // The nearer to the goal, the easier, and the harder to save. A man in the way makes it harder, and a better shot is harder to save.
+  const far=Math.hypot(p.dir*X-u.pb.x1,u.pb.z1)
+  if(me)n*={perfect:.74,good:.9,poor:1.1,miss:1.25}[grade(u.err[0])]*(u.hot?.75:1)*clamp(.8+.03*far,.85,1.25)
+  else if(u.hot)n*=1.3
+  else n*=clamp(1.34-.068*far,.28,1.05)*(u.leap?1.15:1)*(u.man<0?1:.82)
+  return clamp(n,.32,2.2)
 }
 const between=([a,b])=>a+(b-a)*Math.random()
 const unit=(x,z)=>{const m=Math.hypot(x,z)||1;return [x/m,z/m]}
@@ -113,20 +123,25 @@ function along(w,s){
   return spot
 }
 // ---- Starting
-const calm=p=>{for(const k of ['feint','roll','lunging','kick','volley','head','scoop','tap'])p[k]=0}
-/** Starts a duel between player a (ball) and player d. err: the error of a shooter whose timing is known already (a first-time shot). */
-export function start(game,kind,a,d,err=null){
-  const p=game.players[a],q=game.players[d],person=o=>!!game.users[o.team],late=err!==null
-  const often=++game.scenes[kind]>FULL,soon=!late&&(often||game.elapsed-game.duelled<AGAIN)
-  const his=kind==='shot'&&!person(p)
-  const u=game.duel=begin(++game.duelCount,kind,a,d,[person(p),person(q)],(p.x+q.x)/2,(p.z+q.z)/2,late?1:his?1-WIND:soon?SKIP[kind]:0)
+const calm=p=>{for(const k of ['kick','scoop','tap'])p[k]=0}
+/** So much match time before he meets a ball that is on its way to him the scene of that shot begins. person: whether one plays his side. */
+export const leadIn=person=>passed(person?1:WIND)
+/** Starts a duel between player a (ball) and player d. leap: the number of the shot when he strikes a ball that is still on its way to him. */
+export function start(game,kind,a,d,leap=0){
+  const p=game.players[a],q=game.players[d],person=o=>!!game.users[o.team],shot=kind==='shot',his=shot&&!person(p)
+  const often=++game.scenes[kind]>FULL,soon=!leap&&(often||game.elapsed-game.duelled<AGAIN),at=game.air?.at
+  const u=game.duel=begin(++game.duelCount,kind,a,d,[person(p),person(q)],(p.x+q.x)/2,(p.z+q.z)/2,his?1-WIND:soon?SKIP[kind]:0)
   // The computer's shot is settled from the start, because the goalkeeper's green depends on it.
-  if(late)u.err[0]=err;else if(his)u.err[0]=guess(game)
-  const me=u.human[0]?0:1;if(solo(u)&&(me||!late))u.size[me]=length(game,u,me);if(!game.level)u.lead=LEAD*.8
-  u.seed=Math.floor(Math.random()*1e6);if(!game.steady)u.wait=[late||his?0:between(HOLD[+soon])+(game.level?0:.25),between(REACT)]
+  if(his)u.err[0]=guess(game)
   u.pace=1;u.since=game.elapsed-game.duelled;u.S=passed(u.beat[0]-u.from)
-  game.idle();game.receiver=null;game.air=null;game.volley=null
-  if(kind==='shot'){if(late){u.style=airborne(p.kind);join(game,u)}else approach(game,u,p)}else{game.pending=null;meet(game,u,p,q)}
+  game.receiver=null;game.air=null;game.pending=null;game.trick=null
+  if(shot){
+    // Whoever is fired up uses it now.
+    if(game.hot(p.team)){u.hot=true;game.josh[p.team]=0}
+    approach(game,u,p,leap,at)
+  }else meet(game,u,p,q)
+  const me=u.human[0]?0:1;if(solo(u))u.size[me]=length(game,u,me);if(!game.level)u.lead=LEAD*.8
+  u.seed=Math.floor(Math.random()*1e6);if(!game.steady)u.wait=[his?0:between(HOLD[+(soon||!!leap)])+(game.level||soon||leap?0:.25),between(REACT)]
   game.event('duel',p);return u
 }
 // Works out where the two of them and the ball will be at the beat of a tackle: face to face, near where their own runs take them.
@@ -149,21 +164,42 @@ function meet(game,u,p,q){
   u.flip=nx>0?right>1.1||right>left:left<=1.1&&left<right
   u.pa=way(p.x,p.z,p.vx,p.vz,ax,az,0,0,S);u.pd=way(q.x,q.z,q.vx,q.vz,cx+nx*half,cz+nz*half,0,0,S)
   u.pb=way(b.x,b.z,b.vx,b.vz,ax+nx*AHEAD,az+nz*AHEAD,0,0,S);u.y=b.y
-  if(slide){if(!q.slide)Object.assign(q,{slide:SLIDE,slideWait:SLIDE+.45,slideV:6.5,swept:0});q.sx=-nx;q.sz=-nz;u.slid=SLIDE-q.slide}
+  if(slide){if(!q.slide){q.slide=SLIDE;game.event('slide',q)}q.sx=-nx;q.sz=-nz;u.slid=SLIDE-q.slide}
 }
-// The shooter's last step to the ball, which slows down for him.
-function approach(game,u,p){
-  const b=game.b,S=u.S,w=game.pending
-  if(game.owner!==p){game.owner=game.hit=p;p.hands=0;Object.assign(b,{x:p.x+p.dir*.5,z:p.z,y:R,vx:0,vy:0,vz:0})}
-  if(w?.p!==p)game.pending={p,a:'shot',x:p.dir,z:0,power:.6,perfect:false,span:1,remaining:1,prep:0,chosen:null}
-  game.pending.ttl=9;u.power=game.pending.power;if(game.pending.perfect&&u.human[0])u.gate[0]=WIDE
-  const k=game.keeper(1-p.team),z=game.pending.z;u.side=Math.abs(z)>.15?Math.sign(z):k.z>p.z*.15?-1:1
-  // Room for the ball to fly, also when he is almost at the goalkeeper's feet.
-  const near=plane(k)+k.dir*1.3,x1=clamp(p.dir>0?Math.min(near,b.x+b.vx*S*.5):Math.max(near,b.x+b.vx*S*.5),-X+.7,X-.7),z1=clamp(b.z+b.vz*S*.5,-Z+.5,Z-.5),[fx,fz]=unit(p.dir*X-x1,u.side*1.2-z1)
-  u.style=game.style||deal(p.dir*(p.dir*X-x1),z1);const s=shotOf(u),foot=(p.strikeFoot||1)*s.beside
-  u.pb=way(b.x,b.z,b.vx,b.vz,x1,z1,b.vx*.15,b.vz*.15,S);u.y=b.y
+// The shooter's last step to the ball, which slows down for him, or to the place where he meets it on its way. at: where that is in the air.
+function approach(game,u,p,leap,at){
+  const b=game.b,S=u.S,k=game.keeper(1-p.team),stick=game.users[p.team]?game.inputs[p.team].z:0;let x1,z1
+  u.power=.45+.5*Math.random();u.side=Math.abs(stick)>.3?Math.sign(stick):k.z>p.z*.15?-1:1;calm(p);p.hands=0
+  if(leap){
+    // From tools there may be no ball in the air: then one comes from the side.
+    const s=SHOTS.get(leap);u.leap=true;u.style=leap;u.y1=at?at.y:s.leap||R
+    if(!at&&s.leap){x1=p.x+p.dir*.4;z1=p.z;Object.assign(b,{x:x1-p.dir*2.1,z:z1+(z1>0?-3:3),y:u.y1+.2})}
+    else if(at){x1=at.x;z1=at.z}
+    else{x1=b.x+b.vx*S*.95;z1=b.z+b.vz*S*.95}
+    // It goes on the way it came. y: high enough to fall to that height just then.
+    const vx=(x1-b.x)/S,vz=(z1-b.z)/S;u.pb=way(b.x,b.z,vx,vz,x1,z1,vx,vz,S);u.y=b.y;u.in=[vx,vz]
+  }else{
+    if(game.owner!==p){game.owner=game.hit=p;Object.assign(b,{x:p.x+p.dir*.5,z:p.z,y:R,vx:0,vy:0,vz:0})}
+    // Room for the ball to fly, also when he is almost at the goalkeeper's feet.
+    const near=plane(k)+k.dir*1.3;x1=clamp(p.dir>0?Math.min(near,b.x+b.vx*S*.5):Math.max(near,b.x+b.vx*S*.5),-X+.7,X-.7);z1=clamp(b.z+b.vz*S*.5,-Z+.5,Z-.5)
+    u.style=game.style||deal(p.dir*(p.dir*X-x1),z1,u.hot);u.pb=way(b.x,b.z,b.vx,b.vz,x1,z1,b.vx*.15,b.vz*.15,S);u.y=b.y
+  }
+  game.owner=game.hit=p
+  const s=shotOf(u),back=s.back?-1:1,[gx,gz]=unit(p.dir*X-x1,u.side*1.2-z1),fx=gx*back,fz=gz*back
+  // With the foot on the side from which it comes to him, so that it does not have to go through the other leg.
+  const foot=(u.in?(u.in[1]*fx-u.in[0]*fz>=0?1:-1):p.strikeFoot||1)*s.beside
   u.pa=way(p.x,p.z,p.vx,p.vz,x1-fx*s.reach-fz*foot,z1-fz*s.reach+fx*foot,fx*s.pace,fz*s.pace,S);u.nx=fx;u.nz=fz
-  calm(p)
+  if(u.human[0]&&!u.hot&&!s.leap)inWay(game,u,p,x1,z1,gx,gz)
+}
+// Whoever of the others is nearest to the line of a shot throws himself down in front of it: he slides from where he is, and his boot ends on the line.
+function inWay(game,u,p,x,z,gx,gz){
+  let best=NEARBY
+  for(const o of game.team(1-p.team)){
+    const dx=o.x-x,dz=o.z-z,f=dx*gx+dz*gz,q=dx*gz-dz*gx,d=Math.abs(q);if(o.stun>0||o.bike>0||f<1.2||f>7||f>p.dir*(game.players[u.d].x-x)-1.2||d>=best)continue
+    const s=q<0?-1:1,to=Math.max(1.9,f),lx=x+gx*to,lz=z+gz*to;best=d;u.man=o.i
+    u.pm=way(o.x,o.z,o.vx,o.vz,clamp(lx+gz*s*LEG,-X+.3,X-.3),clamp(lz-gx*s*LEG,-Z+.3,Z-.3),0,0,u.S);u.pm.fx=-gz*s;u.pm.fz=gx*s;u.leg=[lx+gz*s*.12,lz-gx*s*.12]
+  }
+  if(u.man>=0){const o=game.players[u.man];calm(o);o.slide=SLIDE;o.sx=u.pm.fx;o.sz=u.pm.fz;game.event('slide',o)}
 }
 // ---- One step
 // The part of the clock before beat i that u.wait[i] draws out. It goes slower and slower, then faster again, and is as fast as real time EVEN
@@ -192,7 +228,8 @@ export function run(game,dt){
     if(u.t>=u.beat[0]&&!u.struck){u.struck=true;strike(game,u,over(0))}
     else if(u.struck&&!u.sure&&over(0))send(game,u,true)
   }
-  if(u.done<0&&u.t>=u.beat[1]&&over(0)&&over(1))decide(game,u)
+  if(u.struck&&!u.fell&&u.t>=DOWN&&shotOf(u).floor){u.fell=true;game.event('fall',game.players[u.a])}
+  if(u.done<0&&u.t>=u.beat[1]&&over(0)&&(u.block||over(1)))decide(game,u)
   if(shot&&u.done<0)u.cut=+(u.t>u.beat[0]+.12)
   if(u.t>=u.end&&u.done>=0){finish(game,u);return dt}
   // Slow until the beat; almost still while the verdict is open; and back to full speed at the end. A move has a pace of its own.
@@ -219,34 +256,45 @@ export function press(game,side,err=null,id=null){
   u.err[i]=away||game.versus&&side===1&&!game.mirror?typeof err==='number'&&Number.isFinite(err)?clamp(err,now-away-.25,now+.03):seen:seen
   game.event('duelpress',game.players[i?u.d:u.a]);return true
 }
+// Whether somebody who pressed with this grade gets his way against the computer.
+const lucky=(game,g)=>g==='perfect'||g==='good'||Math.random()<LUCK[+(g==='miss')][game.level]
 function decide(game,u){
   const alone=solo(u),me=u.human[0]?0:1,side=i=>game.players[i?u.d:u.a].team,shot=u.kind==='shot'
   u.grade=[0,1].map(i=>u.human[i]?mark(u,i):grade(u.err[i]??guess(game)))
   for(const i of [0,1])if(u.human[i]){const ace=u.grade[i]==='perfect';game.streak[side(i)]=ace?game.streak[side(i)]+1:0;if(ace)game.stats[side(i)].aces++}
   if(alone){
-    // In the green he wins. A first-time shot has no bar in the scene: the green of its power bar counts as perfect, and beside it he may still be lucky.
-    const g=u.grade[me],first=shot&&!me&&u.from>=1,odds=g==='perfect'||g==='good'&&!first?1:(g==='good'?VOLLEY:LUCK[+(g==='miss')])[game.level]
-    u.win=Math.random()<odds?me:1-me
+    // In the green he wins. Beside it he may still be lucky. With a man in the way of his shot that was settled when he struck it.
+    u.win=(u.luck??lucky(game,u.grade[me]))?me:1-me
     const f=game.form[side(me)];game.form[side(me)]=u.win===me?Math.max(1,f+1):Math.min(-1,f-1)
   }else{
     const e=u.err.map(v=>v===null?9:Math.abs(v));u.win=e[0]<=e[1]?0:1
     // Both missed their moment: the carrier keeps the ball, and a shot is as good as any other.
     if(e[0]>POOR&&e[1]>POOR)u.win=shot?+(Math.random()<.82-(u.hand?.1:0)):0
+    if(u.block)u.win=1
   }
   u.done=u.t
-  if(shot){u.end=u.t+(u.win?1.25:.95);keep(game,u)}else{part(game,u);u.end=u.t+lasts(skill(u))}
-  const w=game.players[u.win?u.d:u.a];game.stats[w.team].duels++;game.event('duelwin',w)
+  // Good timing fires a side up. So does it when the computer gets the better of a person.
+  if(!u.hot)for(const i of [0,1])if(u.human[i])game.cheer(side(i),CHEER[{perfect:0,good:1}[u.grade[i]]??2]);else if(u.win===i)game.cheer(side(i),CHEER[0])
+  if(u.block){u.end=u.t+.8;bounce(game,u)}
+  else if(shot){u.end=u.t+(u.win?1.25:.95);keep(game,u)}else{part(game,u);u.end=u.t+lasts(skill(u))}
+  const w=game.players[u.block?u.man:u.win?u.d:u.a];game.stats[w.team].duels++;game.event('duelwin',w)
 }
 function finish(game,u){
   // Scenes that come thick and fast are tiring: a carrier who has beaten his man is safe for longer when the last scene was not long ago.
   const rest=TRUCE+(u.out==='past'?BREATH*clamp(1-(u.since-2)/7,0,1):0)
   game.duel=null;game.speed=1;game.duelled=game.elapsed;game.truce=rest
   // The computer gathers his courage before he goes in on a person again, longest when he has just been beaten.
-  game.nerve=Math.max(SETTLE,BOLD[game.level]*(.6+Math.random()*.8)*(u.out==='past'?1:.6))
+  game.nerve=Math.max(SETTLE[game.level],BOLD[game.level]*(.6+Math.random()*.8)*(u.out==='past'?1:.6))
   // A perfect press is paid for: his whole side gets its breath back, and a man who won a tackle with it runs faster for a while.
   const w=game.players[u.win?u.d:u.a],ace=u.human[u.win]&&u.grade[u.win]==='perfect'
   if(ace)for(const o of game.team(w.team)){o.energy=1;o.tired=false}
-  if(u.kind==='shot')return
+  if(u.kind==='shot'){
+    const p=game.players[u.a],mine=game.users[p.team]===p
+    // Some shots end on the ground, and there he may have turned. Until he is up his player goes on with another one.
+    const s=shotOf(u);if(s.floor){p.angle=Math.atan2(u.nx,u.nz)+spun(s,9)*footOf(u);p.fx=Math.sin(p.angle);p.fz=Math.cos(p.angle);p.bike=BIKE;p.vx=p.vz=0}
+    if(mine&&p.bike&&game.phase==='play'){const m=game.closest(game.team(p.team).filter(o=>o!==p&&!o.stun&&!o.slide),game.b);if(m)game.control(m)}
+    return
+  }
   // Somebody who won it on the ground is only just getting up; everybody else is running already.
   const go=skill(u).go??1,l=game.players[u.win?u.a:u.d],b=game.b
   if(u.empty){tapIn(game,w,l);return}
@@ -282,7 +330,7 @@ function part(game,u){
   if(u.win){game.gain(q);game.event('take',q)}
   else{game.owner=game.hit=p;game.event('beaten',p)}
   // The loser is on the ground until his part of the move is over.
-  q.slide=0;q.swept=0;w.stun=0;w.wait=.2;const s=skill(u);l.stun=Math.max(s.down,s.long+(DAZED[u.grade[u.win]]||.6));l.wait=l.stun+.1
+  q.slide=0;w.stun=0;w.wait=.2;const s=skill(u);l.stun=Math.max(s.down,s.long+(DAZED[u.grade[u.win]]||.6));l.wait=l.stun+.1
 }
 // ---- Shots
 // The flight ahead of the ball: when and where it meets the plane x, and whether it goes in. Nothing in the match changes.
@@ -300,39 +348,31 @@ function ahead(game,b,x,walls=true){
 const plane=k=>k.x+k.dir*.22
 // The beat of a goalkeeper who is a person comes at least and at most this late on the clock of the scene: his bar needs the time.
 export const FLIGHT=[2.3,2.6]
-/** Whether a ball flying at goal now is worth a scene: on target or a hand's breadth beside it, and nobody in the way. */
-export function onTarget(game,p){
-  const b=game.b,k=game.keeper(1-p.team),x=plane(k),m=ahead(game,b,x)
-  if(m.t<.04||m.t>1.25||!(m.in||m.post||Math.abs(m.wide)<MOUTH+.2&&m.high<BAR+.2))return false
-  return !blocked(game,p,b.x,b.z,m.x,m.z)
-}
-export function blocked(game,p,x,z,x1,z1){
-  const dx=x1-x,dz=z1-z,n=dx*dx+dz*dz||1
-  for(const o of game.team(1-p.team)){const t=clamp(((o.x-x)*dx+(o.z-z)*dz)/n,0,1);if(Math.hypot(o.x-x-dx*t,o.z-z-dz*t)<.5)return true}
-  return false
-}
 /** Whether the goalkeeper is on his feet and far enough from the ball for a scene. */
 export const awake=(game,k)=>k.dive<.35&&!k.block&&!k.stun&&!k.beaten&&(game.b.x-k.x)*k.dir>.9
 // 1 for a perfect press, down to 0 for one that missed.
-const NONE={}
-const quality=(e,gate,size)=>e===null?0:clamp(1-(Math.abs(e)/size-PERFECT*gate)/(POOR-PERFECT*gate),0,1)
+const quality=(e,size)=>e===null?0:clamp(1-(Math.abs(e)/size-PERFECT)/(POOR-PERFECT),0,1)
 function strike(game,u,sure){
-  const p=game.players[u.a],b=game.b,power=u.power,s=shotOf(u);game.pending=null
-  if(s.hop)b.y=R+hopped(s,1)
-  game.launch(p,p.dir*X-b.x,u.side*1.2-b.z,16,1,'shot');p.kick=.31;send(game,u,sure,power)
+  const p=game.players[u.a],b=game.b,s=shotOf(u)
+  if(s.hop)b.y=R+hopped(s,1);if(u.leap)b.y=u.y1
+  // Counted for the end of the match.
+  const kind=s.air&&{bicycle:game.bikes,head:game.headers,volley:game.volleys}[s.air];if(kind)kind[p.team]++
+  game.launch(p,p.dir*X-b.x,u.side*1.2-b.z,16,1,'shot');p.fx=u.nx;p.fz=u.nz;p.kick=s.air?0:.31;send(game,u,sure)
 }
 // Gives the ball its way: hard into the corner after a good press, weaker and nearer to the middle after a poor one.
 function send(game,u,sure){
-  const p=game.players[u.a],k=game.players[u.d],b=game.b,q=sure?quality(u.err[0],u.gate[0],u.size[0]):.35,stick=game.users[p.team]?game.inputs[p.team].z:0,s=u.from>=1?NONE:shotOf(u).ball
+  const p=game.players[u.a],k=game.players[u.d],b=game.b,q=u.hot?1:sure?quality(u.err[0],u.size[0]):.35,stick=game.users[p.team]?game.inputs[p.team].z:0,s=shotOf(u).ball
   u.sure=sure
-  if(!u.kept){
-    if(Math.abs(stick)>.3)u.side=Math.sign(stick)
+  // With a man in the way it is settled now whether it gets past him.
+  if(sure&&u.man>=0){const g=mark(u,0);u.luck=solo(u)?lucky(game,g):g==='perfect'||g==='good';if(!u.luck){u.block=true;hitMan(game,u);return}}
+  {
+    if(Math.abs(stick)>.3&&u.man<0)u.side=Math.sign(stick)
     const d=Math.max(.6,X-b.x*p.dir),room=(R+POST+.1)*Math.hypot(d,Math.abs(b.z)+1.5)/d,inside=Math.max(.5,MOUTH-Math.max(.36,room))
-    const D=Math.max(1,(b.x-plane(k))*k.dir),L=Math.hypot(d,b.z),v=s.air?L/s.air:clamp((12.5+8.5*q+2.5*u.power)*(s.fast||1),D/.75,Math.max(9,D/.75,D/.17))
-    let z=u.side*(.4+(inside-.4)*q),y=s.high||clamp(.55+((.25+u.power*1.3)-.55)*(.3+.7*q),R+.12,BAR-.42)
+    const D=Math.max(1,(b.x-plane(k))*k.dir),L=Math.hypot(d,b.z),v=s.air?L/s.air:clamp((12.5+8.5*q+2.5*u.power+(u.hot?6:0))*(s.fast||1),D/.75,Math.max(9,D/.75,D/.17))
+    let z=u.side*(.4+(inside-.4)*q),y=u.hot?.95:s.high||clamp(.55+((.25+u.power*1.3)-.55)*(.3+.7*q),R+.12,BAR-.42)
     // One that is bent turns by the same angle on every way, so it is always seen. To the side of the foot he stands on: that is the left one unless
     // the ball lies to his left.
-    const foot=((u.pb?.x1-u.pa?.x1)*u.nz-(u.pb?.z1-u.pa?.z1)*u.nx)*shotOf(u).beside>0?-1:1
+    const foot=footOf(u)
     b.spin=s.curve?-foot*s.curve*(.5+.5*q)/(CURL*L/v):2.5*q*Math.sign(z-b.z)*p.dir
     for(let shrink=0;shrink<5;shrink++){
       // The way it leaves the foot, turned towards the target until it gets there. A bent one starts half of its bend beside it.
@@ -349,12 +389,15 @@ function send(game,u,sure){
   }
   aim(game,u,k)
 }
-// A shot that is in the air already: the scene goes on with the goalkeeper's part.
-function join(game,u){
-  const b=game.b,k=game.players[u.d],m=ahead(game,b,plane(k))
-  u.side=Math.sign(m.z)||1;u.power=.7;u.sure=true;u.struck=true
-  // A ball that would only brush the frame is brought just inside it.
-  u.kept=m.in&&!m.post;if(!u.kept)send(game,u,true);else aim(game,u,k)
+// The shot goes straight at the man who has thrown himself in its way.
+function hitMan(game,u){
+  const p=game.players[u.a],b=game.b,[x,z]=u.leg,dx=x-b.x,dz=z-b.z,far=Math.hypot(dx,dz)||1,v=17,t=far/v
+  b.vx=dx/far*v;b.vz=dz/far*v;b.vy=(.24-b.y)/t+G*t*.5;b.spin=0;b.shot=true
+  u.at={x,y:.24,z};u.hand=0;u.kz=u.kend=game.players[u.d].z;u.fly=0;u.T=t;u.beat[1]=u.t+.42;u.span=.42
+}
+function bounce(game,u){
+  const p=game.players[u.a],o=game.players[u.man],b=game.b;u.out='block'
+  b.shot=false;b.last=o;b.spin=0;b.vx=-p.dir*(2+2.5*Math.random());b.vz=(Math.random()<.5?-1:1)*(1.5+3*Math.random());b.vy=2.8+1.4*Math.random();game.lock=.3;game.event('block',o)
 }
 // Where glove and ball meet, and what the goalkeeper does to get there.
 function aim(game,u,k){
@@ -366,7 +409,7 @@ function aim(game,u,k){
   // His beat: as long as the flight takes at a bit more than a third of the speed, or half of it when only the computer has to wait for it.
   // Once a press of his counts it stays.
   if(!u.human[1])u.beat[1]=clamp(u.t+m.t/.5,u.t+.6,u.t+Math.max(.95,m.t*1.2))
-  else if(u.t<u.beat[1]-u.lead||u.from>=1&&u.t===u.from)u.beat[1]=clamp(u.t+m.t/.33,Math.max(FLIGHT[0],u.t+u.lead+.05),FLIGHT[1])
+  else if(u.t<u.beat[1]-u.lead)u.beat[1]=clamp(u.t+m.t/.33,Math.max(FLIGHT[0],u.t+u.lead+.05),FLIGHT[1])
   u.span=Math.max(.05,u.beat[1]-u.t)
   u.kend=foot?m.z-s*how.beside:dive?k.z+s*Math.max(.12,(m.z-s*(how.beside||.9)-k.z)*s):m.z-s*Math.min(.12,Math.abs(need))
 }
@@ -407,20 +450,20 @@ const lines={},at={x:0,z:0}
 const place=(u,f,s)=>{const n=Math.sin(u.yaw),c=Math.cos(u.yaw);at.x=u.bx+f*n+s*c;at.z=u.bz+f*c-s*n;return at}
 /** Moves player p if he is one of the two of the scene. dt is match time. Returns false for everybody else. */
 export function drive(game,p,dt){
-  const u=game.duel,a=p.i===u.a,d=p.i===u.d
+  const u=game.duel||game.trick,a=p.i===u.a,d=p.i===u.d
+  if(p.i===u.man&&game.phase==='play'){const o=along(u.pm,passed(u.t-u.from));put(p,o.x,o.z,o.vx,o.vz,u.pm.fx,u.pm.fz,dt);return true}
   if(!a&&!d||game.phase!=='play')return false
   if(u.kind==='shot'){
     if(a&&u.struck){
-      if(u.from>=1)return false
       // He goes through the ball and lands on the foot he shot with, a step further on. There he stays until the scene is over.
       const k=clamp(u.t-1,0,1),s=shotOf(u).step*(k*k*(3-2*k)+.6*k*(1-k)*(1-k))
       put(p,clamp(u.pa.x1+u.nx*s,-X+.3,X-.3),clamp(u.pa.z1+u.nz*s,-Z+.3,Z-.3),0,0,u.nx,u.nz,dt);return true
     }
     if(a){
-      const s=passed(u.t-u.from),o=along(u.pa,s);if(game.pending)game.pending.prep=clamp(s/u.S,0,1)
+      const o=along(u.pa,passed(u.t-u.from))
       put(p,o.x,o.z,o.vx,o.vz,u.nx,u.nz,dt);return true
     }
-    if(!u.at||u.done>=0)return false
+    if(!u.at||u.done>=0||u.block)return false
     // He leaves the ground late enough to be at full stretch as the ball comes.
     const k=ease(u.beat[1]-.62,u.beat[1],u.t),z=u.kz+(u.kend-u.kz)*k,v=dt>0?clamp((z-p.z)/dt,-7,7):0
     if(k>0&&u.sure){
@@ -438,32 +481,36 @@ export function drive(game,p,dt){
     return true
   }
   // Decided: both follow the lines of the moves, which are measured from where the ball was then.
-  const o=stage(u,u.t-u.done,lines),x=clamp(place(u,a?o.af:o.df,a?o.as:o.ds).x,-X+.3,X-.3),z=clamp(at.z,-Z+.3,Z-.3)
+  const o=stage(u,u.t-u.done,lines),fade=u.solo?1-ease(0,.24,u.t):0;place(u,a?o.af:o.df,a?o.as:o.ds);if(u.solo)drift(u.ea,u.t)
+  const x=clamp(at.x,-X+.3,X-.3),z=clamp(at.z,-Z+.3,Z-.3)
   if(dt>0){p.vx=p.dx=clamp((x-p.x)/dt,-8,8);p.vz=p.dz=clamp((z-p.z)/dt,-8,8)}
   // Turned as the move says; the winner's way out bends, and he with it.
-  const s=skill(u),role=+d;p.x=x;p.z=z;p.angle=u.angle[role]+turned(s,role,when(s,u.t-u.done))*(flipped(u)?-1:1)+(role===u.win?o.turn:0)
+  const s=skill(u),role=+d;p.x=x;p.z=z;p.angle=u.angle[role]+fade*(u.off||0)+turned(s,role,moment(s,u))*(flipped(u)?-1:1)+(role===u.win?o.turn:0)
   p.fx=Math.sin(p.angle);p.fz=Math.cos(p.angle);p.phase+=dt*Math.hypot(p.vx,p.vz)*2*Math.PI/stride(Math.hypot(p.vx,p.vz),p.aside)
   return true
 }
 /** Moves the ball while the scene has it. Returns false when it flies or rolls by itself. */
 export function carry(game,dt){
-  const u=game.duel,b=game.b
+  const u=game.duel||game.trick,b=game.b
   if(u.kind==='shot'){
     if(u.struck){u.fly+=dt;return false}
     const s=passed(u.t-u.from),o=along(u.pb,s),h=hopped(shotOf(u),Math.min(u.t,1));if(h&&!u.hopped){u.hopped=true;game.event('touch',game.players[u.a])}
-    b.x=o.x;b.z=o.z;b.vx=o.vx;b.vz=o.vz;b.vy=0;b.y=R+(u.y-R)*(1-ease(0,.5,s/u.S))+h;return true
+    const q=clamp(s/u.S,0,1);b.x=o.x;b.z=o.z;b.vx=o.vx;b.vz=o.vz;b.vy=0
+    // A ball in the air falls to him as any ball does.
+    b.y=u.leap?u.y+(u.y1-u.y)*q+(shotOf(u).leap?G/2*u.S*u.S*q*(1-q):0):R+(u.y-R)*(1-ease(0,.5,q))+h;return true
   }
   if(u.done<0){
     const s=passed(u.t-u.from),o=along(u.pb,s);b.x=clamp(o.x,-X+R,X-R);b.z=clamp(o.z,-Z+R,Z-R);b.vx=o.vx;b.vz=o.vz;b.vy=0;b.y=R+(u.y-R)*(1-ease(0,.5,s/u.S));b.spin=0
     return true
   }
-  const o=stage(u,u.t-u.done,lines),x=clamp(place(u,o.bf,o.bs).x,-X+.5,X-.5),z=clamp(at.z,-Z+.3,Z-.3)
+  const o=stage(u,u.t-u.done,lines);place(u,o.bf,o.bs);if(u.solo)drift(u.eb,u.t)
+  const x=clamp(at.x,-X+.5,X-.5),z=clamp(at.z,-Z+.3,Z-.3)
   if(dt>0){b.vx=clamp((x-b.x)/dt,-9,9);b.vz=clamp((z-b.z)/dt,-9,9)}
-  b.x=x;b.z=z;b.y=R+o.bh;b.vy=0
+  b.x=x;b.z=z;b.y=R+o.bh+(u.solo?(u.y-R)*(1-ease(0,.2,u.t)):0);b.vy=0
   return true
 }
 /** Whether the scene places this player just now, so that nobody can push him aside. */
-export const fixed=(game,p)=>{const u=game.duel;return p.i===u.a?!u.struck||u.from<1:p.i===u.d&&(u.kind!=='shot'||!!u.at&&u.done<0)}
+export const fixed=(game,p)=>{const u=game.duel;return p.i===u.a||p.i===u.man||p.i===u.d&&(u.kind!=='shot'||!!u.at&&u.done<0)}
 // Everybody else keeps out of the picture: off the two in a tackle, and out of the way of a shot. The middle of what player p keeps off, and how far.
 const off={x:0,z:0,far:0}
 function middle(game,p){
@@ -477,14 +524,44 @@ function middle(game,p){
 export function steer(game,p){
   const u=game.duel
   if(p.i===u.a){if(u.struck)p.dx=p.dz=0;return}
-  if(p.i===u.d||p.gk)return
+  if(p.i===u.d||p.i===u.man||p.gk)return
   const o=middle(game,p);keepOff(p,o.x,o.z,o.far)
 }
 /** Whoever is still in the way after that is pushed out. */
 export function clear(game,dt){
   const u=game.duel
   for(const p of game.players){
-    if(p.i===u.a||p.i===u.d||p.gk)continue
+    if(p.i===u.a||p.i===u.d||p.i===u.man||p.gk)continue
     const o=middle(game,p),x=p.x-o.x,z=p.z-o.z,d=Math.hypot(x,z)||1,go=Math.min(o.far-.35-d,3*dt);if(go>0){p.x+=x/d*go;p.z+=z/d*go}
   }
+}
+// ---- On the run
+// The moves that need no opponent. One that takes longer than LONG seconds only when nobody is within ROOM metres. INTO: seconds in which he gets out of
+// his run into it.
+const ALONE=[1,3,4,5,8,11,12,13,14,15,16,17],LONG=1.7,ROOM=6.5,INTO=.36
+let shown=[]
+// Adds what is still left of his run (or of the ball's) to a place of the move.
+function drift(e,t){
+  if(t>=INTO)return;const q=t/INTO,h=2*q*q*q-3*q*q+1,g=(q*q*q-2*q*q+q)*INTO;at.x+=e[0]*h+e[2]*g;at.z+=e[1]*h+e[3]*g
+}
+/** With nobody near him somebody shows one of his moves, for the fun of it and for the josh of his side. The match goes on at full speed, and nobody goes
+ * in on him before it is over. k: the way he wants to go. Returns whether there is room for one. */
+export function flaunt(game,p,k){
+  const b=game.b,[nx,nz]=unit(k.x,k.z),yaw=Math.atan2(nx,nz),x=b.x+p.vx*INTO*.4,z=b.z+p.vz*INTO*.4
+  const free=(f,s)=>Math.min(X-.45-Math.abs(x+f*nx+s*nz),Z-.4-Math.abs(z+f*nz-s*nx)),flip=free(1,-1)>free(1,1),side=flip?-1:1,near=Math.min(...game.team(1-p.team).map(o=>Math.hypot(o.x-p.x,o.z-p.z)))
+  // As from a pack of cards: none twice before he has shown them all.
+  const fits=ALONE.filter(i=>{const s=SKILLS.get(i);return (s.long<LONG||near>ROOM)&&(s.need||[[1.6,.2]]).every(([f,q])=>free(f,q*side)>0)}),left=fits.filter(i=>!shown.includes(i)),list=left.length?left:fits;if(!list.length)return false
+  const move=game.want||list[Math.floor(Math.random()*list.length)];if(!left.length)shown=[];shown.push(move)
+  const u=game.trick={id:-++game.tricks,solo:true,kind:'tackle',a:p.i,d:-1,win:0,move,t:0,done:0,x,z,nx,nz,bx:x,bz:z,yaw,flip,turn:0,angle:[yaw,0],human:[!!game.users[p.team],false]}
+  // From where and how he stands now he gets into it within the first steps.
+  place(u,START.a,0);u.ea=[p.x-at.x,p.z-at.z,p.vx,p.vz];u.eb=[b.x-x,b.z-z,b.vx,b.vz];u.off=Math.atan2(Math.sin(p.angle-yaw),Math.cos(p.angle-yaw));u.y=b.y
+  calm(p);p.energy=Math.max(0,p.energy-.08);p.safe=Math.max(p.safe,SKILLS.get(move).long+.5);game.event('trick',p);return true
+}
+/** One step of that. */
+export function showing(game,dt){
+  const u=game.trick,p=game.players[u.a],s=skill(u),b=game.b;u.t+=dt
+  if(game.owner!==p||p.stun>0){game.trick=null;return}
+  if(u.t<s.long)return
+  game.trick=null;p.fx=Math.sin(p.angle);p.fz=Math.cos(p.angle);p.vx=p.fx*3.8;p.vz=p.fz*3.8;b.vx=p.fx*4.3;b.vz=p.fz*4.3;b.vy=0;p.burst=.7
+  game.stats[p.team].tricks++;game.cheer(p.team,.03+.025*s.stars)
 }

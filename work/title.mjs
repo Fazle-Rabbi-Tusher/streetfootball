@@ -14,7 +14,7 @@ const [only,look,dark]=process.argv.slice(2),W=1600,H=900
 const SCENES=[
   {at:32,from:[-3,1],to:[.35,1],yaw:-.4,size:.66,foe:[-1.1,-1.5],who:['Mim','Tazbi']},
   {at:12,from:[4,1],to:[1,0],yaw:-.95,size:.66,foe:[-3.4,-1.5],shot:61,who:['Rizvy','Lamia']},
-  {at:56,from:[-3,0],to:[.35,1],yaw:-.4,size:.66,foe:[-1.1,-1.5],who:['Tusher','Jui']},
+  {at:60,from:[1,3],to:[1,.35],yaw:-.8,size:.66,foe:[-1.6,-.9],who:['Tusher','Jui']},
   {at:21,from:[4,1],to:[1,0],yaw:-.95,size:.66,foe:[-3.4,-1.5],shot:68,who:['Suhi','Papon']}
 ]
 // Runs in the page: somebody of the home team runs with the ball, somebody of the other team is after him, the camera goes with him.
@@ -24,12 +24,9 @@ function stage(s){
   for(const [i,q] of g.players.entries())if(q!==p&&q!==foe)Object.assign(q,{x:-16+i,z:-7,vx:0,vz:0})
   Object.assign(p,{x:s.from[0],z:s.from[1],vx:tx*4,vz:tz*4,fx:tx,fz:tz,angle:Math.atan2(tx,tz)})
   Object.assign(foe,{x:p.x+s.foe[0],z:p.z+s.foe[1],vx:tx*4.5,vz:tz*4.5,fx:tx,fz:tz,angle:p.angle})
-  g.owner=p;Object.assign(g.b,{x:p.x+tx*.5,z:p.z+tz*.5,y:.137,vx:tx*4,vy:0,vz:tz*4,last:p});g.lock=0;g.duelRest=99
+  g.owner=p;Object.assign(g.b,{x:p.x+tx*.5,z:p.z+tz*.5,y:.137,vx:tx*4,vy:0,vz:tz*4,last:p});g.lock=0;g.truce=99
   v.director.blocks=q=>q!==p&&q!==foe
-  if(s.bike){
-    // He flicks the ball up and meets it over his head.
-    let up=0;g.startDuel=()=>false;g.action('flick',{x:0,z:0});g.update=dt=>{g.phase='play';for(const q of g.players)if(q!==p)q.stun=9;if(++up===8)g.action('skill',{x:1,z:0});return old(dt,{x:0,z:0})}
-  }else if(s.shot){Object.assign(g.players[7],{x:17.6,z:0});g.steady=true;g.style=s.shot;g.startDuel('shot',p.i,7);g.duel.err=[.02,.2]}
+  if(s.shot){Object.assign(g.players[7],{x:17.6,z:0});g.steady=true;g.style=s.shot;g.startDuel('shot',p.i,7);g.duel.err=[.02,.2]}
   else{g.update=dt=>{g.phase='play';return old(dt,{x:s.to[0]/l,z:s.to[1]/l,sprint:true})};g.startDuel=()=>false}
   const st=document.createElement('style');st.textContent='body *{visibility:hidden!important}canvas#game{visibility:visible!important}';document.head.append(st)
   const fov=s.fov||30,tall=1.72/s.size,far=tall/2/Math.tan(fov*Math.PI/360),side=.22*2*tall/2*16/9
@@ -38,7 +35,7 @@ function stage(s){
     return {at:[x+sx*far-rx*side*.6,s.low||.7,z+sz*far-rz*side*.6],look:[x-rx*side,tall*.43+(s.high||0),z-rz*side],fov}
   }})
   // Without the ring under him, and at the best quality however slow this computer is.
-  v.sel.traverse(o=>{o.visible=false});v.stage.auto=false;v.director.lensed=t=>{if(s.soft)t.aperture=s.soft}
+  v.sel.traverse(o=>{o.visible=false});v.stage.auto=false;v.director.lensed=t=>{t.open=1;if(s.soft)t.aperture=s.soft}
 }
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--enable-gpu','--ignore-gpu-blocklist','--use-angle=d3d11']})
 try{

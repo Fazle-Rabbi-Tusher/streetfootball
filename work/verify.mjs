@@ -1,66 +1,59 @@
-import {Match,X,Z,R} from './match.mjs'
+// The rules of the match, in plain node: kick-off, ball control, kicks, tackles, goalkeepers, celebrations, squads and whole matches.
+// The slow scenes have a test of their own (duel-test.mjs). node verify.mjs play kicks ... runs only those parts; without a name all of them run.
 import assert from 'node:assert/strict'
+import {Match,X,Z,R,SPAN,SLIDE,clamp} from './match.mjs'
 import {BAR,MOUTH,POST,integrate} from './physics.mjs'
+import {SKILLS} from './skills.mjs'
+import {SHOTS} from './moves-shots.mjs'
+import {SETTLE} from './duel.mjs'
 import {Link} from './net.mjs'
-const link=Object.assign(Object.create(Link.prototype),{role:'host',ack:0})
-for(const q of [40,42,41])link.take({t:'i',q,k:[q===42?0:1,0,false,false]})
-assert.equal(link.ack,42);assert.equal(link.k2.x,0)
-const neutral={x:0,z:0},right={x:1,z:0}
-function advance(g,n,k=neutral){for(let i=0;i<n;i++)g.update(1/120,k)}
-const g=new Match(1,60)
-assert.equal(g.phase,'ready');assert.equal(g.owner,g.user)
-g.action('pass',{x:0,z:1})
-advance(g,110,right)
-assert.equal(g.user.i,1);assert.equal(g.owner,g.user)
-assert.equal(g.stats[0].passes,1)
-g.action('skill',right)
-advance(g,15,right)
-assert.ok(g.user.feint>0);assert.ok(g.user.energy<1)
-g.restart(0)
-g.action('shoot',neutral);advance(g,32)
-assert.ok(g.charge>.3)
-g.action('release',neutral)
-assert.ok(g.pending);assert.equal(g.b.shot,false);advance(g,16)
-assert.ok(g.b.shot);assert.equal(g.owner,null);assert.equal(g.stats[0].shots,1)
-for(const t of [0,1]){
-  g.restart(t);g.phase='play';g.owner=null
-  const s=t?-1:1
-  Object.assign(g.b,{x:(X-.051)*s,z:3,y:R,vx:s*18,vz:0})
-  advance(g,1);assert.equal(g.phase,'play');assert.ok(g.b.vx*s<0)
-  Object.assign(g.b,{x:(X-.051)*s,z:0,y:R,vx:s*18})
-  advance(g,1);assert.equal(g.phase,'play');advance(g,1);assert.equal(g.phase,'goal');assert.equal(g.points[t],1)
-  // Somebody always celebrates, and the kick-off waits for it.
-  for(let i=0;i<1000&&g.phase==='goal';i++)advance(g,1)
-  assert.equal(g.owner.team,1-t);assert.equal(g.phase,'ready')
+const PARTS=['play','kicks','tackles','josh','keeper','party','squads','matches'],only=process.argv.slice(2),on=name=>!only.length||only.includes(name);assert.ok(only.every(n=>PARTS.includes(n)),'no such part')
+const neutral={x:0,z:0},right={x:1,z:0},dt=1/120,far=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z)
+function advance(g,n,k=neutral){for(let i=0;i<n;i++)g.update(dt,k)}
+// Goes on until f says so. Says how many steps that took.
+const until=(g,f,k=neutral,most=600)=>{let n=0;while(!f()&&n<most){g.update(dt,k);n++}assert.ok(n<most,'it never happens: '+f);return n}
+// Everybody but the person's man is far away and out of the match.
+function isolation(level=1,versus=false){
+  const events=[],m=new Match(level,60,e=>events.push(e),false,versus);m.truce=0
+  for(const p of m.players.slice(1))if(!p.gk){p.x=-11;p.z=-5+p.i;p.stun=99}
+  m.events=events;return m
 }
-g.restart(1);g.phase='play'
-g.user.x=.01;g.user.z=-.63;g.owner.safe=0
-g.action('shoot',neutral);advance(g,2)
-assert.equal(g.owner,g.user)
-for(let level=0;level<3;level++){
-  const m=new Match(level,60)
-  for(let i=0;i<20000&&m.phase!=='end';i++){
-    const k={x:Math.cos(i*.01),z:Math.sin(i*.01),sprint:i%503<211}
-    if(i%187===0)m.action('pass',k)
-    if(i%137===0)m.action('shoot',k)
-    if(i%137===70)m.action('release',k)
-    if(i%395===0)m.action('skill',k)
-    m.update(1/120,k)
-    for(const p of m.players){assert.ok(Math.abs(p.x)<X&&Math.abs(p.z)<Z);assert.ok(p.energy>=0&&p.energy<=1)}
-    assert.ok(Number.isFinite(m.b.x+m.b.z+m.b.y))
+const put=(p,x,z,o={})=>Object.assign(p,{x,z,vx:0,vz:0,fx:p.dir,fz:0,angle:p.dir*Math.PI/2,stun:0,safe:0,wait:0,...o})
+const give=(m,p,x=p.x,z=p.z,v=0)=>{put(p,x,z,{vx:v*p.dir});Object.assign(m.b,{x:x+p.dir*.45,z,y:R,vx:v*p.dir,vy:0,vz:0,last:p,shot:false,spin:0,free:0});m.owner=m.hit=p;m.receiver=null;m.air=null;m.opening=false;m.phase='play';if(m.users[p.team])m.users[p.team]=p}
+if(on('play')){
+{
+  // Controls that arrive in another order than they were sent: the newest counts.
+  const link=Object.assign(Object.create(Link.prototype),{role:'host',ack:0})
+  for(const q of [40,42,41])link.take({t:'i',q,k:[q===42?0:1,0,false,false]})
+  assert.equal(link.ack,42);assert.equal(link.k2.x,0)
+}
+{
+  // Against the computer the first kick-off waits for the person, however long that takes. Pass starts it, and so does any direction.
+  const g=new Match(1,60);assert.equal(g.phase,'ready');assert.equal(g.owner,g.user);advance(g,3000);assert.equal(g.phase,'ready');assert.equal(g.time,60)
+  g.action('pass',{x:0,z:1});assert.equal(g.phase,'play');until(g,()=>g.owner===g.players[1],neutral,200)
+  assert.equal(g.user,g.owner,'he plays the one who gets it');assert.equal(g.stats[0].passes,1)
+  const h=new Match(1,60);advance(h,1,right);assert.equal(h.phase,'play')
+  // Between two people it comes by itself, and so does every later one.
+  const two=new Match(1,60,()=>{},false,true);assert.ok(until(two,()=>two.phase==='play')*dt>3);g.restart(0);assert.ok(until(g,()=>g.phase==='play')*dt>3)
+  g.restart(1);assert.ok(until(g,()=>g.phase==='play')*dt<1.5,'the computer does not wait long')
+  // The computer's kick-off: nobody takes the ball off it in the first moment, and it has a man free for the first pass.
+  let kept=0;for(let i=0;i<40;i++){const m=new Match(i%3,60);m.restart(1);until(m,()=>m.phase==='play');for(let n=0;n<170&&!m.duel;n++){if(n%20===5)m.action('shoot',right);m.update(dt,right)}kept+=(m.owner||m.receiver)?.team===1}
+  assert.ok(kept>34,'the computer keeps the ball at its kick-off: '+kept+' of 40')
+}
+{
+  // Goals at both ends, and what comes off the end wall.
+  const g=new Match(1,60)
+  for(const t of [0,1]){
+    g.restart(t);g.phase='play';g.owner=null;const s=t?-1:1
+    Object.assign(g.b,{x:(X-.051)*s,z:3,y:R,vx:s*18,vz:0});advance(g,1);assert.equal(g.phase,'play');assert.ok(g.b.vx*s<0)
+    Object.assign(g.b,{x:(X-.051)*s,z:0,y:R,vx:s*18});advance(g,1);assert.equal(g.phase,'play');advance(g,1);assert.equal(g.phase,'goal');assert.equal(g.points[t],1)
+    // Somebody always celebrates, and the kick-off waits for it.
+    for(let i=0;i<1000&&g.phase==='goal';i++)advance(g,1)
+    assert.equal(g.owner.team,1-t);assert.equal(g.phase,'ready')
   }
-  assert.equal(m.phase,'end');assert.equal(m.time,0)
-}
-console.log('Pass, feint, shot, rebound, goals, restart, tackle and three full matches passed.')
-function isolation(){
-  const events=[]
-  const m=new Match(1,60,e=>events.push(e))
-  for(const p of m.players.slice(1)){p.x=-11;p.z=-5+p.i;p.stun=5}
-  m.events=events
-  return m
 }
 for(const side of [-1,1])for(const mode of ['post','bar','goal','miss']){
-  const m=isolation(),b=m.b;m.owner=null;m.phase='play'
+  const m=isolation(),b=m.b;m.owner=null;m.phase='play';for(const t of [0,1])Object.assign(m.keeper(t),{x:t,z:Z-1,stun:99})
   Object.assign(b,{x:side*(X-.52),y:mode==='bar'?BAR:R+.12,z:mode==='post'?-MOUTH:mode==='miss'?MOUTH+.28:0,vx:side*25,vz:0,vy:0,shot:true})
   advance(m,7)
   if(mode==='goal'){
@@ -72,439 +65,360 @@ for(const side of [-1,1])for(const mode of ['post','bar','goal','miss']){
     assert.ok(side*b.x<X-POST)
   }
 }
-const dry={x:0,z:0,y:R,vx:4,vz:0,vy:0,spin:0},mud={...dry,x:3.2,z:.45}
-for(let step=0;step<19;step++){
-  for(const b of [dry,mud])integrate(b,1/120,false,()=>{})
-}
-assert.ok(mud.vx<dry.vx-.27)
-// A high, lofted pass meets the breeze. It cannot move a resting ball.
-const drift=venue=>{const b={x:0,y:2.5,z:0,vx:0,vy:2,vz:8,spin:0};for(let i=0;i<75;i++)integrate(b,1/120,venue,()=>{},i/120);return b.x}
-// It blows as hard on the riverbank as on the field, and more lightly between the houses of Old Dhaka.
-assert.ok(drift(2)>.018&&drift(2)<.1&&Math.abs(drift(1)-drift(2))<1e-9)
-assert.ok(drift(0)>.2*drift(2)&&drift(0)<.6*drift(2))
-for(const venue of [0,1,2]){
-  const atRest={x:0,y:R,z:0,vx:0,vy:0,vz:0,spin:0}
-  integrate(atRest,1/120,venue,()=>{},1)
-  assert.equal(atRest.x,0)
-}
-const sprint=isolation(),close=isolation()
-// The furthest the ball gets ahead of him, whichever moment of a touch the run ends on.
-const furthest=(m,k)=>{let far=0;for(let i=0;i<136;i++){advance(m,1,k);if(i>30)far=Math.max(far,m.b.x-m.user.x)}return far}
-const loose=furthest(sprint,{x:1,z:0,sprint:true}),tight=furthest(close,{x:1,z:0,close:true})
-assert.ok(loose>tight+.25,'sprint '+loose+' close '+tight)
-// A sprint is a run of separate touches, with the ball rolling on its own between them.
-assert.ok(sprint.events.filter(e=>e==='tap').length>=2)
-// Stopping, cutting back and turning must never shake the ball loose.
-for(const k of [neutral,{x:-1,z:0,sprint:true},{x:0,z:1},neutral,{x:.7,z:-.7,sprint:true},{x:-.7,z:-.7},{x:1,z:0,sprint:true}]){
-  for(let i=0;i<70;i++){
-    sprint.update(1/120,k)
-    assert.equal(sprint.owner,sprint.user);assert.ok(Math.hypot(sprint.b.x-sprint.user.x,sprint.b.z-sprint.user.z)<1.3)
-  }
-}
-advance(sprint,90)
-assert.equal(sprint.owner,sprint.user)
-assert.ok(Math.hypot(sprint.b.x-sprint.user.x,sprint.b.z-sprint.user.z)<.8&&Math.hypot(sprint.b.vx,sprint.b.vz)<.3)
-// A shorter close-control touch can be stopped by the sole.
-advance(close,40)
-assert.equal(close.owner,close.user)
-assert.ok(Math.hypot(close.b.vx,close.b.vz)<.15)
-// Turning back at full speed: the ball comes round with him.
-const retreat=isolation()
-advance(retreat,122,{x:1,z:0,sprint:true})
-for(let i=0;i<120;i++){
-  advance(retreat,1,{x:-1,z:0,sprint:true})
-  assert.equal(retreat.owner,retreat.user);assert.ok(Math.hypot(retreat.b.x-retreat.user.x,retreat.b.z-retreat.user.z)<1.3)
-}
-assert.ok(retreat.b.vx<-3&&retreat.b.x<retreat.user.x)
-const roll=isolation()
-roll.action('roll',neutral)
-advance(roll,23)
-assert.ok(Math.abs(roll.b.z)>.55)
-// A ball roll at the right moment beats a defender who is closing in. Too early, or with nobody near, it is only a roll.
 {
-  const duel=(at,side)=>{
-    const m=isolation(),u=m.user,f=m.players.find(p=>p.team===1&&!p.gk)
-    Object.assign(u,{x:0,z:0,vx:0,vz:0});Object.assign(m.b,{x:.5,z:0,y:R,vx:0,vy:0,vz:0});m.gain(u);u.safe=0
-    Object.assign(f,{x:at,z:0,vx:-4.5,vz:0,stun:0,wait:0,lunging:0})
-    m.events.length=0;m.action('roll',{x:1,z:side});return {m,u,f}
-  }
-  for(const side of [-1,1]){
-    const {m,u,f}=duel(1.75,side)
-    assert.ok(m.events.includes('beaten')&&f.stun>.5&&u.safe>.5&&u.burst>0,'a timed roll beats him')
-    let ran=0;for(let i=0;i<100;i++){advance(m,1,{x:1,z:0,sprint:true});ran=Math.max(ran,Math.hypot(u.vx,u.vz));assert.equal(m.owner,u)}
-    assert.ok(Math.sign(u.z)===side&&u.x>f.x+.5,'and leaves him behind');assert.ok(ran>6.8)
-  }
-  const early=duel(4,1);assert.ok(!early.m.events.includes('beaten')&&!early.f.stun&&early.u.roll>0&&!early.u.burst)
-  const still=duel(4,1);still.m.phase='play';still.u.roll=still.u.skillWait=0;Object.assign(still.f,{x:still.u.x+.9,z:still.u.z,vx:0,vz:0});assert.equal(still.m.dodge(still.u),null)
+  const dry={x:0,z:0,y:R,vx:4,vz:0,vy:0,spin:0},mud={...dry,x:3.2,z:.45}
+  for(let step=0;step<19;step++)for(const b of [dry,mud])integrate(b,1/120,false,()=>{})
+  assert.ok(mud.vx<dry.vx-.27)
+  // A high, lofted pass meets the breeze. It cannot move a resting ball.
+  const drift=venue=>{const b={x:0,y:2.5,z:0,vx:0,vy:2,vz:8,spin:0};for(let i=0;i<75;i++)integrate(b,1/120,venue,()=>{},i/120);return b.x}
+  // It blows as hard on the riverbank as on the field, more lightly between the houses of Old Dhaka, and not at all in the workshop.
+  assert.ok(drift(2)>.018&&drift(2)<.1&&Math.abs(drift(1)-drift(2))<1e-9);assert.ok(drift(0)>.2*drift(2)&&drift(0)<.6*drift(2));assert.equal(drift(3),0)
+  for(const venue of [0,1,2,3]){const b={x:0,y:R,z:0,vx:0,vy:0,vz:0,spin:0};integrate(b,1/120,venue,()=>{},1);assert.equal(b.x,0)}
 }
-for(const aerial of ['lob','flick']){
-  const m=new Match(1,60)
-  m.action(aerial,neutral);if(aerial==='lob')m.action('lobRelease',neutral)
-  m.action('shoot',neutral)
-  let top=0,impact=0
-  for(let i=0;i<200;i++){
-    m.update(1/120,neutral);top=Math.max(top,m.b.y)
-    if(m.volleys[0]){impact=m.b.y;break}
-  }
-  assert.ok(top>1.5);assert.ok(impact>.55);assert.equal(m.volleys[0],1);assert.ok(m.b.vx>0)
-  assert.equal(m.lobs[0],aerial==='lob'?1:0)
-}
-const launch=isolation()
-const pos=[launch.b.x,launch.b.y,launch.b.z]
-launch.action('shoot',neutral);launch.action('release',neutral)
-assert.deepEqual([launch.b.x,launch.b.y,launch.b.z],pos)
-const leg=launch.user.strikeFoot
-for(let i=0;i<21&&!launch.b.shot;i++){
-  assert.equal(launch.user.strikeFoot,leg)
-  assert.deepEqual([launch.b.x,launch.b.y,launch.b.z],pos)
-  launch.update(1/120,neutral)
-}
-assert.ok(launch.b.shot&&launch.user.kick>0)
-const flick=isolation()
-flick.action('flick',neutral);flick.action('shoot',neutral)
-advance(flick,75)
-assert.ok(flick.b.y>1.4&&flick.b.x-flick.user.x>.375)
-advance(flick,58);assert.equal(flick.volleys[0],1)
-console.log('Post and bar on both ends, net, misses, mud drag, sprint touches, carried turns, wind, ball roll, lob, flick and volleys passed.')
-// Aerial finishes: after a lob, Shoot volleys, Lob heads and Feint tries a bicycle kick.
-for(const [press,stat] of [['lob','headers'],['skill','bikes']]){
-  const m=new Match(1,60)
-  m.action('lob',neutral);m.action('lobRelease',neutral);m.action(press,neutral)
-  for(let i=0;i<260&&!m[stat][0];i++)m.update(1/120,neutral)
-  assert.equal(m[stat][0],1);assert.ok(m.b.shot&&m.b.vx>0)
-  // On his back after the bicycle kick he can neither tackle nor feint.
-  if(press==='skill'){const p=m.players.find(q=>q.bike>0);m.users[0]=p;m.owner=null;m.action('skill',neutral);m.tackle(p);assert.ok(p.bike>.5&&!p.feint&&!p.lunging)}
-}
-// Goalkeepers: eight players, the keepers stay near their lines and stop most shots from range.
 {
-  const m=new Match(1,600);assert.equal(m.players.length,8)
-  let saves=0,goals=0
-  for(let r=0;r<40;r++){
-    m.restart(0);m.phase='play';m.owner=null
-    for(const p of m.players.slice(0,6)){p.x=-9;p.z=p.i-3;p.stun=9}
-    Object.assign(m.b,{x:4,z:(r%5-2)*.8,y:R,vx:0,vz:0,vy:0})
-    m.shoot(m.players[0],.5,(r%2?1:-1)*1.3)
-    const before=m.saves[1]
-    for(let i=0;i<200&&m.phase==='play'&&m.saves[1]===before;i++)m.update(1/120,neutral)
-    if(m.phase==='goal')goals++;else if(m.saves[1]>before)saves++
-    assert.ok(Math.abs(m.keeper(1).x)>10)
-  }
-  assert.ok(saves>12&&goals>2,'saves '+saves+' goals '+goals)
+  // Ball control. How far the ball gets ahead of him at most: furthest in a sprint, and nearest with an opponent beside him.
+  const run=(k,beside)=>{let most=0;const m=isolation();for(let i=0;i<150;i++){if(beside)Object.assign(m.players[3],{x:m.user.x+.3,z:m.user.z+2.1,stun:9});advance(m,1,k);assert.equal(m.owner,m.user);if(i>30)most=Math.max(most,m.b.x-m.user.x)}return {most,m}}
+  const fast={x:1,z:0,sprint:true},loose=run(fast),plain=run(right),tight=run(right,true);assert.ok(loose.most>plain.most+.12&&plain.most>tight.most+.12,'sprint '+loose.most+', run '+plain.most+', with somebody near '+tight.most)
+  // A sprint is a run of separate touches, with the ball rolling on its own between them.
+  const m=loose.m;assert.ok(m.events.filter(e=>e==='tap').length>=2)
+  // Stopping, cutting back and turning must never shake the ball loose.
+  for(const k of [neutral,{x:-1,z:0,sprint:true},{x:0,z:1},neutral,{x:.7,z:-.7,sprint:true},{x:-.7,z:-.7},fast])for(let i=0;i<70;i++){m.update(dt,k);assert.equal(m.owner,m.user);assert.ok(far(m.b,m.user)<1.3)}
+  advance(m,90);assert.equal(m.owner,m.user);assert.ok(far(m.b,m.user)<.8&&Math.hypot(m.b.vx,m.b.vz)<.3)
+  // A shorter touch can be stopped by the sole.
+  advance(tight.m,40);assert.equal(tight.m.owner,tight.m.user);assert.ok(Math.hypot(tight.m.b.vx,tight.m.b.vz)<.15)
+  // Turning back at full speed: the ball comes round with him.
+  const back=isolation();advance(back,122,fast);for(let i=0;i<120;i++){advance(back,1,{x:-1,z:0,sprint:true});assert.equal(back.owner,back.user);assert.ok(far(back.b,back.user)<1.3)}
+  assert.ok(back.b.vx<-3&&back.b.x<back.user.x)
+  // Sprinting takes breath. Without any he runs on more slowly until he has some again.
+  const breath=isolation();let v=0;until(breath,()=>breath.user.tired,{x:0,z:0,sprint:true,get x(){return breath.user.x>0?-1:1}},2400);assert.ok(breath.user.energy<.05);until(breath,()=>!breath.user.tired,neutral,2400);assert.ok(breath.user.energy>.24)
 }
-// Two humans: the second player's controls move a red player and can win the ball.
 {
-  const m=new Match(1,60,()=>{},false,true)
-  assert.equal(m.users[1],m.players[3])
-  const x=m.users[1].x
-  m.action('pass',neutral)
-  for(let i=0;i<120;i++)m.update(1/120,neutral,{x:-1,z:0})
-  assert.ok(m.users[1].x<x-2||m.users[1]!==m.players[3])
-  m.side=1;assert.equal(m.user,m.users[1])
+  // Two people: the second one's controls move a red player and can win the ball.
+  const m=new Match(1,60,()=>{},false,true);assert.equal(m.users[1],m.players[3]);const x=m.users[1].x
+  m.action('pass',neutral);for(let i=0;i<120;i++)m.update(dt,neutral,{x:-1,z:0})
+  assert.ok(m.users[1].x<x-2||m.users[1]!==m.players[3]);m.side=1;assert.equal(m.user,m.users[1])
 }
-console.log('Headers, bicycle kicks, goalkeeper saves and two-player control passed.')
-// The rules still run with the larger squad the game no longer offers: five outfield players and a goalkeeper each, through a full match with both humans.
-{
-  const m=new Match(2,60,()=>{},true,true,5)
-  assert.equal(m.players.length,12);assert.equal(m.team(1).length,5);assert.equal(m.users[1],m.players[5])
-  // The 5 v 5 pitch is 45% longer and wider than the original street pitch, and the keepers stand on its goal lines.
-  assert.ok(Math.abs(X-18.85)<1e-9&&Math.abs(Z-9.715)<1e-9);assert.ok(Math.abs(m.keeper(1).x)>17.5)
-  assert.ok(m.keeper(0).gk&&m.keeper(1).gk&&m.keeper(1).team===1)
-  for(let i=0;i<20000&&m.phase!=='end';i++){
-    const k={x:Math.cos(i*.013),z:Math.sin(i*.013),sprint:i%400<150},k2={x:-Math.cos(i*.009),z:Math.sin(i*.011)}
-    if(i%151===0)m.action('pass',k)
-    if(i%173===0)m.action('shoot',k2,1)
-    if(i%173===60)m.action('release',k2,1)
-    if(i%211===0)m.action('lob',k)
-    if(i%211===60)m.action('lobRelease',k)
-    m.update(1/120,k,k2)
-    for(const p of m.players)assert.ok(Math.abs(p.x)<X&&Math.abs(p.z)<Z)
-    assert.ok(Number.isFinite(m.b.x+m.b.z+m.b.y))
-  }
-  assert.equal(m.phase,'end')
-  // The other older squad: three outfield players and a goalkeeper on the small pitch (12% bigger than the original).
-  const small=new Match(1,60,()=>{},false,false,3)
-  assert.ok(Math.abs(X-14.56)<1e-9&&Math.abs(Z-7.504)<1e-9);assert.equal(small.players.filter(p=>p.gk).length,2)
-}
-console.log('Larger squads, bigger pitch and a full two-player match passed.')
 {
   // Team-mates tell a carrier in range to shoot, and a shot against the end wall is reported as a miss.
-  const seen=[],m=new Match(1,60,e=>seen.push(e)),u=m.user,k=m.keeper(1)
-  m.phase='play';m.owner=u;m.callWait=[0,0];u.held=1
-  Object.assign(u,{x:X-6.56,z:0});Object.assign(m.b,{x:X-6.16,z:0,y:R,vx:0,vy:0,vz:0})
-  advance(m,20)
-  assert.ok(seen.includes('callShoot'))
-  m.owner=null
-  Object.assign(m.b,{x:X-4.56,z:4.5,y:.3,vx:14,vz:0,vy:0,shot:true,last:u,free:.3})
-  advance(m,60)
-  assert.ok(seen.includes('miss'))
+  const seen=[],m=new Match(1,60,e=>seen.push(e)),u=m.user,k=m.keeper(1);m.duelled=0
+  give(m,u,X-6.56,0);m.callWait=[0,0];u.held=1;advance(m,20);assert.ok(seen.includes('callShoot'))
+  m.owner=null;Object.assign(m.b,{x:X-4.56,z:4.5,y:.3,vx:14,vz:0,vy:0,shot:true,last:u,free:.3});advance(m,60);assert.ok(seen.includes('miss'))
   // A goalkeeper holds the ball at the chest until his men are in their places, then plays it straight out of his hands.
-  m.gain(k);advance(m,40)
-  assert.ok(k.hands&&m.b.y>.8&&m.owner===k)
-  // Observe the first release and distribution. The keeper can legitimately
-  // collect a return ball before the end of the observation window.
-  const before=seen.length
-  let near=9,distributed=false
-  for(let tick=0;tick<330;tick++){
-    advance(m,1)
-    if(k.hands&&tick>60)for(const p of m.team(0))near=Math.min(near,Math.hypot(p.x-k.x,p.z-k.z))
-    if(seen.slice(before).some(e=>e==='pass'||e==='lob')){distributed=true;break}
-  }
-  assert.ok(distributed&&!k.hands)
-  assert.ok(near>2,'nobody crowds him: '+near)
+  m.gain(k);advance(m,40);assert.ok(k.hands&&m.b.y>.8&&m.owner===k)
+  const before=seen.length;let near=9,distributed=false
+  for(let tick=0;tick<330&&!distributed;tick++){advance(m,1);if(k.hands&&tick>60)for(const p of m.team(0))near=Math.min(near,far(p,k));distributed=seen.slice(before).some(e=>e==='pass'||e==='lob')}
+  assert.ok(distributed&&!k.hands);assert.ok(near>2,'nobody crowds him: '+near)
   // He stands on the line between the ball and the middle of the goal instead of following it sideways.
-  const far=new Match(1,60),kp=far.keeper(1)
-  far.phase='play';far.owner=null;Object.assign(far.b,{x:0,z:6,y:R,vx:0,vy:0,vz:0,free:9})
-  for(const p of far.players)if(!p.gk)Object.assign(p,{x:-9,z:-5})
-  for(let i=0;i<240;i++){Object.assign(far.b,{x:0,z:6,vx:0,vz:0});far.update(1/120,neutral)}
+  const wide=new Match(1,60),kp=wide.keeper(1);wide.phase='play';wide.owner=null;for(const p of wide.players)if(!p.gk)Object.assign(p,{x:-9,z:-5})
+  for(let i=0;i<240;i++){Object.assign(wide.b,{x:0,z:6,y:R,vx:0,vy:0,vz:0,free:9});wide.update(dt,neutral)}
   assert.ok(kp.z>.2&&kp.z<1.2,'keeper z '+kp.z)
 }
-console.log('Shouts, misses, ball in the keeper\'s hands and keeper positioning passed.')
 {
-  // Slide tackle. An opponent carries the ball toward the user; everyone else is out of the way.
-  const {SLIDE,slideContact}=await import('./match.mjs')
-  // The boot can block a low ball in front, not behind or over the player.
-  for(const i of [0,1]){
-    const p={i,x:0,z:0,slide:SLIDE-.25,sx:1,sz:0,swept:0}
-    assert.ok(slideContact(p,{x:1,z:0,y:R}))
-    for(const [x,z,y] of [[-.6,0,R],[.4,.72,R],[.9,0,.6]])assert.ok(!slideContact(p,{x,z,y}))
-    p.swept=2
-    assert.ok(!slideContact(p,{x:1,z:0,y:R}))
-  }
-  const scene=(size=4)=>{
-    const seen=[],m=new Match(1,60,e=>seen.push(e),false,false,size),u=m.user,o=m.players[m.n]
-    m.phase='play';m.owner=o;o.safe=0;m.b.last=o
-    for(const p of m.players)if(p!==u&&p!==o)Object.assign(p,{x:p.dir*-(X-1),z:Z-1,stun:9})
-    Object.assign(u,{x:-3,z:1,vx:0,vz:0});Object.assign(o,{x:-1,z:1,stun:9});Object.assign(m.b,{x:-1.35,z:1,y:R,vx:0,vy:0,vz:0})
-    return {seen,m,u,o}
-  }
-  {
-    const {m,u,o}=scene()
-    Object.assign(u,{sx:1,sz:0,slideV:7,slide:SLIDE-.21})
-    Object.assign(m.b,{x:u.x+.98,z:u.z+.12,vz:7})
-    m.sweep(u,o)
-    const free={...m.b}
-    for(let i=0;i<12;i++){advance(m,1);integrate(free,1/120,m.venue,()=>{})}
-    assert.ok(Math.hypot(m.b.x-free.x,m.b.z-free.z)<.001,'a deflection rolls free after contact')
-  }
-  const inside=(m,p)=>Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<=X-.28+1e-9&&Math.abs(p.z)<=Z-.27+1e-9
-  {
-    // Two quick presses of the tackle key: a standing tackle, then the slide. It wins the ball.
-    const {seen,m,u,o}=scene()
-    u.x=-5.6
-    advance(m,30,right)
-    m.action('shoot',right);assert.ok(u.lunging>0&&!u.slide,'first press is a standing tackle')
-    advance(m,12,right)
-    m.action('shoot',right);assert.ok(u.slide>0,'second press slides')
-    assert.ok(seen.includes('slide'))
-    let far=0,top=0
-    for(let i=0;i<SLIDE*120+5;i++){
-      const x=u.x;m.update(1/120,right)
-      assert.ok(inside(m,u));far=Math.max(far,Math.abs(u.x-x)*120);top=Math.max(top,m.b.y)
-      // Nothing else can be done on the ground.
-      if(i===40){m.action('skill',right);m.action('shoot',right);assert.equal(u.feint,0)}
-    }
-    assert.equal(u.slide,0,'he is back on his feet')
-    assert.ok(far<9.5,'no jump in position: '+far)
-    assert.ok(top<1,'the ball stays low: '+top)
-    assert.equal(m.owner,u,'the slider gets up with the ball')
-    assert.ok(seen.includes('take'))
-    // A double press whose first tackle wins the ball does not also start a shot.
-    {
-      const {m,u}=scene()
-      advance(m,30,right);m.action('shoot',right);advance(m,14,right)
-      assert.equal(m.owner,u);m.action('shoot',right);assert.ok(!m.ch[0].on&&!u.slide)
-      advance(m,4,right);assert.equal(m.owner,u);m.action('shoot',right);assert.ok(m.ch[0].on,'the next press shoots as usual')
-    }
-    // He cannot slide again at once.
-    m.owner=null;m.action('slide',right);assert.equal(u.slide,0)
-  }
-  {
-    // A miss: he slides past, stays down for the full time and the carrier keeps the ball.
-    const {m,u,o}=scene()
-    o.stun=0;Object.assign(u,{x:-3,z:-3})
-    m.action('slide',{x:0,z:-1})
-    assert.ok(u.slide>0)
-    advance(m,60,right);assert.ok(u.slide>0&&Math.hypot(u.vx,u.vz)<2,'still down after half a second')
-    assert.equal(m.owner,o)
-    advance(m,SLIDE*120);assert.equal(u.slide,0)
-  }
-  {
-    // Into the corner at full speed: he stops at the wall and never leaves the pitch.
-    for(const size of [4,5]){
-      const {m,u}=scene(size)
-      Object.assign(u,{x:X-1,z:Z-1,vx:6,vz:6})
-      m.action('slide',{x:.7,z:.7})
-      for(let i=0;i<200;i++){m.update(1/120,{x:.7,z:.7});assert.ok(inside(m,u),'in the pitch: '+u.x+' '+u.z)}
-    }
-  }
-  {
-    // With the ball at his feet the slide key does nothing, and a goalkeeper never slides.
-    const {m,u}=scene()
-    m.owner=u;m.action('slide',right);assert.equal(u.slide,0)
-    const k=m.keeper(0);m.slide(k,right);assert.equal(k.slide,0)
-    // A goal scored during a slide still lets him finish getting up.
-    m.owner=null;u.slideWait=0;m.action('slide',right);assert.ok(u.slide>0)
-    m.phase='goal';m.delay=3;m.goalTeam=0
-    advance(m,SLIDE*120+5);assert.equal(u.slide,0)
-  }
-  {
-    // Random slides in a full match never break anything.
-    for(let run=0;run<6;run++){
-      const m=new Match(run%3,40,()=>{},run%2===1,false,run<3?4:5)
-      let t=0
-      while(m.phase!=='end'&&t++<40*120+2000){
-        const a=t*.013+run,k={x:Math.cos(a),z:Math.sin(a*1.7),sprint:t%400<250}
-        if(t%37===0)m.action('shoot',k)
-        if(t%41===0)m.action('shoot',k)
-        if(t%53===0)m.action('slide',k)
-        if(t%90===0)m.action('release',k)
-        if(t%131===0)m.action('pass',k)
-        m.update(1/120,k)
-        for(const p of m.players)assert.ok(inside(m,p),'player '+p.i+' at '+p.x+','+p.z)
-        assert.ok(Number.isFinite(m.b.x+m.b.y+m.b.z)&&Math.abs(m.b.x)<X+3&&m.b.y<30,'ball at '+m.b.x+','+m.b.y+','+m.b.z)
-      }
-    }
-  }
+  // Nothing of the older ways to play is left beside the new ones: no bar to charge, no letting go, no feints, rolls and plain slides.
+  const m=new Match(1,60);for(const k of ['ch','charge','strike','volley','feint','roll','flick','dodge','slide','sweep','cue','goesPast','goesIn2'])assert.ok(!(k in m),k)
+  for(const k of ['feint','lunging','roll','skillWait','slideWait','again','swept'])assert.ok(!(k in m.user),k)
+  const rules=await import('./match.mjs');for(const k of ['CHARGE','sweetSpot','timing','CUE','slideContact','PERFECT_SPEED'])assert.ok(!(k in rules),k)
 }
-console.log('Slide tackle: double press, winning the ball, a miss, the walls and random matches passed.')
+console.log('Kick-off, goals, posts, misses, mud, wind, ball control, breath, two people, calls and the goalkeeper\'s place passed.')
+}
+if(on('kicks')){
+// ---- Passes
+{
+  // One press: to the friend the stick points at, whichever way he runs, and he does not turn round for it. Back with the heel, and to the side now and then
+  // with the outside of the boot or without a look.
+  const kinds={};let late=0
+  for(let i=0;i<360;i++){
+    const way=i%24*Math.PI/12,m=isolation(),u=m.user,q=m.players[1],at={x:Math.cos(way),z:Math.sin(way)};give(m,u,0,0,3);u.stepSide=i%2?1:-1;put(q,5.5*at.x,5.5*at.z)
+    m.action('pass',at);const f=m.pending.flair;(kinds[f]??=[]).push(Math.cos(way));assert.equal(m.pending.span,SPAN[f||'pass']);assert.ok(['','heel','out','look'].includes(f))
+    let n=0;while(m.owner===u&&n++<80){advance(m,1,right);if(f)assert.ok(Math.abs(Math.atan2(u.fz,u.fx))<.5,f+' without turning to it')}
+    late=Math.max(late,n*dt);assert.equal(m.receiver,q,'to the one he points at '+way);assert.equal(m.user,q);assert.equal(u.kind,f||'pass');assert.ok(m.b.vx*(q.x-m.b.x)+m.b.vz*(q.z-m.b.z)>0)
+    until(m,()=>m.owner===q,neutral,260)
+  }
+  assert.ok(late<.34,'soon after the press '+late);assert.ok(kinds.heel.every(c=>c<0)&&Math.min(...kinds[''])>-.51&&kinds.out.length>12&&kinds.look.length>12,'with some flair: '+Object.entries(kinds).map(([k,l])=>k+' '+l.length))
+  // Nobody he points at: the one whose way is nearest to it. No stick at all: the way he looks.
+  const m=isolation();give(m,m.user,0,0);put(m.players[1],4,3);put(m.players[2],-5,0);m.action('pass',neutral);assert.equal(m.pending.chosen,m.players[1]);
+  // A second press during the first is no second pass.
+  m.action('pass',{x:-1,z:0});assert.equal(m.pending.chosen,m.players[1])
+}
+// ---- Lobs
+{
+  // One tap as well: to whoever the stick points at, and rather far up the pitch than near.
+  const scene=(near={x:-4,z:.4},up={x:3.5,z:-.6})=>{const m=isolation();give(m,m.user,-8,0);const [,a,b]=m.team(0);put(a,near.x,near.z);put(b,up.x,up.z);return {m,a,b}}
+  for(const k of [right,neutral]){
+    const {m,b}=scene();m.action('lob',k);assert.equal(m.pending.a,'lob');assert.equal(m.pending.chosen,b,'the one further up');until(m,()=>m.air,neutral,60);assert.ok(m.events.includes('lob')&&m.receiver===b&&m.user===b&&m.lobs[0]===1)
+    let top=0;until(m,()=>{top=Math.max(top,m.b.y);return m.owner},neutral,400);assert.equal(m.owner,b,'he receives it');assert.ok(top>1.5&&top<6,'high '+top);assert.ok(!m.duel)
+  }
+  for(const [k,near,up,who] of [[{x:0,z:1},{x:-7.7,z:5},{x:0,z:0},'a'],[right,{x:-7.7,z:5},{x:0,z:0},'b'],[right,{x:-12,z:0},{x:-5,z:5.5},'b'],[{x:-1,z:0},{x:-13,z:0},{x:-5,z:5.5},'a']]){const s=scene(near,up);s.m.action('lob',k);assert.equal(s.m.pending.chosen,s[who],JSON.stringify([k,near,up]))}
+  {const s=scene({x:-12,z:0},{x:-14,z:1});s.m.action('lob',right);assert.ok(s.m.pending.chosen,'with nobody in front of him it still goes')}
+}
+{
+  // Down in front of their goal a lob becomes a scene: he strikes it out of the air, as he takes off for it. From where the stick has sent him, and not only from the best place.
+  const shots={};let n=0,scenes=0
+  for(let i=0;i<150;i++){
+    const m=isolation(),[u,a]=m.players,x=X-3-i%5*1.6,z=i%7*1.1-3.3;give(m,u,X-9-i%3,i%2?6:-6);put(a,x,z);m.action('lob',{x:(x-u.x)/9,z:(z-u.z)/9});if(m.pending.chosen!==a)continue
+    until(m,()=>m.air,neutral,60);n++;const shot=m.air.shot;if(!shot){assert.ok(X-m.air.tx>12.9||Math.abs(m.air.tz)>Z-1.4);continue}
+    for(let j=0;j<400&&!m.duel&&!m.owner;j++)advance(m,1);if(!m.duel)continue
+    scenes++;const d=m.duel;assert.ok(d.kind==='shot'&&d.leap&&d.a===a.i&&d.human[0]&&d.style===shot.id&&SHOTS.get(d.style).leap,'he strikes it in the air');shots[SHOTS.get(d.style).key]=(shots[SHOTS.get(d.style).key]||0)+1
+  }
+  assert.ok(n>120&&scenes>n*.85,'crosses that become a shot: '+scenes+' of '+n);assert.equal(Object.keys(shots).length,[...SHOTS.values()].filter(s=>s.leap).length,'every way to do it: '+JSON.stringify(shots))
+  // Without scenes he takes it down on his thigh.
+  const m=isolation(),[u,a]=m.players;m.duels=false;give(m,u,X-10,5);put(a,X-5,0);m.action('lob',{x:.7,z:-.7});until(m,()=>m.owner===a,neutral,400);assert.ok(!m.duel)
+}
+// ---- Shots
+{
+  // In their half one press of Shoot is a scene, whoever stands in the way; from his own half it is a long ball. With his side fired up it is a scene from anywhere.
+  for(const [x,z,hot,want] of [[X-2,0,0,'shot'],[X-8,3,0,'shot'],[.5,0,0,'shot'],[3,-7,0,'shot'],[-1.5,0,0,'lob'],[-9,2,0,'lob'],[-9,2,1,'shot'],[3-X,-4,1,'shot']]){
+    const m=isolation();give(m,m.user,x,z);put(m.players[2],4,1);m.josh[0]=hot;m.action('shoot',right);const what=JSON.stringify([x,z,hot]);assert.equal(m.duel?.kind||m.pending?.a,want,what);if(m.duel)assert.ok(m.duel.human[0]&&m.duel.d===m.keeper(1).i&&m.duel.hot===!!hot,what)
+  }
+  const m=isolation(),o=m.players[4];give(m,m.user,X-8,0);put(o,X-6,.1);m.action('shoot',right);assert.equal(m.duel.man,o.i,'a man in the way throws himself in front of it')
+}
+{
+  // With nobody on his feet in goal he only has to hit it. From everywhere, for both sides and on every pitch it goes in, beside the post it was aimed at, and never touches post or bar.
+  let n=0
+  for(const side of [0,1])for(const venue of [0,1,2,3])for(const [out,z] of [[3,0],[6,0],[10,0],[16,0],[5.6,5.6],[5.6,-5.6],[3,3.5],[9,7]])for(const a of [-1,-.7,.7,1]){
+    const seen=[],m=new Match(1,60,e=>seen.push(e),venue,side===1),u=m.players[side*m.n],s=u.dir;m.truce=0;for(const p of m.players)if(p!==u)Object.assign(p,{x:-s*(X-1.5),z:p.i-3,stun:99})
+    give(m,u,s*(X-out-.45),z);m.action('shoot',{x:s,z:a},side);assert.ok(!m.duel&&m.pending?.a==='shot'&&m.pending.perfect);let top=0;for(let i=0;i<500&&m.phase==='play';i++){top=Math.max(top,m.b.y);side?m.update(dt,neutral,neutral):m.update(dt,neutral)}
+    const what=JSON.stringify({side,venue,out,z,a,end:m.b.z});assert.ok(!seen.includes('post')&&m.phase==='goal','goes in: '+what);assert.ok(m.b.z*a>0&&Math.abs(m.b.z)<MOUTH-R-POST,'inside the post: '+what);if(out<=10)assert.ok(top<1.3,'flat: '+top);n++
+  }
+  assert.equal(n,256)
+}
+{
+  // Shoot while a pass is on its way to him: a first-time shot. Pressed only just before it arrives he stops it and shoots. Either way one press is one shot.
+  const strike=(lead,versus=false)=>{
+    const m=isolation(1,versus),[u,from]=m.players;put(u,X-7.5,0);give(m,from,X-13,5);m.users[0]=from;m.pass(from,0,0,u);let done=false,n=0
+    while(!m.duel&&n++<400){m.users[0]=u;const t=m.arrival(u);if(!done&&t!==null&&t<=lead){m.action('shoot',{x:1,z:.5});done=true}m.update(dt,neutral)}
+    assert.ok(done&&m.duel?.kind==='shot'&&m.duel.a===u.i,'pressed '+lead+' s before');return m.duel
+  }
+  for(const versus of [false,true])for(const lead of [.75,.6,.5,.35,.2]){const d=strike(lead,versus);assert.ok(d.leap&&d.style===74,'first time from '+lead)}
+  strike(.02)
+  // The other side gets to it: nothing is left of his press.
+  const m=isolation(),[u,from,,foe]=m.players;put(u,4,0);give(m,from,-3,0);m.pass(from,0,0,u);advance(m,20);m.action('shoot',neutral);assert.ok(u.next?.shot);put(foe,m.b.x,m.b.z);m.gain(foe);advance(m,200);assert.ok(!m.duel||m.duel.a===foe.i);assert.equal(m.stats[0].shots,0)
+}
+// ---- Presses that come too early
+{
+  const roll=(z=6,v=9)=>{
+    const m=isolation(),u=m.players[1];put(u,0,0);put(m.players[2],6,3);m.phase='play';m.users[0]=u;m.owner=null;m.receiver=u
+    Object.assign(m.b,{x:0,z,y:R,vx:0,vz:-v,vy:0,last:m.players[2],shot:false,free:.2});return {m,u}
+  }
+  const wait=(m,t)=>{for(let i=0;i<300&&m.arrival(m.players[1])>t;i++)advance(m,1)}
+  // Pass: on with the first touch. While the ball is still far off it means somebody else.
+  for(const [t,kept] of [[.3,true],[.08,true],[.5,false]]){
+    const {m,u}=roll();wait(m,t);m.action('pass',{x:1,z:.4});assert.equal(m.user===u,kept,'he waits for it, '+t);if(!kept)continue
+    let had=0;for(let i=0;i<140&&!m.stats[0].passes;i++){advance(m,1);had+=m.owner===u}
+    assert.equal(m.stats[0].passes,1);assert.ok(had>2&&had<34&&m.receiver===m.players[2]&&m.b.vx>3,'on with the first touch '+had)
+  }
+  {const {m}=roll();wait(m,.25);m.action('lob',right);advance(m,110);assert.ok(m.events.includes('lob'))}
+  {const {m,u}=roll();wait(m,.25);m.action('skill',right);until(m,()=>m.trick,right,120);assert.equal(m.trick.a,u.i,'and a trick too')}
+  // Somebody else gets to it, or it never comes: nothing is left over.
+  {const {m,u}=roll();wait(m,.3);m.action('pass',right);const o=m.players[4];put(o,m.b.x,m.b.z);m.gain(o);advance(m,2);assert.ok(!u.next);assert.equal(m.stats[0].passes,0)}
+  {const {m,u}=roll();wait(m,.3);m.action('pass',right);Object.assign(m.b,{x:9,z:-8,vx:0,vz:0});advance(m,130);assert.ok(!u.next)}
+  // A loose ball in front of their goal: he goes for it and shoots in one go. In his own half he only takes it.
+  for(const [x,shoots] of [[X-6,true],[-4,false]]){const {m,u}=roll(8,0);m.receiver=null;put(u,x,0);Object.assign(m.b,{x:x+1.3,z:.2,vx:0,vz:0});m.action('shoot',right);advance(m,70);assert.equal(!!m.duel,shoots,'at '+x);if(!shoots)assert.equal(m.owner,u)}
+  // The ball comes to his feet before he has it.
+  {const {m,u}=roll(7,8);for(let i=0;i<200&&m.owner!==u;i++)advance(m,1);assert.equal(m.owner,u);assert.ok(far(m.b,u)<.62)}
+  // Without the ball Pass is the next man: the nearest one to it.
+  {const m=isolation(),[u,a,b]=m.players;give(m,m.players[3],0,0);m.players[3].stun=99;put(u,6,0);put(a,-2,1);put(b,-7,0);m.users[0]=u;m.action('pass',neutral);assert.equal(m.user,a)}
+}
+{
+  // What is worth pressing now, for the display. It says what then happens.
+  const says=(f,hot=0)=>{const m=isolation();give(m,m.user,X-8,0);m.josh[0]=hot;const p=f(m)||m.user;return [m,p,m.chance(p)]}
+  for(const [f,want,hot] of [[m=>{},'shoot'],[m=>{},'super',1],[m=>give(m,m.user,0,0),''],[m=>give(m,m.user,-9,0),'super',1],[m=>{give(m,m.user,0,0);put(m.players[3],2,.3)},'skill'],[m=>{give(m,m.user,0,0);put(m.players[3],-2,.3)},''],[m=>{give(m,m.user,0,0);put(m.players[3],2,.3);m.truce=1},''],
+    [m=>{give(m,m.players[3],0,0);m.players[3].stun=0;put(m.user,-2,0);m.users[0]=m.players[0];return m.players[0]},'tackle'],[m=>{give(m,m.players[3],0,0);put(m.players[0],-4.5,0);m.users[0]=m.players[0];return m.players[0]},''],[m=>{give(m,m.players[3],0,0);m.players[3].safe=1;put(m.players[0],-2,0);m.users[0]=m.players[0];return m.players[0]},''],
+    [m=>{m.keeper(1).stun=2},''],[m=>{m.user.stun=1},''],[m=>{m.time=0},''],[m=>{m.phase='goal'},''],[m=>{m.action('pass',right)},'']]){
+    const [m,p,got]=says(f,hot);assert.equal(got,want,String(f));if(!got)continue
+    m.action({super:'shoot',shoot:'shoot',skill:'skill',tackle:'shoot'}[got],right);assert.equal(m.duel?.kind,got==='super'||got==='shoot'?'shot':'tackle',String(f));assert.equal(m.duel.human[got==='tackle'?1:0],true)
+  }
+  assert.equal(new Match(1,60).chance(null),'')
+}
+console.log('Passes and their flair, lobs, crosses, shots, empty goals, first-time shots, early presses and the sign for a chance passed.')
+}
+if(on('tackles')){
+// One button: Shoot without the ball. On his feet when he is near enough, with a slide from a bit further away, and otherwise he runs after the ball first.
+const face=(gap,o={})=>{
+  const m=isolation(o.level??1,o.versus),u=m.players[0],c=m.players[3];give(m,c,0,.5);m.b.x=-.4;put(u,m.b.x-gap,.5,{fx:1,angle:Math.PI/2});m.users[0]=u;c.rethink=9;return {m,u,c}
+}
+{
+  for(const [gap,a,want] of [[1,'shoot','tackle'],[1.9,'shoot','tackle'],[2.2,'shoot','slide'],[2.9,'shoot','slide'],[1,'skill','slide'],[2.5,'skill','slide']]){
+    const {m,u,c}=face(gap);m.action(a,right);const d=m.duel;assert.equal(d?.kind,want,a+' from '+gap);assert.ok(d.a===c.i&&d.d===u.i&&d.human[1]&&!d.human[0])
+  }
+  for(const [gap,a,want] of [[4.5,'shoot',['slide','tackle']],[4.5,'skill',['slide']],[7,'shoot',['slide','tackle']]]){
+    const {m,u}=face(gap);m.action(a,neutral);assert.ok(!m.duel&&m.hunts(u),'he runs after it');const n=until(m,()=>m.duel,neutral,200);assert.ok(want.includes(m.duel.kind)&&m.duel.d===u.i,a+' from '+gap);assert.ok(n*dt<1.3)
+  }
+  // Too far away: he gives up after a while, and goes where the stick points again.
+  const m=isolation(),u=m.user;m.phase='play';m.owner=null;put(u,-15,-5);Object.assign(m.b,{x:2,z:5,vx:0,vz:0});m.action('shoot',neutral);advance(m,60);assert.ok(m.hunts(u)&&u.vx>5);advance(m,120);assert.ok(!m.hunts(u)&&!m.duel);advance(m,60);assert.ok(Math.hypot(u.vx,u.vz)<1)
+}
+{
+  // In the moments in which nobody can go in on him the press is kept, and it counts as soon as he can.
+  for(const f of [(m,c)=>{m.truce=.5},(m,c)=>{c.safe=.5},(m,c,u)=>{u.stun=.3}]){const {m,u,c}=face(1.5);f(m,c,u);m.action('shoot',neutral);assert.ok(!m.duel);const n=until(m,()=>m.duel,neutral,150);assert.ok(n>20&&m.duel.d===u.i,String(f))}
+  // Not on a goalkeeper with the ball in his hands, and not after time.
+  {const {m,u}=face(1.5);const k=m.keeper(1);put(k,.6,.5);m.gain(k);m.action('shoot',neutral);advance(m,60);assert.ok(!m.duel&&!u.next)}
+  {const {m}=face(1.5);m.time=0;m.points=[1,0];m.action('shoot',neutral);assert.ok(!m.duel)}
+  // Without scenes a tackle is settled at once: whoever gets to the ball from the front has it.
+  {const {m,u,c}=face(1.2);m.duels=false;for(let i=0;i<90&&m.owner!==u;i++)m.update(dt,right);assert.equal(m.owner,u);assert.ok(m.events.includes('take')&&!m.duel)}
+  // From behind the body of the carrier shields the ball.
+  {const {m,u,c}=face(1.2);m.duels=false;put(u,1.1,.5,{fx:-1});c.stun=99;for(let i=0;i<60;i++)m.update(dt,{x:-1,z:0});assert.equal(m.owner,c)}
+}
+{
+  // Nobody has pressed: the two of them can run side by side for as long as they like. Only when a person runs right into him it is a scene, or when the computer goes in.
+  const {m,u,c}=face(3);m.nerve=99;let near=9;for(let i=0;i<240;i++){u.x=c.x-1.4;u.z=c.z+1;m.update(dt,neutral);assert.ok(!m.duel)}
+  const b=face(1.6);b.m.nerve=99;until(b.m,()=>b.m.duel,right,60);assert.equal(b.m.duel.kind,'tackle')
+  // The computer goes in on a person by itself: not too soon after the last scene, later on Easy than on Hard, and never on somebody who has just got away.
+  const after=level=>{let sum=0;for(let i=0;i<12;i++){const m=isolation(level),u=m.user,o=m.players[4];give(m,u,-4,0);m.elapsed=10;m.duelled=10;m.nerve=SETTLE[level];put(o,-1,.4);let n=0;while(!m.duel&&n++<2400){u.x=clamp(u.x,-9,3);m.update(dt,{x:Math.sin(n*.01),z:Math.cos(n*.013)*.6})}sum+=n*dt/12}return sum}
+  const [easy,normal,hard]=[0,1,2].map(after);assert.ok(easy>=SETTLE[0]&&normal>=SETTLE[1]&&hard>=SETTLE[2]&&easy>hard+1,'until it goes in '+[easy,normal,hard])
+}
+// ---- One button for every trick
+{
+  // An opponent in front of him: he takes him on. Behind him or too far away: he shows something of his own.
+  for(const [x,z,duel] of [[1.2,0,true],[2.4,.6,true],[1.5,-1.5,true],[-1.6,0,false],[4,0,false],[1,3.5,false]]){
+    const m=isolation(),o=m.players[3];give(m,m.user,0,0);put(o,x,z,{rethink:9});m.nerve=99;m.action('skill',right);assert.equal(m.duel?.kind,duel?'tackle':undefined,x+' '+z);assert.equal(!!m.trick,!duel);if(duel)assert.ok(m.duel.a===0&&m.duel.d===3&&m.duel.human[0])
+  }
+  // The goalkeeper too, straight after a defender, and past him the goal is open (duel-test.mjs).
+  const m=isolation();give(m,m.user,X-3,0);m.duelled=m.elapsed-.6;m.truce=1;m.action('skill',right);assert.equal(m.duel?.d,m.keeper(1).i)
+}
+{
+  // With nobody near: a street trick at full speed. All of them come before one comes twice. Nothing jumps, he keeps the ball, and it fires his side up.
+  const seen=[],names=[];let josh=0
+  for(let i=0;i<48;i++){
+    const m=isolation(),u=m.user,turn=i%8*Math.PI/4,k={x:Math.cos(turn),z:Math.sin(turn)};give(m,u,i%5*3-6,i%3*2-2);u.vx=3*k.x;u.vz=3*k.z;advance(m,40,k);if(m.owner!==u)continue
+    const e=u.energy;m.action('skill',k);assert.ok(m.trick&&!m.duel&&m.events.includes('trick'));assert.ok(u.energy<e);const s=SKILLS.get(m.trick.move);seen.push(s.id);names.push(s.key);let was={x:u.x,z:u.z,bx:m.b.x,by:m.b.y,bz:m.b.z},n=0
+    while(m.trick&&n++<600){
+      assert.equal(m.speed,1);advance(m,1,k);const v=Math.hypot(u.x-was.x,u.z-was.z)/dt,w=Math.hypot(m.b.x-was.bx,m.b.y-was.by,m.b.z-was.bz)/dt;assert.ok(v<12&&w<26,s.key+' jumps '+v+' '+w);assert.equal(m.owner,u);was={x:u.x,z:u.z,bx:m.b.x,by:m.b.y,bz:m.b.z}
+      // What he presses meanwhile is kept.
+      if(n===20&&i%2)m.action('pass',{x:1,z:0})
+    }
+    assert.ok(n*dt<2.9&&Math.abs(n*dt-s.long)<.05,s.key+' lasts '+n*dt);assert.equal(m.stats[0].tricks,1);assert.ok(m.josh[0]>.05);josh=Math.max(josh,m.josh[0]);assert.ok(far(m.b,u)<1.1&&m.b.y<.6,s.key+': the ball is at his feet')
+    if(i%2)until(m,()=>m.stats[0].passes===1,k,60);else{advance(m,60,k);assert.equal(m.owner,u,s.key)}
+  }
+  const all=new Set(seen);assert.ok(all.size>=11,'many different ones: '+[...new Set(names)]);assert.equal(new Set(seen.slice(0,8)).size,8,'none twice before he has shown the others: '+names.slice(0,8));assert.ok(josh<.25)
+  // Nobody goes in on him while he shows it. Out of breath, or with no room beside a wall, there is none that he cannot do.
+  const m=isolation(),o=m.players[3];give(m,m.user,0,0);m.action('skill',right);assert.ok(m.trick);put(o,m.user.x-1,.3);m.nerve=0;while(m.trick){assert.ok(!m.engage('tackle',o,m.user)&&!m.duel);advance(m,1,right)}
+  const tired=isolation();give(tired,tired.user,0,0);tired.user.energy=.05;tired.action('skill',right);assert.ok(!tired.trick)
+  for(const [x,z,k] of [[0,Z-.5,{x:0,z:1}],[X-.8,Z-.6,{x:.7,z:.7}],[1-X,4,{x:-1,z:0}]]){const m=isolation();give(m,m.user,x,z);m.keeper(0).x=0;m.keeper(1).x=0;m.keeper(0).stun=m.keeper(1).stun=99;m.action('skill',k);for(let i=0;i<360;i++){advance(m,1,k);assert.ok(Math.abs(m.user.x)<X&&Math.abs(m.user.z)<Z&&Math.abs(m.b.x)<=X&&Math.abs(m.b.z)<=Z)}}
+}
+console.log('Tackles from every distance, kept presses, no scene without a reason, taking men on and street tricks passed.')
+}
+if(on('josh')){
+{
+  // What goes well fires a side up. Full, its next shot is the big one, from anywhere, and then it begins again from nothing.
+  const m=isolation(),u=m.user;give(m,u,-6,0);assert.deepEqual(m.josh,[0,0]);put(m.players[1],0,0);m.action('pass',right);until(m,()=>m.owner===m.players[1],neutral,300);assert.ok(m.josh[0]>0&&m.josh[0]<.05,'a pass that arrives')
+  m.cheer(0,.5);assert.ok(!m.hot(0));m.cheer(0,.9);assert.ok(m.hot(0)&&m.josh[0]===1);assert.equal(m.events.filter(e=>e==='josh').length,1);m.cheer(0,.9);assert.equal(m.events.filter(e=>e==='josh').length,1,'said once')
+  give(m,m.user,-7,1);assert.equal(m.chance(m.user),'super');m.action('shoot',right);assert.ok(m.duel?.hot&&m.josh[0]===0);let flame=false;while(m.duel){if(m.duel.t>=m.duel.beat[0]&&m.duel.err[0]===null)m.press(0);advance(m,1);flame||=!!m.b.hot}assert.ok(flame,'the ball is on fire')
+  m.restart(0);give(m,m.user,X-8,0);m.action('shoot',right);assert.ok(m.duel&&!m.duel.hot,'only the one shot')
+}
+{
+  // Whoever concedes gets angry. The computer gets less of it than a person, least on Easy.
+  const angry=(level,t)=>{const m=isolation(level);m.phase='play';m.owner=null;Object.assign(m.b,{x:(X+.05)*(t?-1:1),z:0,y:R,vx:t?-14:14,vy:0,vz:0,last:m.players[t*3],shot:true});until(m,()=>m.phase==='goal',neutral,20);assert.equal(m.josh[t],0);return m.josh[1-t]}
+  assert.equal(angry(1,1),.5);const his=[0,1,2].map(l=>angry(l,0));assert.ok(his[0]>0&&his[0]<his[1]&&his[1]<his[2]&&his[2]<.5,his.join())
+  // It lasts over the kick-off, and a match in which only the computer plays has none.
+  const m=isolation();m.cheer(0,.7);m.restart(1);assert.equal(m.josh[0],.7);m.users=[null,null];m.cheer(0,1);assert.equal(m.josh[0],.7)
+}
+{
+  // A draw when the time is up: the next goal wins, and both sides are fired up. Anything else, and it is over.
+  const m=isolation();give(m,m.user,-3,0);m.points=[2,2];m.time=.05;advance(m,10);assert.ok(m.golden&&m.phase==='play'&&m.live&&m.hot(0)&&m.hot(1)&&m.time===0);assert.equal(m.events.filter(e=>e==='golden').length,1);assert.equal(m.chance(m.user),'super')
+  advance(m,600);assert.equal(m.phase,'play','as long as it takes');m.owner=null;Object.assign(m.b,{x:X+.05,z:0,y:R,vx:14,vy:0,vz:0,last:m.user,shot:true});until(m,()=>m.phase==='goal',neutral,20);assert.deepEqual(m.points,[3,2]);until(m,()=>m.phase==='end',neutral,1200);assert.ok(m.events.includes('end'))
+  const n=isolation();give(n,n.user,-3,0);n.points=[1,2];n.time=.05;advance(n,10);assert.ok(n.phase==='end'&&!n.golden)
+  // The whistle waits for a scene.
+  const w=isolation();give(w,w.user,X-7,0);w.points=[0,1];w.time=.02;w.action('shoot',right);assert.ok(w.duel);let ended=0;while(w.duel){if(w.duel.t>=w.duel.beat[0]&&w.duel.err[0]===null)w.press(0);advance(w,1);assert.ok(w.phase!=='end');if(++ended>1500)break}assert.ok(ended<1500)
+  until(w,()=>w.phase!=='play',neutral,200);assert.deepEqual(w.points,[1,1]);until(w,()=>w.phase==='end'||w.golden,neutral,2400);assert.ok(w.golden,'and a goal in it still counts')
+}
+console.log('Josh, the big shot, anger, the golden goal and the whistle passed.')
+}
+if(on('keeper')){
 {
   // The player's goalkeeper: he keeps hold of the ball until the player chooses what to do with it.
   const scene=()=>{
-    const seen=[],m=new Match(1,90,e=>seen.push(e)),k=m.keeper(0)
-    m.phase='play';m.owner=null
+    const seen=[],m=new Match(1,90,e=>seen.push(e)),k=m.keeper(0);m.phase='play';m.owner=null
     for(const p of m.team(1))Object.assign(p,{x:9,z:p.role*2-2,stun:60})
-    const [a,b,c]=m.team(0)
-    Object.assign(a,{x:-6,z:-4});Object.assign(b,{x:-6,z:4});Object.assign(c,{x:2,z:0})
-    m.gain(k);advance(m,30)
-    return {seen,m,k,a,b,c}
+    const [a,b,c]=m.team(0);Object.assign(a,{x:-6,z:-4});Object.assign(b,{x:-6,z:4});Object.assign(c,{x:2,z:0});m.gain(k);advance(m,30);return {seen,m,k,a,b,c}
   }
   const up={x:.4,z:-.9},down={x:.4,z:.9}
-  {
-    // Left alone he holds it for four seconds, then plays it out by himself.
-    const {m,k}=scene()
-    advance(m,360);assert.ok(k.hands&&m.owner===k,'still holding after three seconds')
-    advance(m,420);assert.ok(m.owner!==k,'let go by himself in the end')
-  }
-  {
-    // Pass: a throw straight from the hands to the team-mate the stick points at.
-    for(const [aim,who] of [[up,'a'],[down,'b']]){
-      const s=scene(),{m,k}=s
-      m.action('pass',aim)
-      assert.ok(!k.hands&&m.owner===null&&m.receiver===s[who],'thrown toward the aim')
-      assert.ok(m.b.y>.7,'from the hands');assert.equal(m.stats[0].passes,1)
-      advance(m,200);assert.equal(m.owner,s[who],'the team-mate receives it')
-    }
+  // Left alone he holds it for four seconds, then plays it out by himself.
+  {const {m,k}=scene();advance(m,360);assert.ok(k.hands&&m.owner===k,'still holding after three seconds');advance(m,420);assert.ok(m.owner!==k,'let go by himself in the end')}
+  // Pass: a throw straight from the hands to the team-mate the stick points at.
+  for(const [aim,who] of [[up,'a'],[down,'b']]){
+    const s=scene(),{m,k}=s;m.action('pass',aim);assert.ok(!k.hands&&m.owner===null&&m.receiver===s[who],'thrown toward the aim')
+    assert.ok(m.b.y>.7,'from the hands');assert.equal(m.stats[0].passes,1);advance(m,200);assert.equal(m.owner,s[who],'the team-mate receives it')
   }
   {
     // Shoot: he puts the ball down and waits. The same button then kicks it long.
-    const {seen,m,k,c}=scene()
-    m.action('shoot',neutral)
-    assert.ok(!k.hands&&m.owner===k&&seen.includes('drop'))
-    assert.ok(!m.ch[0].on,'no shot is charged')
+    const {seen,m,k}=scene();m.action('shoot',neutral);assert.ok(!k.hands&&m.owner===k&&seen.includes('drop'));assert.ok(!m.duel&&!m.pending)
     advance(m,300);assert.ok(m.owner===k&&m.b.y<.3,'the ball is at his feet two and a half seconds later')
-    m.action('shoot',{x:1,z:0});advance(m,40)
-    assert.ok(seen.includes('lob')&&m.receiver?.team===0&&!m.receiver.gk,'a long kick up the pitch')
+    m.action('shoot',right);advance(m,40);assert.ok(seen.includes('lob')&&m.receiver?.team===0&&!m.receiver.gk,'a long kick up the pitch')
   }
-  {
-    // Lob: a long kick out of the hands, struck as the ball drops.
-    const {seen,m,k,c}=scene()
-    m.action('lob',{x:1,z:0});assert.ok(!k.hands&&m.owner===k)
-    advance(m,70);assert.ok(seen.includes('lob')&&m.receiver?.team===0&&!m.receiver.gk&&m.air,'struck on the drop to a team-mate')
-  }
-  {
-    // A ball put down is played out at once if an opponent closes in.
-    const {m,k}=scene(),q=m.team(1)[0]
-    m.action('shoot',neutral);advance(m,30)
-    Object.assign(q,{x:k.x+1.6,z:k.z});advance(m,110)
-    assert.ok(m.owner!==k,'he does not wait to be tackled')
-  }
-  {
-    // The computer's goalkeeper still lets go after about a second, and the buttons do nothing to him.
-    const m=new Match(1,90),k=m.keeper(1)
-    m.phase='play';m.gain(k);advance(m,20)
-    m.action('pass',up);assert.ok(k.hands&&m.owner===k)
-    advance(m,400);assert.ok(m.owner!==k)
-  }
-}
-console.log('Goalkeeper under the player\'s control: hold, throw, put down, long kick and pressure passed.')
-{
-  // Lob by power and direction. The user has the ball at the centre; two team-mates stand ahead of
-  // him, one near and one far, and everyone else is out of the way.
-  const scene=(near={x:4,z:.4},far={x:11,z:-.6})=>{
-    const seen=[],m=new Match(1,60,e=>seen.push(e)),[u,a,b]=m.team(0)
-    m.phase='play'
-    for(const p of m.team(1))Object.assign(p,{x:-12,z:p.role*2-2,stun:60})
-    Object.assign(a,near);Object.assign(b,far)
-    return {seen,m,u,a,b}
-  }
-  const hold=(m,n,k)=>{m.action('lob',k);advance(m,n,neutral);m.action('lobRelease',k)}
-  for(const k of [right,neutral])for(const [frames,who] of [[0,'a'],[12,'a'],[100,'b']]){
-    // With no stick the way he faces counts, and he faces the far goal at kick-off.
-    const s=scene(),{m}=s
-    hold(m,frames,k)
-    assert.equal(m.pending?.a,'lob');assert.equal(m.pending.chosen,s[who],frames+' frames of power reach the '+(who==='a'?'near':'far')+' one')
-    advance(m,20);assert.ok(s.seen.includes('lob')&&m.receiver===s[who]&&m.air&&!m.ch[0].on)
-    // The ball drops on him.
-    for(let i=0;i<260&&m.owner!==s[who];i++)m.update(1/120,neutral)
-    assert.equal(m.owner,s[who],'he receives it')
-  }
-  {
-    // The direction comes first: a team-mate to the side is not chosen for his distance, and nobody
-    // behind the aim is chosen while there is someone in front of it.
-    for(const frames of [0,100]){
-      let s=scene({x:.3,z:5},{x:7,z:0});hold(s.m,frames,{x:0,z:1});assert.equal(s.m.pending.chosen,s.a)
-      s=scene({x:.3,z:5},{x:7,z:0});hold(s.m,frames,right);assert.equal(s.m.pending.chosen,s.b)
-      s=scene({x:-4,z:0},{x:3,z:5.5});hold(s.m,frames,right);assert.equal(s.m.pending.chosen,s.b)
-    }
-    const s=scene({x:-4,z:0},{x:-9,z:1});hold(s.m,0,right);assert.equal(s.m.pending.chosen,s.a,'with nobody in front the lob still goes')
-  }
-  {
-    // Each button lets go of its own kick only.
-    const {m}=scene()
-    m.action('lob',right);advance(m,30)
-    assert.ok(m.ch[0].on&&m.ch[0].kind==='lob'&&m.charge>.3,'holding Lob charges')
-    m.action('release',right);assert.ok(m.ch[0].on&&!m.pending,'the Shoot release does not fire a lob')
-    m.action('lobRelease',right);assert.equal(m.pending.a,'lob')
-    const s=scene().m
-    s.action('shoot',right);advance(s,30)
-    s.action('lobRelease',right);assert.ok(s.ch[0].on&&s.ch[0].kind==='shot'&&!s.pending,'the Lob release does not fire a shot')
-    s.action('release',right);assert.equal(s.pending.a,'shot')
-    // Without the ball the release does nothing, and in the air Lob is still a header.
-    const f=scene().m
-    f.owner=null;f.action('lobRelease',right);assert.ok(!f.pending)
-    const h=scene().m
-    h.action('flick',neutral);advance(h,40);h.action('lob',neutral)
-    assert.equal(h.volley?.kind,'head');assert.ok(!h.ch[0].on);h.action('lobRelease',neutral);assert.equal(h.volley?.kind,'head')
-  }
+  // Lob: a long kick out of the hands, struck as the ball drops.
+  {const {seen,m,k}=scene();m.action('lob',right);assert.ok(!k.hands&&m.owner===k);advance(m,70);assert.ok(seen.includes('lob')&&m.receiver?.team===0&&!m.receiver.gk&&m.air,'struck on the drop to a team-mate')}
+  // A ball put down is played out at once if an opponent closes in, and nobody makes a scene of it.
+  {const {m,k}=scene(),q=m.team(1)[0];m.action('shoot',neutral);advance(m,30);Object.assign(q,{x:k.x+1.6,z:k.z,stun:0});for(let i=0;i<110;i++){advance(m,1);assert.ok(!m.duel)}assert.ok(m.owner!==k,'he does not wait to be tackled')}
+  // The computer's goalkeeper still lets go after about a second, and the buttons do nothing to him.
+  {const m=new Match(1,90),k=m.keeper(1);m.phase='play';m.gain(k);advance(m,20);m.action('pass',up);assert.ok(k.hands&&m.owner===k);advance(m,400);assert.ok(m.owner!==k)}
+  // Whoever plays him runs about with somebody else meanwhile: the skill button is none of his.
+  {const {m,k}=scene();m.action('skill',right);assert.ok(k.hands&&m.owner===k&&!m.duel&&!m.trick)}
 }
 {
-  // Shot aim. Where shots cross the goal line, with the keepers and everyone else out of the way.
-  const at=(z,power,runs=60)=>{
-    const out=[]
-    for(let i=0;i<runs;i++){
-      const m=new Match(1,60),u=m.user
-      m.phase='play'
-      for(const p of m.players)if(p!==u)Object.assign(p,{x:-12,z:p.i-3,stun:60})
-      Object.assign(u,{x:X-6,z:0});Object.assign(m.b,{x:X-5.6,z:0,y:R,vx:0,vy:0,vz:0})
-      m.shoot(u,power,m.aim(u,z,power))
-      let z0=0
-      for(let j=0;j<200&&m.b.x<X-.25&&m.b.vx>0;j++){m.update(1/120,neutral);z0=m.b.z}
-      out.push(z0)
-    }
-    return out
+  // A shot that is no scene, with him on his line: he stops most of them from range, and stays near his goal.
+  const m=new Match(1,600);m.duels=false;assert.equal(m.players.length,8);let saves=0,goals=0
+  for(let r=0;r<60;r++){
+    m.restart(0);m.phase='play';m.owner=null;for(const p of m.players.slice(0,6)){p.x=-9;p.z=p.i-3;p.stun=9}
+    Object.assign(m.b,{x:4,z:(r%5-2)*.8,y:R,vx:0,vz:0,vy:0});m.shoot(m.players[0],.5,(r%2?1:-1)*1.3);const before=m.saves[1]
+    for(let i=0;i<200&&m.phase==='play'&&m.saves[1]===before;i++)m.update(dt,neutral)
+    if(m.phase==='goal')goals++;else if(m.saves[1]>before)saves++
+    assert.ok(Math.abs(m.keeper(1).x)>10)
   }
-  const mean=a=>a.reduce((s,v)=>s+v,0)/a.length
-  const m=new Match(1,60),u=m.user
-  assert.ok(Math.abs(m.aim(u,1,1)-(MOUTH+.05))<1e-9&&Math.abs(m.aim(u,-1,1)+MOUTH+.05)<1e-9)
-  assert.ok(Math.abs(m.aim(u,.5,.4))<Math.abs(m.aim(u,1,.4)),'the aim follows the stick')
-  for(const p of [.2,.6,1])assert.ok(Math.abs(m.aim(u,0,p))<=.8+1e-9,'no aim: only a little to one side')
-  m.keeper(1).z=.5;assert.ok(m.aim(u,0,.5)<0);m.keeper(1).z=-.5;assert.ok(m.aim(u,0,.5)>0,'to the open side')
-  const hard=at(1,1),half=at(.5,.6),up=at(-1,1),none=at(0,.6)
-  assert.ok(mean(hard)>mean(half)+.4&&mean(half)>.4&&mean(up)<-1.2,'hard '+mean(hard)+' half '+mean(half)+' up '+mean(up))
-  assert.ok(hard.some(z=>z>MOUTH-.2),'hard over at full power reaches the post');assert.ok(hard.some(z=>z<MOUTH-.2),'and still scores')
-  assert.ok(Math.abs(mean(none))<1.1,'no aim stays central: '+mean(none))
+  assert.ok(saves>18&&goals>3,'saves '+saves+' goals '+goals)
 }
-console.log('Lob by power and direction, separate releases and shot aim passed.')
+{
+  // The goalkeeper's other moves, and an arm raised for the ball.
+  const {SET,BLOCK,BEATEN,DIVE}=await import('./match.mjs'),{encode,decode,tick}=await import('./net.mjs')
+  const shot=(far,z,speed,size=4)=>{
+    const seen=[],m=new Match(1,60,e=>seen.push(e),false,false,size),k=m.keeper(0),o=m.players[m.n]
+    m.phase='play';m.owner=null
+    for(const p of m.players)if(p!==k)Object.assign(p,{x:X-2,z:p.i*.8-3,stun:60})
+    Object.assign(m.b,{x:k.x+far,z:0,y:R,vx:0,vy:0,vz:0});m.launch(o,-far,z,speed,1,'shot')
+    return {m,k,seen}
+  }
+  // He hops to set himself as the shot is struck, and dives for the corner without leaving the goal.
+  const real=Math.random
+  for(const size of [4,5])for(const s of [-1,1]){
+    const {m,k,seen}=shot(8,1.45*s,16,size)
+    assert.equal(k.set,SET)
+    Math.random=()=>.6
+    let wide=0;for(let i=0;i<70;i++){advance(m,1);wide=Math.max(wide,Math.abs(k.z))}
+    Math.random=real
+    assert.ok(seen.includes('dive')&&k.diveZ===s&&wide<MOUTH-.8,'dives inside the goal: '+wide)
+    if(m.owner===k){
+      assert.ok(m.b.y<.5,'gathered on the ground');m.action('pass',neutral)
+      assert.equal(m.owner,k,'a throw waits until he is up');advance(m,DIVE*120);assert.ok(m.owner!==k&&seen.includes('pass'),'then he throws')
+    }
+  }
+  {
+    const {m,k,seen}=shot(3,.4,17);advance(m,14)
+    assert.ok(seen.includes('spread')&&k.block>0&&!k.dive,'a close shot at his body is met with a spread block')
+    advance(m,BLOCK*120+2);assert.equal(k.block,0)
+  }
+  {
+    // A goal leaves him down for a while; then he turns to the net. The guest sees every clock.
+    const {m,k}=shot(8,1.4,30);k.wait=9
+    for(let i=0;i<120&&m.phase!=='goal';i++)advance(m,1)
+    assert.equal(m.phase,'goal');assert.ok(k.beaten>BEATEN-.02)
+    const guest=new Match(1,60,()=>{},false,true);k.set=.2;k.block=.3;k.call=.4
+    decode(guest,JSON.parse(JSON.stringify(encode(m,[]))));const q=guest.keeper(0)
+    assert.ok(q.beaten>1.8&&q.set===.2&&q.block===.3&&q.call===.4);tick(guest,.05);assert.ok(Math.abs(q.set-.15)<.01)
+    for(let i=0;i<230&&m.phase==='goal';i++)advance(m,1)
+    assert.ok(m.phase==='ready'||Math.sin(k.angle)*k.dir<0,'he has turned to the goal')
+  }
+  {
+    // Computer players hardly ever stand still.
+    let slow=0,all=0
+    for(const size of [4,5]){
+      const m=new Match(1,60,()=>{},false,false,size);m.phase='play'
+      while(m.phase!=='end'){m.users[0]=null;m.update(1/120,neutral);if(m.phase==='play')for(const p of m.players)if(!p.gk){all++;if(Math.hypot(p.vx,p.vz)<.3)slow++}}
+    }
+    assert.ok(slow/all<.04,'standing '+slow/all)
+  }
+}
+console.log('Goalkeeper under the player\'s control, shots without a scene, set step, dive and gather, spread block, beaten goalkeeper, moving team-mates and their online copy passed.')
+}
+if(on('party')){
 {
   // Celebrations: fourteen of them, five on offer after every goal.
   const {CELEBRATIONS,KEYS,CUES,MUSIC,OFFER,ALONE,THEIRS,ROLL,offer,choosing}=await import('./celebrate.mjs'),{SIZE}=await import('./engine/config.mjs'),{line}=await import('./shouts.mjs'),{t:say,setLang}=await import('./lang.mjs')
@@ -617,7 +531,7 @@ console.log('Lob by power and direction, separate releases and shot aim passed.'
       // From a newer version may come a number nobody knows here: then there is nothing to see.
       const s=JSON.parse(JSON.stringify(encode(m,[]))),row=s.p[p.i],at=row.indexOf(CELEBRATIONS[kind].id*(p.turn<0?-1:1),row.length-3);assert.ok(at>0)
       for(const n of [77,-77,199,1e6]){row[at]=n;decode(guest,s);assert.ok(!guest.players[p.i].cel&&!guest.players[p.i].part)}
-      m.restart(0);m.phase='play';m.action('lob',right);copy(m,guest);assert.ok(guest.ch[0].on&&guest.ch[0].kind==='lob'&&guest.players.every(q=>!q.cel&&!q.part))
+      m.restart(0);m.phase='play';copy(m,guest);assert.ok(guest.phase==='play'&&guest.players.every(q=>!q.cel&&!q.part))
     }
   }
   {
@@ -630,116 +544,11 @@ console.log('Lob by power and direction, separate releases and shot aim passed.'
   }
 }
 console.log('Celebrations: who, when, how long, how far, their friends, the goalkeeper, the five on offer, computer sides, the online copy and the words passed.')
-{
-  // The goalkeeper's other moves, and an arm raised for the ball.
-  const {SET,BLOCK,BEATEN,DIVE}=await import('./match.mjs'),{encode,decode,tick}=await import('./net.mjs')
-  const shot=(far,z,speed,size=4)=>{
-    const seen=[],m=new Match(1,60,e=>seen.push(e),false,false,size),k=m.keeper(0),o=m.players[m.n]
-    m.phase='play';m.owner=null
-    for(const p of m.players)if(p!==k)Object.assign(p,{x:X-2,z:p.i*.8-3,stun:60})
-    Object.assign(m.b,{x:k.x+far,z:0,y:R,vx:0,vy:0,vz:0});m.launch(o,-far,z,speed,1,'shot')
-    return {m,k,seen}
-  }
-  // He hops to set himself as the shot is struck, and dives for the corner without leaving the goal.
-  const real=Math.random
-  for(const size of [4,5])for(const s of [-1,1]){
-    const {m,k,seen}=shot(8,1.45*s,16,size)
-    assert.equal(k.set,SET)
-    Math.random=()=>.6
-    let wide=0;for(let i=0;i<70;i++){advance(m,1);wide=Math.max(wide,Math.abs(k.z))}
-    Math.random=real
-    assert.ok(seen.includes('dive')&&k.diveZ===s&&wide<MOUTH-.8,'dives inside the goal: '+wide)
-    if(m.owner===k){
-      assert.ok(m.b.y<.5,'gathered on the ground');m.action('pass',neutral)
-      assert.equal(m.owner,k,'a throw waits until he is up');advance(m,DIVE*120);assert.ok(m.owner!==k&&seen.includes('pass'),'then he throws')
-    }
-  }
-  {
-    const {m,k,seen}=shot(3,.4,17);advance(m,14)
-    assert.ok(seen.includes('spread')&&k.block>0&&!k.dive,'a close shot at his body is met with a spread block')
-    advance(m,BLOCK*120+2);assert.equal(k.block,0)
-  }
-  {
-    // A goal leaves him down for a while; then he turns to the net. The guest sees every clock.
-    const {m,k}=shot(8,1.4,30);k.wait=9
-    for(let i=0;i<120&&m.phase!=='goal';i++)advance(m,1)
-    assert.equal(m.phase,'goal');assert.ok(k.beaten>BEATEN-.02)
-    const guest=new Match(1,60,()=>{},false,true);k.set=.2;k.block=.3;k.call=.4
-    decode(guest,JSON.parse(JSON.stringify(encode(m,[]))));const q=guest.keeper(0)
-    assert.ok(q.beaten>1.8&&q.set===.2&&q.block===.3&&q.call===.4);tick(guest,.05);assert.ok(Math.abs(q.set-.15)<.01)
-    for(let i=0;i<230&&m.phase==='goal';i++)advance(m,1)
-    assert.ok(m.phase==='ready'||Math.sin(k.angle)*k.dir<0,'he has turned to the goal')
-  }
-  {
-    // Computer players hardly ever stand still.
-    let slow=0,all=0
-    for(const size of [4,5]){
-      const m=new Match(1,60,()=>{},false,false,size);m.phase='play'
-      while(m.phase!=='end'){m.users[0]=null;m.update(1/120,neutral);if(m.phase==='play')for(const p of m.players)if(!p.gk){all++;if(Math.hypot(p.vx,p.vz)<.3)slow++}}
-    }
-    assert.ok(slow/all<.04,'standing '+slow/all)
-  }
 }
-{
-  // First-time shots. A pass or a lob reaches the user near goal; what counts is when the button is pressed.
-  const {timing,CUE}=await import('./match.mjs'),{encode,decode,hold}=await import('./net.mjs')
-  assert.ok(timing(0)[1]-timing(0)[0]>timing(1)[1]-timing(1)[0]&&timing(1)[1]-timing(1)[0]>timing(2)[1]-timing(2)[0],'harder levels need better timing')
-  const strike=(high,press,lead,spam=false)=>{
-    const seen=[],m=new Match(1,60,e=>seen.push(e)),u=m.user,from=m.players[1],k=m.keeper(1)
-    const park=()=>{for(const q of m.players)if(q!==u&&q!==from)Object.assign(q,{x:q===k?X-1:-15,z:q===k?-6:q.i-3,vx:0,vz:0,stun:9})}
-    m.phase='play';park();Object.assign(u,{x:X-7.5,z:0});Object.assign(from,{x:X-13,z:5})
-    Object.assign(m.b,{x:X-12.6,z:5,y:R,vx:0,vy:0,vz:0});m.owner=from;m.users[0]=from;m.pass(from,0,0,u,high)
-    let done=false,speed=0,bar=0
-    for(let i=0;i<500&&m.phase==='play';i++){
-      park();m.users[0]=u
-      const t=m.arrival(u),c=m.cue(u)
-      if(c){assert.ok(c.lo<c.hi&&c.hi<1.1&&c.v>=0);bar++}
-      if(t!==null&&t<=lead&&(spam||!done)){m.action(press,neutral);done=true}
-      m.update(1/120,neutral)
-      if(m.b.shot){speed=Math.hypot(m.b.vx,m.b.vz);break}
-    }
-    assert.ok(done&&bar>20,'the bar fills as the ball comes in')
-    return {speed,seen,kind:u.kind,perfect:!!m.b.perfect}
-  }
-  for(const [high,press,kind] of [[false,'shoot','shot'],[true,'shoot','volley'],[true,'lob','head'],[true,'skill','bicycle']]){
-    const good=strike(high,press,.15),early=strike(high,press,.5),wild=strike(high,press,.5,true)
-    assert.ok(good.perfect&&good.kind===kind&&good.seen.includes('perfect')&&!good.seen.includes('early'),'well timed '+kind)
-    assert.ok(early.speed>5&&!early.perfect&&early.seen.includes('early'),'rushed '+kind)
-    assert.ok(good.speed>early.speed*1.2,'good timing hits it harder: '+good.speed+' '+early.speed)
-    // Hammering the button is judged by the first press.
-    assert.ok(!wild.perfect&&wild.seen.filter(e=>e==='early').length===1)
-  }
-  // The window is narrow: a press a tenth of a second too early is not a clean one.
-  assert.ok(strike(false,'shoot',.185).perfect&&!strike(false,'shoot',.25).perfect)
-  const late=strike(true,'shoot',-.06);assert.ok(!late.perfect&&late.seen.includes('late'))
-  // Without a press the pass is simply received, and a lost pass takes the first-time shot with it.
-  {
-    const m=new Match(1,60),u=m.user,mate=m.players[1],foe=m.players[3];m.phase='play'
-    Object.assign(u,{x:4,z:0});Object.assign(mate,{x:-3,z:0});Object.assign(m.b,{x:-2.6,z:0,y:R,vx:0,vy:0,vz:0});m.owner=mate;m.users[0]=mate
-    m.pass(mate,0,0,u);advance(m,20);m.action('shoot',neutral);assert.ok(m.pending?.first)
-    m.gain(foe);assert.ok(!m.pending&&m.owner===foe)
-  }
-  // Online: the guest sees the same bar, and the time on his own screen counts when it is close to the host's.
-  {
-    const h=new Match(1,60,()=>{},false,true),g=new Match(1,60,()=>{},false,true);g.side=1;g.mirror=true
-    const u=h.users[1],mate=h.players[4];h.phase='play'
-    Object.assign(u,{x:-10,z:0});Object.assign(mate,{x:9,z:0});for(const q of h.team(0))Object.assign(q,{x:14,z:q.i-7,stun:9});Object.assign(h.b,{x:8.6,z:0,y:R,vx:0,vy:0,vz:0})
-    h.owner=mate;h.users[1]=mate;h.pass(mate,0,0,u);advance(h,5)
-    assert.ok(h.arrival(u)>CUE);h.action('shoot',neutral,1);assert.ok(!h.pending&&!u.lunging,'a press far too early does nothing')
-    while(h.arrival(u)>.3)advance(h,1)
-    decode(g,JSON.parse(JSON.stringify(encode(h,[]))))
-    const seen=hold(g,'shoot'),real=h.arrival(u)
-    assert.ok(Math.abs(seen-real)<.03,'guest '+seen+' host '+real)
-    h.action('shoot',neutral,1,.13);assert.equal(h.pending.clean,1)
-    decode(g,JSON.parse(JSON.stringify(encode(h,[]))));assert.ok(g.pending.first&&g.pending.p===g.user)
-  }
-  assert.ok(CUE>timing(0)[1]+.3)
-}
-console.log('Timed first-time shots after a pass and a lob, mishits, one press only and their online copy passed.')
-console.log('Set step, dive and gather, spread block, beaten goalkeeper, moving team-mates and their online copy passed.')
+if(on('squads')){
 {
   // The game is 4 v 4: three outfield players and a goalkeeper a side, whatever an older copy asks for.
-  const {SIZE,lineup}=await import('./match.mjs'),{Link}=await import('./net.mjs')
+  const {SIZE,lineup}=await import('./match.mjs'),{VERSION}=await import('./net.mjs')
   assert.equal(SIZE,4)
   for(const size of [undefined,4,0,7,null,'5','x',NaN]){
     const m=new Match(1,60,()=>{},false,false,size)
@@ -777,8 +586,10 @@ console.log('Set step, dive and gather, spread block, beaten goalkeeper, moving 
   // The online room settings no longer carry a size. One that an old copy sends is ignored.
   for(const size of [undefined,3,5,99,'x',null]){
     let got=null;const l=new Link((t,m)=>{if(t==='start')got=m});l.seat='guest';l.score=1;l.useDirect=false
-    l.agree({score:9,cfg:{pitch:1,minutes:5,size}});assert.deepEqual(got,{role:'guest',cfg:{pitch:1,minutes:5}});l.reset()
+    l.agree({score:9,moves:VERSION,cfg:{pitch:1,minutes:5,size}});assert.deepEqual(got,{role:'guest',cfg:{pitch:1,minutes:5}});l.reset()
   }
+  // Two copies of the game that do not have the same rules do not play each other: both are told so.
+  for(const moves of [undefined,1,VERSION+1,'2']){const said=[],l=new Link(t=>said.push(t));l.seat='guest';l.score=1;l.useDirect=false;l.agree({score:9,moves,cfg:{pitch:1,minutes:5}});assert.deepEqual(said,['old']);l.reset()}
   // In possession one stays back while the others are ahead of him, and the job changes hands during a match.
   // Long spells of possession are few in one match, so the count runs over up to four.
   let back=0,all=0;const stayed=new Set()
@@ -793,123 +604,51 @@ console.log('Set step, dive and gather, spread block, beaten goalkeeper, moving 
   }
   assert.ok(back/all>.8,'someone stays back: '+back/all);assert.ok(stayed.size>=3,'the job rotates: '+[...stayed])
 }
-console.log('4 v 4: squads, names, kick-off, unknown sizes and one player staying back passed.')
 {
-  // The perfect shot.
-  const {sweetSpot,CHARGE,PERFECT_SPEED}=await import('./match.mjs'),{encode,decode,hold,tick}=await import('./net.mjs')
-  const width=l=>{const [a,b]=sweetSpot(l,8);return b-a}
-  assert.ok(width(0)>width(1)&&width(1)>width(2));assert.deepEqual(sweetSpot(1,8).map(v=>+v.toFixed(2)),[.69,.81])
-  for(const l of [0,1,2])for(const d of [0,9,16,40]){const [a,b]=sweetSpot(l,d);assert.ok(a>.6&&b<.96)}
-  assert.ok(sweetSpot(1,15)[0]>sweetSpot(1,8)[0]+.05)
-  const real=Math.random
-  // A shot from "far" metres out and z to the side, let go at the charge "at", with only the goalkeeper in the way.
-  const scene=(far,z,{level=1,side=0,venue=0,gk=true}={})=>{
-    const seen=[],m=new Match(level,60,(e,p)=>seen.push([e,p]),venue,side===1),u=m.players[side*m.n],k=m.keeper(1-side),s=u.dir
-    m.phase='play';m.users[side]=u
-    for(const p of m.players)if(p!==u&&(p!==k||!gk))Object.assign(p,{x:-s*(X-1.5),z:p.i-3,stun:99})
-    Object.assign(u,{x:s*(X-far-.45),z,fx:s,fz:0,angle:s*Math.PI/2,vx:0,vz:0,safe:99});m.owner=u;m.lock=0
-    Object.assign(m.b,{x:s*(X-far),z,y:R,vx:0,vy:0,vz:0,last:u})
-    m.step=(n=1,i=neutral)=>{for(;n>0;n--)side?m.update(1/120,neutral,i):m.update(1/120,i)}
-    return {m,u,k,seen,s,has:e=>seen.some(x=>x[0]===e)}
-  }
-  const charge=(o,at)=>{const {m,u}=o,c=m.ch[u.team];m.action('shoot',neutral,u.team);while(c.v<(at??(c.lo+c.hi)/2))m.step();return c}
-  const strike=(o,aim)=>{o.m.action('release',aim,o.u.team);for(let i=0;i<60&&!o.m.b.shot;i++)o.m.step();assert.ok(o.m.b.shot)}
-  // Only a release inside the band is perfect: before it, after it and a tap are ordinary shots.
-  for(const [at,want] of [[0,false],[.5,false],[.66,false],[.7,true],[.8,true],[.85,false],[1,false]]){
-    const o=scene(8,0);charge(o,at);strike(o,{x:.7,z:.7});assert.equal(o.has('perfect'),want,'release at '+at);assert.equal(!!o.m.b.perfect,want)
-  }
-  // Holding Lob through the same charge is still a lob.
-  {const o=scene(8,0);o.m.action('lob',neutral);while(o.m.ch[0].v<.75)o.m.step();o.m.action('lobRelease',{x:-1,z:0});o.m.step(40);assert.ok(o.has('lob')&&!o.has('perfect'))}
-  // No goalkeeper: from everywhere, for both sides and on every pitch it goes in, beside the post it was aimed at,
-  // and never touches the post or the bar. It is 12% faster than the same charge would be.
-  for(const side of [0,1])for(const venue of [0,1,2])for(const [far,z] of [[3,0],[6,0],[10,0],[16,0],[24,-2],[5.6,5.6],[5.6,-5.6],[3,3.5],[9,7]])for(const a of [-1,-.7,.7,1]){
-    const o=scene(far,z,{side,venue,gk:false}),c=charge(o),v=c.v
-    strike(o,{x:o.s*Math.sqrt(1-a*a),z:a})
-    const speed=Math.hypot(o.m.b.vx,o.m.b.vz);assert.ok(Math.abs(speed-(13.2+(.24+.76*v)*11.6)*PERFECT_SPEED)<.5,'speed '+speed+' '+[side,venue,far,z,a,v,c.lo,c.hi])
-    let top=0;for(let i=0;i<400&&o.m.phase==='play';i++){top=Math.max(top,o.m.b.y);o.m.step()}
-    const what=JSON.stringify({side,venue,far,z,a,end:o.m.b.z})
-    assert.ok(!o.has('post')&&o.m.phase==='goal','goes in: '+what);assert.ok(o.m.b.z*a>0&&Math.abs(o.m.b.z)<MOUTH-R-POST,'inside the post: '+what)
-    if(Math.abs(z)<1&&far<20)assert.ok(Math.abs(o.m.b.z)>1.35,'close to the post: '+what);if(far<=10)assert.ok(top<1.3,'flat: '+top)
-  }
-  // Against the goalkeeper: well placed it goes in most of the time and clearly more often than an ordinary
-  // shot. One straight at him is saved as often as any.
-  let seed=9;const roll=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
-  const rate=(level,at,aim,block)=>{
-    const shots=block?450:150;let goals=0
-    for(let i=0;i<shots;i++){
-      Math.random=roll;const o=scene(block?6:10,0,{level});o.m.step(120);o.u.stun=0
-      charge(o,at(i));strike(o,{x:.7,z:i%2?aim:-aim})
-      if(block)o.k.z=o.m.b.z+o.m.b.vz*(o.k.x-o.m.b.x)/o.m.b.vx
-      for(let n=0;n<260&&o.m.phase==='play'&&!o.m.saves[1];n++)o.m.step()
-      if(o.m.phase==='goal')goals++
-    }
-    Math.random=real;return goals/shots
-  }
-  for(const level of [0,1,2]){
-    const good=rate(level,()=>.76,.7),plain=rate(level,i=>i%3?.2+.4*(i%11)/11:.95,.7),middle=rate(level,()=>.76,.7,true)
-    console.log('  level '+level+', central 10 m: perfect '+(100*good).toFixed(0)+'%, ordinary '+(100*plain).toFixed(0)+'%; perfect but straight at him from 6 m '+(100*middle).toFixed(0)+'%')
-    assert.ok(good>.45&&good>plain*1.5,'perfect '+good+' ordinary '+plain);assert.ok(middle<.46,'straight at him '+middle)
-  }
-  // Computer players do it too: hardly ever on Easy, more often on Hard.
-  const used=[0,1,2].map(level=>{
-    let perfect=0,shots=0
-    for(let i=0;i<14;i++){
-      Math.random=roll;const m=new Match(level,60,e=>{if(e==='perfect')perfect++;if(e==='shot')shots++});m.phase='play'
-      while(m.phase!=='end'){m.users[0]=null;m.update(1/120,neutral)}
-    }
-    Math.random=real;return perfect/shots
-  })
-  assert.ok(used[0]<.1&&used[1]>used[0]&&used[2]>used[1]&&used[2]<.45,'computer players: '+used)
-  // Online. The guest's meter starts at once on his own screen, ignores the host's late reports, and the host
-  // counts the charge the guest saw. The host's flag for a perfect shot reaches the guest with the ball.
-  for(const [late,at,want] of [[12,.75,true],[24,.75,true],[24,.5,false]]){
-    const o=scene(8,0,{side:1}),host=o.m,guest=new Match(0,60,()=>{},false,true);guest.side=1;guest.mirror=true
-    const wire=[],copy=()=>JSON.parse(JSON.stringify(encode(host,[])));decode(guest,copy());tick(guest,1/60)
-    const say=(a,v)=>wire.push([late,()=>host.action(a,{x:-.7,z:.7},1,v)])
-    const both=()=>{host.update(1/120,neutral,neutral);for(const w of wire.splice(0))--w[0]>0?wire.push(w):w[1]();wire.push([late,(s=>()=>decode(guest,s))(copy())]);tick(guest,1/120)}
-    for(let i=0;i<40;i++)both()
-    assert.equal(hold(guest,'shoot'),null);say('shoot',null)
-    assert.ok(guest.ch[1].on,'the meter shows at once');assert.ok(Math.abs(guest.ch[1].hi-guest.ch[1].lo-.12)<1e-9,'both online players get the Normal band')
-    let before=0;while(guest.ch[1].v<at){both();assert.ok(guest.ch[1].on&&guest.ch[1].v>=before,'the meter never jumps back');before=guest.ch[1].v}
-    assert.ok(Math.abs(before-at)<2/120*CHARGE)
-    const v=hold(guest,'release');assert.ok(Math.abs(v-before)<.001);say('release',v)
-    let seen=false;for(let i=0;i<110;i++){both();assert.ok(!guest.ch[1].on,'no old meter after the release');seen||=guest.b.perfect}
-    assert.equal(o.has('perfect'),want);assert.equal(seen,want)
-  }
-  // A charge that is far from what the host saw is not believed, and one it never saw starts nothing.
-  {const o=scene(8,0,{side:1});charge(o,.2);o.m.action('release',{x:-.7,z:.7},1,.75);o.m.step(30);assert.ok(!o.has('perfect')&&o.has('shot'))}
-  {const g=new Match(1,60,()=>{},false,true);g.side=1;assert.equal(hold(g,'shoot'),null);assert.equal(hold(g,'release'),null)}
+  // The rules still run with the two older squads, which only the tests use: five outfield players a side on a bigger pitch, and three on a smaller one. The keepers stand on its goal lines.
+  const m=new Match(2,60,()=>{},true,true,5);assert.equal(m.players.length,12);assert.equal(m.team(1).length,5);assert.equal(m.users[1],m.players[5])
+  assert.ok(Math.abs(X-18.85)<1e-9&&Math.abs(Z-9.715)<1e-9);assert.ok(Math.abs(m.keeper(1).x)>17.5);assert.ok(m.keeper(0).gk&&m.keeper(1).gk&&m.keeper(1).team===1)
+  const small=new Match(1,60,()=>{},false,false,3);assert.ok(Math.abs(X-14.56)<1e-9&&Math.abs(Z-7.504)<1e-9);assert.equal(small.players.filter(p=>p.gk).length,2)
 }
-console.log('Perfect shot: sweet spot, speed, placing, goalkeeper, computer players and online passed.')
+console.log('4 v 4: squads, names, kick-off, unknown sizes, one player staying back and the older squads passed.')
+}
+if(on('matches')){
+// ---- Whole matches with people who press anything at any time: on every level and pitch, with every squad, against the computer and against each other. Nobody and nothing leaves the
+// pitch or jumps, every scene ends, nobody stays on the ground, and every match comes to its end.
 {
-  // A press that comes a moment too early is kept. The man the ball is meant for is player 1, the others are far away.
-  const roll=(z=6,v=9)=>{
-    const m=isolation(),u=m.players[1];m.phase='play';Object.assign(u,{x:0,z:0,vx:0,vz:0,stun:0});Object.assign(m.players[2],{x:6,z:3,stun:0,vx:0,vz:0});m.users[0]=u;m.owner=null;m.receiver=u
-    Object.assign(m.b,{x:0,z,y:R,vx:0,vz:-v,vy:0,last:m.players[2],shot:false,free:.2});return {m,u}
+  const count={};let scenes=0,most=0,ball=0,where=''
+  for(const [level,venue,size,versus] of [[0,0,4,false],[1,2,4,false],[2,1,4,false],[1,3,4,false],[1,3,4,true],[2,0,4,true],[1,2,5,true],[1,1,5,false],[0,2,3,false]]){
+    const what=JSON.stringify([level,venue,size,versus]),m=new Match(level,60,e=>{count[e]=(count[e]||0)+1},venue,versus,size),stick=[neutral,neutral],was=m.players.map(p=>({x:p.x,z:p.z,down:0})),b=m.b,old={x:0,y:0,z:0};let t=0,scene=0,phase=''
+    while(m.phase!=='end'){
+      assert.ok(t++<120*1500,'the match ends '+what)
+      for(const s of versus?[0,1]:[0]){
+        if(Math.random()<.02){const a=Math.random()*6.283;stick[s]=Math.random()<.15?neutral:{x:Math.cos(a),z:Math.sin(a),sprint:Math.random()<.4}}
+        if(Math.random()<.012)m.action(['pass','shoot','lob','skill'][Math.floor(Math.random()*4)],stick[s],s);if(m.duel&&Math.random()<.02)m.press(s);if(m.phase==='goal'&&Math.random()<.01)m.celebrate(['kite','flip','huddle'][t%3],s)
+      }
+      phase=m.phase;Object.assign(old,{x:b.x,y:b.y,z:b.z});m.update(dt,stick[0],stick[1]);const same=m.phase===phase&&phase!=='ready'
+      assert.ok(Number.isFinite(b.x+b.y+b.z+b.vx+b.vy+b.vz)&&Math.abs(b.x)<X+3&&Math.abs(b.z)<=Z+1e-6&&b.y<30&&b.y>=R-.02,'ball at '+[b.x,b.y,b.z]+what)
+      if(same){const v=Math.hypot(b.x-old.x,b.y-old.y,b.z-old.z)/dt;if(v>ball){ball=v;where=what+m.phase+(m.duel?.kind||'')+(m.trick?'trick':'')+' '+m.owner?.i+' '+[old.x,old.y,old.z,b.x,b.y,b.z].map(v=>v.toFixed(2))}}
+      for(const [i,p] of m.players.entries()){
+        const w=was[i];assert.ok(Number.isFinite(p.x+p.z+p.angle)&&Math.abs(p.x)<=X-.28+1e-9&&Math.abs(p.z)<=Z-.27+1e-9,'player '+i+' at '+[p.x,p.z]+what);assert.ok(p.energy>=0&&p.energy<=1)
+        if(same)most=Math.max(most,Math.hypot(p.x-w.x,p.z-w.z)/dt);w.x=p.x;w.z=p.z;w.down=p.stun>0||p.bike>0?w.down+dt:0;assert.ok(w.down<9,'player '+i+' stays on the ground '+what)
+      }
+      scene=m.duel?scene+dt:0;if(m.duel&&m.duel.id!==m.last){m.last=m.duel.id;scenes++}assert.ok(scene<9,'a scene that does not end '+what+m.duel?.kind);if(!m.duel)assert.equal(m.speed,1)
+      assert.ok(m.users[0]&&!m.users[0].gk&&m.users[0].team===0&&(!versus||m.users[1].team===1));assert.ok(!(m.duel&&m.trick))
+    }
+    assert.ok(m.time===0&&!m.duel&&(m.points[0]!==m.points[1]||!m.played),'nobody goes home with a draw '+what+m.points)
   }
-  const until=(m,t)=>{for(let i=0;i<300&&m.arrival(m.players[1])>t;i++)advance(m,1)}
-  for(const [t,kept] of [[.3,true],[.08,true],[.5,false]]){
-    const {m,u}=roll();until(m,t);m.action('pass',{x:1,z:.4});assert.equal(m.user===u,kept,'he waits for it, '+t);if(!kept)continue
-    let had=0;for(let i=0;i<140&&!m.stats[0].passes;i++){advance(m,1);had+=m.owner===u}
-    assert.equal(m.stats[0].passes,1);assert.ok(had>2&&had<30&&m.receiver===m.players[2]&&m.b.vx>3,'on with the first touch '+had)
+  assert.ok(most<17,'a player jumps '+most);assert.ok(ball<60,'the ball jumps '+ball+' '+where);assert.ok(scenes>60,scenes+' scenes');for(const e of ['duel','shot','pass','lob','trick','tap','take','beaten','save','goal','josh','switch'])assert.ok(count[e]>0,'never '+e)
+  console.log('  '+scenes+' scenes, '+count.goal+' goals, '+(count.trick||0)+' tricks; at most '+most.toFixed(1)+' m/s for a player and '+ball.toFixed(1)+' for the ball '+(ball>32?where:''))
+}
+{
+  // Somebody who puts the phone down: the match goes on without him. The ball never lies about for long, and the computer comes and takes it.
+  const goals=[0,0]
+  for(const level of [0,1,2]){
+    const m=new Match(level,60);m.action('pass',right);let still=0,most=0,t=0,had=0
+    while(m.phase!=='end'){assert.ok(t++<120*900);m.update(dt,neutral);const b=m.b;still=m.phase==='play'&&Math.hypot(b.vx,b.vz)<.1&&!m.owner?.hands?still+dt:0;most=Math.max(most,still);had+=m.owner?.team===1}
+    assert.ok(most<13,'the ball lies about for '+most+' s');assert.ok(had*dt>5,'level '+level+': '+had*dt);for(const s of [0,1])goals[s]+=m.points[s]
   }
-  // Lob: held until he has it, it goes on charging; let go before, it is a short one.
-  for(const short of [false,true]){
-    const {m,u}=roll();until(m,.25);m.action('lob',right);if(short)m.action('lobRelease',right);for(let i=0;i<60&&m.owner!==u;i++)advance(m,1);advance(m,20)
-    if(short)assert.ok(m.events.includes('lob'));else{assert.ok(m.ch[0].on&&m.ch[0].kind==='lob'&&m.ch[0].v>.1);m.action('lobRelease',right);advance(m,20);assert.ok(m.events.includes('lob'))}
-  }
-  // Somebody else gets to it, or it never comes: nothing is left over.
-  {const {m,u}=roll();until(m,.3);m.action('pass',right);const o=m.players[4];Object.assign(o,{x:m.b.x,z:m.b.z,stun:0});m.gain(o);advance(m,2);assert.equal(u.next,null);assert.equal(m.stats[0].passes,0)}
-  {const {m,u}=roll();until(m,.3);m.action('pass',right);Object.assign(m.b,{x:9,z:-8,vx:0,vz:0});advance(m,120);assert.equal(u.next,null)}
-  // A slide while he is still stumbling, and a tackle just before he has got over the last one.
-  for(const [stun,goes] of [[.25,true],[.7,false]]){const {m,u}=roll(8,0);m.receiver=null;u.stun=stun;m.action('slide',right);advance(m,40);assert.equal(u.slide>0,goes,'slides after '+stun)}
-  {const {m,u}=roll(3,0);m.receiver=null;u.wait=.3;m.action('shoot',right);assert.ok(!u.lunging);advance(m,45);assert.ok(m.events.includes('lunge'))}
-  {const {m,u}=roll(8,0);m.receiver=null;u.skillWait=.2;m.action('skill',right);assert.ok(!u.feint);advance(m,30);assert.ok(u.feint>0)}
-  // A loose ball in front of their goal: he goes for it and shoots in one go. In his own half he only takes it.
-  for(const [x,shoots] of [[X-6,true],[-4,false]]){
-    const {m,u}=roll(8,0);m.receiver=null;Object.assign(u,{x,z:0});Object.assign(m.b,{x:x+1.3,z:.2,vx:0,vz:0});m.action('shoot',right);advance(m,70);assert.equal(m.stats[0].shots,+shoots,'at '+x);if(!shoots)assert.equal(m.owner,u)
-  }
-  // The ball comes to his feet before he has it.
-  {const {m,u}=roll(7,8);for(let i=0;i<200&&m.owner!==u;i++)advance(m,1);assert.equal(m.owner,u);assert.ok(Math.hypot(m.b.x-u.x,m.b.z-u.z)<.62)}
-  console.log('Presses that come too early, loose balls and first touches passed.')
+  assert.ok(goals[1]>goals[0]&&goals[1]>2,'and the computer wins: '+goals)
+}
+console.log('Whole matches at random and with nobody at the controls passed.')
 }
