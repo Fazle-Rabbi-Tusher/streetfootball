@@ -1,32 +1,38 @@
-// The players: eight kids of the neighbourhood. kid-kit.mjs models their bodies and clothes, head.mjs their heads.
-// Here the body is tied to the rig and painted, and the head is put on it.
+// The players: kids of the neighbourhood, those of cast.mjs. kid-kit.mjs models their bodies and clothes, head.mjs their heads, and stature.mjs gives
+// everybody a build of his or her own. Here the body is tied to the rig and painted, and the head is put on it.
 //
 // One skin over 15 joints: every corner follows up to four of them through dual quaternions, so knees, elbows and hips
 // keep their volume however far they bend. The light is that of the head (FIGURE), so that arms and face are one skin.
 import * as T from 'three'
 import {NP,P} from './engine/doll/skeleton.mjs'
 import {SIZE} from './engine/config.mjs'
+import {whois} from './cast.mjs'
+import {Stature} from './stature.mjs'
 import {PAINT,airUniforms,paint} from './paint.mjs'
 import {makeHead,FIGURE} from './head.mjs'
-import {Mesher,REST,shirt,shorts,arms,legs,waistcloth,print,smooth} from './kid-kit.mjs'
+import {Mesher,shirt,shorts,arms,legs,waistcloth,orna,print,smooth} from './kid-kit.mjs'
 
-// ---- Who they are: what they wear and how they are built. style, skin, gamcha, cap and band go to the head as well.
+// ---- What the teams wear: green, red, and the two goalkeepers. Three kinds of shorts and socks belong to a team, and everybody has a favourite. ----
 const CREAM='#e6d8b8',GREEN='#0b7a53',DEEP='#075039',RED='#d3222a'
-const green={base:GREEN,trim:CREAM,band:CREAM,print:CREAM,edge:'#053a29'},red={base:RED,trim:CREAM,band:CREAM,print:CREAM,edge:'#6d0d17'}
-export const CAST=[
-  {style:'mop',skin:'#c68a62',girth:0.98,limb:1,shirt:{...green},shorts:{base:CREAM,side:GREEN},sock:[1,0],socks:{base:CREAM,band:GREEN},boot:{base:'#2c62c9',sole:'#f6ead0',toe:'#e9eef5'}},
-  {style:'parting',skin:'#a06a48',girth:0.9,limb:0.92,shirt:{...green,vee:true},shorts:{base:DEEP,band:CREAM},sock:[1,1],socks:{base:GREEN,band:CREAM,ring:CREAM},boot:{base:'#23202b',sole:'#e9e2d2',lace:'#ffd84d'},gamcha:['#c8262c','#fff1d0'],waist:true},
-  {style:'tuft',skin:'#b57a54',girth:0.96,limb:0.97,shirt:{...green,style:'sash'},shorts:{base:CREAM,band:GREEN},sock:[0,0],socks:{base:'#f6ead0'},boot:{base:'#f4b41e',sole:'#fff6df'},tape:-1},
-  {style:'gamcha',skin:'#aa7049',girth:1.03,limb:1.05,shirt:{...red},shorts:{base:'#3b3f57',side:CREAM},sock:[-1,-1],bare:true,gamcha:['#1f7f5a','#ffe08a'],tape:1},
-  {style:'cap',skin:'#d0976c',girth:1.17,limb:1.14,shirt:{...red,vee:true},shorts:{base:CREAM,side:RED},sock:[1,1],socks:{base:RED,band:CREAM,ring:CREAM},boot:{base:'#f3ece0',sole:'#c4b79c',toe:'#d3222a',lace:'#d3222a'},cap:{base:'#1d4f9c',trim:'#f4b41e'}},
-  {style:'curls',skin:'#8a583c',girth:1,limb:1,shirt:{...red,style:'sash'},shorts:{base:'#5b1622',band:CREAM},sock:[0,1],socks:{base:CREAM,band:RED},boot:{base:'#1fa39a',sole:'#f6ead0',toe:'#167d78'}},
-  {style:'bowl',keeper:true,skin:'#bd8059',girth:1.1,limb:1.09,long:true,shirt:{base:'#f5b81c',trim:'#12355f',band:'#12355f',print:'#12355f',edge:'#ffe9a8'},shorts:{base:'#12355f',side:'#f5b81c',long:true},sock:[1,1],socks:{base:'#f5b81c',band:'#12355f'},boot:{base:'#d9431f',sole:'#fff6df'},gloves:{palm:'#f7f0de',back:'#e2462f',cuff:'#12355f'}},
-  {style:'knot',keeper:true,skin:'#a96c4b',girth:1,limb:1.04,long:true,shirt:{base:'#7a45b8',trim:'#ffd23e',band:'#ffd23e',print:'#ffd23e',edge:'#41206b',sleeve:'#8f5bcb'},shorts:{base:'#2b2140',side:'#ffd23e'},sock:[1,0],socks:{base:'#7a45b8',band:'#ffd23e'},boot:{base:'#f3ece0',sole:'#30263f',toe:'#7a45b8'},gloves:{palm:'#fff4dc',back:'#1fa39a',cuff:'#ffd23e'},band:'#ffd23e'}
+const KITS=[
+  {shirt:{base:GREEN,trim:CREAM,band:CREAM,print:CREAM,edge:'#053a29'},shorts:[{base:CREAM,side:GREEN},{base:DEEP,band:CREAM},{base:CREAM,band:GREEN}],
+    socks:[{base:CREAM,band:GREEN},{base:GREEN,band:CREAM,ring:CREAM},{base:'#f6ead0'}],scarf:['#0a6245',CREAM]},
+  {shirt:{base:RED,trim:CREAM,band:CREAM,print:CREAM,edge:'#6d0d17'},shorts:[{base:'#3b3f57',side:CREAM},{base:CREAM,side:RED},{base:'#5b1622',band:CREAM}],
+    socks:[{base:CREAM,band:RED},{base:RED,band:CREAM,ring:CREAM},{base:'#f6ead0'}],scarf:['#a01722',CREAM]},
+  {shirt:{base:'#f5b81c',trim:'#12355f',band:'#12355f',print:'#12355f',edge:'#ffe9a8'},shorts:[{base:'#12355f',side:'#f5b81c',long:true}],
+    socks:[{base:'#f5b81c',band:'#12355f'}],gloves:{palm:'#f7f0de',back:'#e2462f',cuff:'#12355f'},scarf:['#12355f','#f5b81c']},
+  {shirt:{base:'#7a45b8',trim:'#ffd23e',band:'#ffd23e',print:'#ffd23e',edge:'#41206b',sleeve:'#8f5bcb'},shorts:[{base:'#2b2140',side:'#ffd23e'}],
+    socks:[{base:'#7a45b8',band:'#ffd23e'}],gloves:{palm:'#fff4dc',back:'#1fa39a',cuff:'#ffd23e'},scarf:['#41206b','#ffd23e']}
 ]
+// Everything there is to know about somebody who plays for a team: himself or herself, and the clothes.
+function dressed(who){
+  const me=whois(who.name),k=KITS[who.keeper?2+who.team:who.team],[girth,limb,belly]=me.round,own=list=>list[me[list===k.shorts?'shorts':'socks']%list.length]
+  return {...me,girth,limb,belly,keeper:who.keeper,full:who.keeper,shirt:{...k.shirt,vee:me.shirt==='vee',style:me.shirt},shorts:own(k.shorts),socks:own(k.socks),gloves:k.gloves,scarf:me.scarf&&k.scarf}
+}
 
 // ---- The skin over the bones ----
 const BEND=`
-attribute vec4 boneI,boneW,extra;uniform vec4 uQ[${NP}],uD[${NP}];uniform vec3 uCloth;uniform vec4 uFlap;uniform vec2 uShrug;
+attribute vec4 boneI,boneW,extra;uniform vec4 uQ[${NP}],uD[${NP}];uniform vec3 uCloth;uniform vec4 uFlap;uniform vec2 uShrug,uHips;
 vec4 bR,bD;
 void bones(){
   vec4 n=boneI*255.+.5,q=uQ[int(n.x)];bR=q*boneW.x;bD=uD[int(n.x)]*boneW.x;
@@ -35,12 +41,23 @@ void bones(){
 }
 vec3 bent(vec3 v){return v+2.*cross(bR.xyz,cross(bR.xyz,v)+bR.w*v)+2.*(bR.w*bD.xyz-bD.w*bR.xyz+cross(bR.xyz,bD.xyz));}
 vec3 turned(vec3 n){return n+2.*cross(bR.xyz,cross(bR.xyz,n)+bR.w*n);}
+// Legs and seat push the shirt before them: what of it would be inside the shorts lies on them instead. uHips: how high the hips are, his girth.
+vec3 draped(vec3 o,vec3 p){
+  for(int k=0;k<3;k++){
+    int b=k==0?0:k*3+6;vec4 r=uQ[b],d=uD[b];vec3 t=2.*(r.w*d.xyz-d.w*r.xyz+cross(r.xyz,d.xyz)),v=o-t;v=(v+2.*cross(r.xyz,cross(r.xyz,v)-r.w*v))/${SIZE.toFixed(4)};
+    float y=v.y-uHips.x;vec2 c=k==0?vec2(0.,-.005):vec2(k==1?.084:-.084,-.003),a=k==0?vec2(.134,.104)*uHips.y+.013:mix(mix(vec2(.030,.035),vec2(.083,.098*uHips.y),smoothstep(.05,-.10,y)),vec2(.090,.102),smoothstep(-.11,-.23,y))+.013,q=(v.xz-c)/a;float l=length(q);
+    if(l>=1.||y>(k==0?.10:.05)||k==0&&y<-.10)continue;
+    q+=normalize(q+.5*normalize(p.xz-c)+1e-4)*(1.-l);q/=min(1.,max(length(q),.01));v.xz=c+q*a;v*=${SIZE.toFixed(4)};o=v+2.*cross(r.xyz,cross(r.xyz,v)+r.w*v)+t;
+  }
+  return o;
+}
 vec3 fleshed(vec3 p){
   vec3 o=bent(p*${SIZE.toFixed(4)});float s=extra.y;
   // A raised arm lifts the shoulder of the shirt with it.
   if(extra.x>2.5&&extra.x<3.5){float k=p.x>0.?uShrug.x:uShrug.y;o+=turned(vec3(0.,k*.045,0.))*smoothstep(.03,.12,abs(p.x))*smoothstep(1.0,1.12,p.y);}
   // Loose cloth lags behind and flutters in the wind of a run.
   if(s>0.)o+=uCloth*s+uFlap.w*s*vec3(sin(uFlap.x*23.+p.y*31.+p.x*17.),.4*sin(uFlap.x*29.+p.z*37.),sin(uFlap.x*19.+p.y*27.+p.z*21.))*.012;
+  if(extra.x>2.9&&extra.x<3.1&&p.y<uHips.x+.10)o=draped(o,p);
   return o;
 }`
 const LOOK=`
@@ -77,7 +94,7 @@ void dress(inout vec3 c){
       if(i==0)d=max(uMarks.y-p.y,uMarks.x*step(.1,abs(p.x))*.018-.005-abs(p.z+.003));
       else if(i==1)d=max(p.y-.282,uMarks.z*.016-.005-abs(p.y-.25));
       else d=1.0-p.y;
-      if(i>0||p.y<.79)c=mix(c,uBands[i],smoothstep(-.0012,.0012,d));
+      if(i<4&&(i>0||p.y<.79))c=mix(c,uBands[i],smoothstep(-.0012,.0012,d));
     }else{
       vec2 u=vec2(p.x/.32+.5,(p.y-.785)/.32);bool front=p.z>0.;if(!front)u.x=1.-u.x;
       if(all(greaterThan(u,vec2(.01)))&&all(lessThan(u,vec2(.99)))){
@@ -98,7 +115,7 @@ void dress(inout vec3 c){
 }
 ${FIGURE}`
 
-const v3=()=>new T.Vector3(),v4=(...a)=>new T.Vector4(...a),of=c=>new T.Color(c),V=v3(),Q=new T.Quaternion(),BIG=new T.Vector3(SIZE,SIZE,SIZE)
+const v3=()=>new T.Vector3(),v4=(...a)=>new T.Vector4(...a),of=c=>new T.Color(c),V=v3(),Q=new T.Quaternion()
 // Cloth is a weight on a spring: it lags behind the body and swings back.
 class Swing{
   constructor(stiff,damp,most){Object.assign(this,{stiff,damp,most,at:v3(),speed:v3(),last:v3(),was:v3(),fresh:true})}
@@ -113,15 +130,15 @@ class Swing{
     last.set(x,y,z);this.fresh=false
   }
 }
-/** The whole body of an entry of CAST, without the head. fine: how close its corners lie. */
-export function model(c,fine){const m=new Mesher(fine);shirt(m,c);shorts(m,c);arms(m,c);legs(m,c);if(c.waist)waistcloth(m,c);return m}
+/** The whole body of somebody (see dressed), without the head. fine: how close its corners lie. */
+export function model(c,fine,build){const m=new Mesher(fine);shirt(m,c);shorts(m,c);arms(m,c);legs(m,c);if(c.waist)waistcloth(m,c);if(c.orna)orna(m,c);return m.fit(build)}
 export class Kid{
   constructor(who){
-    const c={...CAST[who.keeper?6+who.team:who.team*3+who.i%3],seed:who.seed||who.i*7+3},{geo,parts}=Mesher.join([model(c,1),model(c,.4)]);this.tris=parts.map(p=>p[1]/3)
+    const c=dressed(who),build=this.build=new Stature(c.build),{geo,parts}=Mesher.join([model(c,1,build),model(c,.4,build)]);this.rise=build.rise;this.size=new T.Vector3().setScalar(SIZE*build.head);this.tris=parts.map(p=>p[1]/3)
     this.q=Float32Array.from({length:NP*4},(_,i)=>i%4===3?1:0);this.d=new Float32Array(NP*4);this.cloth=new Swing(150,12,.075);this.t=Math.random()*9;this.wind=0;this.flap=v4();this.shrug=new T.Vector2()
-    const shape={uQ:{value:this.q},uD:{value:this.d},uCloth:{value:this.cloth.at},uFlap:{value:this.flap},uShrug:{value:this.shrug}},k=c.shirt,S=c.shorts
+    const shape={uQ:{value:this.q},uD:{value:this.d},uCloth:{value:this.cloth.at},uFlap:{value:this.flap},uShrug:{value:this.shrug},uHips:{value:new T.Vector2(build.hip,c.girth)}},k=c.shirt,S=c.shorts
     const look={...shape,tPrint:{value:this.print=print(c,who)},uPrint:{value:of(k.print)},uEdge:{value:of(k.edge)},uStripe:{value:of(k.trim)},uChecks:{value:of(c.gamcha?.[1]||'#fff')},uBands:{value:[S.side||S.band||S.base,c.socks?.band||'#fff',k.band,c.boot?.toe||c.boot?.base||'#fff'].map(of)},uGlove:{value:[c.gloves?.palm||'#fff',c.gloves?.cuff||'#fff'].map(of)},uMarks:{value:v4(S.side?1:0,S.band?(S.long?.46:.495):-1,c.socks?.ring?1:0,0)}}
-    this.material=paint({vertexColors:true,more:{key:'kid',uniforms:look,vertPars:BEND+'varying vec3 vL;varying vec4 vX;',normal:'bones();objectNormal=turned(objectNormal);',vert:'vL=position;vX=extra;transformed=fleshed(position);',fragPars:LOOK,albedo:'dress(diffuseColor.rgb);',lit:'figure(diffuseColor.rgb,vPW,inverseTransformDirection(normal,viewMatrix),toEye,sunShade,what,force,brush)'}})
+    this.material=paint({vertexColors:true,more:{key:'kid',uniforms:look,vertPars:BEND+'attribute vec3 base;varying vec3 vL;varying vec4 vX;',normal:'bones();objectNormal=turned(objectNormal);',vert:'vL=base;vX=extra;transformed=fleshed(position);',fragPars:LOOK,albedo:'dress(diffuseColor.rgb);',lit:'figure(diffuseColor.rgb,vPW,inverseTransformDirection(normal,viewMatrix),toEye,sunShade,what,force,brush)'}})
     const mesh=new T.Mesh(geo,this.material);mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false
     const shade=this.shade=mesh.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});shade.onBeforeCompile=s=>{Object.assign(s.uniforms,shape);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+BEND).replace('#include <begin_vertex>','bones();vec3 transformed=fleshed(position);')};shade.customProgramCacheKey=()=>'kid shade'
     // The drawn outline, the same as round the head: the figure once more, a little fatter and inside out.
@@ -137,9 +154,9 @@ export class Kid{
     mesh.onBeforeRender=(r,s,cam)=>pick(geo,r,cam);ink.onBeforeRender=(r,s,cam)=>pick(rim,r,cam);mesh.onBeforeShadow=()=>geo.setDrawRange(plain[0],plain[1])
     this.head=makeHead(c);this.mesh=new T.Group();this.mesh.add(mesh,this.head.mesh);this.free=()=>{geo.dispose();rim.dispose();ink.material.dispose()}
   }
-  /** Follows the finished rig of an actor. */
-  update(rig,dt){
-    const {p,q}=rig
+  /** Follows the finished rig of an actor. ball: {x,y,z}, what his hands and feet may be busy with. */
+  update(rig,dt,ball){
+    const {p,q}=this.build.fit(rig,ball),REST=this.build.rest
     for(let i=0;i<NP;i++){
       const x=q[i*4],y=q[i*4+1],z=q[i*4+2],w=q[i*4+3],[a,b,c]=REST[i],X=a*SIZE,Y=b*SIZE,Z=c*SIZE,tx=2*(y*Z-z*Y),ty=2*(z*X-x*Z),tz=2*(x*Y-y*X)
       const px=p[i*3]-(X+w*tx+y*tz-z*ty),py=p[i*3+1]-(Y+w*ty+z*tx-x*tz),pz=p[i*3+2]-(Z+w*tz+x*ty-y*tx)
@@ -148,7 +165,14 @@ export class Kid{
     // How far each upper arm points up, seen from the chest.
     const up=(i,k)=>{const x=q[i*4],y=q[i*4+1],z=q[i*4+2],w=q[i*4+3];return k===0?2*(x*y-w*z):k===1?1-2*(x*x+z*z):2*(y*z+w*x)},lift=i=>{const a=-(up(i,0)*up(P.chest,0)+up(i,1)*up(P.chest,1)+up(i,2)*up(P.chest,2));return smooth(-.25,.95,a)}
     this.shrug.set(lift(P.uaL),lift(P.uaR))
-    const h=P.head*3,j=P.head*4;this.head.mesh.matrix.compose(V.set(p[h],p[h+1],p[h+2]),Q.set(q[j],q[j+1],q[j+2],q[j+3]),BIG);this.head.mesh.matrixWorldNeedsUpdate=true
+    const h=P.head*3,j=P.head*4;this.head.mesh.matrix.compose(V.set(p[h],p[h+1],p[h+2]),Q.set(q[j],q[j+1],q[j+2],q[j+3]),this.size);this.head.mesh.matrixWorldNeedsUpdate=true
+    // Long hair falls straight down, but not through the back: there it slides along it.
+    const c0=P.chest*4,X=q[c0],Y=q[c0+1],Z=q[c0+2],W=q[c0+3],bx=-2*(X*Z+W*Y),by=-2*(Y*Z-W*X),bz=-(1-2*(X*X+Y*Y)),k=Math.max(0,.10+by),fall=this.head.hang.set(bx*k,-1+by*k,bz*k).normalize()
+    // Face down his back is level and shows it no way: from the head, which is higher, it falls towards the hips and comes to lie there.
+    if(by>.5){
+      const c=P.chest*3,ax=p[0]-p[c],ay=p[1]-p[c+1],az=p[2]-p[c+2],l=Math.hypot(ax,ay,az)||1,w=smooth(.5,.9,by)*(1-smooth(-.05,.25,ay/l))
+      if(w>0)fall.lerp(V.set(ax/l*.92,-.40,az/l*.92),w).normalize()
+    }
     this.at.set(p[0],p[1],p[2]);const c=P.chest*3,was=this.cloth.last,v=dt>1e-5&&!this.cloth.fresh?Math.min(9,Math.hypot(p[c]-was.x,p[c+2]-was.z)/dt):0
     this.wind+=(v/6-this.wind)*(1-Math.exp(-dt*7));this.t+=dt;this.flap.set(this.t,0,0,.12+this.wind)
     this.cloth.step(p[c],p[c+1],p[c+2],dt)

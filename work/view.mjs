@@ -27,7 +27,7 @@ export class View{
     // plain: a few phones cannot run the lens and show black. They get the picture without it (see draw).
     let plain=false;try{plain=localStorage.getItem('goli-plain')==='1'}catch{}
     this.stage=new Stage(canvas,plain);this.renderer=this.stage.r;this.camera=this.stage.camera
-    this.director=new Director(this.stage);this.director.top=i=>this.actors[i].rig.p[P.head*3+1]+.36*SIZE;this.tmp=new T.Vector3()
+    this.director=new Director(this.stage);this.director.top=i=>this.actors[i].rig.p[P.head*3+1]+.36*SIZE+this.bodies[i].rise.y;this.tmp=new T.Vector3()
     // tall: how much what floats above a player is raised.
     this.tall=.16;this.dark=0;this.actors=[]
     // level: the picture there is now, a place in LEVELS. found: the best one this machine has been able to keep up with.
@@ -68,7 +68,7 @@ export class View{
       let n=0;const scene=this.stage.scene=new T.Scene(),job=build(venue,{scene,stage:this.stage,renderer:this.renderer,venue})
       for(let v=job.next();;v=job.next()){if(v.done){this.world=v.value;break}yield .9*++n/(n+30)}
       this.contacts=new Contacts(96);scene.add(this.contacts.mesh)
-      this.ball=football(scene);this.trail=new Trail(scene);this.wake=new Trail(scene);this.wake.wide=.2
+      this.ball=football(scene);this.trail=new Trail(scene);this.wake=new Trail(scene);this.trick=null;this.mark={shot:true,perfect:true}
       this.sel=new T.Group();this.sel.add(ring(.42,.58,0x2b1320,.018),ring(.45,.55,0xffd21f,.024));scene.add(this.sel)
       this.target=new T.Group();this.target.add(ring(.33,.45,0xffe95d,.032));scene.add(this.target)
       this.director.boards=this.world.boards||null;this.director.room=this.world.room||roomy();this.names='';this.scene=scene;yield
@@ -77,7 +77,7 @@ export class View{
       for(const b of this.bodies||[]){this.scene.remove(b.mesh);b.dispose()}
       const make=this.world.body||makeBody,all=game.players;this.names='';this.actors=all.map(p=>new Actor(p));this.bodies=[]
       for(const [i,p] of all.entries()){
-        const b=make({team:p.team,keeper:!!p.gk,i,name:p.name,number:p.gk?1:2+i%(game.n||3)*4,seed:i*7+3})
+        const b=make({team:p.team,keeper:!!p.gk,i,name:p.name,number:p.gk?1:2+i%(game.n||3)*4})
         this.bodies.push(b);this.scene.add(b.mesh);yield
       }
       this.names=names
@@ -106,7 +106,7 @@ export class View{
   setNight(on){this.dark=on?1:0}
   project(x,y,z){const p=this.tmp.set(x,y,z).project(this.camera);return [(1+p.x)*this.w/2,(1-p.y)*this.h/2]}
   /** A point just over somebody's hair, wherever his head is. */
-  crown(p){const r=this.actors[p.i]?.rig;return r?this.tmp.set(r.p[6],r.p[7]+.42,r.p[8]):null}
+  crown(p){const r=this.actors[p.i]?.rig;return r?this.tmp.set(r.p[6],r.p[7]+.42+this.bodies[p.i].rise.y,r.p[8]):null}
   draw(dt,t,wide){
     const {game,world,stage}=this,{b,user}=game,g=dt*(game.speed??1)
     this.hour=world.fade(this.dark,dt);Object.assign(this.shown||={},{hour:this.hour});this.lens(world.lens(this.hour))
@@ -115,14 +115,16 @@ export class View{
       // Not in the scene behind the menu (menu-scene.mjs). There an actor also says himself where he looks.
       if(p.away){body.mesh.visible=false;continue}
       const rig=a.update(game,t,p,g),e=a.eyes
-      body.update(rig,g);const turn=Math.atan2(b.x-p.x,b.z-p.z)-p.angle;body.express(a.mood,dt,e?e[0]:Math.sin(turn),e?e[1]:Math.max(-1,Math.min(1,(b.y-1.2)*.4)));body.night(this.hour)
+      body.update(rig,g,b);const turn=Math.atan2(b.x-p.x,b.z-p.z)-p.angle;body.express(a.mood,dt,e?e[0]:Math.sin(turn),e?e[1]:Math.max(-1,Math.min(1,(b.y-1.2)*.4)));body.night(this.hour)
       body.mesh.visible=!this.director.blocks(p,i)
     }
-    this.moveBall(g,b)
+    this.moveBall(g,b,game)
     this.marks(t,game,user,b);this.shade();world.update(dt,t,game,this.camera)
     this.director.update(dt,t,game,wide);this.trail.update(g,b,this.camera)
-    // Whoever runs faster for a while (burst) draws the same strokes behind his heels.
-    const q=game.owner,fast=q?.burst>0&&Math.hypot(q.vx,q.vz)>3&&!game.duel;this.wake.update(g,fast?{x:q.x,y:.24,z:q.z,shot:true,perfect:true}:NONE,this.camera)
+    // Whoever runs faster for a while (burst) draws the same strokes behind his heels, and the ball does when a perfect press has won him a skill move.
+    const q=game.owner,fast=q?.burst>0&&Math.hypot(q.vx,q.vz)>3&&!game.duel,u=game.duel,trick=u?.kind!=='shot'&&u?.done>=0&&u.human[u.win]&&u.grade[u.win]==='perfect',w=this.wake
+    if(trick!==this.trick){this.trick=trick;w.clear();w.life=trick?.62:.34;w.wide=trick?.145:.2}
+    w.update(trick?dt:g,trick||fast?Object.assign(this.mark,trick?{x:b.x,y:b.y,z:b.z}:{x:q.x,y:.24,z:q.z}):NONE,this.camera)
     stage.render(dt,t)
     if(!this.seen&&!stage.plain&&dt){this.seen=true;if(stage.dark())try{localStorage.setItem('goli-plain','1');location.reload()}catch{}}
   }
@@ -130,8 +132,12 @@ export class View{
     const s=this.stage;s.aperture=l.aperture;s.bloom=l.bloom;s.exposure=l.exposure;s.vignette=l.vignette;s.sat=l.sat;s.contrast=l.contrast;s.ink=l.ink;s.tint.set(...l.tint);s.shadowTint.set(...l.shade)
     this.director.lensed?.(s)
   }
-  moveBall(dt,b){
+  moveBall(dt,b,game){
     const {ball,roll}=this;ball.position.set(b.x,b.y,b.z)
+    // The head of a taller one is higher than the moves know, and that of a small one lower: a ball at a head goes along with it.
+    if(b.y>.9)for(const [i,a] of this.actors.entries()){
+      const h=a.rig.p,o=this.bodies[i].rise,k=Math.max(0,Math.min(1,(.95-Math.hypot(b.x-h[6],b.y-h[7]-.22,b.z-h[8]))/.6));if(k&&!game.players[i].away)ball.position.addScaledVector(o,k*k*(3-2*k))
+    }
     // It rolls without slipping on the ground. In flight it keeps the turn it left the foot with.
     const up=b.y>R+.003
     if(!up||!this.flying){

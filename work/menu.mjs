@@ -303,7 +303,7 @@ export class AudioFX{
     }
     for(let i=0;i<7;i++)if(at+i*.48>=0&&at+i*.48<length)this.dhol(at+i*.48,i%2===0,.42)
   }
-  // ---- Duels: the world as if under water, a heart beating, a wheel that ticks, and a rush of air that is loudest at the perfect moment.
+  // ---- Duels: the world as if under water, a heart beating, three notes that climb, 3, 2, 1, and a rush of air that is loudest at the perfect moment.
   muffle(on){
     if(!this.ctx)return
     const t=this.ctx.currentTime;this.dull.frequency.cancelScheduledValues(t);this.dull.frequency.setTargetAtTime(on?340:2e4,t,on?.05:.16);this.world.gain.setTargetAtTime(on?.6:1,t,.08)
@@ -313,13 +313,13 @@ export class AudioFX{
   heart(seconds){for(let at=.05;at<seconds;at+=.5){this.tone(74,38,.17,1.5,at);this.tone(66,34,.2,1.05,at+.16)}}
   /** seconds: how long there is nothing to do yet but wait. */
   duelStart(seconds){this.muffle(true);this.near(()=>this.heart(seconds))}
-  /** seconds: from now to the perfect moment. clicks: when the hand of the wheel passes a spoke. All of it stops with the press. */
-  duelWheel(seconds,clicks){
+  /** seconds: from now to the perfect moment. marks: when the ball rolls over 3, 2 and 1, evenly before it. All of it stops with the press. */
+  duelBar(seconds,marks){
     if(!this.on||!this.ctx)return
     const turn=this.turn=this.ctx.createGain();turn.connect(this.master)
     this.near(()=>{
       const l=Math.min(.95,seconds);this.heart(seconds);this.hiss(l+.06,260,.34,seconds-l,{q:1.1,rise:l,to:3400});this.tone(150,620,l,.1,seconds-l,'triangle')
-      for(const at of clicks){this.hiss(.018,3100,.42,at,{q:2.2,rise:.001});this.tone(1250,900,.02,.12,at,'triangle')}
+      for(const [i,at] of marks.entries()){const f=[523,587,659][i+3-marks.length];this.hiss(.02,3100,.4,at,{q:2.2,rise:.001});this.tone(f,f,.13,.42,at,'triangle');this.tone(f*2,f*2,.09,.14,at)}
     },turn)
   }
   duelPress(grade){
@@ -330,14 +330,18 @@ export class AudioFX{
       else{this.tone(233,150,.16,.8,0,'triangle');this.hiss(.04,700,.5,0,{rise:.001})}
     })
   }
-  duelDone(won){
+  /** ace: he won it with a perfect press, and not with a shot, which has a noise of its own. */
+  duelDone(won,ace=false){
     this.muffle(false)
     this.near(()=>{
       this.tone(104,34,.34,1.9);this.hiss(.07,420,1.1,0,{type:'lowpass',rise:.002})
-      if(won){for(const [at,deep] of [[.1,1],[.22,0],[.34,1]])this.dhol(at,deep,.6);if(!this.take('react',.6,{offset:.08,rise:.1,length:1.5,tail:.7}))this.voices(240,370,.8,1.1,.08)}
+      if(won){for(const [at,deep] of [[.1,1],[.22,0],[.34,1]])this.dhol(at,deep,.6);if(!this.take('react',ace?.95:.6,{offset:.08,rise:.1,length:1.5,tail:.7}))this.voices(240,370,.8,1.1,.08)
+        if(ace&&!this.take('cheer',.8,{offset:.45,rise:.15,tail:1}))this.claps(1.6,.5,.4)}
       else{this.tone(294,247,.2,.36,.08,'triangle');this.tone(220,147,.42,.4,.26,'triangle')}
     })
   }
+  /** One note for each star of a skill move, higher every time, just as they come up (duel-hud.mjs). */
+  stars(n){this.near(()=>{for(let i=0;i<n;i++){const f=[784,880,988,1175,1568][i],at=.12+i*.08;this.tone(f,f,.2,.3,at,'triangle');this.tone(f*2,f*2,.12,.1,at)}})}
   // The pea inside is what makes a whistle shake.
   whistle(offset,length){
     if(!this.on||!this.ctx)return

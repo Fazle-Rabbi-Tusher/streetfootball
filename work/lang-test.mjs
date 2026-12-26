@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {spawn} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
+import {CAST} from './cast.mjs'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 fs.mkdirSync('snapshots',{recursive:true})
 const runs=part=>!process.argv[2]||process.argv[2]===part
@@ -159,11 +160,12 @@ try{
     await press(p,'#play');await ready(p);await p.waitForTimeout(500);await freeze(p);await p.waitForTimeout(80)
     await check(p,at('kick-off'));await apart(p,HUD,at('match'));await shot(p,name+'-match')
     // Every player's name.
-    const names=await p.evaluate(()=>{const g=checkGame.game,old=g.user.name,out=[];for(const n of ['Tusher','Tazbi','Papon','Dip','Abdur','Omar','Rizvy','Farhan','Adnan','Ayon','Anik','Humayun']){g.user.name=n;out.push(n)};g.user.name=old;return out})
+    const names=Object.keys(CAST),old=await p.evaluate(()=>checkGame.game.user.name)
     if(name==='pc')for(const n of names){
       await p.evaluate(n=>{checkGame.game.user.name=n},n)
       await p.waitForFunction(()=>/^[\u0980-\u09ff]+$/.test(document.querySelector('#name').textContent))
     }
+    await p.evaluate(n=>{checkGame.game.user.name=n},old)
     // Without the ball, in all four phone layouts and three sizes.
     await p.evaluate(()=>{const g=checkGame.game;g.phase='play';g.owner=g.team(1)[0];Object.assign(g.b,{x:g.user.x+6,y:.13})})
     for(const l of touch?[0,1,2,3]:[0])for(const s of [0,1,2]){

@@ -1,12 +1,14 @@
 // The camera. In play it follows the ball with the view the player chose. In a duel it cuts in low and close, always from the
 // side of the person who plays: over the shoulder of his shooter, close in front of his goalkeeper. It sees the match, never changes it.
 import * as T from 'three'
-import {clamp,X,Z,K} from './match.mjs'
+import {clamp,X,Z,K,MOUTH} from './match.mjs'
 import {LiveCamera} from './camera.mjs'
+import {skill,flipped} from './skills.mjs'
 
 const {sin,cos,abs,sign,hypot,exp,min,max}=Math
 const ease=(a,b,v)=>{const k=clamp((v-a)/(b-a),0,1);return k*k*(3-2*k)},mix=(a,b,k)=>a+(b-a)*k
-const IN=.17,OUT=.5 // seconds from the play into a scene, and back
+const IN=.17,OUT=.5,NONE={} // seconds from the play into a scene, and back; and a move that has no wishes for the camera
+const AFTER=.3 // so many seconds after the strike the camera leaves the player's own shooter and goes to the goal
 // How the celebrations are filmed: from how far, from how high, how high the camera looks, and how many metres of the pitch are seen across an upright screen.
 // Those in ALL are about everybody who takes part.
 const PARTY={knee:[4.6,.95,.92,2],flip:[5,1.05,1.2],wheel:[5.4,1.05,1.05,2.7],snake:[4.9,1.15,1.05,2],drum:[5,1.35,1,2.1],kite:[4.8,1,1.12],boat:[5,1.35,.72,2.8],rickshaw:[5.6,1.35,.95,2.4],listen:[4.5,1.05,1.08,2.1],spin:[4.8,.95,1.15],huddle:[4.7,1.5,1,1.95],photo:[4.6,1.15,.95,2.35]},ALL=['boat','rickshaw','huddle','photo']
@@ -65,8 +67,9 @@ export class Director{
     if(u&&(!s||s.u.id!==u.id))this.open(u,game)
     else if(u)this.scene.u=u
     if(!this.scene)return false
-    const last=!u||u.t>u.end-OUT&&game.phase!=='goal'
-    this.k=clamp(this.k+(last?-dt/OUT:dt/IN),0,1)
+    // It leaves the scene only once that is decided, and a goal not before the ball is in the net.
+    const last=!u||u.done>=0&&u.out!=='goal'&&u.t>u.end-OUT&&game.phase!=='goal'
+    this.k=clamp(this.k+(last?-dt/OUT:dt/IN),0,1);this.scene.back=last
     if(u)this.frame(u,game,dt)
     if(!u&&!this.k)this.scene=null
     return true
@@ -101,14 +104,20 @@ export class Director{
       const k=clamp(out/(abs(c)-sign(c)*t||1),0,.68);p.y=max(p.y,(w.h+.06-.1*k)/(1-k)*ease(-.5,-.1,out))
     }
   }
-  /** Whether somebody stands in front of what a scene is about, or large and blurred before the lens. He is left out until the next cut. */
+  /**
+   * Whether somebody stands in front of what a scene is about, or large and blurred before the lens. He is left out until the next cut,
+   * and on the way back to the play until he is no longer in front of it.
+   */
   blocks(p,i){
-    const s=this.scene;if(!s||this.k<.5||(s.star?p===s.star||p.part>3&&p.part!==17:i===s.u.d||i===s.u.a&&!(s.u.kind==='shot'&&s.part>0)))return false
-    if(s.gone?.has(i))return true
+    const s=this.scene;if(!s||this.k<.5&&(s.star||!s.back||!this.k)||(s.star?p===s.star||p.part>3&&p.part!==17:i===s.u.d||i===s.u.a&&!(s.u.kind==='shot'&&s.part>0)))return false
+    if(s.gone?.has(i)&&this.k>=.5)return true
     // A tackle is between two. Whoever is as near as that would only crowd the picture.
-    if(!s.star&&s.u.kind!=='shot'&&hypot(p.x-s.cx,p.z-s.cz)<2.1){(s.gone||=new Set()).add(i);return true}
+    if(!s.star&&this.k>=.5&&s.u.kind!=='shot'&&hypot(p.x-s.cx,p.z-s.cz)<2.1){(s.gone||=new Set()).add(i);return true}
     const c=this.camera.position,dx=this.to.x-c.x,dz=this.to.z-c.z,k=((p.x-c.x)*dx+(p.z-c.z)*dz)/(dx*dx+dz*dz)
-    const off=hypot(p.x-c.x-dx*k,p.z-c.z-dz*k),far=hypot(dx,dz),hides=k>-.1&&(s.star?k<.78&&off<.45+k*.3:k<1.04&&off<(k<.72?.35+k*far*.6:.5+k*.62))
+    const off=hypot(p.x-c.x-dx*k,p.z-c.z-dz*k),far=hypot(dx,dz)
+    // The higher the camera is again, the more it looks over his head.
+    if(this.k<.5)return k>-.1&&k<.93&&(off<.42+.5*k&&c.y+(this.to.y-c.y)*max(0,k)<1.85||hypot(p.x-c.x,p.z-c.z)<1.7&&c.y<2)
+    const hides=k>-.1&&(s.star?k<.78&&off<.45+k*.3:k<1.04&&off<(k<.72?.35+k*far*.6:.5+k*.62))
     // Friends who jump round a scorer come and go; in a duel nobody pops back into the picture.
     if(hides&&!s.star)(s.gone||=new Set()).add(i)
     return hides
@@ -121,31 +130,46 @@ export class Director{
   frame(u,game,dt){
     const s=this.scene,a=game.players[u.a],d=game.players[u.d],b=game.b,me=u.human[0]&&(!u.human[1]||a.team===game.side)?0:1
     // A first-time shot has left the foot already when its scene begins, so the camera goes to the goal at once.
-    const part=u.done>0?2:u.kind==='shot'?u.from>=1?1:u.cut:0,cut=part!==s.part;s.part=part;if(cut)s.gone=null
+    // It stays behind a shooter of mine until the ball is well on its way, so that the strike and the bend of the ball are seen.
+    const part=u.done>0?2:u.kind==='shot'?u.from>=1?1:me?u.cut:+(u.t>u.beat[0]+AFTER):0,cut=part!==s.part;s.part=part;if(cut)s.gone=null
     this.soft=.4
     // A narrow picture sees less to the sides, so the camera stands further away; on an upright phone no further than the two of them need.
     const see=this.camera.aspect,wide=see<1?1.12/see:max(1,1.5/see)
     // A goalkeeper at full stretch is wider than two who stand face to face.
     if(u.kind==='shot')this.shot(u,game,a,d,b,me,part,cut,see<1&&part?wide*1.16:wide,dt)
     else this.tackle(u,a,d,b,me,part,cut,wide,dt)
-    if(u.done<0&&(u.kind!=='shot'||part===me))this.beside(u,a,d,b,me,cut)
     // Never through the ground, the wall behind or the stands in front.
     const p=this.at,r=this.room;p.x=clamp(p.x,-r.x,r.x);p.z=clamp(p.z,-r.far,r.near);p.y=max(.22,p.y);this.over()
     // Sharp is what the scene is about: the one with the ball, then the glove and the ball, or the player's own goalkeeper.
     const q=u.kind!=='shot'?this.to:part===0?a:me?d:this.to;this.sharpAt=hypot(p.x-q.x,p.y-.8,p.z-q.z)
   }
-  // While the player has to press his wheel stands beside his own man, away from the other one or from the ball that comes (wheel: -1 on the
-  // left of the picture, 1 on the right). The picture makes room for it there.
-  beside(u,a,d,b,me,cut){
-    const s=this.scene,p=this.at,q=this.to,dx=q.x-p.x,dz=q.z-p.z,l=hypot(dx,dz)||1,rx=-dz/l,rz=dx/l
-    if(cut||!s.wheel){const m=me?d:a,o=u.kind==='shot'&&me?b:me?a:d;s.wheel=sign((m.x-o.x)*rx+(m.z-o.z)*rz)||-1}
-    this.wheel=s.wheel;if(this.camera.aspect<1)return
-    const k=s.wheel*l*.07;p.x+=rx*k;p.z+=rz*k;q.x+=rx*k;q.z+=rz*k
-  }
   /** How far outside of its room the camera would be at this place, in metres. */
   outside(x,z){const r=this.room;return max(0,abs(x)-r.x)+max(0,-r.far-z)+max(0,z-r.near)}
+  /** From 0 to 1: how much a goal is in the way when the camera looks from (x,z) to (tx,tz). From this side of the goal line it never is. */
+  behind(x,z,tx,tz){
+    const r=this.room,s=sign(x);x=clamp(x,-r.x,r.x);z=clamp(z,-r.far,r.near)
+    const c=x*s-X+.12,t=max(0,X-tx*s),k=t/(t+c);if(c<=0)return 0
+    return ease(.25,0,abs(tz+(z-tz)*k)-MOUTH-.15-.3*(1-k)*hypot(x-tx,z-tz))*ease(0,.15,c)
+  }
   /** 1, or -1 when the other side of (x,z) has the room that this one (dx,dz: the way to the camera) lacks. */
   side(x,z,dx,dz){return this.outside(x+dx,z+dz)>this.outside(x-dx,z-dz)+.9?-1:1}
+  /** The same for two at the ball: also when a goal is there, and the camera would have to go a long way round to see past it. */
+  clearer(x,z,dx,dz){const way=Math.atan2(dx,dz),l=hypot(dx,dz),lack=s=>this.outside(x+dx*s,z+dz*s)+abs(this.detour(x,z,way+(s<0?Math.PI:0),l));return lack(1)>lack(-1)+.9?-1:1}
+  /** By how much the way from (x,z) to the camera has to turn, at the least, so that no goal is in between. was: a turn that it would rather keep. */
+  detour(x,z,way,far,was=0){
+    const at=a=>[x+sin(way+a)*far,z+cos(way+a)*far],home=this.outside(...at(0));let best=0,least=Infinity
+    for(let i=0;i<41;i++){
+      const a=(i%2?-1:1)*Math.ceil(i/2)*.08,p=at(a),cost=abs(a)+.3*abs(a-was)+2*max(0,this.outside(...p)-home)+4*this.behind(...p,x,z)
+      if(cost<least){least=cost;best=a}
+      if(!i&&cost<1e-6)break
+    }
+    return best
+  }
+  /** That way, turned so. s.past: by how much it is at the moment. */
+  past(x,z,way,far,cut,dt){
+    const s=this.scene,a=this.detour(x,z,way,far,cut?0:s.past)
+    s.past=cut?a:s.past+clamp((a-s.past)*(1-exp(-dt*6)),-1.6*dt,1.6*dt);return way+s.past
+  }
   // Two kids and the ball: from the side, so that both and the ball between them are seen, nearer to the one the player controls.
   tackle(u,a,d,b,me,part,cut,wide,dt){
     const s=this.scene
@@ -153,28 +177,37 @@ export class Director{
     const high=max(1.9,this.top?max(this.top(u.a),this.top(u.d)):0);s.high=cut?high+(part?.25:0):s.high+(high-s.high)*(1-exp(-dt*(high>s.high?14:4)));const up=min(.9,s.high-1.9)
     if(part<2){
       let ux=d.x-a.x,uz=d.z-a.z;const l=hypot(ux,uz)||1;ux/=l;uz/=l
-      // Of the two sides take the one the camera is on already. It is chosen once.
-      if(cut){const nx=-uz,nz=ux;s.sx=sign(nx*(s.px-u.x)+nz*(s.pz-u.z))||1;s.sx*=this.side(u.x,u.z,nx*s.sx*4.4*wide,nz*s.sx*4.4*wide);s.ax=ux;s.az=uz;s.cx=(a.x+d.x)/2;s.cz=(a.z+d.z)/2}
+      // Of the two sides take the one on which the winner will come past (see meet() in duel.mjs). It is chosen once.
+      if(cut){const nx=-uz,nz=ux;s.sx=u.nx===undefined||u.nx===u.nz?sign(nx*(s.px-u.x)+nz*(s.pz-u.z))||1:flipped(u)?1:-1;s.sx*=this.clearer(u.x,u.z,nx*s.sx*4.4*wide,nz*s.sx*4.4*wide);s.ax=ux;s.az=uz;s.cx=(a.x+d.x)/2;s.cz=(a.z+d.z)/2}
       const f=1-exp(-dt*7);s.ax+=(ux-s.ax)*f;s.az+=(uz-s.az)*f;s.cx+=((a.x+d.x)/2-s.cx)*f;s.cz+=((a.z+d.z)/2-s.cz)*f
       const m=hypot(s.ax,s.az)||1,ex=s.ax/m,ez=s.az/m,nx=-ez*s.sx,nz=ex*s.sx
       // A slow push in until the beat, drifting past the shoulder of the player's man.
-      const go=clamp((u.t-u.from)/(u.beat[0]-u.from),0,1.2),far=mix(4.6,3.8,ease(0,1.1,go))*wide*(1+up*.3),side=(me?1:-1)*mix(.62,.3,go)
-      this.at.set(s.cx+(nx+ex*side)*far,mix(1.05,.72,go)*mix(1,1.25,wide-1),s.cz+(nz+ez*side)*far);this.to.set(s.cx,.85+up*.5,s.cz)
+      const go=clamp((u.t-u.from)/(u.beat[0]-u.from),0,1.2),far=mix(4.9,4.05,ease(0,1.1,go))*wide*(1+up*.3),side=(me?1:-1)*mix(.62,.3,go)
+      const r=far*hypot(1,side),way=this.past(s.cx,s.cz,Math.atan2(nx+ex*side,nz+ez*side),r,cut,dt)
+      this.at.set(s.cx+sin(way)*r,mix(1.05,.72,go)*mix(1,1.25,wide-1),s.cz+cos(way)*r);this.to.set(s.cx,.76+up*.5,s.cz)
       this.fov=36;this.roll=(me?1:-1)*s.sx*mix(.02,.07,go)
       return
     }
-    // The verdict: across the line of the two, so that neither covers the other when they go past each other, and a little from the
-    // winner's front. The camera stays on its side of them if it can.
-    const w=u.win?d:a,o=u.win?a:d
+    // The move that ends it. The camera stays on its side of the two and swings slowly round in front of the winner, while it goes along with
+    // him, the ball and, at first, the other one.
+    const w=u.win?d:a,o=u.win?a:d,cam=skill(u).cam||NONE,t=u.t-u.done
     if(cut){
-      let lx=o.x-w.x,lz=o.z-w.z,l=hypot(lx,lz);const f=hypot(w.fx,w.fz)||1,fx=w.fx/f,fz=w.fz/f;if(l<.3){lx=fx;lz=fz;l=1}
-      let nx=-lz/l,nz=lx/l;if(nx*(this.at.x-w.x)+nz*(this.at.z-w.z)+1.6*(nx*fx+nz*fz)<0){nx=-nx;nz=-nz}
-      const k=this.side(w.x,w.z,nx*4*wide,nz*4*wide);nx*=k;nz*=k
-      s.mx=nx*.9+fx*.43;s.mz=nz*.9+fz*.43;l=hypot(s.mx,s.mz)||1;s.mx/=l;s.mz/=l;s.cx=w.x;s.cz=w.z
+      let nx=-u.nz,nz=u.nx;if(nx===undefined||!hypot(nx,nz)){nx=-w.fz;nz=w.fx}
+      if(nx*(this.at.x-w.x)+nz*(this.at.z-w.z)<0){nx=-nx;nz=-nz}
+      const k=this.clearer(w.x,w.z,nx*4.4*wide,nz*4.4*wide);nx*=k;nz*=k
+      // way: where it stands round the winner, 0 straight ahead of him. It ends nearer to his front.
+      s.way=Math.atan2(nx,nz);const front=Math.atan2(u.nx*(u.win?-1:1),u.nz*(u.win?-1:1)),off=Math.atan2(sin(s.way-front),cos(s.way-front));s.turn=-sign(off)
+      // With a goal on that side it goes round behind him instead, and sees what he sees.
+      const end=k=>{const x=w.x+sin(front)*1.6,z=w.z+cos(front)*1.6,g=s.way+s.turn*k*(cam.to??.8),l=(cam.far??4.2)*wide;return this.behind(x+sin(g)*l,z+cos(g)*l,x,z)}
+      if(end(1)>end(-1)+.3)s.turn=-s.turn
+      s.cx=(w.x+o.x)/2;s.cz=(w.z+o.z)/2;s.hi=0
     }
-    const f=1-exp(-dt*9);s.cx+=(mix(w.x,o.x,.3)-s.cx)*f;s.cz+=(mix(w.z,o.z,.3)-s.cz)*f
-    const far=mix(3.6,4.3,ease(0,1,u.t-u.done))*wide*(1+up*.3)
-    this.at.set(s.cx+s.mx*far,.55,s.cz+s.mz*far);this.to.set(s.cx,.97+up*.5,s.cz);this.fov=38;this.roll=-.05
+    const all=ease(.15,.8,t),share=mix(.4,cam.share??.12,all),bx=b.x-w.x,bz=b.z-w.z,bl=hypot(bx,bz),near=min(1,1.5/(bl||1))*.35,f=1-exp(-dt*mix(7,11,all))
+    s.cx+=(w.x+(o.x-w.x)*share+bx*near-s.cx)*f;s.cz+=(w.z+(o.z-w.z)*share+bz*near-s.cz)*f
+    // A ball over their heads stays in the picture.
+    const air=max(0,b.y-1.15);s.hi+=(air-s.hi)*(1-exp(-dt*(air>s.hi?12:4)));const lift=max(up*.5,s.hi*.42)
+    const go=ease(0,1.5,t),far=(cam.far??mix(3.75,4.2,go))*wide*(1+lift*.42),way=this.past(s.cx,s.cz,s.way+s.turn*mix(cam.from??.12,cam.to??.8,go),far,cut,dt)
+    this.at.set(s.cx+sin(way)*far,mix(cam.low??.5,.78,go),s.cz+cos(way)*far);this.to.set(s.cx,mix(.84,.9,go)+lift,s.cz);this.fov=37;this.roll=-.045*s.turn*(1-go*.6)
   }
   shot(u,game,a,d,b,me,part,cut,wide,dt){
     const s=this.scene,gx=a.dir*X // the goal he shoots at
@@ -187,9 +220,10 @@ export class Director{
         const back=mix(3.5,2.8,go)*wide;this.at.set(s.cx-ux*back+nx*1.2,mix(1.45,1.08,go),s.cz-uz*back+nz*1.2);this.to.set(s.cx+ux*2.6,.88,s.cz+uz*2.6);this.soft=.13;this.fov=41;this.roll=-.03*s.sx
       }else{
         // The other one winds up: from the front, from below. So near to the goal that there is no room in front of him, from the side: that of the nearer post.
-        if(cut)s.flank=abs(a.x+(ux*3.65-uz*s.sx*1.5)*wide)>this.room.x+.3?sign(a.z)||s.sx:0
+        // The same when it would look from beside the goal through its net.
+        if(cut){const x=a.x+ux*3.65*wide-uz*s.sx*1.5,z=a.z+uz*3.65*wide+ux*s.sx*1.5;s.flank=abs(a.x+(ux*3.65-uz*s.sx*1.5)*wide)>this.room.x+.3||abs(z)>MOUTH-.3&&this.behind(x,z,a.x,a.z)>.3?sign(a.z)||s.sx:0}
         const front=mix(4.3,3.65,go)*wide,out=min(2.3*wide,max(.3,this.room.x-abs(s.cx)))
-        if(s.flank)this.at.set(s.cx+a.dir*out,mix(.6,.38,go),s.cz+s.flank*Math.sqrt(max(1,front*front-out*out)))
+        if(s.flank){const l=s.flank*Math.sqrt(max(1,front*front-out*out)),r=hypot(out,l),way=this.past(s.cx,s.cz,Math.atan2(a.dir*out,l),r,cut,dt);this.at.set(s.cx+sin(way)*r,mix(.6,.38,go),s.cz+cos(way)*r)}
         else this.at.set(s.cx+ux*front+nx*1.5,mix(.6,.38,go),s.cz+uz*front+nz*1.5)
         this.to.set(s.cx,.95,s.cz);this.fov=36;this.roll=.06*(s.flank?-s.flank*a.dir:s.sx)
       }

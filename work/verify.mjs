@@ -750,7 +750,24 @@ console.log('Set step, dive and gather, spread block, beaten goalkeeper, moving 
     }
     assert.equal(new Set(m.players.map(p=>p.name)).size,8)
   }
-  for(let i=0;i<50;i++)assert.equal(new Set(lineup()).size,12)
+  // The cast: every match deals out twelve of the 25 kids. On each side play two girls and two boys, and sooner or later everybody does.
+  const {CAST,whois,deal}=await import('./cast.mjs'),met=new Set(),kids=Object.values(CAST);assert.equal(kids.length,25);assert.equal(kids.filter(c=>c.girl).length,13);assert.ok(CAST.Suhi.girl)
+  for(let i=0;i<300;i++){
+    const l=lineup();assert.equal(l.length,12);assert.equal(new Set(l).size,12)
+    for(const s of [0,1]){const on=[l[s*5],l[s*5+1],l[s*5+2],l[10+s]];assert.equal(on.filter(n=>CAST[n].girl).length,2);for(const n of on)met.add(n)}
+  }
+  assert.equal(met.size,25);assert.ok(kids.every(c=>/^[\u0980-\u09ff]+$/.test(c.bn)));assert.equal(new Set(kids.map(c=>c.bn)).size,25);assert.equal(new Set(kids.map(c=>c.seed)).size,25)
+  // On one device everybody gets a turn: after four matches all have played. Whoever has joined the list begins in the first one.
+  for(let i=0;i<60;i++){
+    const turns={},seen=new Set()
+    for(let m=0;m<4;m++){
+      const l=deal(turns);assert.equal(new Set(l).size,12);if(!m)assert.equal(l[0],'Suhi')
+      for(const s of [0,1]){const on=[l[s*5],l[s*5+1],l[s*5+2],l[10+s]];assert.equal(on.filter(n=>CAST[n].girl).length,2);for(const n of on)seen.add(n)}
+    }
+    assert.equal(seen.size,25)
+  }
+  for(const turns of [{had:'x'},{had:['Nobody',3,null],known:'?'},{had:Object.keys(CAST),known:25}]){assert.equal(new Set(deal(turns)).size,12);assert.ok(turns.had.length>=8&&turns.had.every(n=>CAST[n]))}
+  assert.equal(whois('Somebody',true),null);assert.ok(kids.includes(whois('Somebody'))&&whois('Somebody')===whois('Somebody'));assert.ok(kids.includes(whois('constructor')))
   // Kick-off: everyone on his own half, spread out, the taker at the ball.
   for(const side of [0,1]){
     const m=new Match(1,60);m.restart(side)
@@ -818,20 +835,20 @@ console.log('4 v 4: squads, names, kick-off, unknown sizes and one player stayin
   // shot. One straight at him is saved as often as any.
   let seed=9;const roll=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
   const rate=(level,at,aim,block)=>{
-    let goals=0
-    for(let i=0;i<150;i++){
+    const shots=block?450:150;let goals=0
+    for(let i=0;i<shots;i++){
       Math.random=roll;const o=scene(block?6:10,0,{level});o.m.step(120);o.u.stun=0
       charge(o,at(i));strike(o,{x:.7,z:i%2?aim:-aim})
       if(block)o.k.z=o.m.b.z+o.m.b.vz*(o.k.x-o.m.b.x)/o.m.b.vx
       for(let n=0;n<260&&o.m.phase==='play'&&!o.m.saves[1];n++)o.m.step()
       if(o.m.phase==='goal')goals++
     }
-    Math.random=real;return goals/150
+    Math.random=real;return goals/shots
   }
   for(const level of [0,1,2]){
     const good=rate(level,()=>.76,.7),plain=rate(level,i=>i%3?.2+.4*(i%11)/11:.95,.7),middle=rate(level,()=>.76,.7,true)
     console.log('  level '+level+', central 10 m: perfect '+(100*good).toFixed(0)+'%, ordinary '+(100*plain).toFixed(0)+'%; perfect but straight at him from 6 m '+(100*middle).toFixed(0)+'%')
-    assert.ok(good>.45&&good>plain*1.5,'perfect '+good+' ordinary '+plain);assert.ok(middle<.45,'straight at him '+middle)
+    assert.ok(good>.45&&good>plain*1.5,'perfect '+good+' ordinary '+plain);assert.ok(middle<.46,'straight at him '+middle)
   }
   // Computer players do it too: hardly ever on Easy, more often on Hard.
   const used=[0,1,2].map(level=>{

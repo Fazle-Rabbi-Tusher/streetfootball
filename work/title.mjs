@@ -8,18 +8,19 @@ import fs from 'node:fs'
 import {chromium} from 'playwright-core'
 const [only,look,dark]=process.argv.slice(2),W=1600,H=900
 // at: how many steps of 1/60 s into the scene. from, to: where he starts and which way he runs. yaw: from which side the camera sees
-// him, 0 is from the front. size: his part of the height. foe: where the other one starts, seen from him. shot: he shoots, in slow motion.
-// bike: a bicycle kick. fov, low, high: the lens, how high the camera stands and how much further up it looks. soft: how much is out of focus behind him.
+// him, 0 is from the front. size: his part of the height. foe: where the other one starts, seen from him. shot: he shoots, in slow motion:
+// which of the shots it is (moves-shots.mjs).
+// bike: a bicycle kick. who: the one with the ball and the one behind (cast.mjs). fov, low, high: the lens, how high the camera stands and how much further up it looks. soft: how much is out of focus behind him.
 const SCENES=[
-  {at:32,from:[-3,1],to:[.35,1],yaw:-.4,size:.66,foe:[-1.1,-1.5]},
-  {at:62,from:[4,1],to:[1,0],yaw:-.95,size:.66,foe:[-3.4,-1.5],shot:true},
-  {at:56,from:[-3,0],to:[.35,1],yaw:-.4,size:.66,foe:[-1.1,-1.5]},
-  {at:62,from:[4,1],to:[1,0],yaw:-.95,size:.66,foe:[-3.4,-1.5],shot:true}
+  {at:32,from:[-3,1],to:[.35,1],yaw:-.4,size:.66,foe:[-1.1,-1.5],who:['Mim','Tazbi']},
+  {at:12,from:[4,1],to:[1,0],yaw:-.95,size:.66,foe:[-3.4,-1.5],shot:61,who:['Rizvy','Lamia']},
+  {at:56,from:[-3,0],to:[.35,1],yaw:-.4,size:.66,foe:[-1.1,-1.5],who:['Tusher','Jui']},
+  {at:21,from:[4,1],to:[1,0],yaw:-.95,size:.66,foe:[-3.4,-1.5],shot:68,who:['Suhi','Papon']}
 ]
-// Runs in the page: a boy of the home team runs with the ball, somebody of the other team is after him, the camera goes with him.
+// Runs in the page: somebody of the home team runs with the ball, somebody of the other team is after him, the camera goes with him.
 function stage(s){
   const C=checkGame,g=C.game,v=C.view,p=g.user,foe=g.players[4],old=g.update.bind(g),l=Math.hypot(...s.to),tx=s.to[0]/l,tz=s.to[1]/l
-  C.manual=true;C.step(20);g.phase='play';g.t=60
+  C.manual=true;[p,foe].forEach((q,i)=>{const other=g.players.find(o=>o.name===s.who[i]);if(other)other.name=q.name;q.name=s.who[i]});v.load(g,v.venue);C.step(20);g.phase='play';g.t=60
   for(const [i,q] of g.players.entries())if(q!==p&&q!==foe)Object.assign(q,{x:-16+i,z:-7,vx:0,vz:0})
   Object.assign(p,{x:s.from[0],z:s.from[1],vx:tx*4,vz:tz*4,fx:tx,fz:tz,angle:Math.atan2(tx,tz)})
   Object.assign(foe,{x:p.x+s.foe[0],z:p.z+s.foe[1],vx:tx*4.5,vz:tz*4.5,fx:tx,fz:tz,angle:p.angle})
@@ -28,7 +29,7 @@ function stage(s){
   if(s.bike){
     // He flicks the ball up and meets it over his head.
     let up=0;g.startDuel=()=>false;g.action('flick',{x:0,z:0});g.update=dt=>{g.phase='play';for(const q of g.players)if(q!==p)q.stun=9;if(++up===8)g.action('skill',{x:1,z:0});return old(dt,{x:0,z:0})}
-  }else if(s.shot){Object.assign(g.players[7],{x:17.6,z:0});g.startDuel('shot',p.i,7);g.duel.err=[.02,.2]}
+  }else if(s.shot){Object.assign(g.players[7],{x:17.6,z:0});g.steady=true;g.style=s.shot;g.startDuel('shot',p.i,7);g.duel.err=[.02,.2]}
   else{g.update=dt=>{g.phase='play';return old(dt,{x:s.to[0]/l,z:s.to[1]/l,sprint:true})};g.startDuel=()=>false}
   const st=document.createElement('style');st.textContent='body *{visibility:hidden!important}canvas#game{visibility:visible!important}';document.head.append(st)
   const fov=s.fov||30,tall=1.72/s.size,far=tall/2/Math.tan(fov*Math.PI/360),side=.22*2*tall/2*16/9

@@ -1,12 +1,13 @@
-// The mark of a perfect shot: strands of light drawn out behind the ball, and a flash where it was struck.
+// The mark of a perfect shot, and of a perfect skill move: strands of light drawn out behind the ball, and a flash where it was struck.
 import * as T from 'three'
-const N=26,LIFE=.34
+const N=26
 const NOISE=`
 float dice(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(dice(i),dice(i+vec2(1,0)),f.x),mix(dice(i+vec2(0,1)),dice(i+vec2(1,1)),f.x),f.y);}`
 export class Trail{
   constructor(scene){
-    // The ribbon is two rows of points along the last LIFE seconds of the ball's flight, turned to the camera.
+    // The ribbon is two rows of points along the last `life` seconds of the ball's flight, turned to the camera.
+    this.life=.34
     this.pos=new T.BufferAttribute(new Float32Array(N*6),3);this.info=new T.BufferAttribute(new Float32Array(N*4),2)
     const geo=new T.BufferGeometry(),index=[]
     for(let i=0;i<N-1;i++){const a=i*2;index.push(a,a+1,a+2,a+1,a+3,a+2)}
@@ -44,14 +45,15 @@ export class Trail{
   // The trail starts at the foot, so the first pictures have no gap behind the ball.
   strike(b){this.clear();this.age=0;const t=this.star.material.uniforms.turn.value=Math.random()*9;this.ribbon.material.uniforms.turn.value=t;this.star.position.set(b.x,b.y+.05,b.z);Object.assign(this.path[0],{x:b.x,y:b.y,z:b.z,t:0})}
   update(dt,b,camera){
-    const {path,pos,info,d,side,eye}=this
+    const {path,pos,info,d,side,eye,life:LIFE}=this
     this.age=Math.min(1,this.age+dt/.32)
     this.star.visible=this.age<1
     if(this.star.visible){this.star.material.uniforms.age.value=this.age;this.star.scale.setScalar(.9+1.3*this.age);this.star.quaternion.copy(camera.quaternion)}
     for(const p of path)p.t+=dt
     if(dt&&b.shot&&b.perfect){
-      // A shot that comes to this screen a little late starts its trail where it is first seen.
-      const p=path.pop();p.x=b.x;p.y=b.y;p.z=b.z;p.t=0;path.unshift(p)
+      // A shot that comes to this screen a little late starts its trail where it is first seen. There are no more points than it has room for: until the
+      // next one is due the first one goes along with the ball.
+      const p=path[1].t>LIFE/(N-4)||path[0].t>LIFE?path.pop():path.shift();p.x=b.x;p.y=b.y;p.z=b.z;p.t=0;path.unshift(p)
     }
     this.ribbon.visible=path[1].t<LIFE
     if(!this.ribbon.visible)return

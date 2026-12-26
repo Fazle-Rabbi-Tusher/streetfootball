@@ -99,7 +99,7 @@ try{
   await guest.waitForFunction(()=>checkGame.game.owner===checkGame.game.user,null,LONG)
   await guest.keyboard.down('q');await guest.waitForFunction(()=>checkGame.game.charging&&checkGame.game.ch[1].kind==='lob'&&checkGame.game.charge>.2,null,LONG);await guest.keyboard.up('q')
   await host.waitForFunction(()=>checkGame.game.lobs[1]===1,null,LONG)
-  // The guest's perfect shot: his own meter runs at once on his own screen, the host counts the charge he saw, and "Perfect!" shows on both.
+  // The guest's perfect shot: his own meter runs at once on his own screen, the host counts the charge he saw, and "Perfect!" shows only to the one who hit it.
   // The word stays for a second only, so each page notes it when it appears.
   for(const p of [host,guest])await p.evaluate(()=>{const e=document.querySelector('#perfect');new MutationObserver(()=>{if(!e.hidden)window.flashed=e.textContent}).observe(e,{attributes:true,childList:true})})
   let perfect=false
@@ -112,8 +112,8 @@ try{
     }))
     assert.ok(r.first,'the meter starts with the press')
     if(r.ok){
-      await Promise.all([host,guest].map(p=>p.waitForFunction(()=>window.flashed==='Perfect!',null,LONG)))
-      assert.equal(await host.evaluate(()=>perfects),1);perfect=true;await guest.screenshot({path:'snapshots/perfect-online-guest.jpg',type:'jpeg',quality:82})
+      await guest.waitForFunction(()=>window.flashed==='Perfect!',null,LONG);await host.waitForFunction(()=>perfects===1,null,LONG);await host.waitForTimeout(300)
+      assert.equal(await host.evaluate(()=>window.flashed||''),'','what the other one does well is not shown as mine');perfect=true;await guest.screenshot({path:'snapshots/perfect-online-guest.jpg',type:'jpeg',quality:82})
     }else await guest.waitForTimeout(900)
   }
   assert.ok(perfect,'the guest hit a perfect shot')

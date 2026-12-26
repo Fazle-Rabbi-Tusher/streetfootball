@@ -155,7 +155,8 @@ try{
       // On an upright phone the whole group has to fit into the narrow width, so each of them is smaller there. Who sits in a boat or is head over heels is not measured.
       if(five[n]!=='boat'&&five[n]!=='flip')assert.ok(at.high>(name==='port'?.18:.25),name+': '+five[n]+' is big enough '+at.high)
       if(!hand)await shot(p,'celebrate-phone-'+name+'-on')
-      await step(p,100);await p.waitForTimeout(1600);await p.evaluate(()=>{const g=checkGame.game;g.since=.6;if(!g.celebrate('six',0)){g.celebrate('heart',0);checkGame.step(40);g.since=.6;g.celebrate('six',0)}});const word=await says(p,150);assert.equal(!!word,name!=='small',name+': a word over him unless they are off "'+word+'"');await go(p)
+      // Some of them are over sooner than others: the match must not go on yet.
+      await p.evaluate(()=>{for(let i=0;i<100&&checkGame.game.delay>.3;i++)checkGame.step(1)});await p.waitForTimeout(1600);await p.evaluate(()=>{const g=checkGame.game;g.since=.6;if(!g.celebrate('six',0)){g.celebrate('heart',0);checkGame.step(40);g.since=.6;g.celebrate('six',0)}});const word=await says(p,150);assert.equal(!!word,name!=='small',name+': a word over him unless they are off "'+word+'"');await go(p)
       await kickoff(p)
     }
     if(name==='land'){

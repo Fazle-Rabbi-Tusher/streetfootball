@@ -2,6 +2,7 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
+import {CAST} from './cast.mjs'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
 try{
@@ -30,9 +31,9 @@ try{
   await match(1);for(let i=0;i<8;i++)assert.notEqual((await says('miss',0)).text,jeer,'clean words for a miss')
   await match(0);for(const event of ['callPass','miss','save'])assert.equal(await says(event,event==='save'?6:0),null,'off shows none')
   assert.deepEqual(await page.evaluate(()=>window.spoken),[],'nothing is spoken');await page.evaluate(()=>{checkGame.manual=false})
-  // Names: every match deals the twelve names out again, and the shirts follow.
+  // Names: every match deals out other kids, and the shirts follow.
   const names=await page.evaluate(()=>checkGame.game.players.map(p=>p.name))
-  assert.equal(new Set(names).size,8);for(const n of names)assert.ok(['Tusher','Tazbi','Papon','Dip','Abdur','Omar','Rizvy','Farhan','Adnan','Ayon','Anik','Humayun'].includes(n))
+  assert.equal(new Set(names).size,8);for(const n of names)assert.ok(CAST[n],n)
   let changed=false
   for(let i=0;i<4&&!changed;i++){
     await page.tap('#pause');await page.tap('#again')

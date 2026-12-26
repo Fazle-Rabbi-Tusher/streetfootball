@@ -1,8 +1,12 @@
 // The rules of the duels, in plain node: when one starts, who wins, what happens then, and the online copy.
 import assert from 'node:assert/strict'
 import {Match,X,Z,R,MOUTH,SLIDE} from './match.mjs'
-import {grade,guess,left,PERFECT,GOOD,POOR,EVEN,HOLD,REACT,TRUCE,SETTLE,PATIENCE,SKIP,BOOST,WIDE} from './duel.mjs'
-import {wheel,field,clicks,TRICKS} from './wheel.mjs'
+import {grade,guess,left,PERFECT,GOOD,POOR,EVEN,HOLD,REACT,TRUCE,SETTLE,PATIENCE,SKIP,BOOST,WIDE,HELP,LUCK,NERVES,FLIGHT} from './duel.mjs'
+import {bar,field,GAPS} from './bar.mjs'
+import {SKILLS,START,pick,lasts} from './skills.mjs'
+import {SHOTS,shot as shotOf} from './moves-shots.mjs'
+import {SAVES,saved,choose} from './moves-saves.mjs'
+import {Actor} from './actor.mjs'
 import {encode,decode,tick,tap,predict,remember,settle,stick,Link} from './net.mjs'
 const still={x:0,z:0},dt=1/120,wire=o=>JSON.parse(JSON.stringify(o)),ok=assert.ok,eq=assert.equal
 const apart=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -13,20 +17,25 @@ const scene=({level=1,versus=false,keep=[]}={})=>{
   return {m,seen,has:e=>seen.some(x=>x[0]===e),count:e=>seen.filter(x=>x[0]===e).length}
 }
 const give=(m,p,x,z,vx=0)=>{Object.assign(p,{x,z,vx,vz:0,fx:p.dir,fz:0,angle:p.dir*Math.PI/2,stun:0,safe:0});Object.assign(m.b,{x:x+p.dir*.5,z,y:R,vx,vz:0,vy:0,shot:false,last:p,spin:0});m.owner=m.hit=p;p.safe=0}
-// Runs to the end of the duel. e: what each side presses, null for nothing. Checks that nothing ever jumps.
-const play=(o,e,{k=still,k2=still,after=0,limit=6}={})=>{
+// The moves that a winner gets for his timing. One that would come alone is dealt together with the better ones, or else the plainer ones.
+const deal=(kind,win,tier)=>{const of=t=>[...SKILLS.values()].filter(s=>s.kind===kind&&s.win===win&&s.tier===t).map(s=>s.id),own=of(tier);return own.length>1?own:[...own,...(of(tier+1).length?of(tier+1):of(tier-1))]}
+// While f runs every throw of the dice shows r. With .999 nobody is ever lucky, with 0 always, with null as it comes.
+const fate=(r,f)=>{if(r===null)return f();const real=Math.random;Math.random=()=>r;try{return f()}finally{Math.random=real}}
+// Runs to the end of the duel. e: what each side presses, null for nothing. Nobody is lucky, unless luck is given. Checks that nothing ever jumps.
+const play=(o,e,{k=still,k2=still,after=0,limit=7,luck=.999}={})=>fate(luck,()=>{
   const {m}=o,u=m.duel;let n=0
   const was=m.players.map(p=>({x:p.x,z:p.z})),ball={...m.b};o.speeds=[]
   while((m.duel===u||after-->0)&&n++<limit*120+after+200){
     for(const i of [0,1])if(m.duel===u&&u.err[i]===null&&e[i]!==null&&u.t>=u.beat[i]+e[i]&&u.done<0){if(u.human[i])ok(m.press(m.players[i?u.d:u.a].team));else u.err[i]=e[i]}
-    if(m.duel===u&&!u.human.every(Boolean))u.plan=[9,9]
     m.update(dt,k,k2);const g=dt*Math.max(m.speed,.05)
     for(const [i,p] of m.players.entries()){ok(m.party||Math.hypot(p.x-was[i].x,p.z-was[i].z)<=16*g+(i>5?.03:.004),'player '+i+' jumps '+JSON.stringify([Math.hypot(p.x-was[i].x,p.z-was[i].z)/g,u.kind,u.t,u.a,u.d,was[i].x,was[i].z,p.x,p.z,m.b.x,m.speed,e,o.seen.slice(-3).map(v=>v[0])]));Object.assign(was[i],{x:p.x,z:p.z});ok(Math.abs(p.x)<X&&Math.abs(p.z)<Z)}
     const b=m.b;if(m.phase==='play'&&!b.hands&&!m.owner?.hands)ok(Math.hypot(b.x-ball.x,b.y-ball.y,b.z-ball.z)<=32*g+.004,'the ball jumps')
     Object.assign(ball,{x:b.x,y:b.y,z:b.z});if(m.duel===u)o.speeds.push(m.speed);ok(Number.isFinite(b.x+b.y+b.z))
   }
   ok(n<limit*120+200,'the scene ends');return u
-}
+})
+// The parts of this test, for running some of them side by side: node duel-test.mjs start moves ... Without a name all of them run.
+const PARTS=['start','moves','chance','shots','online','camera','matches'],only=process.argv.slice(2),on=name=>!only.length||only.includes(name);ok(only.every(n=>PARTS.includes(n)),'no such part')
 // ---- Windows and fairness
 for(const [e,g] of [[0,'perfect'],[PERFECT,'perfect'],[-.051,'good'],[GOOD,'good'],[-.14,'poor'],[POOR,'poor'],[.23,'miss'],[null,'miss']])eq(grade(e),g)
 const tackle=(o={},gap=1.4)=>{
@@ -34,11 +43,18 @@ const tackle=(o={},gap=1.4)=>{
   give(m,a,a.dir*-1,.5,a.dir*4);Object.assign(d,{x:m.b.x+a.dir*gap*.95,z:.8,vx:a.dir*-3,vz:0,stun:0,wait:0});m.users[0]=m.players[0];if(m.users[1])m.users[1]=m.players[3]
   return Object.assign(s,{a,d})
 }
-const shot=({far=8,z=1,stick=.8,power=.6,mine=true,versus=false,level=1,perfect=false,ago=99,luck=false}={})=>{
-  const s=scene({versus,level,keep:[mine?0:3]}),{m}=s;m.duelled=-ago;const p=m.players[mine?0:3],k=m.keeper(mine?1:0);give(m,p,p.dir*(X-far-.5),z,p.dir*3);m.users[p.team]=mine||versus?p:null
+const shot=({far=8,z=1,stick=.8,power=.6,mine=true,versus=false,level=1,perfect=false,ago=99,luck=false,style=0,save=0,foot=1}={})=>{
+  const s=scene({versus,level,keep:[mine?0:3]}),{m}=s;m.duelled=-ago;m.style=style;m.save=save;m.players[mine?0:3].strikeFoot=foot;const p=m.players[mine?0:3],k=m.keeper(mine?1:0);give(m,p,p.dir*(X-far-.5),z,p.dir*3);m.users[p.team]=mine||versus?p:null
   for(const q of m.team(1-p.team))q.x=-p.dir*14
   // By how much it would miss is a matter of luck: here by nothing, unless luck is what it is about.
   const real=Math.random;if(!luck)Math.random=()=>.5;m.request(p,'shot',{x:p.dir,z:stick},power,perfect);Math.random=real;return Object.assign(s,{p,k})
+}
+if(on('start')){
+// ---- Whatever is named on the screen has a number, a name in both languages and one to five stars of its own
+{
+  const all=[SKILLS,SHOTS,SAVES].flatMap(m=>[...m.values()]);eq(all.length,55)
+  for(const k of ['id','key'])eq(new Set(all.map(s=>s[k])).size,all.length,'one '+k+' each');for(const l of [0,1])eq(new Set(all.map(s=>s.name[l])).size,all.length)
+  for(const s of all)ok(/^[A-Z][A-Za-zÀ-ÿ' -]+$/.test(s.name[0])&&/^[\u0980-\u09ff\u200c\u200d '-]+$/.test(s.name[1])&&s.stars>=1&&s.stars<=5&&s.stars%1===0,s.key+' '+s.name)
 }
 // ---- When a tackle starts
 {
@@ -72,22 +88,32 @@ const shot=({far=8,z=1,stick=.8,power=.6,mine=true,versus=false,level=1,perfect=
     const z=-1.5+i/4,s=run(true,z,true);ok(s.m.duel?.kind==='tackle'&&s.m.duel.d===s.k.i,'the goalkeeper has his scene, z '+z)
     ok(!run(false,z,true).m.duel,'not with the computer')
     // Past the goalkeeper the goal is open. The computer's man does not wait there for a defender.
-    const c=run(false,z,false);if(c.m.duel?.d===c.k.i&&c.m.duel.kind==='tackle'){play(c,[.01,null],{after:200});eq(c.m.points[1],1,'he scores, z '+z);finished++}
+    const c=run(false,z,false);if(c.m.duel?.d===c.k.i&&c.m.duel.kind==='tackle'){play(c,[0,null],{after:240});eq(c.m.points[1],1,'he scores, z '+z+' '+SKILLS.get(c.m.duel?.move)?.key);finished++}
   }
   ok(finished>3,'he got past '+finished+' times')
+  // Whoever gets past the goalkeeper scores, with every move, from wherever he comes, and wherever he points the stick. A shot is counted for it, and nobody stops it.
+  let past=0
+  for(const mine of [true,false])for(const id of [...SKILLS.values()].filter(s=>s.kind==='tackle'&&!s.win).map(s=>s.id))for(const [x,z,k] of [[4.2,-1.4,still],[4.4,.3,{x:-1,z:0}],[4,1.6,{x:0,z:1}],[3.6,-3.2,still],[3.4,3.4,{x:1,z:0}]]){
+    const s=scene({keep:[0,3]}),{m}=s,p=m.players[mine?0:3];for(const o of m.players)if(!o.gk&&o!==p)Object.assign(o,{x:0,z:7,stun:99});m.users[0]=m.players[0];const g=m.keeper(1-p.team);give(m,p,p.dir*(X-x),z,p.dir*4);p.rethink=9
+    for(let i=0;i<240&&!m.duel&&m.owner===p;i++)m.update(dt,mine?{x:1,z:Math.sign(-z)*.6}:still);if(m.duel?.kind!=='tackle'||m.duel.d!==g.i)continue
+    past++;const u=m.duel,why=[SKILLS.get(id).key,mine,x,z].join(' ');u.want=id;play(s,mine?[0,null]:[0,null],{after:150,k});eq(u.win,0,why);eq(m.points[p.team],1,'past the goalkeeper: a goal '+why);eq(m.stats[p.team].shots,1);ok(!s.has('post')&&!s.has('save')&&m.goalTeam===p.team,why)
+  }
+  ok(past>120,'past the goalkeeper: '+past)
 }
 // ---- Who wins, and what he gets
 const places=[]
-for(const slide of [false,true])for(const mine of [false,true])for(const [e,win] of [[[.02,.1],0],[[.1,-.02],1],[[-.04,.05],0],[[null,.2],1],[[.2,null],0],[[null,null],0],[[.3,.25],0]]){
+// Against the computer only the person's press counts, in halves of his green: inside of it he wins, whatever the other one does.
+for(const slide of [false,true])for(const mine of [false,true])for(const [press,well] of [[0,true],[.2,true],[-.9,true],[.9,true],[1.1,false],[-1.6,false],[null,false]])for(const his of [0,.3]){
   const s=tackle({mine}),{m,a,d}=s
   if(slide){m.slide(d,{x:-a.dir,z:0});m.engage('slide',d,a)}else m.engage('tackle',d,a)
-  const u=m.duel;ok(u);const spy=m.update;let beat=null
-  m.update=function(...x){spy.apply(this,x);if(!beat&&m.duel===u&&u.t>=u.beat[0])beat={gap:apart(a,d),ball:apart(a,m.b),reach:apart(d,m.b),face:Math.cos(a.angle-Math.atan2(d.x-a.x,d.z-a.z)),slide:SLIDE-d.slide}}
+  const u=m.duel;ok(u);const me=mine?0:1,win=well?me:1-me,e=[his,his];e[me]=press===null?null:press*GOOD*u.size[me];const spy=m.update;let beat=null
+  m.update=function(...x){spy.apply(this,x);if(m.duel===u&&u.done<0)beat={gap:apart(a,d),ball:apart(a,m.b),reach:apart(d,m.b),face:Math.cos(a.angle-Math.atan2(d.x-a.x,d.z-a.z)),slide:SLIDE-d.slide}}
   play(s,e);m.update=spy;const what=JSON.stringify({slide,mine,e})
-  if(slide)ok(Math.abs(beat.reach-1.1)<.05&&Math.abs(beat.slide-.32)<.03,'the slide is at the ball on the beat '+what+JSON.stringify(beat));else ok(Math.abs(beat.gap-.95)<.03,'face to face '+beat.gap)
-  ok(Math.abs(beat.ball-.42)<.03&&beat.face>.95,'ball and faces '+JSON.stringify(beat))
+  if(slide)ok(Math.abs(beat.reach-START.slide)<.05&&Math.abs(beat.slide-.32)<.03,'the slide is at the ball on the beat '+what+JSON.stringify(beat));else ok(Math.abs(beat.gap-START.d+START.a)<.03,'face to face '+beat.gap)
+  ok(Math.abs(beat.ball+START.a)<.03&&beat.face>.95,'ball and faces '+JSON.stringify(beat))
+  const move=SKILLS.get(u.move),earned={perfect:3,good:2}[u.grade[win]]||1;ok(move&&move.kind===u.kind&&move.win===win&&deal(u.kind,win,earned).includes(move.id),'the move he has earned '+what+u.move)
   eq(u.win,win,what);eq(u.out,win?'steal':'past');eq(m.owner?.i,win?d.i:a.i,'the winner has the ball '+what+s.seen.slice(-6).map(v=>v[0]));const w=win?d:a,l=win?a:d
-  ok(apart(w,m.b)<1.15,'at his feet '+apart(w,m.b)+what);ok(l.stun>.5||l.slide>.5,'the loser is out of it for about a second');ok(!w.stun&&w.safe>=TRUCE-.05&&m.truce>=TRUCE-.05&&!m.duel&&m.speed===1)
+  ok(apart(w,m.b)<.9,'at his feet '+apart(w,m.b)+what);ok(l.stun>.55&&m.fallen===l,'the loser is still out of it '+l.stun);ok(!w.stun&&w.safe>=TRUCE-.05&&m.truce>=TRUCE-.05&&!m.duel&&m.speed===1)
   eq(s.count('duelwin'),1);ok(s.has(win?'take':'beaten'));ok(m.stats[0].shots===0)
   eq(m.stats[w.team].duels,1);eq(m.stats[l.team].duels,0);eq(m.stats[0].aces+m.stats[1].aces,u.grade.filter((g,i)=>g==='perfect'&&u.human[i]).length)
   // Protected: the same man cannot start again at once, and nobody else can.
@@ -97,21 +123,48 @@ for(const slide of [false,true])for(const mine of [false,true])for(const [e,win]
 ok(Math.min(...places)>.6,'nobody stands in the other: '+Math.min(...places))
 // Along the walls, in the corners and from behind it works too, with either stick.
 for(const [x,z] of [[X-1,Z-1],[1-X,1-Z],[0,Z-.5],[X-.9,4],[2,1]])for(const mine of [false,true])for(const from of [0,1.6,3.1,4.5])for(const win of [0,1])for(const k of [still,{x:0,z:-1},{x:1,z:0}]){
-  const s=tackle({mine}),{m,a,d}=s;give(m,a,x*.99,z*.97,a.dir*3);Object.assign(m.b,{x:Math.max(-X+.3,Math.min(X-.3,m.b.x))});Object.assign(d,{x:Math.max(-X+.4,Math.min(X-.4,x+Math.cos(from)*1.5)),z:Math.max(-Z+.4,Math.min(Z-.4,z+Math.sin(from)*1.5)),vx:-3*Math.cos(from),vz:-3*Math.sin(from)})
-  m.engage('tackle',d,a);play(s,win?[.2,0]:[0,.2],{k});eq(m.owner?.i,win?d.i:a.i,'from '+[x,z,mine,from,win,m.b.x,m.b.z,a.x,a.z,d.x,d.z])
+  const s=tackle({mine}),{m,a,d}=s,me=mine?0:1,e=[0,0];e[me]=win===me?0:null;give(m,a,x*.99,z*.97,a.dir*3);Object.assign(m.b,{x:Math.max(-X+.3,Math.min(X-.3,m.b.x))});Object.assign(d,{x:Math.max(-X+.4,Math.min(X-.4,x+Math.cos(from)*1.5)),z:Math.max(-Z+.4,Math.min(Z-.4,z+Math.sin(from)*1.5)),vx:-3*Math.cos(from),vz:-3*Math.sin(from)})
+  m.engage('tackle',d,a);play(s,e,{k});eq(m.owner?.i,win?d.i:a.i,'from '+[x,z,mine,from,win,m.b.x,m.b.z,a.x,a.z,d.x,d.z])
 }
-// The computer gets better with the level, and does not mind which side he plays. An average person, who misses by .09 s, wins more often than he loses.
+}
+if(on('moves')){
+// Every move, on both sides: it ends well for whoever wins it, and a perfect press never brings a plain one.
+{
+  for(const s of SKILLS.values())for(const flip of [false,true]){
+    const t=tackle({mine:!s.win}),{m,a,d}=t;give(m,a,-2,0,a.dir*3);Object.assign(d,{x:m.b.x+a.dir*1.3,z:0});if(s.kind==='slide')m.slide(d,{x:-a.dir,z:0});m.engage(s.kind,d,a);const u=m.duel;u.want=s.id;u.flip=flip
+    let high=0;const spy=m.update;m.update=function(...x){spy.apply(this,x);high=Math.max(high,m.b.y)};play(t,[0,0]);m.update=spy;const w=s.win?d:a,l=s.win?a:d
+    eq(u.move,s.id);eq(u.win,s.win);eq(m.owner,w,s.key);ok(apart(w,m.b)<.9&&m.b.y<.6,s.key+': the ball is at his feet '+[apart(w,m.b),m.b.y]);ok(l.stun>1.05,s.key+': the other one is out of it for a while '+l.stun);ok(apart(w,l)>.7,s.key+': apart '+apart(w,l));ok(high<4,s.key)
+    ok(u.end-u.done<=[0,1.56,2.06,2.76][s.tier]&&u.end-u.done>1.1,s.key+' lasts '+(u.end-u.done));ok(s.stars>=1&&s.stars<=5&&(s.tier===3?s.stars>3:s.tier===2?s.stars>2&&s.stars<5:s.stars===1),s.key);ok(s.name[0]&&/[\u0980-\u09ff]/.test(s.name[1]),s.key)
+  }
+  // Dealt like cards: all of a kind come before one comes twice, and never the same one twice running.
+  for(const kind of ['tackle','slide'])for(const win of [0,1])for(const tier of [3,2,1]){
+    const all=deal(kind,win,tier),n=all.length,alone=[...SKILLS.values()].filter(s=>s.kind===kind&&s.win===win&&s.tier===tier).length<2;for(let i=0;i<n*3;i++)pick(kind,win,tier)
+    const seen=[];for(let i=0;i<n*12;i++)seen.push(pick(kind,win,tier));for(const [i,id] of seen.entries())ok(all.includes(id)&&id!==seen[i+1],'never twice running '+[kind,win,tier,seen]);eq(new Set(seen).size,n,'all of them come')
+    if(!alone)for(let i=0;i+2*n-1<=seen.length;i++)eq(new Set(seen.slice(i,i+2*n-1)).size,n);else ok(seen.filter(id=>id===all[0]).length>=n*5,'mostly the one he has earned')
+  }
+  ok(SKILLS.size>=36&&Math.max(...[...SKILLS.values()].map(lasts))<2.76)
+}
+  console.log('Duels: all '+SKILLS.size+' moves passed.')
+}
+if(on('chance')){
+// The green gets shorter with the level. On either side an average person, who misses by .09 s, wins more often than not, and nobody wins always.
 {
   const bell=()=>{let s=0;for(let i=0;i<12;i++)s+=Math.random();return s-6},rate=(level,mine)=>{
     let won=0;const n=260
     for(let i=0;i<n;i++){const s=tackle({mine,level});s.m.engage('tackle',s.d,s.a);const u=s.m.duel,plan=bell()*.09*1.2533,seat=mine?0:1;while(u.done<0){if(u.t>=u.beat[seat]+plan)s.m.press(0);s.m.update(dt,still)}if(u.win===seat)won++}
     return won/n}
   const [easy,mid,mid2,hard]=[rate(0,true),rate(1,true),rate(1,false),rate(2,false)];console.log('  a person who misses by .09 s wins '+[easy,(mid+mid2)/2,hard].map(v=>Math.round(100*v)+'%').join(', ')+' on Easy, Normal and Hard')
-  ok(Math.abs((mid+mid2)/2-.67)<.08&&Math.abs(mid-mid2)<.14,'two of three on Normal, on either side');ok(easy>.7&&hard>.42&&hard<.68)
-  for(const [level,good,poor] of [[0,.86,.54],[1,.7,.32],[2,.55,.18]]){
-    const n=20000;let a=0,b=0;for(let i=0;i<n;i++){const e=Math.abs(guess({level})),mine=PERFECT+(GOOD-PERFECT)*Math.random(),bad=GOOD+(POOR-GOOD)*Math.random();a+=mine<=e;b+=bad<=e}
-    ok(Math.abs(a/n-good)<.02&&Math.abs(b/n-poor)<.02,'a good press wins '+a/n+', a poor one '+b/n+' on level '+level)
+  ok(easy>(mid+mid2)/2&&(mid+mid2)/2>hard,'harder and harder');ok(Math.abs(mid-mid2)<.12,'on either side '+[mid,mid2]);ok(easy>.85&&mid>.72&&mid<.95&&hard>.58&&hard<.86,[easy,mid,hard].join())
+  // Beside the green only luck helps, rarely, and least of all on Hard.
+  for(const level of [0,1,2])for(const [i,far] of [[0,1.3],[1,null]]){
+    let won=0;const n=400;for(let k=0;k<n;k++){const s=tackle({level});s.m.engage('tackle',s.d,s.a);const u=s.m.duel;u.t=u.beat[1];u.err[1]=far&&far*GOOD*u.size[1];if(far===null)u.t+=1;s.m.update(dt,still);won+=u.win}
+    ok(Math.abs(won/n-LUCK[i][level])<.085,'luck on level '+level+': '+won/n)
   }
+  // The computer is as good as NERVES says.
+  for(const level of [0,1,2]){const n=20000,c={};for(let i=0;i<n;i++){const g=grade(guess({level}));c[g]=(c[g]||0)+1/n}for(const [i,g] of ['perfect','good','poor'].entries())ok(Math.abs(c[g]-NERVES[level][i])<.02,g+' on level '+level+': '+c[g])}
+  // Whoever loses gets a longer green, whoever wins a shorter one. It has bounds, and the size is there from the first picture.
+  const size=(level,form,mine)=>{let n=0;for(let i=0;i<60;i++){const s=tackle({level,mine});s.m.form[0]=form;s.m.engage('tackle',s.d,s.a);n+=s.m.duel.size[mine?0:1]/60;eq(s.m.duel.size[mine?1:0],1)}return n}
+  for(const mine of [true,false]){ok(size(1,-3,mine)>size(1,0,mine)*1.35&&size(1,-9,mine)<size(1,-3,mine)*1.06);ok(size(1,4,mine)<size(1,0,mine)*.82&&size(1,9,mine)>size(1,4,mine)*.94);for(const l of [0,1,2])ok(Math.abs(size(l,0,mine)-HELP[l])<.04)}
 }
 // ---- Nobody can learn the moment by heart, and an error is measured in real seconds all the same.
 {
@@ -119,30 +172,40 @@ for(const [x,z] of [[X-1,Z-1],[1-X,1-Z],[0,Z-.5],[X-.9,4],[2,1]])for(const mine 
   for(const kind of ['tackle','slide','shot'])for(const soon of [false,true])for(let i=0;i<40;i++){
     let s;do s=kind==='shot'?shot({ago:soon?1:99,luck:true}):tackle();while(kind==='shot'&&!s.m.duel);const {m}=s;if(kind==='tackle'&&soon)m.duelled=m.elapsed-SETTLE-.1
     if(kind==='slide'){m.slide(s.d,{x:-s.a.dir,z:0});if(soon)m.duelled=m.elapsed-SETTLE-.1;m.engage('slide',s.d,s.a)}else if(kind==='tackle')m.engage('tackle',s.d,s.a)
-    const u=m.duel;u.plan=[9,9];seeds.add(u.seed);const said=left(u,0);let real=0,at=null,last=u.t,strike=0
-    while(u.t<u.beat[0]){m.update(dt,still);real+=dt;if(u.t<u.beat[0]){ok(Math.abs(left(u,0)-(said-real))<.012,'the wheel knows how long it takes '+[left(u,0),said-real]);if(u.beat[0]-last<=EVEN-.01)ok(Math.abs(u.t-last-dt)<1e-9,'real seconds at the end')}last=u.t}
+    const u=m.duel;seeds.add(u.seed);const said=left(u,0);let real=0,at=null,last=u.t
+    while(u.t<u.beat[0]){m.update(dt,still);real+=dt;if(u.t<u.beat[0]){ok(Math.abs(left(u,0)-(said-real))<.012,'the bar knows how long it takes '+[left(u,0),said-real]);if(u.beat[0]-last<=EVEN-.01)ok(Math.abs(u.t-last-dt)<1e-9,'real seconds at the end')}last=u.t}
     waits.push(real-(u.beat[0]-u.from));(say[kind+(soon?' again':'')]??=[]).push(real)
-    if(kind==='shot'){strike=0;let was=left(u,1),t=0;while(u.t<u.beat[1]){m.update(dt,still);strike+=dt;t+=dt;if(u.sure){at??=[left(u,1),t];ok(Math.abs(left(u,1)-(at[0]-(t-at[1])))<.02,'so does that of the goalkeeper')}}(say.save??=[]).push(strike);ok(was>.5)}
   }
-  ok(seeds.size>235,'every wheel is another one: '+seeds.size)
+  // The goalkeeper's bar begins with the strike. The computer's shooter has no time to lose before it.
+  for(let i=0;i<60;i++){
+    let s;do s=shot({mine:false,z:i%7-3,far:5+i%9,luck:true});while(!s.m.duel);const {m}=s,u=m.duel;ok(u.human[1]&&!u.human[0]);let run=0,at=null,t=0;while(!u.struck){m.update(dt,still);run+=dt}ok(run<.6,'he shoots at once '+run)
+    while(u.t<u.beat[1]){m.update(dt,still);t+=dt;if(u.sure){at??=[left(u,1),t];ok(Math.abs(left(u,1)-(at[0]-(t-at[1])))<.02,'so does that of the goalkeeper')}}(say.save??=[]).push(t)
+  }
+  ok(seeds.size>235,'every bar is another one: '+seeds.size)
   for(const [k,list] of Object.entries(say)){const lo=Math.min(...list),hi=Math.max(...list);ok(hi-lo>.3&&lo>.85&&hi<2.1,k+' takes '+lo.toFixed(2)+' to '+hi.toFixed(2)+' s')}
-  ok(Math.min(...waits)>=HOLD[0][0]-.01&&Math.max(...waits)<=HOLD[0][1]+.02);ok(Math.min(...say.save)>=1.05&&Math.max(...say.save)<=1.45+REACT[1],'the save '+[Math.min(...say.save),Math.max(...say.save)])
-  // The wheels themselves: the hand is in the green only when it is time, and every kind of wheel comes up.
-  const kinds={}
+  ok(Math.min(...waits)>=HOLD[0][0]-.01&&Math.max(...waits)<=HOLD[0][1]+.02);ok(Math.min(...say.save)>=FLIGHT[0]-1.02&&Math.max(...say.save)<=FLIGHT[1]-.98+REACT[1],'the save '+[Math.min(...say.save),Math.max(...say.save)])
+  // The bars themselves: three marks and then the green, at one speed, and all of it fits on the bar.
+  const where=new Set(),gaps=[[],[],[],[]]
   for(let i=0;i<9000;i++){
-    const room=.9+i%23*.05,plain=i%9===0,w=wheel(i*7919%1e6,room,plain),f=field(w,i%5?1:WIDE);kinds[w.trick]=(kinds[w.trick]||0)+1
-    ok(f[0]<f[1]&&f[1]<0&&f[2]>0&&f[3]>f[2]&&w.run<room-.09,'in order '+[i,f]);ok(!plain||w.trick==='steady')
-    for(let t=-w.run-.2;t<-GOOD-.002;t+=.008){const off=w.edge(t);ok(off<f[0]&&off+2*Math.PI>f[3],'not before its time '+[i,w.trick,t])}
-    ok(Math.abs(w.edge(-GOOD)-f[0])<1e-9&&Math.abs(w.edge(GOOD)-f[3])<1e-9,'what he sees is what counts');ok(clicks(w).every(t=>t<0)&&clicks(w).length>2)
-    if(!i)eq(JSON.stringify([wheel(5).at,wheel(5).trick]),JSON.stringify([wheel(5).at,wheel(5).trick]),'the same number, the same wheel')
+    const room=.9+i%23*.05,level=i%4,size=[1.5,1.15,.92,1][level],w=bar(i*7919%1e6,room,level),f=field(w,i%5?1:WIDE,size);where.add(w.at.toFixed(2));if(room>1.75)gaps[level].push(w.gap)
+    ok(f[0]<f[1]&&f[1]<w.at&&w.at<f[2]&&f[2]<f[3]&&f[0]>w.place(w.marks[2])-.13&&f[3]<1,'in order '+[i,f]);ok(w.run<=room-.17&&w.marks.length===3,'there is time for it')
+    let last=w.place(-w.run-.3);eq(last,w.place(-w.run),'it lies still before');for(let t=-w.run;t<.3;t+=.01){const p=w.place(t);ok(p>=last&&(t<-w.run+.02||p>=1||Math.abs((p-last)/.01-w.speed)<w.speed*.02),'at one speed');last=p}
+    const half=GOOD*size;ok(Math.abs(w.place(-half)-f[0])<1e-9&&Math.abs(w.place(half)-f[3])<1e-9&&Math.abs(w.place(0)-w.at)<1e-9,'what he sees is what counts')
   }
-  ok(Object.keys(TRICKS).every(k=>kinds[k]>200),JSON.stringify(kinds))
+  ok(where.size>12,'the green lies somewhere else: '+where.size);for(const [l,g] of gaps.entries())ok(Math.min(...g)>=GAPS[l][0]-1e-9&&Math.max(...g)<=GAPS[l][1]+1e-9&&Math.max(...g)-Math.min(...g)>.04)
+  eq(JSON.stringify(bar(5)),JSON.stringify(bar(5)),'the same number, the same bar')
 }
-// A person's perfect press beats the computer's, however near that one was. Between two persons the nearer one wins.
-for(const mine of [true,false])for(const [me,cpu,win] of [[.028,.004,true],[-.034,0,true],[.05,.02,false],[.05,.09,true]]){
-  const s=tackle({mine});s.m.engage('tackle',s.d,s.a);eq(play(s,mine?[me,cpu]:[cpu,me]).win===(mine?0:1),win,JSON.stringify([mine,me,cpu]))
 }
-{const s=tackle({versus:true});s.m.users=[s.m.players[0],s.m.players[3]];s.m.engage('tackle',s.d,s.a);eq(play(s,[.028,.004]).win,1)}
+if(on('start')){
+// Between two persons the nearer one wins, perfect or not. If both miss, the carrier keeps the ball. Their greens are equally long.
+for(const [e,win] of [[[.028,.004],1],[[-.1,.12],0],[[.2,-.18],1],[[null,.2],1],[[.2,null],0],[[null,null],0],[[.3,.25],0]]){
+  const s=tackle({versus:true});s.m.users=[s.m.players[0],s.m.players[3]];s.m.engage('tackle',s.d,s.a);eq(s.m.duel.size.join(),'1,1');eq(play(s,e).win,win,JSON.stringify(e))
+}
+// Once he has pressed against the computer nothing is left to wait for; between two people the clock keeps its pace.
+for(const versus of [false,true]){
+  const s=tackle({versus,mine:true});if(versus)s.m.users=[s.m.players[0],s.m.players[3]];s.m.steady=true;s.m.engage('tackle',s.d,s.a);const u=s.m.duel;while(left(u,0)>.4)s.m.update(dt,still);ok(s.m.press(0));let n=0;while(u.t<u.beat[0]){s.m.update(dt,still);n++}
+  ok(versus?n*dt>.37:n*dt<.16,'from the press to the beat: '+n*dt)
+}
 // It is paid for: breath for the whole side, and pace for the man with the ball, more with every perfect press in a row.
 {
   const s=tackle({mine:true}),{m,a,d}=s
@@ -169,41 +232,101 @@ console.log('Duels: windows, starts, protection, tackles and slides won and lost
   ok(!u.grade[0]&&!u.grade[1]&&u.done<0,'nothing is told before the verdict')
   const t=tackle();t.m.action('shoot',{x:1,z:0});for(let i=0;i<400&&t.m.duel?.done<0;i++){t.m.press(0);t.m.update(dt,still)}ok(t.m.duel.grade[1]==='miss','hammering is a miss '+t.m.duel.err)
   // Scenes that follow quickly are shorter, and their beat stays where it is.
-  const q=tackle();q.m.duelled=q.m.elapsed-SETTLE-.1;q.m.engage('tackle',q.d,q.a);eq(q.m.duel.from,SKIP.tackle);eq(q.m.duel.beat[0],1.05);play(q,[.1,.0]);ok(q.speeds.length<(2.45+HOLD[1][1])*120)
+  const q=tackle();q.m.duelled=q.m.elapsed-SETTLE-.1;q.m.engage('tackle',q.d,q.a);eq(q.m.duel.from,SKIP.tackle);eq(q.m.duel.beat[0],1.05);play(q,[.1,.0]);ok(q.speeds.length<(.75+HOLD[1][1]+2.76+.15)*120,'it lasts '+q.speeds.length/120)
 }
 // ---- A pause stops everything, a restart and a goal end the scene, and the whistle waits for it
 {
   const s=tackle(),{m}=s;m.engage('tackle',s.d,s.a);m.restart(0);ok(!m.duel&&m.speed===1&&m.phase==='ready')
   const t=tackle();t.m.time=.1;t.m.engage('tackle',t.d,t.a);const u=t.m.duel;while(t.m.duel){t.m.update(dt,still);ok(t.m.phase==='play'||!t.m.duel)}ok(u.done>0&&t.m.time===0);eq(t.m.phase,'end');eq(t.count('end'),1)
 }
+}
 // ---- Shots
 const flown=(s,e,o)=>{const u=s.m.duel;let met=null;const w=s.m.update,b=s.m.b;s.m.update=function(...x){w.apply(this,x);if(!met&&u.struck&&u.t>=u.beat[1]){met={d:Math.hypot(b.x-u.at.x,b.y-u.at.y,b.z-u.at.z),z:s.k.z,dive:s.k.dive,vz:Math.hypot(b.vx,b.vz)}}};play(s,e,o);s.m.update=w;return {u,met}}
+if(on('shots')){
 {
   for(const mine of [true,false])ok(shot({mine,ago:.5}).m.duel,'a shot always has its scene, however soon')
   let n=0,goals=0
-  for(const mine of [true,false])for(const far of [2.2,8,16.5])for(const z of [-5,1])for(const stick of [-.9,0,.9])for(const [e,win] of [[[.0,.06],0],[[.12,.03],1],[[null,.2],1],[[.21,null],0],[[.18,-.04],1],[[-.04,.05],0]]){
-    const s=shot({mine,far,z,stick});if(!s.m.duel){ok(Math.hypot(far,z)<3||far>16,'a shot from '+far+','+z+' is a scene');continue}
-    n++;eq(s.m.duel.kind,'shot');eq(s.m.duel.a,s.p.i);eq(s.m.duel.d,s.k.i);const {u,met}=flown(s,e,{after:80,k:mine?{x:.3,z:stick}:still}),what=JSON.stringify({mine,far,z,stick,e,at:u.at,met})
+  for(const mine of [true,false])for(const far of [2.2,8,16.5])for(const z of [-5,1])for(const stick of [-.9,0,.9])for(const [press,well] of [[0,true],[.85,true],[-.85,true],[1.25,false],[-1.5,false],[null,false]]){
+    // press: in halves of the person's green, whichever of the two he is.
+    const s=shot({mine,far,z,stick}),me=mine?0:1,win=well?me:1-me;if(!s.m.duel){ok(Math.hypot(far,z)<3||far>16,'a shot from '+far+','+z+' is a scene');continue}
+    const e=[.05,.05];e[me]=press===null?null:press*GOOD*s.m.duel.size[me];n++;eq(s.m.duel.kind,'shot');eq(s.m.duel.a,s.p.i);eq(s.m.duel.d,s.k.i);const {u,met}=flown(s,e,{after:80,k:mine?{x:.3,z:stick}:still}),what=JSON.stringify({mine,far,z,stick,e,at:u.at,met})
     eq(u.win,win,what);ok(met.d<.45,'the ball is at the glove on the beat '+what);eq(s.count('shot'),1);eq(s.m.stats[s.p.team].shots,1)
-    ok(Math.abs(u.at.z)<MOUTH+1.1&&u.at.y<1.9&&u.at.y>=R-.01,what);if(u.hand)ok(Math.sign(u.at.z-met.z)===u.hand*s.k.dir&&Math.abs(Math.abs(u.at.z-met.z)-.9)<.55&&met.dive>.4,'he is there with that hand '+what)
-    else ok(Math.abs(u.at.z-met.z)<.3&&!met.dive,'on his feet '+what)
+    ok(Math.abs(u.at.z)<MOUTH+1.1&&u.at.y<(shotOf(u).key==='chip'?2.3:1.9)&&u.at.y>=R-.01,what);if(u.hand)ok(Math.sign(u.at.z-met.z)===u.hand*s.k.dir&&Math.abs(Math.abs(u.at.z-met.z)-.9)<.55&&met.dive>.4,'he is there with that hand '+what)
+    else ok(Math.abs(u.at.z-met.z)<.3&&!met.dive===!saved(u).fall,'on his feet, unless he throws himself down '+what)
     if(win){ok(s.has('save')&&!s.has('goal'),'saved '+what);eq(s.m.saves[s.k.team],1);ok(u.out==='hold'?s.m.owner===s.k||s.has('pass')||s.has('lob'):u.out==='push'&&!s.m.b.shot,what)}
     else{eq(u.out,'goal');ok(s.m.phase==='goal'&&s.m.goalTeam===s.p.team&&!s.has('save')&&!s.has('post'),'goal '+what);goals++}
   }
   ok(n>170&&goals>60,n+' shots')
   // A better press is a harder shot, nearer to the post.
-  const hard=shot({far:9,z:0}),weak=shot({far:9,z:0}),a=flown(hard,[0,.2]),b=flown(weak,[.2,.21])
+  const hard=shot({far:9,z:0,style:61}),weak=shot({far:9,z:0,style:61}),a=flown(hard,[0,.2]),b=flown(weak,[POOR*.95*weak.m.duel.size[0],.21])
   ok(a.met.vz>b.met.vz+4&&Math.abs(a.u.at.z)>Math.abs(b.u.at.z)+.4,'hard into the corner, weakly at him')
   // A held kick let go in the green of the power bar: the shooter's green field is wider, but only a person's.
-  for(const [perfect,mine,win] of [[true,true,0],[false,true,1],[true,false,1]]){const s=shot({mine,perfect});eq(s.m.duel.gate[0],perfect&&mine?WIDE:1);eq(play(s,[.06,.01]).win,win);eq(s.m.duel?.grade[0]??(win?'good':'perfect'),win?'good':'perfect')}
+  for(const [perfect,mine,win] of [[true,true,0],[false,true,0],[true,false,1]]){const s=shot({mine,perfect}),u=s.m.duel;eq(u.gate[0],perfect&&mine?WIDE:1);eq(play(s,[PERFECT*1.3*u.size[0],.01]).win,win);if(mine)eq(u.grade[0],perfect?'perfect':'good')}
   // Near the goal, with nobody in the way, the display says so.
   for(const [far,z,man,says] of [[8,0,null,'shoot'],[14,0,null,''],[8,0,[4,0],''],[8,-5,null,'shoot']]){const s=scene({keep:[0]}),{m}=s;give(m,m.players[0],X-far,z);m.users[0]=m.players[0];if(man)Object.assign(m.players[4],{x:X-man[0],z:man[1],stun:0});eq(m.chance(m.players[0]),says,JSON.stringify([far,z,man]))}
-  // Both missed: it goes in sometimes, mostly not.
-  let in0=0;for(let i=0;i<60;i++){const s=shot();if(flown(s,[null,null]).u.win===0)in0++}ok(in0>1&&in0<35,'both missed: '+in0+' of 60 went in')
+  // Two people who both miss: it goes in sometimes, mostly not.
+  let in0=0;for(let i=0;i<120;i++){const s=shot({versus:true});if(flown(s,[null,null],{luck:null}).u.win===0)in0++}ok(in0>7&&in0<50,'both missed: '+in0+' of 120 went in')
+  // From far away the green is shorter, and so it is for the goalkeeper when the shot is a good one.
+  const long=(far,n=0)=>{for(let i=0;i<40;i++)n+=shot({far}).m.duel.size[0]/40;return n};ok(long(3)>long(10)*1.2&&long(10)>long(16)*1.1,'far away is harder')
+  const save=(e,n=0,k=0)=>{for(let i=0;i<300;i++){const u=shot({mine:false,luck:true}).m.duel;if(u&&grade(u.err[0])===e){n+=u.size[1];k++}}return n/k};ok(save('miss')>save('good')*1.15&&save('good')>save('perfect')*1.05,'a good shot is harder to save')
+  // Once the ball is on its way for good he is too late.
+  {const s=shot({far:9}),u=s.m.duel;while(!u.sure)s.m.update(dt,still);ok(u.done<0&&!s.m.press(0)&&u.err[0]===null,'a press after his time')}
   // Not a scene: wide, a man in the way, a goalkeeper on the ground, and computer against computer.
   const none=f=>{const s=shot({far:30});ok(!s.m.duel);give(s.m,s.p,X-8,0);s.m.pending=null;f(s.m,s);s.m.request(s.p,'shot',{x:1,z:0},.6);return !s.m.duel}
   ok(none((m,s)=>Object.assign(m.players[4],{x:X-5,z:0}))&&none((m,s)=>s.k.dive=1)&&none(m=>m.users[0]=null)&&none(m=>m.duels=false));ok(!none(()=>{}))
   const real=Math.random;Math.random=()=>.999;const wide=scene({keep:[0]});give(wide.m,wide.m.players[0],X-15,4);wide.m.request(wide.m.players[0],'shot',{x:1,z:1},1);Math.random=real;ok(!wide.m.duel,'a shot that will miss is no scene')
+}
+{
+  // Another shot every time, and only those that can be done from there.
+  let last=0;const from7=[];for(let i=0;i<32;i++){const id=shot({far:6.5,z:0,luck:true}).m.duel.style;ok(id!==last,'the same shot twice running');last=id;from7.push(id)}
+  const all=[...SHOTS.values()].filter(s=>!s.air);for(let i=0;i<=16;i++)eq(new Set(from7.slice(i,i+16)).size,all.length,'every shot in 16 of them');ok(all.length>7)
+  for(let i=0;i<300;i++){const s=shot({far:1.5+i%16,z:i%7-3,luck:true}),u=s.m.duel;if(!u)continue;const v=shotOf(u),d=Math.hypot(X-u.pb.x1,u.pb.z1);eq(v.id,u.style);ok(d>=v.range[0]-1e-9&&d<=v.range[1]+1e-9,v.key+' from '+d)}
+  // Each of them, struck well: in from everywhere, clean past the posts, with either foot. A bent one is seen to bend, to the side that its foot gives it;
+  // the chip goes over the goalkeeper's head; and the one that is flicked up is struck in the air.
+  for(const v of all){
+    let n=0,bends=0,flat=0
+    for(const far of [3.2,6,9,12.5,16])for(const z of [-3,0,2.5])for(const foot of [1,-1])for(const stick of [-.9,.9]){
+      if(far<v.range[0]+1||far>v.range[1]-.5||Math.hypot(far,z)>16.6||Math.abs(z)>far)continue
+      const s=shot({far,z,stick,foot,style:v.id}),u=s.m.duel,b=s.m.b;if(!u)continue;const what=v.key+' '+JSON.stringify([far,z,foot,stick]);eq(u.style,v.id);n++
+      let y=0,low=9,a=null,e=null;const w=s.m.update;s.m.update=function(...x){w.apply(this,x);if(u.sure&&u.done<0){a||=[b.x,b.z,b.vx,b.vz,b.y];e=[b.vx,b.vz];y=Math.max(y,b.y);low=Math.min(low,b.y)}}
+      play(s,[0,null],{after:200,k:{x:.3,z:stick}});eq(u.out,'goal',what);ok(s.m.phase==='goal'&&!s.has('post')&&s.m.goalTeam===0,what)
+      const turn=Math.atan2(a[2]*e[1]-a[3]*e[0],a[2]*e[0]+a[3]*e[1]),side=Math.sign((u.pb.x1-u.pa.x1)*u.nz-(u.pb.z1-u.pa.z1)*u.nx)*Math.sign(v.beside)
+      if(v.ball.curve){ok(Math.abs(turn)>Math.abs(v.ball.curve)*.3&&Math.sign(turn)===side*Math.sign(v.ball.curve),what+' turns by '+turn);bends++}else ok(Math.abs(turn)<.1,what+' is straight '+turn)
+      if(v.ball.air)ok(y>1.7,what+' goes up to '+y);if(v.hop)ok(a[4]>R+.3,what+' is struck '+a[4]+' high');ok(low>=R-.01)
+    }
+    ok(n>11,v.key+' '+n)
+  }
+}
+{
+  // Another save every time too, as long as two of them fit: how high the ball comes, and whether he has to fly to it.
+  let last=0;for(let i=0;i<4000;i++){const side=i%3>0,y=.14+(i*7%23)/12,id=choose(side,y),v=SAVES.get(id),fit=[...SAVES.values()].filter(s=>(s.side===undefined||s.side===side)&&y>=s.high[0]&&y<=s.high[1]);ok(fit.includes(v),v.key+' '+y);ok(fit.length>1&&id!==last,'the same save twice running');last=id;eq(choose(side,y,id),id,'he keeps to what he had in mind')}
+  // In matches: held, or sent away from the goal, never into it; and past him when he misses.
+  const n={};for(let i=0;i<420;i++){
+    const mine=i%2>0,s=shot({mine,far:3+i%11,z:i%7-3,stick:[-.9,0,.9][i%3],luck:true}),u=s.m.duel,{k}=s;if(!u)continue
+    const good=i%5,e=[.2,.2];e[1]=good===4?null:good>1?0:.09;e[0]=good===4?0:.18*u.size[0];const w=flown(s,e,{after:150}),v=saved(u),what=v.key+' '+JSON.stringify({i,mine,at:u.at,out:u.out});eq(u.save,v.id);const c=n[v.key]||=[0,0]
+    ok((v.side===undefined||v.side===(Math.abs(u.at.z-u.kz)>.62))&&u.at.y>=v.high[0]&&u.at.y<=v.high[1],'it fits '+what);ok(w.met.d<.45,what)
+    if(good===4){eq(u.out,'goal',what);ok(s.m.phase==='goal'&&s.m.goalTeam===s.p.team,what)}
+    else{ok(s.has('save')&&!s.has('goal')&&u.win===1,'it stays out '+what);if(v.away)eq(u.out,'push',what);c[u.out==='hold'?0:1]++}
+  }
+  for(const v of SAVES.values()){const c=n[v.key]||[];ok(v.away?!c[0]&&c[1]>5:c[0]>5,v.key+' held, pushed: '+c)}
+  for(const v of SAVES.values())for(const z of [-1,1]){const s=shot({mine:false,far:7,z:.5*z,stick:.9*z,save:v.id});eq(play(s,[0,null],{after:200}).out,'goal');ok(s.m.phase==='goal'&&s.m.goalTeam===1&&!s.has('save'),v.key+' comes too late')}
+  // Beaten, he stays the way he fell and never turns over on the ground, and the next goal finds him on his feet.
+  for(const v of SAVES.values())for(const z of [-1,1]){
+    const s=shot({mine:false,far:7,z:.5*z,stick:.9*z,save:v.id}),{m,k}=s,a=new Actor(k),q=a.rig.p,past=[],real=m.update;let t=0,fast=0
+    m.update=function(...x){
+      real.apply(this,x);t+=dt;a.update(this,t,k,Math.max(1e-5,this.speed*dt));if(this.phase!=='goal')return
+      const u=[0,1,2].map(i=>q[6+i]-q[i]),l=Math.hypot(...u);past.push(u.map(c=>c/l));if(past.length>9)past.shift()
+      fast=Math.max(fast,Math.acos(Math.min(1,past[0].reduce((n,c,i)=>n+c*past.at(-1)[i],0))))
+    }
+    play(s,[0,null],{after:150});ok(k.beaten&&fast<.6,v.key+' turns over '+fast)
+    // The ball is in again while he stands.
+    Object.assign(k,{beaten:0,dive:0});m.phase='play';for(let i=0;i<150;i++)a.update(m,t+=dt,k,dt);k.beaten=2;for(let i=0;i<40;i++){k.beaten-=dt;a.update(m,t+=dt,k,dt)}eq(a.anim.playing,'gkBeaten',v.key)
+  }
+  // What he cannot hold goes to a free friend after a perfect press.
+  for(const v of SAVES.values())if(v.away)for(const z of [-1,1])for(const free of [true,false]){
+    const s=shot({mine:false,far:7,z:.5*z,stick:.9*z,save:v.id}),{m,k}=s,u=m.duel,o=m.players.find(q=>q.team===k.team&&!q.gk);if(free)Object.assign(o,{x:k.x+k.dir*8,z:-4*z,stun:0});let got=false
+    const w=m.update;m.update=function(...x){w.apply(this,x);if(u.done>=0&&!m.b.shot&&Math.hypot(m.b.x-o.x,m.b.z-o.z)<1)got=true};play(s,[.2,0],{after:170});eq(u.out,'push');eq(got,free,v.key+' to a friend '+free)
+  }
 }
 {
   // First-time shots: the timing he showed is the shooter's error, and the scene goes on with the goalkeeper.
@@ -213,7 +336,7 @@ const flown=(s,e,o)=>{const u=s.m.duel;let met=null;const w=s.m.update,b=s.m.b;s
       const s=scene({keep:[0,1]}),{m}=s,u=m.players[0],from=m.players[1];s.k=m.keeper(1);Object.assign(u,{x:X-7.5,z:0});Object.assign(from,{x:X-13,z:5});Object.assign(m.b,{x:X-12.6,z:5,y:R,vx:0,vy:0,vz:0});m.owner=from;m.users[0]=from;for(const q of m.team(1))q.x=-15
       m.pass(from,0,0,u,high);let done=false;for(let n=0;n<400&&!m.duel&&!m.b.shot;n++){m.users[0]=u;const t=m.arrival(u);if(!done&&t!==null&&t<=lead){m.action(press,{x:1,z:.5});done=true}m.update(dt,still)}
       if(!m.duel)continue
-      scenes++;const d=m.duel;ok(d.kind==='shot'&&d.from===1&&d.t>=1&&d.struck&&d.at&&d.err[0]!==null,'starts at the strike');eq(Math.abs(d.err[0])<=PERFECT+1e-9,better,'error '+d.err[0]);if(!better)ok(d.err[0]<0,'too early is negative')
+      scenes++;const d=m.duel;ok(d.kind==='shot'&&d.from===1&&d.t>=1&&d.struck&&d.at&&d.err[0]!==null,'starts at the strike');eq(SHOTS.get(d.style).air,u.kind,'it has the name of what he did');eq(Math.abs(d.err[0])<=PERFECT+1e-9,better,'error '+d.err[0]);if(!better)ok(d.err[0]<0,'too early is negative')
       ok(!m.press(0),'he has pressed already');const w=flown(s,[null,better?.1:.02],{after:60});ok(w.met.d<.45);eq(w.u.win,better?0:1)
     }
     ok(scenes>=(better?10:2),press+' '+lead+': '+scenes)
@@ -236,12 +359,14 @@ for(const side of [1,-1])for(const x of [-9,0,X-.5])for(const e of [[0,.1],[.1,0
   }
   eq(through,8,'goals that were goals')
 }
+}
+if(on('online')){
 // ---- Online. The guest sees the scene later and presses by his own clock; the host counts what the guest saw.
 {
   // lag: seconds one way. shake: up to this much more, at random. loss: part of the pictures that never arrive.
   const online=(host,{lag=.05,shake=0,loss=0,seat=1,e=[0,0],twice=false,known=true}={})=>{
     const guest=new Match(0,60,()=>{},false,true),line=[],mail=(way,f)=>line.push([now+lag+Math.random()*shake,f]);guest.side=1;guest.mirror=true
-    let now=0,n=0,seen=0,held=0,jump=0,u=null,g=null,told=true,late=0;const k2={x:0,z:0,rtt:known?Math.round((2*lag+shake)*1000):0}
+    let now=0,n=0,seen=0,held=0,jump=0,u=null,g=null,told=true,late=0,off=0,said='';const way=[],k2={x:0,z:0,rtt:known?Math.round((2*lag+shake)*1000):0}
     decode(guest,wire(encode(host,[])));tick(guest,dt)
     const was={x:0,z:0},shown={}
     while(now<7.5&&(!u||host.duel===u||guest.duel||now<shown.end+.3)){
@@ -251,15 +376,18 @@ for(const side of [1,-1])for(const x of [-9,0,X-.5])for(const e of [[0,.1],[.1,0
         if(u.done<0&&u.t>Math.max(...u.beat)+POOR)held+=dt
       }
       host.update(dt,still,k2);if(u&&host.duel!==u)shown.end??=now
+      // Where the two and the ball are, by the time since the verdict: both screens have to show the same move.
+      const where=(m,o)=>[m.players[o.a],m.players[o.d],m.b].flatMap(v=>[v.x,v.y||0,v.z])
+      if(u&&host.duel===u&&u.done>=0&&u.kind!=='shot')way[Math.round((u.t-u.done)*120)]=where(host,u)
       if(n%4===0&&Math.random()>=loss){const q=wire(encode(host,[])),at=n;mail(0,()=>{if(at>seen){seen=at;decode(guest,q)}})}
       for(const m of line.filter(m=>m[0]<=now)){line.splice(line.indexOf(m),1);m[1]()}
       const p=guest.players[host.duel?.a??0],id=p.i;Object.assign(was,{x:p.x,z:p.z});tick(guest,dt);predict(guest,dt,{x:1,z:0});if(guest.duel&&g)jump=Math.max(jump,Math.hypot(p.x-was.x,p.z-was.z))
       if(guest.duel){
-        g=guest.duel;if(g.done<0&&g.err[1-seat]!==null)told=false
+        g=guest.duel;if(g.done>=0&&g.kind!=='shot'&&g.t-g.done>.35){const v=way[Math.round((g.t-g.done)*120)],q=where(guest,g);if(v)for(let i=0;i<9;i++)if(Math.abs(v[i]-q[i])>off){off=Math.abs(v[i]-q[i]);said=[i,g.t-g.done].join()}}if(g.done<0&&g.err[1-seat]!==null)told=false
         if(g.err[seat]===null&&g.done<0&&e[seat]!==null&&g.t>=g.beat[seat]+e[seat]){const m=wire(tap(guest));ok(m&&m.d===g.id&&Math.abs(m.v-e[seat])<.012,'his own clock '+JSON.stringify(m));eq(tap(guest),null);for(let i=twice?3:1;i>0;i--)mail(1,()=>{if(host.press(1,m.v,m.d))late++})}
       }
     }
-    return {u,g,guest,held,jump,told,late}
+    return {u,g,guest,held,jump,told,late,off,said}
   }
   const start=(kind,seat)=>{
     if(kind==='shot'){const s=shot({mine:seat===1,versus:true});return s}
@@ -273,6 +401,7 @@ for(const side of [1,-1])for(const x of [-9,0,X-.5])for(const e of [[0,.1],[.1,0
     eq(r.u.win,Math.abs(e[0])<=Math.abs(e[1])?0:1,what);ok(r.held<=PATIENCE+.02,'the wait is short '+r.held)
     ok(r.g.id===r.u.id&&r.g.win===r.u.win&&r.g.out===r.u.out&&r.g.grade.join()===r.u.grade.join()&&Math.abs(r.g.end-r.g.done-(r.u.end-r.u.done))<.01,'the guest sees the same verdict '+what)
     ok(r.told,'he is not told early');ok(!r.guest.duel&&r.guest.speed===1,'it ends for him too');ok(r.jump<.14,'nothing jumps on his screen '+r.jump+what)
+    eq(r.g.move,r.u.move);eq(r.g.style,r.u.style);eq(r.g.save,r.u.save);ok(kind!=='shot'||SAVES.has(r.g.save));ok(r.off<.2,'he sees the same move, '+r.off+' m beside '+r.said+what)
     ok(kind==='shot'?r.g.at&&Math.abs(r.g.at.z-r.u.at.z)<.01&&r.g.hand===r.u.hand:Math.hypot(r.g.nx,r.g.nz)>.99&&r.g.flip===r.u.flip&&r.g.pa.x1!==undefined)
   }
   // Nobody at the other end presses, or his press is lost: it goes on without him.
@@ -298,15 +427,43 @@ for(const side of [1,-1])for(const x of [-9,0,X-.5])for(const e of [[0,.1],[.1,0
   // Controls that make no sense harm nobody's match, and nobody runs faster than the others.
   for(const [x,z] of [[NaN,0],['a',{}],[1e9,-1e9],[undefined,null],[Infinity,1]]){const k=stick(x,z);ok(Number.isFinite(k.x+k.z)&&Math.hypot(k.x,k.z)<=1+1e-9)}
   eq(stick(.6,0).x,.6);eq(stick('.5',-.5).z,-.5)
-  // An opponent with an older copy of the game: he says nothing of duels, so there are none; his pictures have none in them.
-  for(const [hello,want] of [[{score:0,duels:2},2],[{score:0,duels:1},1],[{score:0,duels:'x'},0],[{score:0},0],[null,0]]){const l=new Link(()=>{});l.seat='host';l.score=1;l.useDirect=false;l.agree(hello);eq(l.duels,want);l.reset();eq(l.duels,0)}
-  // One whose copy is from before the wheel expects a fixed beat, so he gets it.
-  for(let i=0;i<20;i++){const {m}=i%2?tackle({versus:true}):start('shot',0);m.steady=true;if(i%2){m.users=[m.players[0],m.players[3]];m.engage('tackle',m.players[0],m.players[3])}else{const p=m.players[3];m.duel=null;give(m,p,p.dir*8,0,p.dir*3);m.request(p,'shot',{x:p.dir,z:.5},.6)};if(!m.duel)continue;let n=0;const u=m.duel;while(u.t<u.beat[0]){m.update(dt,still);n++}ok(Math.abs(n*dt-(u.beat[0]-u.from))<.02,'no wait')}
+  // An opponent with an older copy of the game: he says nothing of the moves, so there are no duels; his pictures have none in them.
+  for(const [hello,want] of [[{score:0,duels:0,moves:1},1],[{score:0,duels:2},0],[{score:0,moves:'x'},0],[{score:0},0],[null,0]]){const l=new Link(()=>{});l.seat='host';l.score=1;l.useDirect=false;l.agree(hello);eq(l.duels,want);l.reset();eq(l.duels,0)}
   const {m}=start('shot',0),g=new Match(1,60,()=>{},false,true);g.side=1;g.mirror=true;decode(g,wire(encode(m,[])));ok(g.duel);const old=wire(encode(m,[]));delete old.du;delete old.sp;decode(g,old);ok(!g.duel&&g.speed===1);tick(g,dt)
   const wide=shot({versus:true,perfect:true}).m;decode(g,wire(encode(wide,[])));eq(g.duel.gate[0],WIDE,'the guest sees the wide field too')
   ok(JSON.stringify(encode(m,[]).du).length<215,'it is small');ok(!('du' in encode(new Match(1,60),[])))
   console.log('Duels online: '+n+' scenes with delay, jitter and loss, repeated, missing and impossible presses, and older copies passed.')
 }
+}
+if(on('camera')){
+// ---- The camera of a scene near a goal: no post and no net between the lens and the two at the ball, and it never jumps while it goes along with them
+{
+  const {PerspectiveCamera}=await import('three'),{Director}=await import('./director.mjs'),DEEP=1.32;let frames=0,hidden=0,scenes=0,most=0
+  // Whether the way from the lens to a point goes through a post, the side, the roof or the back of a goal.
+  const covered=(c,p)=>[1,-1].some(s=>{let was=null;for(let i=0;i<=60;i++){const k=i/60,x=(c.x+(p[0]-c.x)*k)*s-X,y=c.y+(p[1]-c.y)*k,z=c.z+(p[2]-c.z)*k,inside=x>0&&x<DEEP&&Math.abs(z)<MOUTH&&y<1.9;if(Math.hypot(x,Math.abs(z)-MOUTH)<.08&&y<1.9)return true;if(was&&inside!==was[0]&&(inside?was[1]:x)>0)return true;was=[inside,x]}return false})
+  const run=(m,u,aspect,e,who)=>{
+    const lens=new PerspectiveCamera(41,aspect,.1,200),v=new Director({camera:lens});let n=0,last=null;lens.position.set(m.b.x,6,m.b.z+12);scenes++
+    while(m.duel===u&&n++<900){
+      for(const i of [0,1])if(u.human[i]&&u.err[i]===null&&u.t>=u.beat[i]+e[i])m.press(m.players[i?u.d:u.a].team)
+      m.update(1/60,still);v.update(1/60,n/60,m,0);if(m.duel!==u||!v.scene||v.k<1){last=null;continue}
+      const part=v.scene.part,at=[v.at.x,v.at.z];if(last&&last[2]===part)most=Math.max(most,Math.hypot(at[0]-last[0],at[1]-last[1])*60);last=[...at,part];frames++
+      if(who(part).filter(p=>covered(lens.position,[p.x,1.35,p.z])||covered(lens.position,[p.x,.6,p.z])).length>1||who(part).length===1&&covered(lens.position,[who(part)[0].x,1.35,who(part)[0].z]))hidden++
+    }
+  }
+  for(const aspect of [16/9,.47])for(const goal of [1,-1])for(const off of [.9,2.2,3.6])for(const z of [-3.2,-1.5,0,1.5,3.2])for(const id of [1,3,13,33,45,51]){
+    const to=id===33||id===45||id===13?-goal:goal,mine=to>0,{m}=scene(),a=m.players[mine?0:4],d=m.players[mine?4:0],s=SKILLS.get(id);m.steady=true
+    give(m,a,goal*(X-off),z);Object.assign(d,{x:goal*Math.min(X-.2,Math.abs(a.x+to*1.6)),z:z+.25,fx:-to,fz:0,angle:-to*Math.PI/2,stun:0});m.users[0]=mine?a:d;ok(m.startDuel(s.kind,a.i,d.i));const u=m.duel;u.want=id
+    const e=[s.win?.3:.005,s.win?.005:.3];for(const i of [0,1])if(!u.human[i])u.err[i]=e[i];run(m,u,aspect,e,()=>[a,d])
+  }
+  for(const aspect of [16/9,.47])for(const mine of [true,false])for(const far of [3,5,8,12])for(const z of [-4,-1.5,0,2.5,5]){
+    const {m}=scene(),a=m.players[mine?0:4],k=m.keeper(mine?1:0);m.steady=true;give(m,a,a.dir*(X-far),z);m.users[0]=mine?a:m.players[0];if(!m.startDuel('shot',a.i,k.i))continue
+    const u=m.duel,e=[.005,.2];for(const i of [0,1])if(!u.human[i])u.err[i]=e[i];run(m,u,aspect,e,part=>[part?k:a])
+  }
+  ok(hidden/frames<.004,'a goal in the way in '+hidden+' of '+frames+' pictures');ok(most<20,'the camera jumps: '+most+' m/s');ok(scenes>400)
+  console.log('The camera beside a goal: '+scenes+' scenes, '+(hidden/frames*100).toFixed(2)+' % hidden, at most '+most.toFixed(1)+' m/s passed.')
+}
+}
+if(on('matches')){
 // ---- Whole matches: nothing breaks, every scene ends, slow motion never stays on
 {
   const {person}=await import('./simulate.mjs');let scenes=0,slow=0,all=0
@@ -314,3 +471,4 @@ for(const side of [1,-1])for(const x of [-9,0,X-.5])for(const e of [[0,.1],[.1,0
   ok(all/scenes>6&&all/scenes<16&&slow/all<.34,'a scene every '+all/scenes+' s, slow '+slow/all)
 }
 console.log('Duels: whole matches passed.')
+}

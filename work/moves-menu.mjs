@@ -1,5 +1,5 @@
-// The kids of the scene behind the menu, who measure their goal the way it is done in every lane: one boy walks along the line from
-// post to post, heel to toe, and counts his feet. A friend leans on the other post and watches, the goalkeeper sits on the ball until
+// The kids of the scene behind the menu, who measure their goal the way it is done in every lane: one of them walks along the line from
+// post to post, heel to toe, and counts the feet. A friend leans on the other post and watches, the goalkeeper sits on the ball until
 // they have finished. menu-scene.mjs says what time it is, places the camera and writes the words.
 //
 // Every pose here follows from the time alone. The same second always gives the same picture, so the scene goes round without an end,
@@ -11,8 +11,10 @@ import {clamp,lerp,smooth,wrapPi} from './engine/core/math.mjs'
 import {X,MOUTH} from './physics.mjs'
 
 const {sin,cos,abs,atan2,hypot,PI}=Math
-/** Who plays, by the numbers of the players in the match: the hero of the title pictures, a boy of the other side and its goalkeeper. */
+/** Who plays, by the numbers of the players in the match: one of the home team, one of the other side and its goalkeeper. */
 export const WALKER=0,FRIEND=4,KEEPER=7
+/** And who they are: always the same three. The film that opens the page has been recorded with them, and nobody shall see where it ends. */
+export const NAMES={[WALKER]:'Suhi',[FRIEND]:'Tusher',[KEEPER]:'Ayon'}
 /** His shoes, from the ankle to the end of the heel and to the tip, and how thick a post is at its foot. scene-test.mjs measures the shoes again. */
 export const SHOE={heel:.0948,toe:.1874,post:.07}
 // Seconds: from step to step, how long a foot is in the air, and how long he fights for his balance.
@@ -48,7 +50,7 @@ const reach=(rig,left,x,y,z,w,ex,ey,ez)=>rig.ik(left?P.uaL:P.uaR,x/S,y/S,z/S,ex,
 // A palm held up flat, fingers up, that looks along the line (way 1) or back (-1).
 const palm=(rig,left,way,w)=>rig.face(left?P.haL:P.haR,left?-way:way,0,0,0,-1,0,w)
 
-// ---- The boy who measures. Odd steps are his left foot, even ones his right.
+// ---- The one who measures. Odd steps are the left foot, even ones the right.
 const flat=(m,k)=>k>0?m.from+(k-1)*m.long+m.heel:m.from+m.heel+(k?.03:-.05)     // before he starts he stands beside the post, on the pitch
 const aside=k=>k>0?0:k?-.15:-.37
 // The ankle of a foot on its tip (a>0) or on its heel (a<0). The tip or the heel stays where it is.
@@ -75,7 +77,7 @@ const lean=(m,t)=>sin((t-m.land[m.trip-1]-.3)*2*PI/.8)
 const stood=(m,o,k,t)=>tilt(m,o,k,k>0?-TIP*(1-smooth(m.land[k],m.land[k]+.1,t)):0)
 /** The number of the foot that came down last. */
 export const count=(m,t)=>{let k=0;while(k<m.n&&t>=m.land[k+1])k++;return k}
-/** Both feet of the boy who measures, and how far along the line he has come. Also for the camera and the test. */
+/** Both feet of the one who measures, and how far along the line they have come. Also for the camera and the test. */
 export function feet(m,t){
   const k=count(m,t),odd=k%2===1,front=odd?L:R,back=odd?R:L,o=feet.at||={L,R,z:0,k:0};o.k=k
   stood(m,front,k,t);if(k<m.n)step(m,back,k+1,t)
@@ -126,7 +128,7 @@ function akimbo(rig,left,w){
   const s=left?1:-1,v=akimbo.v||={x:0,y:0,z:0};rig.point(P.pelvis,.158*s,.045,.035,v);const x=v.x,y=v.y,z=v.z;rig.point(P.pelvis,.9*s,.1,-.45,v)
   rig.ik(left?P.uaL:P.uaR,x,y,z,v.x-x,v.y-y,v.z-z,w,-1)
 }
-// Two right hands meet in front of the post, on the pitch. side: his side of it, -1 for the boy who measured.
+// Two right hands meet in front of the post, on the pitch. side: which side of it, -1 for the one who measured.
 function clapAt(rig,m,t,w,side){
   const back=.2*(1-smooth(m.clap-.18,m.clap,t))+.06*smooth(m.clap+.05,m.clap+.18,t),x=X-.4,y=1.6+.03*bump(m.clap,m.clap+.2,t),z=MOUTH+.06
   reach(rig,false,x,y-.09-back*.4,z+side*(.03+back),w,-.7,-.7,side*.4);palm(rig,false,-side,w)
@@ -150,7 +152,7 @@ function friend(rig,m,t,actor){
   const l=flat(x1+nx*.13,z1+nz*.13,yaw1+.2),r=flat(x1-nx*.13,z1-nz*.13,yaw1-.25)
   plant(rig,true,both?between(L,l,{...l,yaw:l.yaw-.75},both,.015):between(L,a,l,smooth(there+.05,there+.35,t)))
   plant(rig,false,both?between(R,r,{...r,x:r.x+.6*off,z:r.z-.03,yaw:r.yaw-.55},both):between(R,flat(x0+.01,z0-.03,yaw0-.1),r,smooth(there+.28,there+.58,t)))
-  // The hand on the post stays there the whole time. The other one: on the hip, up in alarm, on the post too, and into the palm of the boy who measured.
+  // The hand on the post stays there the whole time. The other one: on the hip, up in alarm, on the post too, and into the palm of the one who measured.
   const post=MOUTH+.115
   reach(rig,false,X-.045,1.2,post,1,.2,-.8,.6)
   const hip=(1-both)*(1-wow);if(hip)akimbo(rig,true,hip)
@@ -170,7 +172,7 @@ const SEAT=.352
 export const BALL_AT={x:.8,z:.98}
 function keeper(rig,m,t,actor){
   const joy=smooth(m.clap-.25,m.clap+.05,t),yaw=-PI/2-.3,fx=sin(yaw),fz=cos(yaw),lx=fz,lz=-fx,x=X+BALL_AT.x,z=BALL_AT.z,beat=joy*sin((t-m.clap)*2*PI/.5),d=drift(t*.7,5),w=feet(m,t)
-  // An arm of the boy on the line goes over his head.
+  // An arm of the one on the line goes over his head.
   const duck=smooth(.62,.3,abs(w.z-z+.05))*(1-smooth(m.taps[0]-.2,m.taps[0]+.2,t))
   pose.fill(0);set({py:(SEAT/S-DIM.pelvisY)/DIM.scale+.012*Math.max(0,beat),pitch:.1-.1*joy+.16*duck,sp:.5-.42*joy+.22*duck,sr:.03*d,aLf:1,aRf:1,aLo:.2,aRo:.2,eL:2,eR:2})
   if(joy){const q=(n,v)=>{pose[C[n]]=lerp(pose[C[n]],v,joy)};for(const s of 'LR'){q('a'+s+'f',2.7+.15*beat);q('a'+s+'o',.42);q('e'+s,.35-.2*beat)}}

@@ -2,6 +2,8 @@
 import {X,Z,K,BAR,MOUTH,R,G,POST,clamp,integrate,boundaries,netStep,wet,setField,venue} from './physics.mjs'
 import * as joys from './celebrate.mjs'
 import * as duels from './duel.mjs'
+import {lineup,PLACES} from './cast.mjs'
+export {lineup}
 export {X,Z,K,BAR,MOUTH,R,clamp}
 // A goalkeeper's dive: 0.4 s at full stretch, then down on the ground, up onto a knee and to his feet.
 export const DIVE=1.3
@@ -50,14 +52,6 @@ const KEEP=.4
 export const DODGE=.3
 export function timing(level){const half=[.068,.047,.035][level]??.047;return [.15-half,.15+half]}
 const dist=Math.hypot, gap=(a,b)=>dist(a.x-b.x,a.z-b.z)
-// The names are dealt out at random for every match: five outfield places for each team, then the
-// two goalkeepers. The game's three outfield players use the first three places of each team.
-const pool=['Tusher','Tazbi','Papon','Dip','Abdur','Omar','Rizvy','Farhan','Adnan','Ayon','Anik','Humayun']
-export function lineup(){
-  const list=[...pool]
-  for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}
-  return list
-}
 const shirts=[[10,7,4,8,6],[9,11,5,8,3]]
 // The game is 4 v 4: three outfield players and a goalkeeper a side, on a pitch 1.4 times the original street.
 // The rules also run with the two older squads, which only the tests use: 3 is the same players on a smaller
@@ -119,7 +113,7 @@ export class Match {
     // The outfield players of both teams come first, then one goalkeeper for each team.
     // "look" picks one of the eight modelled kits and faces, so extra players reuse them.
     // Online, the guest is given the host's list so both screens show the same names.
-    const ok=Array.isArray(names)&&names.length===pool.length&&names.every(v=>typeof v==='string'&&v.length>0&&v.length<=14)
+    const ok=Array.isArray(names)&&names.length===PLACES&&names.every(v=>typeof v==='string'&&v.length>0&&v.length<=14)
     this.names=ok?[...names]:lineup()
     this.players=Array.from({length:2*n+2},(_,i)=>{
       const gk=i>=2*n,team=gk?i-2*n:+(i>=n),slot=gk?n:i%n
@@ -132,6 +126,7 @@ export class Match {
     // goes in on a person again. scenes: how many there were of each kind.
     this.duels=false;this.duel=null;this.duelCount=0;this.speed=1;this.duelled=-99;this.scenes={tackle:0,slide:0,shot:0}
     this.streak=[0,0] // perfect presses of a person in a row, by side
+    this.form=[0,0]   // duels in a row that a person has won (above 0) or lost (below 0) against the computer, by side
     this.restart(0)
   }
   /** Starts a duel between two players, given by their numbers. a has the ball or shoots, d tackles or keeps goal. */
@@ -1284,8 +1279,8 @@ export class Match {
   goesIn(p,o){
     const b=this.b,x=b.x-p.x,z=b.z-p.z,d=dist(x,z)
     if(p.stun>0||p.swept)return false
-    // A goalkeeper throws himself at the feet of a man who tries to walk the ball in.
-    if(p.gk)return !p.dive&&!p.block&&d<1.35&&x*p.dir>0&&X+p.x*p.dir<3.5
+    // A goalkeeper throws himself at the feet of a man who tries to walk the ball in. For a scene he comes out to meet him.
+    if(p.gk)return !p.dive&&!p.block&&d<(this.recent()&&!this.lastMan(p,this.owner)?1.35:2)&&x*p.dir>0&&X+p.x*p.dir<3.5
     if(p.slide){const f=x*p.sx+z*p.sz;return SLIDE-p.slide<SLIDE_RUN-.12&&f>.1&&f<2.4&&Math.abs(x*p.sz-z*p.sx)<.6}
     if(p.lunging)return d<LUNGE&&x*p.vx+z*p.vz>0
     // Running into him counts for a person only now and then, or shadowing a carrier would be one long duel.

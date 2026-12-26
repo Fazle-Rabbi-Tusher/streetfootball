@@ -112,6 +112,7 @@ label,.eyebrow{display:block;font:700 15px var(--tall);letter-spacing:.07em;text
 .stat.head{text-transform:uppercase;font-size:28px}
 .stat.head b:first-child{color:var(--green)}.stat.head b:last-child{color:var(--red)}
 .stat.head.theirs b:first-child{color:var(--red)}.stat.head.theirs b:last-child{color:var(--green)}
+.best{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 16px;margin:8px 0 0;font-size:15px}.best i{font-style:normal;letter-spacing:1px;color:#d08a00}
 .stat~.buttons{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;column-gap:12px}
 /* The verdict of the match is stamped on the page. */
 .stamp{position:relative;display:table;margin:2px auto 8px;padding:.02em .5em .1em;border:4px double currentColor;border-radius:9px;color:var(--red);font:400 34px/1.2 var(--poster);text-transform:uppercase;rotate:-4deg;animation:stamp .34s .15s cubic-bezier(.2,1.6,.4,1) both}
@@ -198,7 +199,6 @@ kbd,#dialog .key{border:2px solid var(--ink);border-bottom-width:4px;border-radi
 @media(prefers-reduced-motion:reduce){#chance,.ripe #mobile [data-key=shoot],#marker.fast .meter div{animation:none}}
 /* Lettering over the pitch: paint, a paper edge would hide too much */
 #perfect{position:absolute;transform:translate(-50%,-100%);font:400 clamp(27px,3.2vw,56px)/1.1 var(--poster);white-space:nowrap;color:var(--yellow);rotate:-6deg;-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill;filter:drop-shadow(.07em .09em 0 var(--red));animation:perfect 1s ease-out both;will-change:transform,opacity}
-#perfect.foe{color:#ffb39a}
 @keyframes perfect{0%{opacity:0;transform:translate(-50%,-100%) scale(.5)}14%{opacity:1;transform:translate(-50%,-100%) scale(1.18)}26%{transform:translate(-50%,-100%)}72%{opacity:1;transform:translate(-50%,calc(-100% - 8px))}100%{opacity:0;transform:translate(-50%,calc(-100% - 24px))}}
 /* A goal: the plate from the back of a rickshaw. */
 #announce{top:calc(var(--top) + 9vh);border:clamp(20px,2.6vw,40px) solid transparent;border-image:var(--p-banner,linear-gradient(#1a3f8f,#1a3f8f)) 88 fill/clamp(30px,3.6vw,56px) round;font:400 clamp(27px,4.6vw,84px)/1.08 var(--poster);color:var(--yellow);-webkit-text-stroke:.13em var(--ink);paint-order:stroke fill;padding:0 .7em;rotate:-2deg;animation:slam .42s cubic-bezier(.2,1.5,.4,1);transform-origin:50% 0;transition:scale .35s}

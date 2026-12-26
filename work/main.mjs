@@ -11,7 +11,11 @@ import {DuelHud,sideOf} from './duel-hud.mjs'
 import {MenuScene} from './menu-scene.mjs'
 import {darkAt} from './menu-film.mjs'
 import {quickButtons} from './press.mjs'
-import {grade,left} from './duel.mjs'
+import {GOOD,left,mark,solo} from './duel.mjs'
+import {SKILLS,when} from './skills.mjs'
+import {SHOTS} from './moves-shots.mjs'
+import {SAVES} from './moves-saves.mjs'
+import {deal} from './cast.mjs'
 import {t,num,who,lang,setLang,isLang,languages,dress} from './lang.mjs'
 const $=id=>document.getElementById(id), all=sel=>document.querySelectorAll(sel)
 const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
@@ -317,14 +321,14 @@ function open(id){
     // What the keys are good for: short, each under a title of its own.
     content+='<div class="tips">'+[
       ['Shoot','Hold <strong>{shoot}</strong>, aim up or down, and let go. Inside the <strong>green band</strong> it is a <strong>perfect shot</strong>: harder, more accurate and difficult to save.'],
-      ['Slow-motion duels',touch?'A needle runs round your wheel, and no two wheels are the same. Tap once, anywhere on the screen, when it is in the <strong>green</strong>. The <strong>gold</strong> always beats the computer and gives your whole team its energy back.':'A needle runs round your wheel, and no two wheels are the same. Press any action key once when it is in the <strong>green</strong>. The <strong>gold</strong> always beats the computer and gives your whole team its energy back.'],
-      ['First touch','Press <strong>{pass}</strong> or <strong>{lob}</strong> just before the ball reaches you, and he plays it on at once.'],
+      ['Slow-motion duels',touch?'A football rolls along a bar: 3, 2, 1. Tap once, anywhere on the screen, when it is in the <strong>green</strong>: that always beats the computer. The <strong>gold</strong> in the middle brings the best skill moves and gives your whole team its energy back.':'A football rolls along a bar: 3, 2, 1. Press any action key once when it is in the <strong>green</strong>: that always beats the computer. The <strong>gold</strong> in the middle brings the best skill moves and gives your whole team its energy back.'],
+      ['First touch','Press <strong>{pass}</strong> or <strong>{lob}</strong> just before the ball reaches you, and it is played on at once.'],
       ['Lob','A tap on <strong>{lob}</strong> finds the nearest teammate in that direction, a full hold the furthest.'],
       ['Tackle','Without the ball <strong>{shoot}</strong> tackles. Press it <strong>twice</strong> for a slide tackle.'],
       ['In the air','Flick up or lob to a teammate, then <strong>{shoot}</strong> for a volley, <strong>{lob}</strong> for a header or <strong>{feint}</strong> for a bicycle kick. The ball lands in the yellow circle.'],
       ['First-time shots','When a pass or a lob reaches you near their goal, a bar fills. Press <strong>{shoot}</strong> in the <strong>green band</strong> for a clean strike.'],
-      ['Ball roll','Roll just as a defender lunges in and he stumbles past you. Too early and he is still in front of you.'],
-      ['Goalkeeper','When he holds the ball, <strong>{pass}</strong> throws it, <strong>{shoot}</strong> puts it down at his feet and <strong>{lob}</strong> kicks it long.'],
+      ['Ball roll','Roll just as a defender lunges in and they stumble past you. Too early and they are still in front of you.'],
+      ['Goalkeeper','With the ball in the goalkeeper’s hands <strong>{pass}</strong> throws it, <strong>{shoot}</strong> puts it down and <strong>{lob}</strong> kicks it long.'],
       ['After a goal',touch?'Choose one of five celebrations, or go on to another one. There are fourteen: every goal brings other ones.':'Choose one of five celebrations with <strong>{keys}</strong>, or go on to another one. There are fourteen: every goal brings other ones.']
     ].map(([title,text])=>'<section><h3>'+t(title)+'</h3><p>'+t(text,names)+'</p></section>').join('')+'</div>'+
       btn('okay',t('Got it'),true)+(typing?btn('resetKeys',t('Default keys')):'')+(touch?btn('layout',t('Button layout')):'')
@@ -356,7 +360,7 @@ function open(id){
     const mine=x=>x[me],theirs=x=>x[1-me],sides=[t('Shobuj'),t('Lal')]
     const pct=Math.round(100*m.hold/(m.hold+n.hold||1))
     const row=(v,title,r,head=false)=>'<div class="stat'+(head?' head'+(me?' theirs':''):'')+'"><b>'+num(v)+'</b><span>'+t(title)+'</span><b>'+num(r)+'</b></div>'
-    content='<div class="eyebrow">'+pitchName(game.venue)+'</div><div class="stamp '+(a===b?'even':a>b?'won':'')+'">'+(a===b?t('Draw'):a>b?t('You win!'):t('{team} wins',{team:sides[1-me]}))+'</div>'+row(sides[me],'vs',sides[1-me],true)+row(a,'Goals',b,true)+row(m.shots,'Shots',n.shots)+row(mine(game.saves),'Saves',theirs(game.saves))+[['Duels won',game.stats.map(s=>s.duels||0)],['Perfect timing',game.stats.map(s=>s.aces||0)],['Volleys',game.volleys],['Headers',game.headers],['Bicycle kicks',game.bikes]].map(([title,v])=>v[0]||v[1]?row(mine(v),title,theirs(v)):'').join('')+row(m.passes,'Pass attempts',n.passes)+row(pct+'%','Possession',100-pct+'%')+'<div class="buttons">'+(game.mirror?'<p>'+t('Waiting for the host to start a rematch.')+'</p>':btn('again',t(net.role?'Rematch':'Play again'),true))+btn('homeBtn',t('Main menu'))+'</div>'
+    content='<div class="eyebrow">'+pitchName(game.venue)+'</div><div class="stamp '+(a===b?'even':a>b?'won':'')+'">'+(a===b?t('Draw'):a>b?t('You win!'):t('{team} wins',{team:sides[1-me]}))+'</div>'+row(sides[me],'vs',sides[1-me],true)+row(a,'Goals',b,true)+row(m.shots,'Shots',n.shots)+row(mine(game.saves),'Saves',theirs(game.saves))+[['Duels won',game.stats.map(s=>s.duels||0)],['Volleys',game.volleys],['Headers',game.headers],['Bicycle kicks',game.bikes]].map(([title,v])=>v[0]||v[1]?row(mine(v),title,theirs(v)):'').join('')+row(m.passes,'Pass attempts',n.passes)+row(pct+'%','Possession',100-pct+'%')+skillNote()+'<div class="buttons">'+(game.mirror?'<p>'+t('Waiting for the host to start a rematch.')+'</p>':btn('again',t(net.role?'Rematch':'Play again'),true))+btn('homeBtn',t('Main menu'))+'</div>'
   }
   if(id==='fullscreen')content='<p>'+['This browser cannot switch a page to full screen.','<strong>iPhone:</strong> in Safari, tap Share, choose <strong>Add to Home Screen</strong>, then open Goli Football from its icon. It starts full screen.','<strong>Inside another app</strong> such as Messenger or Facebook: open the link in Chrome or Safari first.'].map(s=>t(s)).join('</p><p>')+'</p>'+btn('okay',t('OK'),true)
   if(id==='oops')content='<p>'+t('This game needs WebGL 2. Enable graphics acceleration in Chrome or Edge, then reopen the game.')+'</p>'+btn('okay',t('Back'),true)
@@ -542,36 +546,53 @@ for(const [i,el] of partyButtons.entries()){
 // ---- Duels: any action key, a click, a tap anywhere or a face button is the one press. Nothing else happens with it,
 // and a button that was already down when the duel began does not count, because only the moment of pressing does.
 let lesson=0
+// The skill moves, shots and saves he has done in this match: how many stars they had, and the best one of them. Every one he has ever done is kept in prefs.moves.
+const tricks={game:null,stars:0,best:null},knack=id=>SKILLS.get(id)||SHOTS.get(id)||SAVES.get(id),KNACKS=SKILLS.size+SHOTS.size+SAVES.size
+const skillName=s=>s.name[+(lang()==='bn')]
+const skillNote=()=>tricks.game===game&&tricks.best?'<p class="best"><span>'+t('Your best move:')+' <strong>'+skillName(tricks.best)+'</strong> <i aria-label="'+num(tricks.best.stars)+'">'+'★'.repeat(tricks.best.stars)+'</i></span><span>'+t('Stars in this match: {n}',{n:'<strong>'+num(tricks.stars)+'</strong>'})+'</span><span>'+t('Moves found: {n}',{n:'<strong>'+num(prefs.moves.length+'/'+KNACKS)+'</strong>'})+'</span></p>':''
 const dueling=()=>!!game?.duel&&!dialog&&$('loading').hidden,buzz=v=>{try{navigator.vibrate?.(v)}catch{}}
 const duelHud=new DuelHud($('duel'),{
   start(u,me){
-    // The goalkeeper hears a heart until the ball is struck; from then on, as everybody else from the start, his wheel.
+    // The goalkeeper hears a heart until the ball is struck; from then on, as everybody else from the start, his bar.
     document.body.classList.add('dueling');fx.duelStart(me&&u.kind==='shot'&&!u.struck?left(u,0):0);buzz(18)
     // A kick that was being held is given up.
     if(game.net)game.net.hold=null
     if(!game.mirror){game.charging=false;game.charge=0}
-    // taught: up to 2 he has not seen a wheel yet, only what was there before it. With his first three a line says what to do, and they are simple ones.
-    lesson=0;duelHud.lesson=!(prefs.taught>4);duelHud.plain=duelHud.lesson&&!net.role
+    // taught: up to 5 he has not seen a bar yet, only what was there before it. With his first four a line says what to do, the ball is slow and the
+    // green long.
+    const seen=Math.max(5,prefs.taught||0);lesson=0;duelHud.lesson=seen<9;duelHud.easy=seen<9&&!net.role
+    if(duelHud.easy&&solo(u))u.size[me]=Math.max(u.size[me],seen<6?2:1.6)
   },
-  // His wheel comes up. The first time ever the match waits while he reads what to do. Nobody can wait for one player online, or for a test.
+  // His bar comes up. With the first one ever the match waits for him in the green. Nobody can wait for one player online, or for a test.
   shown(){
-    const seen=Math.max(2,prefs.taught||0);if(seen>4)return
-    if(seen<3&&!net.role&&!navigator.webdriver)lesson=-1
+    const seen=Math.max(5,prefs.taught||0);if(seen>8)return
+    if(seen<6&&!net.role&&!navigator.webdriver)lesson=1
     prefs.taught=seen+1;sync()
   },
-  waits:()=>!!lesson,
-  turn(seconds,clicks){fx.duelWheel(seconds,clicks)},
+  turn(seconds,marks){fx.duelBar(seconds,marks)},
   press(g){fx.duelPress(g);buzz(g==='perfect'?[30,30,45]:g==='good'?28:12)},
-  done(won){fx.duelDone(won);buzz(won?[40,40,90]:70)},
+  done(won){const u=game.duel;fx.duelDone(won,won&&!!u&&u.kind!=='shot'&&mark(u,sideOf(game,u))==='perfect');buzz(won?[40,40,90]:70)},
+  move(id){
+    const s=knack(id);if(!s)return {}
+    fx.stars(s.stars)
+    const have=prefs.moves=(Array.isArray(prefs.moves)?prefs.moves:[]).filter(knack),fresh=!have.includes(id);if(fresh){have.push(id);sync()}
+    if(tricks.game!==game)Object.assign(tricks,{game,stars:0,best:null})
+    tricks.stars+=s.stars;if(!(tricks.best?.stars>s.stars))tricks.best=s
+    return {fresh,have:have.length,all:KNACKS}
+  },
   end(){fx.muffle(false)}
 },()=>document.body.classList.contains('touch')?'':pad.active?'A':t('Space'))
+// Whether the first bar of all has its ball in the middle of the green: there it waits for him.
+function waiting(){
+  const u=game.duel,i=u&&sideOf(game,u);if(!u||u.err[i]!==null||u.done>=0){lesson=0;return false}
+  return left(u,i)<=1/120&&(u.kind!=='shot'||!i||u.struck)
+}
 function duelPress(){
   const u=game.duel;if(!u||halted())return
-  if(lesson>0){lesson=0;return}
-  const i=sideOf(game,u);if(u.err[i]!==null)return
-  // The guest is judged by the wheel on his own screen; the host is told by how much he missed the middle of the gold.
+  const i=sideOf(game,u);if(u.err[i]!==null||lesson&&left(u,i)>GOOD*u.size[i])return
+  // The guest is judged by the bar on his own screen; the host is told by how much he missed the middle of the gold.
   const m=tap(game);if(m)net.send(m)
-  if(u.err[i]!==null)duelHud.hear.press(grade(u.err[i],u.gate[i]))
+  if(u.err[i]!==null)duelHud.hear.press(mark(u,i))
 }
 addEventListener('pointerdown',e=>{
   if(!dueling()||e.pointerType==='mouse'&&e.button)return
@@ -721,7 +742,7 @@ function shout(key,p){
   Object.assign(bubble,{p,until:performance.now()+1500})
   $('shout').textContent=text;$('shout').classList.toggle('jeer',key==='miss')
 }
-// "Perfect!" over whoever hit a perfect shot.
+// "Perfect!" over a player of ours who hit a perfect shot. What the other side does well is not our timing.
 const ace={p:null,until:0}
 let scorer=0
 function announceText(){$('announce').classList.toggle('foe',scorer!==(game?.side||0));$('announce').textContent=scorer===(game?.side||0)?t('Goal!'):t('{team} scores!',{team:t(scorer?'Lal':'Shobuj')})}
@@ -736,11 +757,11 @@ function events(e,p){
   else if(game&&e==='save')shout(p.team===me?'keeper':'saved',p)
   view?.flash(e,p)
   if((e==='early'||e==='late')&&p.team===me)Object.assign(timed,{word:e==='early'?'Too early!':'Too late!',until:performance.now()+900})
-  if(e==='beaten'&&p.team===me)Object.assign(timed,{word:'Beat him!',until:performance.now()+900})
-  if(e==='perfect'){
+  if(e==='beaten'&&p.team===me)Object.assign(timed,{word:'Got past!',until:performance.now()+900})
+  if(e==='perfect'&&p.team===me){
     Object.assign(ace,{p,until:performance.now()+1000})
     // Hiding it first starts its animation again.
-    $('perfect').hidden=true;$('perfect').offsetWidth;$('perfect').classList.toggle('foe',p.team!==me)
+    $('perfect').hidden=true;$('perfect').offsetWidth
   }
   if(e==='end')open('end')
   if(e==='goal'){scorer=p;announceText()}
@@ -763,10 +784,12 @@ async function start(mode='',cfg=null){
     const pitch=venue(cfg?cfg.pitch:prefs.pitch),minutes=cfg?cfg.minutes:prefs.minutes
     Object.assign(halt,{until:0,mine:false,left:2,theirs:2});bubble.until=ace.until=kept.until=ripe.until=0
     game=null
-    const match=new Match(prefs.level,minutes*60,mode==='guest'?()=>{}:events,pitch,!!mode,SIZE,cfg?.names)
+    // Everybody gets a turn. turns: who has had it already, see deal().
+    let kids=cfg?.names;if(!kids&&mode!=='guest'){if(!prefs.turns||typeof prefs.turns!=='object')prefs.turns={};kids=deal(prefs.turns);sync()}
+    const match=new Match(prefs.level,minutes*60,mode==='guest'?()=>{}:events,pitch,!!mode,SIZE,kids)
     if(mode==='guest'){match.side=1;match.mirror=true}
     // The host decides. With an opponent whose copy of the game is older there are none.
-    game=match;match.duels=mode!=='guest'&&prefs.duels!==0&&(!mode||!!net.duels);match.steady=mode==='host'&&net.duels<2;net.ev=[];net.steps=0
+    game=match;match.duels=mode!=='guest'&&prefs.duels!==0&&(!mode||!!net.duels);net.ev=[];net.steps=0
     if(mode==='host')net.send({t:'cfg',pitch,minutes,names:match.names})
     // Building the pitch is two thirds of the way.
     const road=n=>$('loading').style.setProperty('--k',n);let from=0;road(0)
@@ -931,8 +954,6 @@ function frame(ts){
     // Fixed simulation interval keeps touches and shot power independent of refresh rate.
     acc+=run
     const k=input()
-    if(lesson<0&&duelHud.up)lesson=ts+4e3
-    if(lesson>0){if(game.duel&&ts<lesson)acc=0;else lesson=0}
     if(game.mirror){
       // Guest: follow the host's match and send this player's controls 30 times a second.
       if(!stop){tick(game,run);predict(game,run,dialog?idleKeys:k)}
@@ -940,6 +961,7 @@ function frame(ts){
       if(netClock>=1/30&&!stop){netClock=0;remember(game,net.input(k))}
     }else if(stop)acc=0
     else while(acc>=1/120&&game&&(!dialog||net.role)){
+      if(lesson&&waiting()){acc=0;break}
       game.update(1/120,k,net.k2);acc-=1/120
       if(net.role==='host'&&++net.steps%4===0){net.state(encode(game,[]),net.ev);net.ev=[]}
     }
@@ -953,4 +975,4 @@ const relabelInstall=setupInstall({isLive:()=>screen==='game',t})
 // step(n): n frames of a sixtieth of a second, with the picture. See window.checkGame.manual in frame().
 function step(n=1,k=idleKeys,shown=true){for(let i=0;i<n&&game;i++){game.update(1/120,k,net.k2);game.update(1/120,k,net.k2);if(shown||i===n-1){stepped+=1/60;view.draw(1/60,stepped,prefs.wide);hud(stepped)}}}
 let stepped=0
-if(DIAGNOSTIC)window.checkGame={manual:false,step,pingLive,get live(){return live},duelHud,get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},party,net,halt,fx,scene}
+if(DIAGNOSTIC)window.checkGame={manual:false,step,pingLive,get live(){return live},duelHud,get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},party,net,halt,fx,scene,skills:{SKILLS,SHOTS,SAVES,when}}

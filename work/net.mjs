@@ -6,7 +6,8 @@
 import {X,Z,wet,clamp,venue} from './physics.mjs'
 import {CELEBRATIONS,keyOf} from './celebrate.mjs'
 import {CHARGE} from './match.mjs'
-import {begin,clock} from './duel.mjs'
+import {begin,clock,drive,carry} from './duel.mjs'
+import {skill,speedAt} from './skills.mjs'
 const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','volley','scoop','roll','rollSide','burst','feint','lunging','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','head','bike','diveY','grab','hands','slide','set','block','beaten','call']
 const kinds=['','shot','pass','lob','flick','volley','head','bicycle']
 // How a player celebrates, as one number: that of the celebration, or 100 and his part in the one of a friend; below zero the other way round.
@@ -36,8 +37,8 @@ export function encode(g,ev){
     ev}
 }
 // Near the end, only for a guest whose first-time shot opened the scene: he has pressed already, and this is how well. After it: how wide the shooter's
-// field for a perfect press is, and what the wheel and the waits follow from.
-const fight=(g,u)=>{const over=u.done>=0;return [u.id,fights.indexOf(u.kind),u.a,u.d,r(u.x),r(u.z),u.from,r(u.t),+u.struck,u.at?[r(u.at.x),r(u.at.y),r(u.at.z)]:0,u.hand,over?[u.win,r(u.end-u.done),grades.indexOf(u.grade[0]),grades.indexOf(u.grade[1]),u.err[0]===null?9:r(u.err[0]),u.err[1]===null?9:r(u.err[1]),outs.indexOf(u.out),r(u.turn)]:0,+u.flip,r(u.beat[1]),u.pa?[u.nx,u.nz,u.pa.x1,u.pa.z1,u.pb.x1,u.pb.z1].map(r):0,u.from>=1&&u.err[0]!==null&&g.players[u.a].team===1?r(u.err[0]):9,u.gate[0],[r(u.wait[0]),r(u.wait[1]),u.seed]]}
+// field for a perfect press is, and what the bar and the waits follow from. The verdict ends with the number of the move (skills.mjs).
+const fight=(g,u)=>{const over=u.done>=0;return [u.id,fights.indexOf(u.kind),u.a,u.d,r(u.x),r(u.z),u.from,r(u.t),+u.struck,u.at?[r(u.at.x),r(u.at.y),r(u.at.z)]:0,u.hand,over?[u.win,r(u.end-u.done),grades.indexOf(u.grade[0]),grades.indexOf(u.grade[1]),u.err[0]===null?9:r(u.err[0]),u.err[1]===null?9:r(u.err[1]),outs.indexOf(u.out),r(u.turn),u.move]:0,+u.flip,r(u.beat[1]),u.pa?[u.nx,u.nz,u.pa.x1,u.pa.z1,u.pb.x1,u.pb.z1].map(r):0,u.from>=1&&u.err[0]!==null&&g.players[u.a].team===1?r(u.err[0]):9,u.gate[0],[r(u.wait[0]),r(u.wait[1]),u.seed,u.style,u.save]]}
 // The guest's copy runs on his own clock from the moment he first sees it; only the verdict comes from the host.
 function watch(g,s){
   // seen, duelled: this match has scenes, and when the last one ended (see chance in match.mjs).
@@ -49,11 +50,13 @@ function watch(g,s){
   else if(t>u.t&&u.t<u.beat[0]-u.lead)u.t=t
   // The line between the two at the beat, and where the first of them and the ball will be: the moves are set to it.
   if(line)Object.assign(u,{nx:line[0],nz:line[1],pa:{x1:line[2],z1:line[3]},pb:{x1:line[4],z1:line[5]}})
-  if(Array.isArray(more)&&u.done<0){u.wait=[clamp(+more[0]||0,0,2),clamp(+more[1]||0,0,2)];u.seed=more[2]|0}
+  if(Array.isArray(more)&&u.done<0){u.wait=[clamp(+more[0]||0,0,2),clamp(+more[1]||0,0,2)];u.seed=more[2]|0;u.style=more[3]|0;u.save=more[4]|0}
   u.flip=!!flip;if(beat>0&&u.done<0&&u.err[1]===null)u.beat[1]=beat
   u.struck=!!struck;u.at=at?{x:at[0],y:at[1],z:at[2]}:null;u.hand=hand
   if(over&&u.done<0){
-    u.win=over[0];u.done=u.t;u.end=u.t+over[1];u.grade=[grades[over[2]],grades[over[3]]];u.err=[over[4],over[5]].map(v=>v===9?null:v);u.out=outs[over[6]];u.turn=over[7]
+    u.win=over[0];u.done=u.t;u.end=u.t+over[1];u.grade=[grades[over[2]],grades[over[3]]];u.err=[over[4],over[5]].map(v=>v===9?null:v);u.out=outs[over[6]];u.turn=over[7];u.move=over[8]|0
+    // From here on a tackle runs by itself on this screen: the same move from the same places, and no delay of the line shows in it (see tick).
+    if(u.pb&&u.kind!=='shot'){const yaw=Math.atan2(u.nx,u.nz),near=(i,to)=>g.players[i].angle+wrap(to-g.players[i].angle);Object.assign(u,{yaw,bx:u.pb.x1,bz:u.pb.z1,angle:[near(a,yaw),near(d,yaw+Math.PI)]})}
   }
 }
 /** The press of this screen's player in an online match, on either side. Returns the message for the host, or null. */
@@ -131,6 +134,7 @@ export function tick(g,dt){
   n.age+=dt;n.clock=(n.clock||0)+dt;g.since=g.phase==='goal'?g.since+dt:0
   const u=g.duel
   if(u){u.t+=clock(u,dt);if(u.kind==='shot'&&u.done<0)u.cut=+(u.t>u.beat[0]+.12)}
+  const own=u&&u.done>=0&&u.angle&&g.phase==='play';if(own)g.speed=speedAt(skill(u),u.t-u.done)
   const h=n.hold
   if(h){
     h.age+=dt
@@ -163,6 +167,8 @@ export function tick(g,dt){
   e.x+=(t.x+(live?b.vx*lead:0)-e.x)*k;e.z+=(t.z+(live?b.vz*lead:0)-e.z)*k
   e.y+=(Math.max(.137,t.y+(live&&air?b.vy*lead-4.9*lead*lead:0))-e.y)*k
   b.x=e.x+(n.ox||0);b.z=e.z+(n.oz||0);b.y=e.y
+  // The two of a decided tackle and the ball are where the move has them.
+  if(own){drive(g,g.players[u.a],dt);drive(g,g.players[u.d],dt);carry(g,dt);e.x=b.x;e.y=b.y;e.z=b.z}
 }
 // Guest: this player's own man answers the controls at once, with the host's movement rules.
 export function predict(g,dt,k){
@@ -243,7 +249,8 @@ export class Link{
     if(m.t==='start'){
       // The server has paired two players. They now agree between themselves who hosts.
       this.reset();this.seat=m.role
-      this.relay({t:'hello',score:this.score,cfg:this.cfg,duels:2})
+      // moves: this copy knows the skill moves that end a duel. Copies from before them asked for duels, and are told that there are none.
+      this.relay({t:'hello',score:this.score,cfg:this.cfg,duels:0,moves:1})
       // An opponent on an older copy of the game never answers: keep the server's choice.
       this.wait=setTimeout(()=>this.agree(null),6000)
       this.beat=setInterval(()=>this.relay({t:'k'}),10000)
@@ -277,9 +284,8 @@ export class Link{
   // The match settings are those of whoever the server seated as host: the player who made the room.
   agree(hello){
     clearTimeout(this.wait)
-    // A copy of the game from before the duels says nothing of them: with it the match is played without.
-    // One from before the wheel says 1: his duels keep their fixed beat.
-    this.duels=+hello?.duels||0
+    // With an older copy of the game the match is played without duels: it does not know the moves.
+    this.duels=+hello?.moves||0
     const theirs=hello?+hello.score||0:this.score,mine=this.score
     this.role=mine>theirs?'host':mine<theirs?'guest':this.seat
     const c=this.seat==='host'||!hello?.cfg?this.cfg:hello.cfg

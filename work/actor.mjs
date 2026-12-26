@@ -14,6 +14,7 @@
 //     ready     0..1 knees bent and hands up     hands  {x,y,z,r} both hands go there, null: they do not
 //     yaw       turned by this much more         still  the feet do not walk, however he is moved
 //     walk      true: the legs run by themselves under the move, false: they are the move's (left out: as the move has it)
+//     touch     the next touch of the ball on the run as nextTouch() below has it, null: none (left out: the actor finds it himself)
 //     fix       fix(rig,actor,step): the last word on the pose, before it is made metres. Use rig.ik() here.
 //                When the next move starts, what a fix did to him fades out like everything else.
 // Lengths in all of this are in the size of the figure: metres on the pitch divided by SIZE.
@@ -122,7 +123,7 @@ export class Actor{
     a.hands=o.hands!==undefined?o.hands:p.hands?Object.assign(this.held||={r:.12},this.ballAt):null
     s.x=p.x/S;s.y=0;s.z=p.z/S;s.yaw=p.angle+(o.yaw||0);s.vx=o.still?0:p.vx/S*real;s.vz=o.still?0:p.vz/S*real
     s.walk=o.walk;s.look=o.look!==undefined?o.look:this.ballAt;s.ready=o.ready!==undefined?o.ready:p.gk?.8:0
-    const n=s.touch=o===NONE||!o.clip&&!o.still?this.nextTouch(game,p,v):null;if(n){n.x/=S;n.y/=S;n.z/=S}
+    const n=s.touch=o.touch!==undefined?o.touch:o===NONE||!o.clip&&!o.still?this.nextTouch(game,p,v):null;if(n){n.x/=S;n.y/=S;n.z/=S}
     this.around(game,p,v)
     a.update(step,s);if(o.fix)o.fix(a.rig,this,step)
     // The animator blends its own poses, but does not know what a fix made of the last one.

@@ -25,6 +25,8 @@ export function wet(x,z,rural){
 // is left of it between the houses of Old Dhaka. Use simulation time, so trajectory previews and the
 // host integrate the same gust.
 export const BREEZE=[.4,1,1,0]
+// How fast the way of a ball turns that spins once round itself in 2 PI seconds: radians a second, in the air.
+export const CURL=.022
 export function integrate(b,dt,rural,emit,time=0){
   const ground=b.y<=R+.0001&&b.vy<=0
   const wind=b.y>1?(BREEZE[+rural]||0)*clamp((b.y-1)*.7,0,1)*(1.8+.74*Math.sin(3.15*time-1.46*b.x/K+.84*b.z/K)):0
@@ -33,7 +35,7 @@ export function integrate(b,dt,rural,emit,time=0){
   // Rolling resistance is speed dependent. Air drag is proportional to speed squared.
   const loss=ground?1.22+.34*soft(rural)+.37*v+mud*(2.34+.43*v):.0108*v*v
   const scale=v>0?Math.max(0,1-dt*loss/v):0
-  const curl=b.spin*dt*(ground?.007:.022)
+  const curl=b.spin*dt*(ground?.007:CURL)
   const nx=b.vx-b.vz*curl,nz=b.vz+b.vx*curl
   b.vx=(nx-wind)*scale+wind;b.vz=nz*scale
   b.spin*=Math.exp(-(ground?2.37:.54)*dt)

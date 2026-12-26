@@ -1,6 +1,6 @@
 # Goli Football
 
-A 3D street football game set in Bangladesh, for one player against the computer or two players online. Every match is 4 v 4: three outfield players and a goalkeeper on each side. The players are the kids of the neighbourhood.
+A 3D street football game set in Bangladesh, for one player against the computer or two players online. Every match is 4 v 4: three outfield players and a goalkeeper on each side. The players are the kids of the neighbourhood, twelve boys and thirteen girls.
 
 There are four pitches, chosen with the picture cards on the title screen: a lane in Old Dhaka (পুরান ঢাকা), the riverbank (নদীর পাড়), the neighbourhood field, Para Field (পাড়ার মাঠ), and the Workbench (কাঠের মাঠ), a stadium of felt, wood and toys on a carpenter's table. Every pitch has day and night. The pitch is 36.4 by 18.8 metres. The gear opens match length, difficulty, duels, graphics and camera settings. A match lasts 1, 3 or 5 minutes of active play. Goal celebrations and restarts pause the clock.
 
@@ -8,7 +8,7 @@ There are four pitches, chosen with the picture cards on the title screen: a lan
 
 Open **Goli Football.html** in a WebGL 2 browser such as Chrome or Edge. The file includes all runtime code, art and fonts. You can play offline. Only the films that open the title screen lie beside it; on its own the file begins with the title picture.
 
-You control Shobuj, the green team. The player names are dealt out at random for every match. Attack the goal on the right. Follow the yellow triangle and ring. The bar under the player's name shows remaining stamina. The ball rebounds from the edges. There are no throw-ins or offsides.
+You control Shobuj, the green team. Who plays is dealt out at random for every match; of the four on each side two are girls and two are boys. Attack the goal on the right. Follow the yellow triangle and ring. The bar under the player's name shows remaining stamina. The ball rebounds from the edges. There are no throw-ins or offsides.
 
 | Action | Keyboard | Standard controller |
 | --- | --- | --- |
@@ -41,20 +41,28 @@ Hold the shot button, aim up or down, then release. Use short taps for quick fin
 
 **Slide tackle** — When defending, aim toward the ball and press **F**, tap **Slide** on a phone, or press **LB** on a controller. A double tap on Tackle also works. Try to meet the ball with the extended boot. A clean tackle can leave it close enough to collect as you stand. A glancing hit can send it rolling free. The slide and recovery take 1.3 seconds, so a miss leaves space behind you.
 
-**Duels.** A tackle on the player with the ball and a shot at the goalkeeper become a short scene in slow motion. The camera goes in close, and beside your player a rickshaw wheel comes up with a needle running round it. Press once, just as the needle is in the green, best in the gold in the middle of it: any action key, Space, a click, a tap anywhere on the screen or a button of the controller. Whoever is nearer to the perfect moment wins the ball, gets past, scores or saves. Both sides have the same windows, whether you attack or defend. The wheel is yours alone: the needle stays where you pressed, with a word for it, and nothing shows how the other one timed his.
+**Duels.** A tackle on the player with the ball and a shot at the goalkeeper become a short scene in slow motion. The camera goes in close, and a bar lies at the bottom of the screen. A football rolls along it, over the marks 3, 2 and 1 and into a green field with a flag over it that says **Tap!** or shows your key. Press once while the ball is in the green, best in the gold in the middle of it: any action key, Space, a click, a tap anywhere on the screen or a button of the controller. The ball stays where you pressed, with a word for it, and then the bar goes away. It is your own timing; nothing shows how the other one timed his.
 
-No two wheels are the same, so the moment cannot be learned by heart. Every scene takes another time to get there, and the green lies in another place. The needle goes one way round or the other, fast or slow. It may speed up, slow down or swing back first, and sometimes the green comes to meet it or jumps to another place. What you see is what counts: the green covers exactly the part of its way that is good. The first three wheels of a new player are simple ones with a line of help, and at the very first the match waits until he has read it.
+Against the computer that is the whole rule: in the green you win, whatever the computer does. How hard a scene is shows in the length of the green and in nothing else. It is long on Easy and short on Hard, shorter for a shot from far out and against a hard shot, a little longer after a duel you have lost and a little shorter after one you have won. Who presses beside the green has lost, unless he is lucky. Two people online have the same green, and whoever is nearer to its middle wins. If both miss a tackle, the player with the ball keeps it; if both miss a shot, the goalkeeper usually has it.
 
-| Off by up to | Grade |
+The ball always rolls the same way, at one speed, so everybody understands the bar at the first look. The moment cannot be learned by heart all the same: every scene takes another time to get there, the ball sets off at another moment and rolls faster or slower, and the green lies in another place. The first four bars of a new player are easier, with a line of help, and the very first one waits with the ball in the green until he has pressed.
+
+| On Normal, off by up to | Grade |
 | --- | --- |
-| 0.04 s | Perfect: the gold |
-| 0.13 s | Good: the green |
-| 0.22 s | Early or late: it still counts, but the ball is hit or held badly |
+| 0.05 s | Perfect: the gold |
+| 0.15 s | Good: the green |
+| 0.25 s | Too early or too late: only luck helps |
 | more, or no press | Missed |
 
-If both are equally near, the player with the ball gets past, or the shot goes in. If both miss a tackle, he keeps the ball; if both miss a shot, the goalkeeper usually has it. The computer presses too, and can be early or late like a person: against a good press of yours it loses about 86 of 100 duels on Easy, 70 on Normal and 55 on Hard. In a shot the shooter presses first, for the strike, and the goalkeeper when the ball arrives. Scenes that follow soon after each other are shorter. A tackle in the 4.5 seconds after a scene is settled at once, without a new one. The goalkeeper gets his scene all the same, for a shot and when you run the ball at him. A shot that would go wide, that a defender stands in the way of or that is struck within a metre of the goalkeeper stays an ordinary shot. The match clock runs slowly during a scene, so a match of three minutes takes about four. **Slow-motion duels** in the settings switches the scenes off; tackles and saves then work as described below.
+In a shot the shooter presses first, for the strike, and the goalkeeper when the ball arrives. Scenes that follow soon after each other are shorter. A tackle in the 4.5 seconds after a scene is settled at once, without a new one. The goalkeeper gets his scene all the same, for a shot and when you run the ball at him; whoever gets past him finds the goal empty and rolls the ball in. A shot that would go wide, that a defender stands in the way of or that is struck within a metre of the goalkeeper stays an ordinary shot. The match clock runs slowly during a scene, so a match of three minutes takes about four. **Slow-motion duels** in the settings switches the scenes off; tackles and saves then work as described below.
 
-**What a perfect press is worth.** A person's perfect press always beats the computer, however near it was itself; between two people the nearer one wins. It fills the energy of the whole team. Whoever wins a tackle with one is about a sixth faster with the ball for 2.2 seconds, 3 seconds with the second perfect press in a row and 4 from the third on: he has a brush stroke at his heels and a golden energy bar. A shot that you held and let go in the green band of the power bar gets a gold field 1.7 times as wide in the scene.
+**Skill moves.** Whoever wins a tackle or gets away from one does a street skill move, 36 in all. A perfect press brings one of the great ones: rainbow flick, panna, roulette, sombrero, seal dribble, leapfrog, around the world, a scoop and cartwheel over a sliding boot, or, for the one who goes in, a pickpocket spin, a flick over the shoulder, a scissor steal. A good press brings quick feet such as the elastico, the croqueta, the V-pull or the fake shot, and a lucky one something clumsy. They are dealt like a pack of cards, so the same one never comes twice running. The one who was beaten falls for each of them in his own way, and the better the press that beat him, the longer he is out of the match.
+
+**Shots and saves.** There are eight ways to strike the ball in a scene: thunderbolt, banana curl, rabona, outside of the boot, spinning back-heel, no-look shot, chip and flick-up volley. The curl really bends, and the chip goes over the goalkeeper. First-time shots, headers and bicycle kicks have their names too. The goalkeeper stretches full length, tips the ball away with his fingertips, kicks it out in the air, does the splits, punches with both fists, takes it safely or kicks it over his own back like a scorpion. A ball he cannot hold goes to a free team-mate after a perfect press.
+
+**The collection.** When a move, a shot or a save of yours was worth it, its name comes up in the lower corner with one to five stars and with how many of the 55 you have done so far. The browser remembers them.
+
+**What a perfect press is worth.** It fills the energy of the whole team. Whoever wins a tackle with one is about a sixth faster with the ball for 2.2 seconds, 3 seconds with the second perfect press in a row and 4 from the third on: he has a brush stroke at his heels and a golden energy bar. The ball draws a golden ribbon behind it, and the people round the pitch jump up. A shot that you held and let go in the green band of the power bar gets a gold field 1.7 times as wide in the scene.
 
 **When there is a chance.** A sign over your player says **Shoot!** when a shot from here would be a duel with the goalkeeper, and **Tackle!** when the ball is within reach. After a kick that was let go outside the green the ball stays on the power bar for a moment, with **Early!** or **Late!**, so you can see by how much.
 
@@ -80,7 +88,7 @@ The celebrations come from ছুটি (Chuti), a street football game by the s
 
 **On a phone.** Hold the phone sideways. Put your left thumb anywhere on the left half of the screen and the stick appears under it. The right thumb has Shoot and Lob (hold either for power), Pass and Run, with Feint, Flick and Roll in a row above them. Without the ball, Shoot becomes Tackle and Lob becomes Slide; tapping Tackle twice also slides.
 
-**Behind the menu.** On the title screen the kids measure their goal the way it is done before every street match: one walks heel to toe along the line from post to post, counting his feet, while a friend leans on the far post. First comes a film of it on Para Field, which starts with the first lines of the page, long before the game has loaded. Then the same scene is drawn live on the pitch you have chosen, by day or night, and takes the film's place at a change of the camera, or at the latest after the title picture has had its turn. After each round the title picture shows for eight seconds, then the kids begin again. Where the live scene would be a burden (on a phone for the painted pitches and the Workbench, and on slow devices) the film comes back in its place. People who asked their device for less motion see only the title picture.
+**Behind the menu.** On the title screen the kids measure their goal the way it is done before every street match: one walks heel to toe along the line from post to post and counts the feet, a friend leans on the far post, and the goalkeeper sits on the ball until they have finished. They are always the same three (`NAMES` in `moves-menu.mjs`), so that nobody sees where the film ends. First comes a film of it on Para Field, which starts with the first lines of the page, long before the game has loaded. Then the same scene is drawn live on the pitch you have chosen, by day or night, and takes the film's place at a change of the camera, or at the latest after the title picture has had its turn. After each round the title picture shows for eight seconds, then the kids begin again. Where the live scene would be a burden (on a phone for the painted pitches and the Workbench, and on slow devices) the film comes back in its place. People who asked their device for less motion see only the title picture.
 
 There are four films, by day and by night, for wide and for upright screens; a visitor loads the one that fits. They lie in `assets/app/`. Record them again with `node film.mjs menu` when the kids, their clothes or Para Field have changed. A link ending in `?scene=0` keeps the still picture, `?scene=1` asks for the live scene without the film, `?scene=2` for both in any case.
 
@@ -136,9 +144,11 @@ Team-mates shout in Bangla, in a bubble over whoever says it. An open team-mate 
 
 **The Workbench.** The felt pitch, the wooden stands with their toy crowd, the bench lamp and the workshop behind it come from Woodwork, by the same author.
 
-**The players** (`kids.mjs`, `head.mjs`, `hair.mjs`) are eight kids with their own faces, hair and clothes. A head has a drawn face whose mood follows the match. A body (`bodies.mjs`) is one skin over a rig of 15 joints (`engine/doll/`).
+**The players** are twenty-five kids. `cast.mjs` says who they are: name, face, build, skin, hair and what they wear of their own, all as plain numbers, so a new one needs no code unless the hair is cut in a new way. `kids.mjs` builds them, with `kid-kit.mjs` (clothes), `head.mjs` and the `hair` files. A head has a drawn face whose mood follows the match. A body (`bodies.mjs`) is one skin over a rig of 15 joints (`engine/doll/`). All moves are made for one body; `stature.mjs` then gives everybody his own height and limbs, and keeps feet on the ground and boots on the ball. How somebody is built changes nothing in the rules. New kids go at the end of the list. A match deals out some of the names: on one device nobody plays a second time before all the others have had their turn, and somebody new begins in your team.
 
-**Movement.** `actor.mjs` turns what the match says about a player into movement: the stride follows the distance he covers, a foot that is down stays where it is, and a boot, a head or a glove is brought to the ball at the moment of contact. The moves themselves are keyed clips: runs, kicks, headers and tricks in `engine/doll/clips.mjs`, goalkeeping in `moves-keeper.mjs`, duels in `moves-duel.mjs`, and how a goal is taken by everybody but the scorer in `moves-party.mjs`. The celebrations are calculated instead of keyed: `moves-joy.mjs` says for every moment where the hips, the hands and the feet are, so hands find a friend's shoulder and feet stay on the ground.
+**Movement.** `actor.mjs` turns what the match says about a player into movement: the stride follows the distance he covers, a foot that is down stays where it is, and a boot, a head or a glove is brought to the ball at the moment of contact. The moves themselves are keyed clips: runs, kicks, headers and tricks in `engine/doll/clips.mjs`, goalkeeping in `moves-keeper.mjs`, duels in `moves-duel.mjs` and the files it joins, and how a goal is taken by everybody but the scorer in `moves-party.mjs`. The celebrations are calculated instead of keyed: `moves-joy.mjs` says for every moment where the hips, the hands and the feet are, so hands find a friend's shoulder and feet stay on the ground.
+
+**A new skill move** is one entry in the `MOVES` and `SKILLS` of a `moves-*.mjs` file that `skills.mjs` joins: a number that no other has, its name in both languages, its stars, where both players and the ball are at every moment, the poses of the two, and a plan for their feet (`footwork.mjs`), which puts the boots on the ground and on the ball. A new shot goes into `moves-shots.mjs` and a new save into `moves-saves.mjs`. The number is what an online guest is told, so it never changes.
 
 **A new celebration** needs a number, a name and a time in `CELEBRATIONS` and the places of the friends in `spot()` (both in `celebrate.mjs`, with its sounds in `CUES`), a pose with the same number in `moves-joy.mjs`, how far away the camera stands in `PARTY` in `director.mjs`, and its Bangla name in `lang.mjs`. A page that does not know the number shows nothing for it.
 
@@ -161,12 +171,15 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | File | What to change |
 | --- | --- |
 | match.mjs | Team names, movement, touches, shooting, goalkeepers, lob passes, volleys, headers, bicycle kicks and the computer's play |
-| duel.mjs, wheel.mjs | Duels: the timing windows, how well the computer presses, how the scenes run and end; how the needle and the green move, another way every time |
+| duel.mjs, bar.mjs | Duels: when one starts, the timing windows, how long the green is, how well the computer presses, how the scenes run and end; how the ball rolls along the bar, another way every time |
+| skills.mjs, footwork.mjs, poses.mjs | The skill moves: which there are and which one comes next; where the feet go; poses that several of them share |
+| moves-air.mjs, moves-basic.mjs, moves-flair.mjs, moves-ground.mjs, moves-quick.mjs, moves-slide.mjs, moves-steal.mjs, moves-floor.mjs, moves-grab.mjs, moves-falls.mjs | The 36 moves themselves, and how the beaten one falls |
+| moves-shots.mjs, moves-saves.mjs | The ways to shoot and to save |
 | physics.mjs | Pitch dimensions, rolling resistance, gravity and collisions |
 | net.mjs, server.mjs | Online snapshots, guest smoothing and the connection; the room server |
 | main.mjs | Input, settings, pause, scoreboard and match flow |
 | index.html, ui.css, ink.mjs | Menus and layout; the paper, ink and lettering of the interface, drawn in code |
-| duel-hud.mjs | What the player sees of a duel: his wheel, the bars and the words |
+| duel-hud.mjs | What the player sees of a duel: his bar, the bands and the words, the name and the stars of his move |
 | menu-scene.mjs, moves-menu.mjs | The scene behind the menu: what shows when, its camera and words; how the kids measure the goal |
 | first.mjs, menu-film.mjs, menu-words.mjs | The film that opens the title screen: what starts it with the first lines of the page; the film itself; where its words belong, written by film.mjs |
 | press.mjs | When a button acts, and how it shows that it is pressed |
@@ -182,8 +195,9 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | field.mjs, field-art.mjs, meadow.mjs | Para Field, its paintings and the grass |
 | nature.mjs, folk.mjs, life.mjs, scenery.mjs, murals.mjs | Trees and plants; spectators and how they move; stalls, rickshaws and other things; painted ornaments |
 | table.mjs, engine/render/ | The Workbench, and the renderer |
-| goals.mjs, football.mjs, ground.mjs, trail.mjs | Bamboo goals and nets, the ball, dust and footprints, the trail of a perfect shot |
-| kids.mjs, kid-kit.mjs, bodies.mjs, head.mjs, hair.mjs | The players: bodies and clothes, faces, hair |
+| goals.mjs, football.mjs, ground.mjs, trail.mjs | Bamboo goals and nets, the ball, dust and footprints, the trail of a perfect shot or move |
+| cast.mjs, stature.mjs | Who plays: names, faces, builds, hair and clothes of the 25 kids; how a body of another size does the same moves |
+| kids.mjs, kid-kit.mjs, bodies.mjs, head.mjs, hair.mjs, hair-*.mjs | The players: bodies and clothes, faces, hair and what is worn on it |
 | actor.mjs, moves-*.mjs, engine/doll/ | How the players move |
 | celebrate.mjs, moves-joy.mjs | The goal celebrations: which there are, which five are on offer, who goes where and what there is to hear; the moves themselves |
 | assets/ | Title pictures, icons and sounds; `assets/app/` is what lies beside the page on a web server |
