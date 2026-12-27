@@ -8,14 +8,13 @@ import fs from 'node:fs'
 import {chromium} from 'playwright-core'
 const [only,look,dark]=process.argv.slice(2),W=1600,H=900
 // at: how many steps of 1/60 s into the scene. from, to: where he starts and which way he runs. yaw: from which side the camera sees
-// him, 0 is from the front. size: his part of the height. foe: where the other one starts, seen from him. shot: he shoots, in slow motion:
-// which of the shots it is (moves-shots.mjs).
-// bike: a bicycle kick. who: the one with the ball and the one behind (cast.mjs). fov, low, high: the lens, how high the camera stands and how much further up it looks. soft: how much is out of focus behind him.
+// him, 0 is from the front. size: his part of the height. foe: where the other one starts, seen from him. shot: he shoots: which of the
+// shots it is (moves-shots.mjs). who: the one with the ball and the one behind (cast.mjs). fov, low, high: the lens, how high the camera stands and how much further up it looks. soft: how much is out of focus behind him.
 const SCENES=[
   {at:32,from:[-3,1],to:[.35,1],yaw:-.4,size:.66,foe:[-1.1,-1.5],who:['Mim','Tazbi']},
-  {at:12,from:[4,1],to:[1,0],yaw:-.95,size:.66,foe:[-3.4,-1.5],shot:61,who:['Rizvy','Lamia']},
+  {at:5,from:[4,1],to:[1,0],yaw:-.95,size:.66,foe:[-3.4,-1.5],shot:61,who:['Rizvy','Lamia']},
   {at:60,from:[1,3],to:[1,.35],yaw:-.8,size:.66,foe:[-1.6,-.9],who:['Tusher','Jui']},
-  {at:21,from:[4,1],to:[1,0],yaw:-.95,size:.66,foe:[-3.4,-1.5],shot:68,who:['Suhi','Papon']}
+  {at:33,from:[4,1],to:[1,0],yaw:-.95,size:.66,foe:[-3.4,-1.5],shot:68,who:['Suhi','Papon']}
 ]
 // Runs in the page: somebody of the home team runs with the ball, somebody of the other team is after him, the camera goes with him.
 function stage(s){
@@ -26,8 +25,8 @@ function stage(s){
   Object.assign(foe,{x:p.x+s.foe[0],z:p.z+s.foe[1],vx:tx*4.5,vz:tz*4.5,fx:tx,fz:tz,angle:p.angle})
   g.owner=p;Object.assign(g.b,{x:p.x+tx*.5,z:p.z+tz*.5,y:.137,vx:tx*4,vy:0,vz:tz*4,last:p});g.lock=0;g.truce=99
   v.director.blocks=q=>q!==p&&q!==foe
-  if(s.shot){Object.assign(g.players[7],{x:17.6,z:0});g.steady=true;g.style=s.shot;g.startDuel('shot',p.i,7);g.duel.err=[.02,.2]}
-  else{g.update=dt=>{g.phase='play';return old(dt,{x:s.to[0]/l,z:s.to[1]/l,sprint:true})};g.startDuel=()=>false}
+  if(s.shot){Object.assign(g.players[7],{x:17.6,z:0});g.steady=true;g.style=s.shot;g.fire(p,{grade:'perfect',z:1.2,y:1.1})}
+  else{g.update=dt=>{g.phase='play';return old(dt,{x:s.to[0]/l,z:s.to[1]/l,sprint:true})}}
   const st=document.createElement('style');st.textContent='body *{visibility:hidden!important}canvas#game{visibility:visible!important}';document.head.append(st)
   const fov=s.fov||30,tall=1.72/s.size,far=tall/2/Math.tan(fov*Math.PI/360),side=.22*2*tall/2*16/9
   Object.defineProperty(v.director,'hold',{get(){
@@ -41,7 +40,7 @@ const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chr
 try{
   for(const [pitch,s] of SCENES.entries())if(!only||+only===pitch)for(const night of look?[+dark||0]:[0,1]){
     const page=await browser.newPage({viewport:{width:W,height:H}}),errors=[];page.on('pageerror',e=>errors.push(String(e.stack||e)))
-    await page.addInitScript(p=>{localStorage.setItem('goli-prefs-1',p);let k=77;Math.random=()=>((k=Math.imul(k,1664525)+1013904223>>>0)/4294967296)},JSON.stringify({pitch,time:night,lang:'en',level:1,minutes:3,wide:3,cam:1,sound:0,taught:1}))
+    await page.addInitScript(p=>{localStorage.setItem('goli-prefs-1',p);let k=77;Math.random=()=>((k=Math.imul(k,1664525)+1013904223>>>0)/4294967296)},JSON.stringify({pitch,time:night,lang:'en',level:1,minutes:3,wide:3,cam:1,sound:0,learnt:{shoot:9,press:9,skill:9,pass:9}}))
     await page.goto(new URL('test.html',import.meta.url).href);await page.click('#play')
     await page.waitForFunction(()=>window.checkGame?.game&&document.getElementById('loading').hidden,null,{polling:50,timeout:90000})
     await page.evaluate(stage,s)

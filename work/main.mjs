@@ -1,20 +1,20 @@
 import {setupInstall} from './install.mjs'
 import {View} from './view.mjs'
-import {Match,SIZE,X,clamp} from './match.mjs'
+import {Match,SIZE,X,REPLAY,clamp} from './match.mjs'
 import {lettering,AudioFX} from './menu.mjs'
 import {dressUp} from './ink.mjs'
-import {Link,encode,decode,tick,tap,pack,predict,remember,settle,stick as push} from './net.mjs'
+import {Link,encode,decode,tick,press as told,heard,pack,predict,remember,settle} from './net.mjs'
 import {line} from './shouts.mjs'
 import {venue} from './physics.mjs'
 import {CELEBRATIONS,CUES,MUSIC,offer,choosing} from './celebrate.mjs'
-import {DuelHud,sideOf} from './duel-hud.mjs'
+import {LiveHud,cross} from './live-hud.mjs'
 import {MenuScene} from './menu-scene.mjs'
 import {darkAt} from './menu-film.mjs'
 import {quickButtons} from './press.mjs'
-import {GOOD,left,mark,solo} from './duel.mjs'
-import {SKILLS,when} from './skills.mjs'
+import {C} from './ink.mjs'
+import {SKILLS} from './skills.mjs'
 import {SHOTS} from './moves-shots.mjs'
-import {SAVES} from './moves-saves.mjs'
+import {SHOW} from './strike.mjs'
 import {deal} from './cast.mjs'
 import {setAir} from './paint.mjs'
 import {t,num,who,lang,setLang,isLang,languages,dress} from './lang.mjs'
@@ -23,8 +23,8 @@ const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></sv
 // voice: which shouts the bubbles show, see shouts.mjs.
 const fx=new AudioFX(SOUND_CLIPS),prefs={pitch:2,level:1,minutes:3,wide:3,sound:1,server:'',voice:2,lay:0,hand:0,padSize:1,gfx:0,keys:{}}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('goli-prefs-1')||'{}'))}catch{}
-// Every match is 4 v 4, there is one look, and every tackle and shot is a scene. Forget what earlier versions saved about that.
-for(const old of ['size','look','cast','theme','duels'])delete prefs[old]
+// Every match is 4 v 4, there is one look, and everything is played live. Forget what earlier versions saved about that.
+for(const old of ['size','look','cast','theme','duels','taught'])delete prefs[old]
 // The Live camera came later than the others: a player who chose before it existed starts on it once. A choice made since is kept.
 if(!prefs.cam){prefs.cam=1;prefs.wide=3}
 // Language: ?lang=bn or ?lang=en in the address comes first, then the player's saved choice, then the browser's own.
@@ -44,10 +44,12 @@ const net=new Link(onNet)
 const keys=new Set(),touchKeys=new Set(),stick={x:0,z:0,id:null,cx:0,cy:0}
 // Keyboard. Every action has two key slots, which the player can change in the Controls menu.
 // The choice is kept in this browser with the other preferences.
-// By default the arrow keys move and the left hand plays the ball: A S D on the home row, Q above it.
-const actions=[['up','Move up'],['down','Move down'],['left','Move left'],['right','Move right'],['sprint','Sprint'],['pass','Pass / Switch player'],['shoot','Shoot / Tackle'],['skill','Skill / Slide tackle'],['lob','Lob'],['camera','Camera']]
-const defaultKeys={up:['ArrowUp',''],down:['ArrowDown',''],left:['ArrowLeft',''],right:['ArrowRight',''],sprint:['ShiftLeft','ShiftRight'],pass:['KeyA','KeyX'],shoot:['KeyS','Space'],skill:['KeyD','KeyF'],lob:['KeyQ','KeyW'],camera:['KeyB','']}
-const holds=['up','down','left','right','sprint'],bound=new Map()
+// By default the arrow keys move and the left hand plays the ball: A S D on the home row, Q and W above it, and the thumb dashes.
+const actions=[['up','Move up'],['down','Move down'],['left','Move left'],['right','Move right'],['dash','Dash / Run'],['pass','Pass / Switch player'],['shoot','Shoot / Win the ball'],['skill','Skill / Slide tackle'],['lob','Lob'],['through','Through ball'],['camera','Camera']]
+const defaultKeys={up:['ArrowUp',''],down:['ArrowDown',''],left:['ArrowLeft',''],right:['ArrowRight',''],dash:['Space','ShiftLeft'],pass:['KeyA','KeyX'],shoot:['KeyS',''],skill:['KeyD','KeyF'],lob:['KeyQ',''],through:['KeyW','KeyE'],camera:['KeyB','']}
+// What earlier versions had: a key that was never changed gets what it has now.
+const oldKeys={sprint:'ShiftLeft,ShiftRight',shoot:'KeyS,Space',lob:'KeyQ,KeyW'}
+const ways=['up','down','left','right'],bound=new Map()
 let listen=null
 const usable=code=>!!code&&!/^(Escape|Tab|Control|Alt|Meta|OS|ContextMenu|PrintScreen|F\d)/.test(code)
 function rebind(){
@@ -55,13 +57,15 @@ function rebind(){
   bound.clear()
   // Earlier versions had more actions. What had only its first key then gets the second one that it has now.
   if(prefs.keys.roll)for(const a of ['skill','lob'])if(String(prefs.keys[a])===defaultKeys[a][0]+',')delete prefs.keys[a]
+  if(prefs.keys.sprint){const {sprint}=prefs.keys;for(const [a,was] of Object.entries(oldKeys))if(String(prefs.keys[a])===was)delete prefs.keys[a];if(prefs.keys.sprint)prefs.keys.dash=sprint}
   for(const a of Object.keys(prefs.keys))if(!defaultKeys[a])delete prefs.keys[a]
   for(const [a] of actions){
     const mine=prefs.keys[a]
     prefs.keys[a]=Array.isArray(mine)?[0,1].map(i=>typeof mine[i]==='string'&&usable(mine[i])?mine[i]:''):[...defaultKeys[a]]
   }
-  // A key does one thing: if two actions claim it, the first in the list keeps it.
-  for(const [a] of actions)prefs.keys[a]=prefs.keys[a].map(c=>{if(!c||bound.has(c))return '';bound.set(c,a);return c})
+  // A key does one thing: if two actions claim it, the one that the player has chosen keeps it, otherwise the first in the list.
+  const own=a=>String(prefs.keys[a])!==String(defaultKeys[a])
+  for(const [a] of [...actions].sort((u,v)=>own(v[0])-own(u[0])))prefs.keys[a]=prefs.keys[a].map(c=>{if(!c||bound.has(c))return '';bound.set(c,a);return c})
 }
 rebind()
 const symbols={ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',ShiftLeft:'L Shift',ShiftRight:'R Shift',Space:'Space',Enter:'Enter',Backspace:'Backspace',CapsLock:'Caps',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\',BracketLeft:'[',BracketRight:']',Minus:'-',Equal:'=',Backquote:'`',NumpadEnter:'Num Enter',NumpadAdd:'Num +',NumpadSubtract:'Num -',NumpadMultiply:'Num *',NumpadDivide:'Num /',NumpadDecimal:'Num .'}
@@ -82,7 +86,7 @@ const pad={x:0,z:0,buttons:[],active:false}
 function padHint(active,force=false){
   if(pad.active===active&&!force)return
   pad.active=active
-  const labels=active?[t('Stick'),'RT','A','B','X','Y']:[moveKeys(),...['sprint','pass','shoot','skill','lob'].map(a=>keyOf(a))]
+  const labels=active?[t('Stick'),'RT','A','B','X','Y','RB']:[moveKeys(),...['dash','pass','shoot','skill','lob','through'].map(a=>keyOf(a))]
   all('#help kbd').forEach((el,i)=>el.textContent=labels[i])
 }
 function readPad(){
@@ -92,6 +96,7 @@ function readPad(){
   const before=pad.buttons
   pad.buttons=controller.buttons.map(b=>b.pressed)
   const pressed=n=>pad.buttons[n]&&!before[n]
+  if(before[1]&&!pad.buttons[1])release('shoot','pad')
   const [x,z]=controller.axes,amp=Math.hypot(x,z)
   const amount=clamp((amp-.16)/.84,0,1)/(amp||1)
   pad.x=x*amount;pad.z=z*amount
@@ -113,12 +118,13 @@ function readPad(){
     return
   }
   if(pressed(9)){open('pause');return}
-  if(dueling()){if([0,1,2,3,4,5].some(pressed))duelPress();return}
   if(picking())for(const [i,[n]] of PADS.entries())if(pressed(n)){celebrate(i);return}
   if(pressed(0))action('pass')
-  if(pressed(1))action('shoot')
-  if([2,4,5].some(pressed))action('skill')
+  if(pressed(1))action('shoot','pad')
+  if(pressed(2))action('skill')
   if(pressed(3))action('lob')
+  if(pressed(4)||pressed(5))action('through')
+  if(pressed(6)||pressed(7))action('dash')
 }
 let polling=false
 function poll(){
@@ -236,7 +242,7 @@ $('online').onclick=()=>{press();open('online')}
 $('pause').onclick=()=>{press();open('pause')}
 function setScreen(s){
   screen=s;const match=s==='game'
-  document.body.classList.toggle('live',match);duelHud.stop();if(match)duelHud.prepare();document.body.classList.remove('dueling','closing');lesson=0
+  document.body.classList.toggle('live',match);if(match)liveHud.prepare();else liveHud.stop()
   $('home').hidden=match;$('game').hidden=$('hud').hidden=!match
   // In a match the language is changed from the pause menu.
   $('settings').hidden=$('lang').hidden=match;$('pause').hidden=!match
@@ -247,7 +253,7 @@ function close(){
   old=performance.now();acc=0;fromPause=false
 }
 const layoutBtn=()=>document.body.classList.contains('touch')?btn('layout',t('Button layout')):''
-const layNotes=['Shoot in the corner, Pass beside it, Skill and Lob above them.','The buttons fan out around your thumb, with Run at the top of the arc.','Four buttons in a cross like a gamepad: Pass below, Shoot right, Skill left, Lob above.','Only the four you need most: Pass, Shoot, Skill and Run.']
+const layNotes=['Shoot in the corner, Pass beside it, the others above them.','The buttons fan out around your thumb, with Dash at the top of the arc.','Four buttons in a cross like a gamepad: Pass below, Shoot right, Skill left, Lob above. Dash and Through above them.','Only the four you need most: Pass, Shoot, Skill and Dash.']
 function btn(id,text,primary=false){return '<button id="'+id+'" class="dialogBtn '+(primary?'primary':'')+'">'+text+'</button>'}
 function choice(name,key,opts,now=prefs[key]){
   return '<label>'+t(name)+'</label><div class="choice">'+opts.map(([v,l])=>'<button data-opt="'+key+'" data-val="'+v+'" class="'+(now===v?'on':'')+'">'+t(l,{n:v})+'</button>').join('')+'</div>'
@@ -310,22 +316,23 @@ function open(id){
       }).join('')+'</div></div>'
       content+='</div>'
     }else{
-      const list=[['Move & aim','Left thumb','Left stick'],['Sprint','Run','RT'],['Pass / Switch player','Pass','A'],['Shoot / Tackle','Shoot','B'],['Skill / Slide tackle','Skill','X'],['Lob','Lob','Y'],['Camera','Pause menu','Pause menu'],['Pause','Ⅱ','Start']]
+      const list=[['Move & aim','Left thumb','Left stick'],['Dash / Run','Dash','RT'],['Pass / Switch player','Pass','A'],['Shoot / Win the ball','Shoot','B'],['Skill / Slide tackle','Skill','X'],['Lob','Lob','Y'],['Through ball','Through','RB'],['Camera','Pause menu','Pause menu'],['Pause','Ⅱ','Start']]
       for(const [a,d,p] of list){
         content+='<div class="control">'+t(a)+'<div><kbd>'+t(touch?d:p)+'</kbd></div></div>'
       }
     }
-    const [pass,shoot,skill,lob]=touch?[t('Pass'),t('Shoot'),t('Skill'),t('Lob')]:pad.active?['A','B','X','Y']:['pass','shoot','skill','lob'].map(a=>keyOf(a))
-    const names={pass,shoot,skill,lob,keys:t(pad.active?'X, Y, B, LB or RB':'1 to 5')}
+    const buttons=['pass','shoot','skill','lob','through','dash'],shown=touch?['Pass','Shoot','Skill','Lob','Through','Dash'].map(a=>t(a)):pad.active?['A','B','X','Y','RB','RT']:buttons.map(a=>keyOf(a))
+    const names={...Object.fromEntries(buttons.map((a,i)=>[a,shown[i]])),up:touch||pad.active?'↑':keyOf('up'),down:touch||pad.active?'↓':keyOf('down'),keys:t(pad.active?'X, Y, B, LB or RB':'1 to 5')}
     // What the keys are good for: short, each under a title of its own.
     content+='<div class="tips">'+[
-      ['Your timing',touch?'Every tackle, shot and save is a scene in slow motion. A football rolls along a bar: 3, 2, 1. Tap once, anywhere on the screen, when it is in the <strong>green</strong>, and you win it. The <strong>gold</strong> in the middle brings the best moves.':'Every tackle, shot and save is a scene in slow motion. A football rolls along a bar: 3, 2, 1. Press <strong>Space</strong> or any letter once when it is in the <strong>green</strong>, and you win it. The <strong>gold</strong> in the middle brings the best moves.'],
-      ['Shoot','<strong>{shoot}</strong> shoots from anywhere in their half. The nearer the goal, the longer the green. Whoever is in the way slides in front of the ball: find a free way first.'],
-      ['Skill','<strong>{skill}</strong> takes on whoever stands in front of you, even the goalkeeper. With nobody near you show a street trick.'],
-      ['Pass and lob','<strong>{pass}</strong> plays the ball to a friend. <strong>{lob}</strong> sends it high: near their goal your friend strikes it out of the air, with a header, a volley or a bicycle kick. Press <strong>{shoot}</strong> while a pass is on its way for a first-time shot.'],
-      ['Win the ball','Without the ball <strong>{shoot}</strong> goes in on it, and runs after it if it is far away. <strong>{skill}</strong> slides, <strong>{pass}</strong> takes another player.'],
-      ['Super shot','Good timing, tricks and passes fill the flame under your team’s name. When it is full, <strong>{shoot}</strong> is a super shot from anywhere on the pitch.'],
-      ['Even at the end?','Then the next goal wins, and both teams start with a super shot.'],
+      ['Shoot','Hold <strong>{shoot}</strong>: a football rolls along the bar under your player. Let go when it is in the <strong>gold</strong>, and the shot is perfect: it even bends round a defender. Hold on too long, and it goes over the goal. A quick tap is a low shot.'],
+      ['Aim','While you hold <strong>{shoot}</strong>, <strong>{up}</strong> and <strong>{down}</strong> move the mark on the goal from post to post. After the shot they bend the ball in the air.'],
+      ['Out of the air','Hold <strong>{shoot}</strong> while a pass or a lob is on its way, and your player strikes it without taking it down first: a volley, a header, or a bicycle kick when you steer away from the goal.'],
+      ['Skill','<strong>{skill}</strong> beats an opponent with a street move, a different one every time. The closer they are, the better the move. With nobody near you show a trick.'],
+      ['Pass','<strong>{pass}</strong> goes to the friend with the white ring. Steer to choose another one. <strong>{through}</strong> plays the ball ahead of a runner, <strong>{lob}</strong> sends it through the air.'],
+      ['Win the ball','Hold <strong>{shoot}</strong>: your player runs after the ball and takes it. <strong>{skill}</strong> slides, or picks a pocket from close by. <strong>{pass}</strong> takes another player.'],
+      ['Dash','Tap <strong>{dash}</strong> for a quick dash, hold it to run faster. Both cost breath: that is the bar over your player.'],
+      ['Even at the end?','Then the next goal wins.'],
       ['Goalkeeper','With the ball in the goalkeeper’s hands <strong>{pass}</strong> throws it, <strong>{shoot}</strong> puts it down and <strong>{lob}</strong> kicks it long.'],
       ['After a goal',touch?'Choose one of five celebrations, or go on to another one. There are fourteen: every goal brings other ones.':'Choose one of five celebrations with <strong>{keys}</strong>, or go on to another one. There are fourteen: every goal brings other ones.']
     ].map(([title,text])=>'<section><h3>'+t(title)+'</h3><p>'+t(text,names)+'</p></section>').join('')+'</div>'+
@@ -333,7 +340,7 @@ function open(id){
   }
   if(id==='touch'){
     // A small picture of the screen shows where the buttons of the chosen layout sit.
-    content='<div class="touchGrid"><div><div class="pads" aria-hidden="true"><i></i>'+[['sprint','Run'],['skill','Skill'],['lob','Lob'],['pass','Pass'],['shoot','Shoot']].map(([k,text])=>'<span data-pad="'+k+'">'+t(text)+'</span>').join('')+'</div><p id="layNote" class="note"></p></div><div>'+
+    content='<div class="touchGrid"><div><div class="pads" aria-hidden="true"><i></i>'+[['dash','Dash'],['skill','Skill'],['lob','Lob'],['through','Through'],['pass','Pass'],['shoot','Shoot']].map(([k,text])=>'<span data-pad="'+k+'">'+t(text)+'</span>').join('')+'</div><p id="layNote" class="note"></p></div><div>'+
       choice('Layout','lay',[[0,'Classic'],[1,'Arc'],[2,'Diamond'],[3,'Simple']])+
       choice('Button size','padSize',[[0,'Small'],[1,'Normal'],[2,'Large']])+choice('Buttons on the','hand',[[0,'Right'],[1,'Left']])+'</div></div>'+btn('okay',t('Done'),true)
   }
@@ -358,7 +365,7 @@ function open(id){
     const mine=x=>x[me],theirs=x=>x[1-me],sides=[t('Shobuj'),t('Lal')]
     const pct=Math.round(100*m.hold/(m.hold+n.hold||1))
     const row=(v,title,r,head=false)=>'<div class="stat'+(head?' head'+(me?' theirs':''):'')+'"><b>'+num(v)+'</b><span>'+t(title)+'</span><b>'+num(r)+'</b></div>'
-    content='<div class="eyebrow">'+pitchName(game.venue)+'</div><div class="stamp '+(a===b?'even':a>b?'won':'')+'">'+(a===b?t('Draw'):a>b?t('You win!'):t('{team} wins',{team:sides[1-me]}))+'</div>'+row(sides[me],'vs',sides[1-me],true)+row(a,'Goals',b,true)+row(m.shots,'Shots',n.shots)+row(mine(game.saves),'Saves',theirs(game.saves))+[['Duels won',game.stats.map(s=>s.duels)],['Shots out of the air',[0,1].map(i=>game.volleys[i]+game.headers[i]+game.bikes[i])],['Street tricks',game.stats.map(s=>s.tricks)]].map(([title,v])=>v[0]||v[1]?row(mine(v),title,theirs(v)):'').join('')+row(m.passes,'Passes',n.passes)+row(pct+'%','Possession',100-pct+'%')+skillNote()+'<div class="buttons">'+(game.mirror?'<p>'+t('Waiting for the host to start a rematch.')+'</p>':btn('again',t(net.role?'Rematch':'Play again'),true))+btn('homeBtn',t('Main menu'))+'</div>'
+    content='<div class="eyebrow">'+pitchName(game.venue)+'</div><div class="stamp '+(a===b?'even':a>b?'won':'')+'">'+(a===b?t('Draw'):a>b?t('You win!'):t('{team} wins',{team:sides[1-me]}))+'</div>'+row(sides[me],'vs',sides[1-me],true)+row(a,'Goals',b,true)+row(m.shots,'Shots',n.shots)+row(m.perfect,'Perfect shots',n.perfect)+row(mine(game.saves),'Saves',theirs(game.saves))+row(m.won,'Balls won',n.won)+[['Shots out of the air',[0,1].map(i=>game.volleys[i]+game.headers[i]+game.bikes[i])],['Street tricks',game.stats.map(s=>s.tricks)]].map(([title,v])=>v[0]||v[1]?row(mine(v),title,theirs(v)):'').join('')+row(m.passes,'Passes',n.passes)+row(pct+'%','Possession',100-pct+'%')+skillNote()+'<div class="buttons">'+(game.mirror?'<p>'+t('Waiting for the host to start a rematch.')+'</p>':btn('again',t(net.role?'Rematch':'Play again'),true))+btn('homeBtn',t('Main menu'))+'</div>'
   }
   if(id==='fullscreen')content='<p>'+['This browser cannot switch a page to full screen.','<strong>iPhone:</strong> in Safari, tap Share, choose <strong>Add to Home Screen</strong>, then open Goli Football from its icon. It starts full screen.','<strong>Inside another app</strong> such as Messenger or Facebook: open the link in Chrome or Safari first.'].map(s=>t(s)).join('</p><p>')+'</p>'+btn('okay',t('OK'),true)
   if(id==='oops')content='<p>'+t('This game needs WebGL 2. Enable graphics acceleration in Chrome or Edge, then reopen the game.')+'</p>'+btn('okay',t('Back'),true)
@@ -461,9 +468,7 @@ function onNet(t,m){
     if(!halted()){halt.mine=false;halt.until=performance.now()+PAUSE*1000;fromPause=false;dialog='';open('pause')}
   }
   if(t==='resume'&&game)resume(false)
-  if(t==='a'&&net.role==='host'&&game&&!halted()&&['pass','shoot','skill','lob'].includes(m.a))game.action(m.a,push(m.k?.x,m.k?.z),1)
-  // Also during a pause: he pressed before he heard of it, and the clock of the duel stands still.
-  if(t==='a'&&m.a==='press'&&net.role==='host'&&game)game.press(1,m.v,m.d??null)
+  if(t==='a'&&net.role==='host'&&game&&!halted()){const k=heard(m);if(k)game.action(m.a,k,1)}
   if(t==='a'&&m.a==='celebrate'&&net.role==='host'&&game&&!halted())game.celebrate(String(m.c),1)
   if(t==='old'){net.close();status('You and your friend have different versions of the game. Both of you: reload the page, then try again.')}
   if(t==='left'||t==='closed'&&m){
@@ -474,6 +479,8 @@ function onNet(t,m){
 const joystick=$('stick')
 function clearKeys(){
   keys.clear();touchKeys.clear();stick.x=stick.z=0;stick.id=null
+  // Whoever is interrupted while he holds Shoot does not shoot.
+  held.clear();if(game?.down[game.side]){game.down[game.side]=null;if(game.mirror)net.send({t:'a',a:'cancel'})}
   $('stick').firstElementChild.style.transform=''
   joystick.classList.remove('on');joystick.style.left=joystick.style.top=joystick.style.bottom=''
   for(const b of all('[data-key]'))b.classList.remove('down')
@@ -482,15 +489,26 @@ function input(){
   const down=a=>+prefs.keys[a].some(k=>k&&keys.has(k))
   let x=down('right')-down('left')+stick.x+pad.x,z=down('down')-down('up')+stick.z+pad.z
   const d=Math.max(1,Math.hypot(x,z))
-  return {x:x/d,z:z/d,sprint:!!down('sprint')||touchKeys.has('sprint')||!!pad.buttons[7]||!!pad.buttons[6]}
+  return {x:x/d,z:z/d,sprint:!!down('dash')||touchKeys.has('dash')||!!pad.buttons[7]||!!pad.buttons[6]}
 }
-// What a press would start right now (see chance in match.mjs).
+// What a press would be good for right now (see chance in match.mjs).
 const ripe={what:'',until:0}
-function action(a){
-  if(dialog||!game||game.duel||!$('loading').hidden)return
+// Shoot is held: by which key, finger or gamepad.
+const held=new Set()
+/** A button goes down. by: what holds it, for the one that counts how long. */
+function action(a,by=''){
+  if(dialog||!game||!$('loading').hidden)return
+  // Somebody in a hurry: on with the replay, the celebration or the kick-off of the others.
+  if(game.hurry())return
+  if(a==='shoot'){held.add(by);if(held.size>1)return}
+  tell(a)
+}
+/** And comes up again. */
+function release(a,by=''){if(a==='shoot'&&held.delete(by)&&!held.size&&game&&!dialog)tell('strike')}
+function tell(a){
   const k=input()
-  if(game.mirror)net.send({t:'a',a,k:{x:k.x,z:k.z}})
-  else game.action(a,k)
+  if(!game.mirror)game.action(a,k,game.side)
+  else net.send(told(game,a,k,net.rtt/1000))
 }
 // ---- Goal celebrations. The side that scored is offered five of the fourteen, other ones after every goal, and that a moment after it, so
 // a thumb still tapping Shoot does not pick one by accident. They stay while one is on: he may go on to another one.
@@ -533,60 +551,35 @@ for(const [i,el] of partyButtons.entries()){
   el.onclick=()=>celebrate(i)
   el.oncontextmenu=e=>e.preventDefault()
 }
-// ---- Duels: Space, any letter, a click, a tap anywhere or a face button is the one press. Nothing else happens with it,
-// and a button that was already down when the duel began does not count, because only the moment of pressing does.
-let lesson=0
-// The skill moves, shots and saves he has done in this match: how many stars they had, and the best one of them. Every one he has ever done is kept in prefs.moves.
-const tricks={game:null,stars:0,best:null},knack=id=>SKILLS.get(id)||SHOTS.get(id)||SAVES.get(id),KNACKS=SKILLS.size+SHOTS.size+SAVES.size
+// ---- Over the running match: the bar of a shot, the mark on the goal, short words (live-hud.mjs).
+const liveHud=new LiveHud($('over')),buzz=v=>{try{navigator.vibrate?.(v)}catch{}}
+// The skill moves and shots he has done in this match: how many stars they had, and the best one of them. Every one he has ever done is kept in prefs.moves.
+const tricks={game:null,stars:0,best:null},knack=id=>SKILLS.get(id)||SHOTS.get(id),KNACKS=SKILLS.size+SHOTS.size
 const skillName=s=>s.name[+(lang()==='bn')]
 const skillNote=()=>tricks.game===game&&tricks.best?'<p class="best"><span>'+t('Your best move:')+' <strong>'+skillName(tricks.best)+'</strong> <i aria-label="'+num(tricks.best.stars)+'">'+'★'.repeat(tricks.best.stars)+'</i></span><span>'+t('Stars in this match: {n}',{n:'<strong>'+num(tricks.stars)+'</strong>'})+'</span><span>'+t('Moves found: {n}',{n:'<strong>'+num(prefs.moves.length+'/'+KNACKS)+'</strong>'})+'</span></p>':''
-const dueling=()=>!!game?.duel&&!dialog&&$('loading').hidden,buzz=v=>{try{navigator.vibrate?.(v)}catch{}}
-const duelHud=new DuelHud($('duel'),{
-  start(u,me){
-    // The goalkeeper hears a heart until the ball is struck; from then on, as everybody else from the start, his bar.
-    document.body.classList.add('dueling');fx.duelStart(me&&u.kind==='shot'&&!u.struck?left(u,0):0);buzz(18)
-    // taught: up to 5 he has not seen a bar yet, only what was there before it. With his first four a line says what to do, the ball is slow and the
-    // green long.
-    const seen=Math.max(5,prefs.taught||0);lesson=0;duelHud.lesson=seen<9;duelHud.easy=seen<9&&!net.role
-    if(duelHud.easy&&solo(u))u.size[me]=Math.max(u.size[me],seen<6?2:1.6)
-  },
-  // His bar comes up. With the first one ever the match waits for him in the green. Nobody can wait for one player online, or for a test.
-  shown(){
-    const seen=Math.max(5,prefs.taught||0);if(seen>8)return
-    if(seen<6&&!net.role&&!navigator.webdriver)lesson=1
-    prefs.taught=seen+1;sync()
-  },
-  turn(seconds,marks){fx.duelBar(seconds,marks)},
-  press(g){fx.duelPress(g);buzz(g==='perfect'?[30,30,45]:g==='good'?28:12)},
-  done(won){const u=game.duel;fx.duelDone(won,won&&!!u&&u.kind!=='shot'&&mark(u,sideOf(game,u))==='perfect');buzz(won?[40,40,90]:70)},
-  move(id){
-    const s=knack(id);if(!s)return {}
-    fx.stars(s.stars)
-    const have=prefs.moves=(Array.isArray(prefs.moves)?prefs.moves:[]).filter(knack),fresh=!have.includes(id);if(fresh){have.push(id);sync()}
-    if(tricks.game!==game)Object.assign(tricks,{game,stars:0,best:null})
-    tricks.stars+=s.stars;if(!(tricks.best?.stars>s.stars))tricks.best=s
-    return {fresh,have:have.length,all:KNACKS}
-  },
-  end(){fx.muffle(false)}
-},()=>document.body.classList.contains('touch')?'':pad.active?'A':t('Space'))
-// Whether the first bar of all has its ball in the middle of the green: there it waits for him.
-function waiting(){
-  const u=game.duel,i=u&&sideOf(game,u);if(!u||u.err[i]!==null||u.done>=0){lesson=0;return false}
-  return left(u,i)<=1/120&&(u.kind!=='shot'||!i||u.struck)
+// One of them is done: its name comes up over the player's head.
+function shown(id,p){
+  const s=knack(id);if(!s)return
+  popUp(p,skillName(s)+'!',1150);if(p.team!==game.side)return
+  fx.stars(s.stars);const have=prefs.moves=(Array.isArray(prefs.moves)?prefs.moves:[]).filter(knack);if(!have.includes(id)){have.push(id);sync()}
+  if(tricks.game!==game)Object.assign(tricks,{game,stars:0,best:null})
+  tricks.stars+=s.stars;if(!(tricks.best?.stars>s.stars))tricks.best=s
 }
-function duelPress(){
-  const u=game.duel;if(!u||halted())return
-  const i=sideOf(game,u);if(u.err[i]!==null||lesson&&left(u,i)>GOOD*u.size[i])return
-  // The guest is judged by the bar on his own screen; the host is told by how much he missed the middle of the gold.
-  const m=tap(game);if(m)net.send(m)
-  if(u.err[i]!==null)duelHud.hear.press(mark(u,i))
+// The first matches: a line under the score says what to press, when there is occasion for it, until he has done it a few times.
+const LESSONS={
+  shoot:['Hold {shoot} to shoot. Let go in the gold!',g=>g.owner===g.user&&X-g.b.x*g.user.dir<13],
+  press:['Hold {shoot} to win the ball',g=>g.owner&&g.owner.team!==g.side&&!g.owner.hands],
+  skill:['{skill} beats the one in front of you',g=>g.chance(g.user)==='skill'],
+  pass:['{pass} passes to the white ring',g=>g.owner===g.user&&g.user.held>.5]}
+const coach={id:'',until:0,rest:0}
+function learnt(id){const have=prefs.learnt=prefs.learnt&&typeof prefs.learnt==='object'?prefs.learnt:{};have[id]=(have[id]|0)+1;if(coach.id===id)coach.until=0;if(have[id]<5)sync()}
+function teach(ms){
+  const on=game.phase==='play'&&!dialog;if(coach.id&&(!on||ms>coach.until||!LESSONS[coach.id][1](game)&&ms>coach.until-3600)){coach.id='';coach.rest=ms+1500}
+  if(!coach.id&&on&&ms>coach.rest)for(const [id,[,when]] of Object.entries(LESSONS))if((prefs.learnt?.[id]|0)<3&&when(game)){coach.id=id;coach.until=ms+4500;break}
+  hide('coach',!coach.id);if(!coach.id)return
+  const touch=isTouch(),names=touch?{pass:t('Pass'),shoot:t('Shoot'),skill:t('Skill')}:pad.active?{pass:'A',shoot:'B',skill:'X'}:{pass:keyOf('pass'),shoot:keyOf('shoot'),skill:keyOf('skill')},text=t(LESSONS[coach.id][0],Object.fromEntries(Object.entries(names).map(([k,v])=>[k,'<kbd>'+v+'</kbd>'])))
+  if(coach.text!==text){coach.text=text;$('coach').innerHTML=text}
 }
-addEventListener('pointerdown',e=>{
-  if(!dueling()||e.pointerType==='mouse'&&e.button)return
-  duelPress()
-  // A thumb that lands on its half of the screen may go on steering. Everything else ends here.
-  if(e.target!==$('zone')){e.preventDefault();e.stopImmediatePropagation()}
-},{capture:true})
 function handleKey(e){
   const k=e.code
   if(listen&&dialog==='controls'){
@@ -626,22 +619,18 @@ function handleKey(e){
   const pick=/^(?:Digit|Numpad)([1-9])$/.exec(k)
   if(pick&&picking()&&party.keys[pick[1]-1]){e.preventDefault();if(!e.repeat)celebrate(pick[1]-1);return}
   const a=bound.get(k)
-  // Whoever is in a hurry may miss his key, so every letter counts, except those that steer or belong to the camera.
-  if(dueling()&&(/^(?:Space|.*Enter)$/.test(k)||(a?a!=='camera'&&!holds.includes(a):/^(?:Key|Digit|Numpad)/.test(k)))){e.preventDefault();if(!e.repeat)duelPress();return}
   if(!a)return
   e.preventDefault();if(e.repeat)return
   if(a==='camera'){prefs.wide=({3:2,2:0,0:1})[prefs.wide]??3;sync();return}
   keys.add(k)
-  if(!holds.includes(a))action(a)
+  if(!ways.includes(a))action(a,k)
 }
 addEventListener('keydown',handleKey)
-addEventListener('keyup',e=>{
-  keys.delete(e.code)
-})
+addEventListener('keyup',e=>{keys.delete(e.code);release(bound.get(e.code),e.code)})
 function autoPause(){if(game&&!dialog&&!net.role&&$('loading').hidden)open('pause');clearKeys()}
 addEventListener('blur',autoPause)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)autoPause()})
-addEventListener('resize',()=>{paintTitle();view?.resize();duelHud.resize();$('full').hidden=noFull();repaint()})
+addEventListener('resize',()=>{paintTitle();view?.resize();liveHud.resize();$('full').hidden=noFull();repaint()})
 // Another size or another picture setting empties the canvas. Behind a menu nothing is drawn, so the picture of this moment is drawn again.
 function repaint(){if(game&&dialog&&!net.role&&view?.scene&&$('loading').hidden){view.draw(0,performance.now()/1000,prefs.wide);hud()}else if(!game)scene.repaint()}
 // Phones must never zoom the page: fast taps on the match buttons read as a double tap, and two
@@ -675,6 +664,8 @@ window.visualViewport?.addEventListener('resize',()=>{
 if(matchMedia('(pointer: coarse)').matches)document.body.classList.add('touch')
 addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){document.body.classList.add('touch');$('full').hidden=noFull()}},{capture:true})
 $('full').hidden=noFull()
+// A tap anywhere is enough to get on with the replay of a goal: its buttons are away then.
+$('game').addEventListener('pointerdown',()=>{if(game&&!dialog&&view?.replay.on)game.hurry()})
 // The left thumb can land anywhere on its half of the screen. The stick appears under it and
 // follows if the thumb drags past the rim, so it never has to be found by feel.
 const zone=$('zone')
@@ -702,47 +693,60 @@ zone.onpointerup=zone.onlostpointercapture=e=>{
 for(const el of all('[data-key]')){
   const a=el.dataset.key
   el.onpointerdown=e=>{
-    el.setPointerCapture(e.pointerId);touchKeys.add(a);el.classList.add('down')
-    if(!holds.includes(a))action(a)
+    el.setPointerCapture(e.pointerId);touchKeys.add(a);el.classList.add('down');action(a,'finger')
   }
   el.onpointerup=el.onlostpointercapture=e=>{
-    if(touchKeys.delete(a))el.classList.remove('down')
+    if(touchKeys.delete(a)){el.classList.remove('down');release(a,'finger')}
   }
   el.oncontextmenu=e=>e.preventDefault()
 }
 // Bangla shouts of the side this player is on, in a bubble over whoever says it.
-const calls={callPass:'pass',callHere:'here',callShoot:'shoot'},bubble={p:null,until:0}
+const calls={callPass:'pass',callHere:'here',callShoot:'shoot'},bubble={p:null,from:0,until:0,w:0,h:0,on:false}
 function shout(key,p){
-  const text=line(key,prefs.voice);if(!text)return
-  Object.assign(bubble,{p,until:performance.now()+1500})
-  $('shout').textContent=text;$('shout').classList.toggle('jeer',key==='miss')
+  const text=p&&line(key,prefs.voice);if(!text)return
+  const e=$('shout'),ms=performance.now();e.textContent=text;e.classList.toggle('jeer',key==='miss')
+  // It is measured once, and shown when there is room for it.
+  e.hidden=false;Object.assign(bubble,{p,from:ms,until:ms+1500,w:e.offsetWidth,h:e.offsetHeight,on:false});e.hidden=true
 }
-// Lettering over one of ours: what the trick is called that he shows, and that his side is on fire.
-const pop={p:null,text:'',until:0,long:0,still:null,trick:null}
+// What there is to say about a miss or a save a friend says: the nearest one who is in the picture and has no word over the head.
+function friend(p){
+  const seen=q=>{const y=2.12+view.tall,[sx,sy]=view.project(q.x,y,q.z);return view.ahead(q.x,y,q.z)&&sx>70&&sx<innerWidth-70&&sy>innerHeight*.16&&sy<innerHeight*.85},far=q=>Math.hypot(q.x-p.x,q.z-p.z)
+  return game.players.filter(q=>q!==p&&q.team===game.side&&!q.gk&&!liveHud.words.some(w=>w.p===q)&&seen(q)).sort((a,b)=>far(a)-far(b))[0]
+}
+// Lettering over one of ours: what the move is called that he shows.
+const pop={p:null,text:'',until:0,old:[],trick:null,strike:null,next:null}
 // Hiding it first starts its animation again.
-// p: over whose head, or nobody for the player's own man. still: whether it is still true. News that comes behind the display of a scene or after a goal waits as long as that.
-function popUp(p,text,long=1100,still=null){Object.assign(pop,{p,text,long,still,until:performance.now()+long});$('pop').hidden=true;$('pop').offsetWidth}
+// It takes the place of any other word over his head.
+function popUp(p,text,long=1100){const old=liveHud.words=liveHud.words.filter(w=>w.p!==p);Object.assign(pop,{p,text,old,until:performance.now()+long});$('pop').hidden=true;$('pop').offsetWidth}
 // The plate in the middle: who has scored, or that the next goal decides the match.
-let scorer=0,plate=0
+let scorer=0,plate=0,seen=false
 function announceText(){
   const mine=scorer===(game?.side||0),note=game?.phase==='play'
   $('announce').classList.toggle('foe',!note&&!mine);$('announce').textContent=note?t('Next goal wins!'):mine?t('Goal!'):t('{team} scores!',{team:t(scorer?'Lal':'Shobuj')})
 }
 // The guest of an online match attacks the other way.
 function promptText(){$('prompt').innerHTML=game.mirror?icon('arrow')+' '+t('Attack left'):t('Attack right')+' '+icon('arrow')}
+// What is said when one of ours has done something: [text, colour, size].
+const SAID={take:['Won the ball!',C.sun,.72],save:['Saved!#mine',C.sun,.9],block:['Blocked!',C.sun,.72]}
 function events(e,p){
   if(net.role==='host'&&game)net.ev.push([e,...pack(game,p)])
-  const me=game?.side||0,b=game?.b
-  if(e!=='josh'||p===me)fx.play(e,{speed:b?Math.hypot(b.vx,b.vy,b.vz):10,hot:!!b?.hot,air:SHOTS.get(game?.duel?.style)?.air})
-  if(game&&calls[e]){if(p.team===me)shout(calls[e],p)}
-  else if(game&&e==='miss'){if(p.team===me)shout('miss',p)}
-  else if(game&&e==='save')shout(p.team===me?'keeper':'saved',p)
+  const me=game?.side||0,b=game?.b,mine=p?.team===me
+  // A shot sounds as good as it is. The first of its two events is that of every ball that is kicked.
+  if(e!=='shot')fx.play(e,{speed:b?Math.hypot(b.vx,b.vy,b.vz):10,air:SHOTS.get(game?.strike?.style)?.air,hot:b?.hot})
+  if(game&&calls[e]){if(mine)shout(calls[e],p)}
+  else if(game&&e==='miss'){if(mine)shout('miss',friend(p)||p)}
+  else if(game&&e==='save')shout(mine?'keeper':game.owner===p||!game.mirror&&b.last!==p?'saved':'parried',friend(p))
   view?.flash(e,p)
-  if(e==='josh'&&p===me)popUp(null,t('Super shot ready!'),1500,()=>game.hot(game.side))
+  if(!game)return
+  if(mine&&SAID[e]&&(e!=='take'||p===game.user)){const [text,color,size]=SAID[e];liveHud.say(t(text),color,p,size,.9)}
+  if(mine&&p===game.user&&(e==='perfect'||e==='struck'||e==='late')){buzz(e==='perfect'?[25,25,60]:25);learnt('shoot')}
+  if(mine&&e==='take'){buzz(35);learnt('press')}
+  if(mine&&e==='pass')learnt('pass')
+  if(mine&&e==='beaten'){buzz([20,30,40]);learnt('skill')}
   if(e==='golden'){plate=performance.now()+2400;announceText()}
   if(e==='end')open('end')
-  if(e==='goal'){scorer=p;announceText()}
-  if(e==='ready'&&view?.scene)view.reset()
+  if(e==='goal'){scorer=p;seen=false;bubble.until=0;announceText();buzz(p===me?[60,50,60,50,140]:90)}
+  if(e==='ready'){liveHud.stop();fx.fill(0);if(view?.scene)view.reset()}
 }
 // Whoever waits for a match looks at a bar that grows. Bigger pieces are done sooner.
 const LOADING={slice:45}
@@ -756,15 +760,17 @@ async function start(mode='',cfg=null){
   document.activeElement?.blur()
   await fonts;await scene.stop(k=>$('loading').style.setProperty('--k',k*.66));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
   try{
-    if(!view)view=new View($('game'),prefs.gfx)
+    if(!view){view=new View($('game'),prefs.gfx);view.director.tell=what=>fx.again(what==='hit'?'hit':what?'on':'off')}
     view.setNight(isNight())
     const pitch=venue(cfg?cfg.pitch:prefs.pitch),minutes=cfg?cfg.minutes:prefs.minutes
-    Object.assign(halt,{until:0,mine:false,left:2,theirs:2});bubble.until=pop.until=ripe.until=plate=0;pop.trick=null
+    Object.assign(halt,{until:0,mine:false,left:2,theirs:2});bubble.until=pop.until=ripe.until=plate=0;pop.trick=pop.strike=pop.next=null;held.clear();Object.assign(coach,{id:'',until:0,rest:0})
     game=null
     // Everybody gets a turn. turns: who has had it already, see deal().
     let kids=cfg?.names;if(!kids&&mode!=='guest'){if(!prefs.turns||typeof prefs.turns!=='object')prefs.turns={};kids=deal(prefs.turns);sync()}
     const match=new Match(prefs.level,minutes*60,mode==='guest'?()=>{}:events,pitch,!!mode,SIZE,kids)
-    if(mode==='guest'){match.side=1;match.mirror=true}
+    if(mode==='guest'){match.side=1;match.mirror=true;match.letGo=()=>{held.clear();if(game===match)tell('strike')}}
+    // Against the computer a goal of the player is shown once more.
+    match.replays=!mode
     game=match;net.ev=[];net.steps=0
     if(mode==='host')net.send({t:'cfg',pitch,minutes,names:match.names})
     // Building the pitch is two thirds of the way.
@@ -784,55 +790,77 @@ async function start(mode='',cfg=null){
     console.error(e);game=null;setScreen('home');open('oops')
   }finally{$('loading').hidden=true}
 }
-const set=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v},body=document.body,buttons=[...all('[data-key]')],flames=[...all('#score .josh')]
+const set=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v},body=document.body,buttons=[...all('[data-key]')]
 // Only what has changed is touched: every change makes the browser work out the styles anew.
 const hide=(id,off)=>{const e=$(id);if(e.hidden!==!!off)e.hidden=!!off}
 const vary=(e,name,v)=>{v=String(v);if(e.style.getPropertyValue(name)!==v)e.style.setProperty(name,v)}
+// The tag with the name over the player: how large it is, measured only when there is another name in it.
+const tag={name:'',wide:0,w:0,h:0}
 function place(id,x,y){$(id).style.translate=x.toFixed(1)+'px '+y.toFixed(1)+'px'}
 function hud(now=performance.now()/1000){
-  // The bars and the verdict stay a moment longer. The buttons are back at once; the score and the keys come when the words in their place are gone.
-  const bars=duelHud.draw(game,view,now);document.body.classList.toggle('dueling',bars&&!!game.duel);document.body.classList.toggle('closing',bars&&!game.duel&&duelHud.gone<.28);if(!bars)duelHud.warm()
+  hearBar()
   const {user,time,phase,owner,points,kickoff}=game
   const secs=Math.ceil(time)
   set('clock',num(Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')));set('our',num(points[0]));set('their',num(points[1]))
   if(net.role)set('ping',t(net.direct?'Direct':'Via server')+(net.rtt?' · '+num(Math.round(net.rtt))+' '+t('ms'):''))
   hide('ping',!net.role)
   // After a goal and after the match there is nobody to control.
-  const idle=phase==='goal'||phase==='end'
+  const idle=phase==='goal'||phase==='end',film=view.replay.on
+  body.classList.toggle('film',film)
   hide('marker',idle)
-  const talking=bubble.until>performance.now()&&(phase==='play'||phase==='goal')
-  hide('shout',!talking)
-  if(talking){
-    // Whoever celebrates is seen from near, sits, lies or stands on his hands: there the bubble keeps to his head, and on the screen.
-    const p=bubble.p,near=phase==='goal'&&view.crown(p),[sx,sy]=near?view.project(near.x,near.y,near.z):view.project(p.x,2.12+view.tall,p.z),e=$('shout'),half=near?e.offsetWidth/2+8:0
-    place('shout',near?clamp(sx,half,innerWidth-half):sx,near?Math.max(e.offsetHeight+12,sy):sy)
-  }
-  const [x,y]=view.project(user.x,1.84+view.tall,user.z),ms=performance.now()
-  place('marker',x,y);set('name',who(user.name));vary($('energy'),'width',Math.round(100*user.energy)+'%')
-  // Faster for a while: his bar runs with gold.
-  $('marker').classList.toggle('fast',user.burst>0&&owner===user)
-  // How fired up both sides are: the flame under the name of each. On the round button of a phone it is a ring.
-  for(const [i,el] of flames.entries()){const v=game.josh[i];vary(el,'--j',v.toFixed(3));if(el.classList.contains('full')!==v>=1)el.classList.toggle('full',v>=1)}
-  // A trick of ours gets its name as soon as it is seen here. Online the news of it and the picture take two ways, and either can be first.
-  const show=game.trick;if(show&&show.id!==pop.trick){pop.trick=show.id;const p=game.players[show.a];if(p.team===game.side)popUp(p,skillName(SKILLS.get(show.move))+'!',1100,()=>game.trick?.id===show.id)}
-  if(pop.still&&pop.until>ms){if(!bars&&phase==='play')pop.still=null;else pop.until=pop.still()?ms+pop.long:0}
-  // Over his head, and on the button: what a press would start now. It stays a little so that it does not flicker.
-  const can=bars?'':game.chance(user)
-  if(can)Object.assign(ripe,{what:can,until:ms+240});else if(ms>ripe.until||game.duel||game.trick||game.pending||phase!=='play')ripe.what=''
-  const what=ripe.what,flash=pop.until>ms&&!bars&&phase==='play';hide('chance',!what||flash);hide('pop',!flash)
+  const ms=performance.now(),said=p=>liveHud.words.some(w=>w.p===p)
+  const [x,y]=view.project(user.x,1.84+view.tall,user.z)
+  place('marker',x,y);set('name',who(user.name))
+  if(!idle&&(tag.name!==who(user.name)||tag.wide!==innerWidth||!tag.h))Object.assign(tag,{name:who(user.name),wide:innerWidth,w:$('marker').offsetWidth,h:$('marker').offsetHeight})
+  // Other writing that would lie on it goes over it.
+  const top=y-tag.h,own=liveHud.tag=idle?null:[x-tag.w/2,top,x+tag.w/2,y],meets=(l,t,r,b)=>own&&cross(own,[l,t,r,b])
+  vary($('energy'),'width',Math.round(100*user.energy)+'%')
+  // Faster for a while: his bar runs with gold. Out of breath: it is red until he has got it back.
+  $('marker').classList.toggle('fast',user.burst>0);$('marker').classList.toggle('spent',!!user.tired)
+  // A street move of ours, or a shot out of the ordinary, gets its name as soon as it is seen here.
+  const show=game.trick,kick=game.strike;if(show&&show.id!==pop.trick){pop.trick=show.id;const p=game.players[show.win?show.d:show.a];if(p.team===game.side)shown(show.move,p)}
+  if(kick&&kick.id!==pop.strike&&kick.hit){pop.strike=kick.id;const p=game.players[kick.p];if(p.team===game.side&&kick.grade==='perfect')pop.next={style:kick.style,p,at:ms+780}}
+  // The name of a shot waits until "Perfect!" has been read, also that of the next one.
+  if(pop.next?.at<=ms&&!said(pop.next.p)){const {style,p}=pop.next;pop.next=null;if(phase!=='ready')shown(style,p)}
+  // Somebody stands before him: the word over his head and the button say so. What else a press is good for only the button says. It stays a little so that it does not flicker.
+  const can=game.chance(user)
+  if(can)Object.assign(ripe,{what:can,until:ms+240});else if(ms>ripe.until||game.trick||game.pending||phase!=='play')ripe.what=''
+  const what=ripe.what,flash=pop.until>ms&&!film,call=what==='skill'&&!flash&&!game.trick;hide('chance',!call);hide('pop',!flash)
   if(what!==body.dataset.ripe)body.dataset.ripe=what
-  if(what&&!flash){
-    set('chanceKey',pad.active?what==='skill'?'X':'B':keyOf(what==='skill'?'skill':'shoot'));set('chanceWord',t({shoot:'Shoot!',super:'Super shot!',skill:'Skill!',tackle:'Tackle!'}[what]))
+  // lies: where the name of a move, or this word, is on the screen.
+  let lies=null
+  if(call){
+    // It takes the place of any other word over his head.
+    if(said(user))liveHud.words=liveHud.words.filter(w=>w.p!==user)
+    set('chanceKey',pad.active?'X':keyOf('skill'));set('chanceWord',t('Skill!'))
     // It stays on the screen even when the player is at the edge of the picture.
-    const e=$('chance'),half=e.offsetWidth/2+6;place('chance',clamp(x,half,innerWidth-half),Math.max(e.offsetHeight+4,y-$('marker').offsetHeight-5))
+    const e=$('chance'),half=e.offsetWidth/2+6,cx=clamp(x,half,innerWidth-half),cy=Math.max(e.offsetHeight+4,top-5);place('chance',cx,cy);lies=[cx-half,cy-e.offsetHeight,cx+half,cy]
   }
   if(flash){
     set('pop',pop.text)
     // Room for the word at its largest, as it pops up.
     const p=pop.p||user,[px,py]=view.project(p.x,2.1+view.tall,p.z),word=$('pop'),half=word.offsetWidth*.6+8
-    place('pop',clamp(px,half,innerWidth-half),clamp(py-(p===user?$('marker').offsetHeight:0),innerHeight*.3,innerHeight-20-word.offsetHeight*.35))
+    const wx=clamp(px,half,innerWidth-half),h=word.offsetHeight,wy=clamp((meets(wx-half,py-h,wx+half,py+6)?top-Math.max(0,wx-x)*.105:py)-6,innerHeight*.22,innerHeight-20-h*.35);place('pop',wx,wy)
+    // It stands aslant, and is taller for that. Over two heads that are close together the newer word stays.
+    lies=[wx-half,wy-h-half*.12,wx+half,wy+half*.12];liveHud.words=liveHud.words.filter(w=>{const b=liveHud.box(view,w);if(!b||!cross(b,lies))return true;if(pop.old.includes(w))return false;pop.until=0;return true})
+    if(!pop.until){lies=null;hide('pop',true)}
   }
-  hide('announce',phase!=='goal'&&!(plate>ms&&phase==='play'&&!game.duel))
+  // A bubble comes when no word lies in its place, over the same head or one beside it. If that takes too long there is no point in it any more.
+  let talking=bubble.until>ms&&(phase==='play'||phase==='goal')
+  if(talking){
+    // Whoever celebrates is seen from near, sits, lies or stands on his hands: there the bubble keeps to his head, and on the screen.
+    const {p,w,h,on}=bubble,near=phase==='goal'&&view.crown(p),[sx,sy]=near?view.project(near.x,near.y,near.z):view.project(p.x,2.12+view.tall,p.z),half=w/2+8,bx=near?clamp(sx,half,innerWidth-half):sx,by=near?Math.max(h+12,sy):meets(sx-w/2,sy-h,sx+w/2,sy+12)?top-12:sy
+    const box=[bx-w/2,by-h-10,bx+w/2,by],full=said(p)||lies&&cross(lies,box)||liveHud.words.some(q=>{const b=liveHud.box(view,q);return b&&cross(b,box)})
+    // It does not come back when a word has taken its place.
+    if(full){talking=false;bubble.until=on||ms-bubble.from>1900?0:Math.max(bubble.until,ms+1100)}else{bubble.on=true;place('shout',bx,by)}
+  }
+  hide('shout',!talking)
+  // The canvas comes last: by now it is known where the tag is, and which words had to go.
+  liveHud.lesson=(prefs.learnt?.shoot|0)<6;liveHud.draw(game,view,now);if(liveHud.blank)liveHud.warm()
+  teach(ms)
+  // It is gone before the replay shows the shooter's face, and does not come back after it.
+  if(phase==='goal'&&(film||game.replay>0&&view.replay.ready&&game.since>game.replay-REPLAY-.22))seen=true
+  hide('announce',phase==='goal'?seen:!(plate>ms&&phase==='play'))
   hide('help',idle)
   hide('mobile',idle)
   // Celebrations: five new ones after every goal, while there is time for one.
@@ -855,7 +883,7 @@ function hud(now=performance.now()/1000){
   const touch=body.classList.contains('touch'),mine=game.players[2*game.n+game.side],keeper=owner===mine&&phase==='play'?mine.hands?2:1:0
   // A ball on its way to him is as good as his: what he presses he does with his first touch.
   const has=owner===user||game.receiver===user,defending=!has&&!keeper
-  const labels=keeper?{pass:keeper===2?'Throw':'Pass',shoot:keeper===2?'Drop':'Kick',lob:'Kick',skill:'Skill'}:{pass:has?'Pass':'Switch',shoot:has?'Shoot':'Tackle',lob:'Lob',skill:has?'Skill':'Slide'}
+  const labels=keeper?{pass:keeper===2?'Throw':'Pass',shoot:keeper===2?'Drop':'Kick',lob:'Kick',skill:'Skill',through:'Through',dash:'Dash'}:{pass:has?'Pass':'Switch',shoot:has?'Shoot':'Press',lob:'Lob',skill:has?'Skill':'Slide',through:'Through',dash:'Dash'}
   for(const k in labels)labels[k]=t(labels[k])
   hide('keeperHint',!keeper)
   if(keeper){
@@ -863,14 +891,21 @@ function hud(now=performance.now()/1000){
     set('keeperHint',touch?t('Your goalkeeper has the ball'):t('Goalkeeper:')+'  '+a+'  '+t(keeper===2?'Throw':'Pass')+'  •  '+b2+'  '+t(keeper===2?'Put it down':'Long kick')+'  •  '+c+'  '+t('Long kick'))
   }
   set('passLabel',labels.pass);set('kickLabel',labels.shoot);set('lobLabel',labels.lob);set('skillLabel',labels.skill)
-  hide('skillHint',!!keeper);hide('lobHint',defending)
+  hide('skillHint',!!keeper);hide('lobHint',defending);hide('throughHint',defending||!!keeper)
   for(const el of buttons){
     const k=el.dataset.key,text=labels[k]
     if(text&&el.textContent!==text)el.textContent=text
-    if(k==='shoot')vary(el,'--p',game.josh[game.side].toFixed(3))
-    if(k==='lob')el.classList.toggle('dim',defending)
+    if(k==='lob'||k==='through')el.classList.toggle('dim',defending)
     if(k==='skill')el.classList.toggle('dim',!!keeper)
   }
+}
+// The bar of his shot can be heard: a note climbs to the gold, and a bell rings there.
+const ring={w:null,gold:false}
+function hearBar(){
+  const w=game.phase==='play'&&game.down[game.side]
+  if(!w||w.used||w.p<0||w.c<SHOW){if(ring.w){ring.w=null;fx.fill(0)}return}
+  if(ring.w!==w){Object.assign(ring,{w,gold:false});fx.fill(w.gold[0]-w.c)}
+  if(!ring.gold&&w.c>=w.gold[0]){ring.gold=true;fx.ding();buzz(12)}
 }
 const idleKeys={x:0,z:0}
 // The crowd murmurs, and gets louder as the ball nears a goal.
@@ -879,13 +914,13 @@ function crowd(ts){
   if(ts<murmur&&murmur-ts<400)return
   murmur=ts+250
   const near=clamp((Math.abs(game.b.x)/X-.4)/.5,0,1)
-  fx.crowd(game.phase==='goal'?1:game.phase==='play'?.25+.45*near+(game.b.shot?.3:0)+.2*Math.max(...game.josh):.2)
+  fx.crowd(game.phase==='goal'?1:game.phase==='play'?.25+.45*near+(game.b.shot?.3:0):.2)
 }
 function frame(ts){
   if(!game)return
   if(DIAGNOSTIC&&window.checkGame.manual){old=ts;anim=requestAnimationFrame(frame);return}
   const delta=(ts-old)/1000,dt=clamp(delta,0,.1);old=ts
-  // Online both clocks go on through a slow picture, or the two screens would no longer agree on the beat of a duel.
+  // Online both clocks go on through a slow picture, or the two screens would no longer agree.
   const run=net.role?clamp(delta,0,.5):dt
   // A shared online pause ends by itself; the host tells the guest so both restart together.
   const stop=halted()
@@ -898,12 +933,11 @@ function frame(ts){
     const k=input()
     if(game.mirror){
       // Guest: follow the host's match and send this player's controls 30 times a second.
-      if(!stop){tick(game,run);predict(game,run,dialog?idleKeys:k,net.rtt/1000)}
+      if(!stop){tick(game,run);predict(game,run,dialog?idleKeys:k,net.rtt/1000);game.inputs[1]=dialog?idleKeys:k;if(game.phase==='play'){game.winding(run);game.look()}}
       acc=0;netClock+=dt
       if(netClock>=1/30&&!stop){netClock=0;remember(game,net.input(k))}
     }else if(stop)acc=0
     else while(acc>=1/120&&game&&(!dialog||net.role)){
-      if(lesson&&waiting()){acc=0;break}
       game.update(1/120,k,net.k2);acc-=1/120
       if(net.role==='host'&&++net.steps%4===0){net.state(encode(game,[]),net.ev);net.ev=[]}
     }
@@ -917,4 +951,4 @@ const relabelInstall=setupInstall({isLive:()=>screen==='game',t})
 // step(n): n frames of a sixtieth of a second, with the picture. See window.checkGame.manual in frame().
 function step(n=1,k=idleKeys,shown=true){for(let i=0;i<n&&game;i++){game.update(1/120,k,net.k2);game.update(1/120,k,net.k2);if(shown||i===n-1){stepped+=1/60;view.draw(1/60,stepped,prefs.wide);hud(stepped)}}}
 let stepped=0
-if(DIAGNOSTIC)window.checkGame={manual:false,step,pingLive,get live(){return live},duelHud,get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},party,net,halt,fx,scene,setAir,skills:{SKILLS,SHOTS,SAVES,when}}
+if(DIAGNOSTIC)window.checkGame={manual:false,step,pingLive,get live(){return live},liveHud,get game(){return game},get view(){return view},get input(){return input()},get dialog(){return dialog},party,net,halt,fx,scene,setAir,events,tell,skills:{SKILLS,SHOTS},lessons:Object.keys(LESSONS),teach(id){Object.assign(coach,{id,until:performance.now()+9e4})}}

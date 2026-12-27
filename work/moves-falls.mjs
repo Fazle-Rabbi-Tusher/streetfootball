@@ -1,5 +1,5 @@
 // What becomes of the loser: the falls that the moves share. Clips and the ways that go with them, all on the clock of the move (skills.mjs).
-//   way   where he is: metres from the ball at the decision, [second, f, s]. A tackler begins at f=.8, a slider at 1.35, the carrier at -.42
+//   way   where he is: metres from where the ball was when it began, [second, f, s]. A tackler begins at f=.8, a slider at 1.35, the carrier at -.42
 import {STALK,TEASE,SLID,UPF,UPB,more,at,spun} from './poses.mjs'
 import {on,via} from './footwork.mjs'
 export const MOVES={
@@ -82,7 +82,7 @@ export const MOVES={
     [.6,{py:-.585}],[.66,{py:-.56,pitch:5,sp:.85,hp:.4,lLf:1.6,kL:1.7,lRf:1.4,kR:1.5}],[.8,{py:-.56,pitch:5.95,sp:.5,hp:0,lLf:1.4,kL:1.1,lRf:1.2,kR:.8,aLf:-.2,aRf:-.4,aLo:.7,aRo:.7,eL:.4,eR:.4}],
     [1.05,{py:-.565,pitch:5.86,sp:.45,hp:.1,hy:.5,aLf:-.6,aRf:-.7,aLo:.55,aRo:.55,eL:.15,eR:.15}],[1.3,{hy:.9,sy:.3,hp:.15,sp:.5}],...at(1.36,spun(1,UPB)),[2.04,{hy:0}]]}
 }
-/** Each is the PART of the loser (moves-duel.mjs) with his way. */
+/** Each is the PART of the loser of a street move, with his way. */
 export const FALLS={
   // Tacklers. Each begins on his left foot, the right one far behind him.
   sat:{clip:'duelSat',way:[[0,.8,0],[.18,.56,-.02],[.45,.36,-.08],[.8,.3,-.1]],feet:{L:[on(0,.1,.82,-.1,.2)]},mood:[[0,'effort'],[.2,'ouch'],[.6,'sad']]},

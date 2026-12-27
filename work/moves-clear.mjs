@@ -1,4 +1,4 @@
-// The last word on a pose of the slow scenes: no boot in the ball, no hand through a head, a chest or a leg. Both work on the
+// The last word on a pose of a street move or a save: no boot in the ball, no hand through a head, a chest or a leg. Both work on the
 // finished rig (lengths of the figure) and remember where they moved a foot or a hand to, so that it stays on that side.
 import {P,DIM} from './engine/doll/skeleton.mjs'
 import {SIZE} from './engine/config.mjs'

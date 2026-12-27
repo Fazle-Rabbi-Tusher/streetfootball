@@ -7,7 +7,7 @@ const mix=(a,b,t)=>a+(b-a)*t
 const {sin,cos,tan,atan,abs,sign,min,max,hypot}=Math
 export const LIVE={
   height:3.4,           // metres above the ground at the closest distance
-  near:7.2,far:17,      // distance along the ground to the point it looks at
+  near:7,far:17,        // distance along the ground to the point it looks at
   fov:36,tall:55,       // vertical field of view: landscape, and the most it opens to on an upright phone
   turn:.25,             // the furthest it turns toward a goal (14 degrees)
   glide:.34,swing:.6,out:.3,in:.9,switch:.2, // smoothing times in seconds
@@ -21,7 +21,7 @@ export class LiveCamera{
   constructor(){
     this.s=new Float64Array(14)
     this.q=new Float64Array(N);this.e=new Float64Array(N);this.l=new Float64Array(N);this.r=new Float64Array(N)
-    this.x=this.y=this.z=this.yaw=this.pitch=0;this.fov=LIVE.fov;this.reach=LIVE.near
+    this.rest={x:0,y:.137,z:0,vx:0,vy:0,vz:0};this.x=this.y=this.z=this.yaw=this.pitch=0;this.fov=LIVE.fov;this.reach=LIVE.near
     this.reset()
   }
   reset(){this.fresh=true;this.settle=1}
@@ -57,7 +57,8 @@ export class LiveCamera{
   // The angle from the camera down to a point.
   down(x,y,z){return atan((this.y-y)/max(2,x*this.n-z*this.c-this.back))}
   update(dt,game,aspect,touch,lefty){
-    const {b,user,air}=game,s=this.s,upright=aspect<1
+    // A ball that has gone over the bar is not worth looking at: the camera goes back to whoever has struck it.
+    const {user,air}=game,sad=game.gone&&game.gone.t>.12&&game.b.last,b=sad?Object.assign(this.rest,{x:sad.x,z:sad.z}):game.b,s=this.s,upright=aspect<1
     // Narrow screens open the lens, the rest comes from distance.
     // The three pitches under the open sky show more of it. The workbench is filmed from the touchline with a longer lens.
     const open=game.venue<3,fov=open?45:34,close=open?LIVE.near:11.5
@@ -72,7 +73,7 @@ export class LiveCamera{
     if(air){fx=mix(b.x,air.tx,.5);fz=mix(b.z,air.tz,.5)}
     const end=X-2.4;fx=clamp(fx,-end,end)
     // On the far side the camera comes in over the touchline, so that nobody gets small there.
-    const lookZ=max(open?-2:Z*.6+3.4-close,fz*.7)
+    const lookZ=max(open?-3.5:Z*.6+3.4-close,fz*.75)
     // Turn toward the goal being approached, a little less from the near corner so the end of the side wall stays out of the picture.
     const turn=LIVE.turn*ease((abs(fx)/X-.12)/.72)*sign(fx)*(1-.35*ease(fz/Z))
     this.c=cos(turn);this.n=sin(turn)
@@ -82,7 +83,7 @@ export class LiveCamera{
     this.point(BALL,b.x,b.z,L,Rt);this.point(USER,user.x,user.z,L,Rt)
     if(air)this.point(LAND,air.tx,air.tz,L,Rt);else this.point(LAND,b.x,b.z,L,Rt)
     // The goal comes in as the ball gets within shooting distance of it.
-    const ahead=b.x+clamp(b.vx*.6,-5,5),near=ease((min(16,X-1)-X+abs(ahead))/4)
+    const ahead=b.x+clamp(b.vx*.6,-5,5),near=ease((min(13.5,X-1)-X+abs(ahead))/4)
     const edge=1/mix(.02,upright?.5:1.09,near)
     this.point(GOAL,sign(ahead)*X,1.9,edge,edge)
     // Distance: closer in tight play, further for spread players, high balls and at the kick-off.

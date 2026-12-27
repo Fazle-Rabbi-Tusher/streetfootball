@@ -1,4 +1,4 @@
-// The plain skill moves: after a good press, after a lucky one, and for whoever takes the ball away.
+// The plain skill moves.
 import {TEASE,body} from './poses.mjs'
 import {on,by} from './footwork.mjs'
 export const MOVES={
@@ -10,7 +10,7 @@ export const MOVES={
 }
 export const SKILLS=[
   {id:17,key:'drag',name:['Drag-back spin','ড্র্যাগব্যাক স্পিন'],stars:3,tier:2,kind:'tackle',win:0,
-    pace:[[0,.6],[.3,.5],[.6,.7],[.9,1],[1.2,1]],bend:.72,
+    long:1.2,bend:.72,
     a:[[0,-.42,0],[.18,-.6,.06],[.38,-.5,.5],[.6,.02,.96],[.8,.6,1.04],[1,1.3,1.04],[1.2,2.05,1.04]],
     b:[[0,0,0,0],[.14,-.24,.06,0],[.3,-.2,.52,0],[.5,.26,1,0],[.8,1.26,1.08,0],[1,1.95,1.08,0],[1.2,2.72,1.08,0]],
     won:{clip:'skillDrag',runs:.62,turn:[[0,0],[.06,0],[.36,-3.4],[.66,-6.28]],mood:[[0,'cheeky']],

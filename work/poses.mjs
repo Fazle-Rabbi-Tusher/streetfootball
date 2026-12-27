@@ -1,9 +1,9 @@
-// Poses that several moves of the slow scenes begin or end with, and small helpers to write moves. A pose names channels of the figure
+// Poses that several moves begin or end with, and small helpers to write moves. A pose names channels of the figure
 // (engine/doll/skeleton.mjs): more is always the obvious direction. All of it is written for the right foot; the other side is its mirror image.
 export const more=(a,o)=>({...a,...o})
 /** A pose without its legs, for a clip whose feet follow a plan (footwork.mjs). */
 export const top=o=>Object.fromEntries(Object.entries(o).filter(([k])=>!/^(l[LR]|[kf][LR]$)/.test(k)))
-/** The same without its head as well: he looks where he likes, see look in moves-duel.mjs. */
+/** The same without its head as well: he looks where he likes, see look in moves-live.mjs. */
 export const body=o=>Object.fromEntries(Object.entries(top(o)).filter(([k])=>!/^h[pyr]$/.test(k)))
 /** A list of keys, moved to the second t. */
 export const at=(t,l)=>l.map(([k,o])=>[t+k,o])

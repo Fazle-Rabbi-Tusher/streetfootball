@@ -1,5 +1,5 @@
 // Ways to take the ball off somebody: three tackles and two slides, good ones and lucky ones. The tackler looks towards -f, his left is -s; he comes
-// past the carrier at s>0. How a move is written is told in skills.mjs, moves-duel.mjs and footwork.mjs.
+// past the carrier at s>0. How a move is written is told in skills.mjs, moves-live.mjs and footwork.mjs.
 import {TEASE,STALK,SLID,UPB,body,at} from './poses.mjs'
 import {on,by,via} from './footwork.mjs'
 import {MOVES as OLD} from './moves-falls.mjs'
@@ -86,35 +86,35 @@ export const FALLS={
 }
 export const SKILLS=[
   {id:35,key:'hook',name:['Sole hook','সোল হুক'],stars:3,tier:2,kind:'tackle',win:1,
-    pace:[[0,.65],[.1,.5],[.42,.48],[.7,.85],[1,1.1],[1.25,1.1]],bend:.84,
+    long:1.25,bend:.84,
     d:[[0,.8,0],[.14,.52,.02],[.28,.5,.26],[.42,.42,.58],[.6,.1,.84],[.84,-.6,.96],[1.05,-1.24,.98],[1.25,-1.88,.98]],
     b:[[0,0,0,0],[.12,0,0,0],[.26,.12,.36,0],[.38,.13,.68,0],[.52,.06,.92,0,'hit'],[.84,-1.18,1.02,0],[1.05,-1.86,1,0],[1.25,-2.5,.98,0]],
     won:{clip:'grabHook',runs:.6,mood:[[0,'effort'],[.2,'cheeky'],[.6,'happy']],
       feet:{L:[on(0,.2,.82,-.1,.2),on(.31,.5,.62,.36,-.2)],R:[via(.07,.62,.2,.3,.1,.1),by(.12,.38,'sole',{way:-.25}),by(.5,.54,'outside',{way:PI-.1})]}},
     lost:'split'},
   {id:36,key:'clean',name:['Clean tackle','ক্লিন ট্যাকেল'],stars:3,tier:2,kind:'tackle',win:1,
-    pace:[[0,.65],[.12,.5],[.4,.45],[.65,.85],[.9,1.1],[1.3,1.1]],bend:.88,
+    long:1.3,bend:.88,
     d:[[0,.8,0],[.1,.56,-.05],[.2,.32,-.1],[.3,.16,.02],[.44,-.08,.36],[.62,-.46,.68],[.88,-1.18,.86],[1.1,-1.85,.9],[1.3,-2.48,.9]],
     b:[[0,0,0,0],[.2,0,0,0,'hit'],[.29,-.05,.05,0,'hit'],[.44,-.5,.5,0],[.62,-1,.8,0],[.88,-1.78,.9,0],[1.1,-2.5,.92,0],[1.3,-3.1,.92,0]],
     won:{clip:'grabClean',runs:.58,turn:[[0,0],[.14,-.4],[.36,-.45],[.6,0]],mood:[[0,'effort'],[.45,'focus'],[.7,'proud']],
       feet:{L:[on(0,.05,.82,-.1,.2),on(.16,.36,.24,-.3,-.2)],R:[by(.2,.29,'inside',{way:PI-.5}),on(.45,.55,-.24,.46,-.2)]}},
     lost:'shoved'},
   {id:37,key:'tangle',name:['Scrappy tackle','টানাটানি'],stars:1,tier:1,kind:'tackle',win:1,
-    pace:[[0,.8],[.1,.65],[.35,.7],[.6,1],[1.4,1.15]],bend:.98,
+    long:1.4,bend:.98,
     d:[[0,.8,0],[.14,.46,0],[.28,.38,.12],[.46,.2,.46],[.66,-.16,.72],[.9,-.72,.86],[1.16,-1.46,.9],[1.4,-2.18,.9]],
     b:[[0,0,0,0],[.13,0,0,0],[.17,.02,.02,0,'fly'],[.6,-.42,.7,0,'fly'],[.78,-.95,.82,0],[1.04,-1.56,.88,0,'hit'],[1.16,-2.02,.9,0],[1.4,-2.78,.9,0]],
     won:{clip:'grabTangle',runs:.82,mood:[[0,'effort'],[.16,'ouch'],[.4,'shout'],[1.1,'happy']],look:[[0,'ball'],[.26,'on'],[.7,'ball']],
       feet:{L:[on(0,.24,.82,-.1,.2),on(.4,.52,.2,.3,0),on(.68,.8,-.36,.7,0)],R:[via(.07,.62,.16,.28,.1,.2),by(.12,.16,'laces',{way:PI}),on(.24,.38,.36,.3,-.3),on(.54,.66,-.1,.74,0),on(.84,.94,-.74,.94,0)]}},
     lost:'hopping'},
   {id:42,key:'sweep',name:['Sweep slide','সুইপ স্লাইড'],stars:3,tier:2,kind:'slide',win:1,
-    pace:[[0,.7],[.1,.55],[.45,.55],[.7,.95],[.95,1.15],[1.4,1.2]],bend:.96,
+    long:1.4,bend:.96,
     d:[[0,1.35,0],[.17,.94,0],[.33,.76,.08],[.5,.48,.26],[.7,.02,.46],[.96,-.74,.6],[1.2,-1.46,.64],[1.4,-2.08,.64]],
     b:[[0,0,0,0],[.17,0,0,0,'hit'],[.36,.34,.2,0],[.5,.2,.42,0],[.7,-.3,.56,0,'hit'],[.96,-1.32,.66,0],[1.2,-2.06,.66,0],[1.4,-2.7,.64,0]],
     won:{clip:'grabSweep',runs:.55,mood:[[0,'effort'],[.4,'focus'],[.7,'happy']],
       feet:{R:[via(.09,.12,-.2,.16,.4,.1),by(.17,.36,'inside',{way:.4}),on(.47,.72,.14,.16,-.1)],L:[on(.4,.52),by(.69,.72,'laces',{way:PI-.1}),on(.83,.9,-.52,.44)]}},
     lost:'over'},
   {id:43,key:'longleg',name:['Long leg','লম্বা পা'],stars:1,tier:1,kind:'slide',win:1,
-    pace:[[0,.8],[.1,.75],[.3,.9],[.6,1.1],[1.5,1.2]],bend:1.1,
+    long:1.5,bend:1.1,
     d:[[0,1.35,0],[.12,1.34,0],[.28,1.22,.04],[.46,.92,.24],[.68,.38,.46],[.9,-.2,.62],[1.1,-.74,.74],[1.3,-1.34,.8],[1.52,-2.02,.82]],
     b:[[0,0,0,0],[.12,0,0,0,'hit'],[.45,-.5,.38,0],[.85,-1,.66,0],[1.18,-1.44,.78,0,'hit'],[1.3,-1.9,.8,0],[1.52,-2.62,.82,0]],
     won:{clip:'grabLong',runs:.8,mood:[[0,'effort'],[.2,'shout'],[1.1,'happy']],

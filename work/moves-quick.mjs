@@ -1,5 +1,5 @@
-// Quick feet: four moves for a good press and two clumsy ones for a poor press that still wins. The carrier beats the tackler with all of them.
-// How a move is written is told in skills.mjs (ways, pace), moves-duel.mjs (won, lost) and footwork.mjs (feet). Every loser has a fall of his own here.
+// Quick feet: four moves for a good moment and two clumsy ones for a poor one. The carrier beats the tackler with all of them.
+// How a move is written is told in skills.mjs (ways), moves-live.mjs (won, lost) and footwork.mjs (feet). Every loser has a fall of his own here.
 import {TEASE,STALK,SLID,UPB,UPF,body,at} from './poses.mjs'
 import {on,by,via,air} from './footwork.mjs'
 const {PI}=Math
@@ -123,42 +123,42 @@ export const FALLS={
 }
 export const SKILLS=[
   {id:13,key:'croqueta',name:['Croqueta','লা ক্রোকেতা'],stars:3,tier:2,kind:'tackle',win:0,
-    pace:[[0,.65],[.12,.5],[.42,.42],[.6,.8],[.8,1.1],[1.3,1.1]],bend:.85,cam:{from:.6,to:.95,far:3.6},
+    long:1.3,bend:.85,
     a:[[0,-.42,0],[.14,-.44,.04],[.28,-.36,.24],[.42,-.16,.5],[.58,.26,.72],[.8,.97,.78],[1.05,1.76,.74],[1.3,2.53,.7]],
     b:[[0,0,0,0],[.1,-.13,-.03,0],[.17,-.15,-.01,0,'hit'],[.38,-.07,.62,0,'hit'],[.62,.78,.7,0],[1.05,2.24,.75,0,'hit'],[1.3,3.18,.7,0]],
     won:{clip:'quickCroqueta',runs:.6,mood:[[0,'cheeky'],[.16,'focus'],[.45,'happy'],[1,'proud']],
       feet:{L:[on(0,.2,-.47,.13,.4),by(.375,.43,'inside',{way:0}),on(.5,.58,.03,.62,.2)],R:[by(0,.09,'sole'),by(.16,.22,'inside',{way:PI/2}),on(.29,.48,-.32,.28,.1)]}},
     lost:'splits'},
   {id:14,key:'vpull',name:['V-pull','ভি-পুল'],stars:3,tier:2,kind:'tackle',win:0,
-    pace:[[0,.7],[.12,.5],[.42,.45],[.6,.85],[.8,1.1],[1.3,1.1]],bend:.85,cam:{from:.4,to:.85},
+    long:1.3,bend:.85,
     a:[[0,-.42,0],[.1,-.42,.02],[.24,-.6,.06],[.36,-.6,.14],[.5,-.3,.42],[.66,.16,.74],[.85,.78,.86],[1.05,1.42,.84],[1.3,2.2,.8]],
     b:[[0,0,0,0],[.05,.05,0,0],[.25,-.36,-.06,0],[.36,-.4,-.04,0,'hit'],[.68,.62,.92,0],[1.0,1.76,.9,0,'hit'],[1.3,2.85,.8,0]],
     won:{clip:'quickVpull',runs:.62,mood:[[0,'cheeky'],[.2,'focus'],[.42,'happy'],[1,'proud']],
       feet:{L:[on(0,.1,-.47,.13,.4),on(.2,.46,-.66,.2,.5)],R:[by(0,.28,'sole'),by(.355,.41,'inside',{way:.8}),on(.49,.6,-.28,.25,.4)]}},
     lost:'whiff'},
   {id:15,key:'chop',name:['Heel chop','হিল চপ'],stars:3,tier:2,kind:'tackle',win:0,
-    pace:[[0,.8],[.15,.7],[.32,.5],[.55,.55],[.72,1],[1.45,1.2]],bend:1.02,need:[[1.7,1.3],[.1,-1.4]],cam:{from:.5,to:.8},
+    long:1.45,bend:1.02,need:[[1.7,1.3],[.1,-1.4]],
     a:[[0,-.42,0],[.14,-.34,-.1],[.28,-.24,-.24],[.42,-.12,-.18],[.56,-.04,-.02],[.74,-.06,.38],[.9,.12,.76],[1.06,.47,1.03],[1.24,.98,1.19],[1.45,1.66,1.24]],
     b:[[0,0,0,0],[.1,-.05,-.08,0],[.17,-.02,-.16,0,'hit'],[.42,-.02,-.38,0,'hit'],[.7,-.14,.88,0,'hit'],[1.06,.92,1.32,0,'hit'],[1.45,2.3,1.25,0]],
     won:{clip:'quickChop',runs:.76,turn:[[0,0],[.2,-.3],[.4,-.2],[.58,.9],[.74,1.4]],mood:[[0,'cheeky'],[.3,'effort'],[.55,'happy'],[1.1,'proud']],
       feet:{L:[on(0,.18,-.47,.13,.3),on(.26,.35,-.16,-.1,-.2),on(.53,.62,.16,-.04,.8,{h:.13})],R:[by(0,.1,'sole'),by(.16,.2,'outside',{way:-1}),on(.24,.33,-.21,-.42,-.3),by(.41,.44,'inside',{way:1.75}),on(.6,.72,.02,.2,1.3)]}},
     lost:'wrongway'},
   {id:16,key:'fakeshot',name:['Fake shot','ফেক শট'],stars:3,tier:2,kind:'tackle',win:0,
-    pace:[[0,.8],[.1,.7],[.28,.52],[.5,.6],[.75,.85],[1,1.25],[1.5,1.25]],bend:1.08,cam:{from:-.05,to:.6},
+    long:1.5,bend:1.08,
     a:[[0,-.42,0],[.14,-.4,.04],[.3,-.3,.1],[.46,-.24,.12],[.62,-.2,.22],[.8,-.02,.5],[.98,.34,.74],[1.2,.94,.84],[1.5,1.86,.8]],
     b:[[0,0,0,0],[.1,-.02,0,0],[.5,.02,0,0],[.6,.1,.18,0],[.7,.18,.42,0],[.88,.5,.72,0],[1.14,1.27,.86,0,'hit'],[1.5,2.5,.8,0]],
     won:{clip:'quickFakeshot',runs:.92,look:[[0,'ball'],[.12,'on'],[.4,'ball']],mood:[[0,'focus'],[.2,'effort'],[.48,'cheeky'],[1,'happy'],[1.25,'proud']],
       feet:{L:[on(0,.06,-.47,.13,.4),on(.15,.72,-.25,.2,.15)],R:[by(0,.05,'sole'),via(.2,-.75,-.2,.42,-.3,1.1),air(.27,.35,-.86,-.2,.55,-.3,1.3),via(.45,-.1,-.05,.32,0,0),by(.5,.68,'sole'),on(.78,.9,.26,.42,.3)]}},
     lost:'hide'},
   {id:21,key:'toepoke',name:['Toe poke','টো পোক'],stars:1,tier:1,kind:'tackle',win:0,
-    pace:[[0,.75],[.12,.6],[.35,.75],[.6,1],[1.1,1.1]],bend:.68,cam:{from:.05,to:.35},
+    long:1.1,bend:.68,
     a:[[0,-.42,0],[.12,-.34,.04],[.24,-.1,.22],[.4,.24,.52],[.6,.72,.76],[.8,1.22,.86],[1.1,2.05,.84]],
     b:[[0,0,0,0],[.12,0,0,0,'hit'],[.36,.7,.62,0],[.62,1.36,.82,0],[.82,1.8,.87,0,'hit'],[1.1,2.72,.84,0]],
     won:{clip:'quickToepoke',runs:.68,mood:[[0,'cheeky'],[.08,'effort'],[.24,'shout'],[.7,'happy']],
       feet:{L:[on(0,.18,-.47,.13,.3),on(.4,.52,.46,.68,.2)],R:[by(0,.03,'sole'),by(.11,.14,'toe',{way:.72}),on(.23,.38,.08,.26,.4),on(.6,.68,.86,.72,0)]}},
     lost:'toe'},
   {id:22,key:'lucky',name:['Lucky bounce','কপাল জোর'],stars:1,tier:1,kind:'tackle',win:0,
-    pace:[[0,.75],[.12,.6],[.3,.75],[.6,1.05],[1.3,1.15]],bend:.85,cam:{from:.45,to:.85},
+    long:1.3,bend:.85,
     a:[[0,-.42,0],[.1,-.42,0],[.2,-.48,.02],[.42,-.45,.06],[.6,-.24,.24],[.8,.26,.62],[1,.88,.8],[1.3,1.8,.8]],
     b:[[0,0,0,0],[.12,0,0,0,'hit'],[.18,-.2,-.05,.08,'fly'],[.58,.8,.84,0,'fly'],[.78,1.14,.86,0],[1.02,1.44,.84,0,'hit'],[1.3,2.44,.8,0]],
     won:{clip:'quickLucky',runs:.62,mood:[[0,'cheeky'],[.12,'ouch'],[.3,'shout'],[.55,'happy']],

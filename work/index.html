@@ -64,7 +64,7 @@ html{background:#081e1b}
  <button id="pause" class="round" hidden title="Pause (Esc)" aria-label="Pause">@pause</button>
 </header>
 <div id="hud" hidden>
- <div id="score"><span class="green">Shobuj<i class="josh"></i></span><b id="our">0</b><time id="clock">3:00</time><b id="their">0</b><span class="red">Lal<i class="josh"></i></span></div>
+ <div id="score"><span class="green">Shobuj</span><b id="our">0</b><time id="clock">3:00</time><b id="their">0</b><span class="red">Lal</span></div>
  <div id="marker"><span id="name"></span><div class="meter"><div id="energy"></div></div><div class="tip"></div></div>
  <div id="chance" hidden><kbd id="chanceKey"></kbd><span id="chanceWord"></span></div>
  <div id="pop" hidden></div>
@@ -74,15 +74,16 @@ html{background:#081e1b}
  <div id="announce" hidden></div>
  <div id="snap" hidden></div>
  <div id="celebrate" role="group" aria-label="Celebrate" hidden></div>
+ <div id="coach" hidden></div>
  <div id="prompt" hidden>Attack right @arrow</div>
- <div id="help"><span>Move <kbd>↑ ← ↓ →</kbd></span> <span><kbd>Shift</kbd> Sprint</span><span><kbd>A</kbd> <span id="passLabel">Pass</span></span><span><kbd>S</kbd> <span id="kickLabel">Shoot</span></span><span id="skillHint"><kbd>D</kbd> <span id="skillLabel">Skill</span></span><span id="lobHint"><kbd>Q</kbd> <span id="lobLabel">Lob</span></span></div>
+ <div id="help"><span>Move <kbd>↑ ← ↓ →</kbd></span> <span><kbd>Space</kbd> Dash</span><span><kbd>A</kbd> <span id="passLabel">Pass</span></span><span><kbd>S</kbd> <span id="kickLabel">Shoot</span></span><span id="skillHint"><kbd>D</kbd> <span id="skillLabel">Skill</span></span><span id="lobHint"><kbd>Q</kbd> <span id="lobLabel">Lob</span></span><span id="throughHint"><kbd>W</kbd> Through</span></div>
+ <canvas id="over" hidden></canvas>
  <div id="mobile">
   <div id="zone"></div>
   <div id="stick"><div></div></div>
-  <button data-key="sprint">Run</button><button data-key="skill">Skill</button>
-  <button data-key="lob">Lob</button><button data-key="pass">Pass</button><button data-key="shoot">Shoot</button>
+  <button data-key="dash">Dash</button><button data-key="skill">Skill</button>
+  <button data-key="through">Through</button><button data-key="lob">Lob</button><button data-key="pass">Pass</button><button data-key="shoot">Shoot</button>
  </div>
- <canvas id="duel" hidden></canvas>
 </div>
 <div id="overlay" hidden><section id="dialog" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
 <!--INSTALL_BODY-->

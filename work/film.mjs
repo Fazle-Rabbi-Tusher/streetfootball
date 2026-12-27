@@ -11,7 +11,7 @@
 //   rate=4 (size of a video, in megabits a second)  q=30 (in its place: every picture equally good; 24 very good and large, 36 small)
 //   menu=1 (the scene behind the menu in place of a match)
 //   do='...'  JavaScript that sets the scene before the first picture, with g (the match), v (the view) and step(n). For example
-//             do='g.duelCount=3;g.phase="play";g.startDuel("tackle",0,4)' or, to park the camera,
+//             do='g.style=71;g.wish=5' (the next shot and the next street move, by their numbers) or, to park the camera,
 //             do='v.director.hold={at:[2,1.2,4],look:[0,.9,0],fov:34}'
 // A lone + begins another scene of the same video or strip. It has the options of the first one, but for those given after the +:
 //   node film.mjs video clip.mp4 pitch=0 frames=90 + pitch=1 night=1 + pitch=3 do='...'
@@ -27,29 +27,40 @@ if(mode!=='menu')for(const a of rest){
 if(!['still','strip','video','menu'].includes(mode)||mode!=='menu'&&!out)throw Error('node film.mjs still|strip|video file [option=value ...]   or   node film.mjs menu [name ...]')
 const [w,h]=o.size.split('x').map(Number),fps=30
 
-// Plays for the person at the keyboard: runs at the ball, shows tricks, passes, lobs, shoots and presses in the scenes, not always on time.
+// Plays for the person at the keyboard: runs at the goal, shows street moves, passes and lobs, and holds Shoot until it is in the gold, not always exactly. Without
+// the ball he goes after it with Shoot held down.
 function autopilot(g){
-  const old=g.update.bind(g),X=18.2,off=()=>{let s=0;for(let i=0;i<12;i++)s+=Math.random();return (s-6)*.075}
-  const to=(x,z,sprint)=>{const m=Math.hypot(x,z)||1;return {x:x/m,z:z/m,sprint}}
-  let k={x:0,z:0},duel=null,plan=0,i=0
+  // While the match runs Math.random is its own (see play), so it is asked for anew every time.
+  const old=g.update.bind(g),X=18.2,{hypot,abs,sign}=Math,random=()=>Math.random(),off=()=>(random()+random()+random()-1.5)*.1
+  const to=(x,z,sprint)=>{const m=hypot(x,z)||1;return {x:x/m,z:z/m,sprint}}
+  let k={x:0,z:0},held=0,late=0,aim=0,i=0
   if(g.phase==='ready')g.action('pass',{x:0,z:1})
+  const shoot=()=>{held=1;late=off();aim=(g.keeper(1).z>0?-1:1)*1.4;g.action('shoot',k)},go=()=>{held=0;g.action('strike',k)}
   g.update=dt=>{
-    const p=g.user,b=g.b,u=g.duel,fast=i%600<360
-    if(u!==duel){duel=u;plan=off()}
-    if(u){const mine=g.players[u.a].team===0?0:1;if(u.err[mine]===null&&u.t>=u.beat[mine]+plan)g.press(0)}
-    else if(g.phase==='play'&&i%18===0){
+    const p=g.user,b=g.b,w=g.down[0],fast=i%600<360
+    if(g.phase!=='play')held=0
+    else if(held){
+      if(w?.c>0&&!w.used){
+        // The bar runs. Up and down move the mark on the goal.
+        k={x:k.x,z:w.z!==null&&abs(aim-w.z)>.12?sign(aim-w.z):0};if(w.c>=(w.gold[0]+w.gold[1])/2+late)go()
+      }else if(!w||w.used||++held>200)go()
+      else k=to(b.x+b.vx*.1-p.x,b.z+b.vz*.1-p.z)
+    }else if(i%18===0){
+      const r=random()
       if(g.owner===p){
-        const foe=g.closest(g.team(1),p),near=Math.hypot(foe.x-p.x,foe.z-p.z)
-        k=to(X-p.x,-p.z*.5+(near<2.6&&foe.x>p.x?(p.z>foe.z?1:-1)*6:0),fast)
-        if(X-b.x<9&&Math.abs(p.z)<6)g.action('shoot',{x:1,z:Math.random()<.5?-.8:.8})
-        else if(p.x>0&&Math.abs(p.z)>3.5&&Math.random()<.3)g.action('lob',{x:1,z:-Math.sign(p.z)})
-        else if(Math.random()<(near<2.6?.3:.1))g.action('skill',k)
-        else if(near<2.6&&Math.random()<.3||p.held>2.5&&Math.random()<.14)g.action('pass',{x:1,z:Math.random()*2-1})
-      }else{
+        const foe=g.closest(g.team(1),p),near=hypot(foe.x-p.x,foe.z-p.z),ahead=foe.x>p.x-.4
+        k=to(X-p.x,-p.z*.5+(near<2.6&&ahead?(p.z>foe.z?1:-1)*6:0),fast)
+        if(X-b.x<10&&abs(p.z)<6&&(near>1.5||!ahead)&&r<.4)shoot()
+        else if(near<2.1&&ahead&&r<.45)g.action('skill',k)
+        else if(p.x>0&&abs(p.z)>3.5&&r<.2)g.action('lob',{x:1,z:-sign(p.z)})
+        else if(near<2.6&&r<.3||p.held>2.5&&r<.14)g.action('pass',{x:1,z:random()*2-1})
+        else if(near>2&&r>.97)g.action('dash',k)
+      }else if(g.receiver===p){k=to(1,0);if(X-b.x<9&&r<.25)shoot()}
+      else{
         k=to(b.x+b.vx*.2-p.x,b.z+b.vz*.2-p.z,fast)
-        if(g.owner?.team===1&&Math.hypot(b.x-p.x,b.z-p.z)<3&&Math.random()<.5)g.action(Math.random()<.3?'skill':'shoot',k)
+        if(g.owner?.team===1&&!g.owner.gk&&hypot(b.x-p.x,b.z-p.z)<7){if(r<.25)shoot();else if(r>.97)g.action('skill',k)}
       }
-      if(g.owner===g.keeper(0)&&Math.random()<.1)g.action('pass',{x:1,z:0})
+      if(g.owner===g.keeper(0)&&r<.1)g.action('pass',{x:1,z:0})
     }
     i++;return old(dt,k)
   }
@@ -81,7 +92,7 @@ async function play(o,take){
   page.on('pageerror',e=>errors.push(String(e.stack||e)))
   await page.addInitScript(([p,seed])=>{
     localStorage.setItem('goli-prefs-1',p);let s=seed*7919;Math.random=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)
-  },[JSON.stringify({pitch:+o.pitch,time:+o.night,lang:o.lang,level:1,minutes:3,wide:3,cam:1,sound:0,taught:9}),+o.seed])
+  },[JSON.stringify({pitch:+o.pitch,time:+o.night,lang:o.lang,level:1,minutes:3,wide:3,cam:1,sound:0,learnt:{shoot:9,press:9,skill:9,pass:9}}),+o.seed])
   await page.goto(new URL('test.html',import.meta.url).href+(+o.menu?'?scene=1':''))
   if(+o.menu){
     await page.waitForFunction(()=>document.body.classList.contains('alive'),null,{timeout:120000});await page.waitForTimeout(1000)
@@ -90,7 +101,9 @@ async function play(o,take){
   }else{await page.evaluate(()=>{checkGame.manual=true});await page.click('#play')}
   if(!+o.menu)await page.waitForFunction(()=>window.checkGame?.game&&document.getElementById('loading').hidden,null,{timeout:120000})
   if(!+o.menu)await page.evaluate(async([script,pilot,seed])=>{
-    const C=checkGame,go=n=>C.step(n);C.manual=true;go(20);if(pilot)(0,eval)('('+pilot+')')(C.game)
+    // From here on the page's clock is that of the film, or words that stay for a second would be gone too early or too late.
+    const C=checkGame,one=C.step,go=n=>C.step(n);let now=performance.now();performance.now=()=>now;C.step=(n,...a)=>{for(let i=0;i<n;i++){now+=1000/60;one(1,...a)}}
+    C.manual=true;go(20);if(pilot)(0,eval)('('+pilot+')')(C.game)
     // The match has random numbers of its own. So it goes the same way whether many pictures are taken of it or few.
     const {game:g}=C,next=g.update,all=Math.random;let s=seed*7919,own=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)
     g.update=(...a)=>{Math.random=own;try{return next.apply(g,a)}finally{Math.random=all}}
@@ -135,7 +148,7 @@ async function menu(names){
   const {places}=await import(store.href);for(const name of want)if(!all.includes(name))throw Error('No such film: '+name)
   const one=async name=>{
     const [,hour,shape]=name.split('-'),wide=shape==='wide',context=await browser.newContext({viewport:wide?{width:1440,height:720}:{width:390,height:844},deviceScaleFactor:wide?2:3}),page=await context.newPage();page.on('pageerror',e=>errors.push(name+': '+e.message))
-    await page.addInitScript(p=>localStorage.setItem('goli-prefs-1',p),JSON.stringify({pitch:2,time:+(hour==='night'),lang:'en',cam:1,sound:0,taught:9,gfx:3}))
+    await page.addInitScript(p=>localStorage.setItem('goli-prefs-1',p),JSON.stringify({pitch:2,time:+(hour==='night'),lang:'en',cam:1,sound:0,gfx:3}))
     await page.goto(new URL('test.html',import.meta.url).href+'?scene=1');await page.waitForFunction(()=>document.body.classList.contains('alive'),null,{timeout:120000})
     const r=await page.evaluate(round,[wide?.95:.8,wide?1440:780]);await context.close()
     const file=new URL(name+'.mp4',dir);saveVideo(file,Buffer.from(r.setup,'base64'),r.list.map(f=>({...f,data:Buffer.from(f.data,'base64')})),30,r.w,r.h,r.colour)

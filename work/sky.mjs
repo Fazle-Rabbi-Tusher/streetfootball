@@ -389,9 +389,9 @@ export class Sky{
   }
   update(dt,t,game){
     clock.value=t;ballAt.value.set(game.b.x,game.b.y,game.b.z)
-    const goal=game.phase==='goal',u=game.duel
-    // The people jump for a goal, and for a skill move too: the better the timing of the one who did it, the more of them.
-    const thrill=goal?1:u?.done>=0&&u.kind!=='shot'?u.human[u.win]&&{perfect:.85,good:.6}[u.grade[u.win]]||.35:0
+    const goal=game.phase==='goal',u=game.trick
+    // The people jump for a goal, and for a street move too: the better the moment for it was, the more of them.
+    const thrill=goal?1:u&&u.d>=0?[0,.35,.6,.85][u.tier]:0
     this.joy=this.joy<thrill?Math.min(thrill,this.joy+dt*4):Math.max(thrill,this.joy-dt*1.6);cheer.value=this.joy
     const p=this.petals
     if(goal&&!this.was){p.material.uniforms.from.value.set(Math.sign(game.b.x)*14.6*K,0,0);p.material.uniforms.big.value=K;this.goal=0;p.visible=true}

@@ -46,7 +46,7 @@ const TOUCH = {
 // Square up toe and instep once.
 for (const k in TOUCH) { const t = TOUCH[k], n = (a) => { const l = Math.hypot(...a); return a.map((x) => x / l); }; t.toe = n(t.toe); const d = t.toe[0] * t.lace[0] + t.toe[1] * t.lace[1] + t.toe[2] * t.lace[2]; t.lace = n(t.lace.map((x, i) => x - d * t.toe[i])); t.n = n(t.n); }
 const KIND = { pass: 'inside', drive: 'laces', chip: 'scoop', heel: 'heel', trivela: 'outer', nolook: 'inside' };
-const FOOT = 0.042, HEADR = DIM.headR, HEADY = DIM.headY, REACH = 0.34, FREE = 0.2, TIP = 1.1;
+const FOOT = 0.042, HEADR = DIM.headR, HEADY = DIM.headY, REACH = 0.34, FREE = 0.2, TIP = 1.1, QUICK = 22;
 
 export class Animator {
   constructor() {
@@ -121,7 +121,7 @@ export class Animator {
   }
   /** Runs the clock of the clip, and says which leg belongs to it and which one stays with the feet on the ground. */
   advance(dt, s, v) {
-    let A = this.act; this.tick = dt; if (A && A.scrub === undefined) { A.t += dt * A.rate; if (A.t >= A.c.dur) { if (A.loop) A.t -= A.c.dur; else if (!A.c.hold) { this.act = A = null; this.cut = 0.2; } } } else if (A) { if (A.held !== undefined) this.tick = Math.max(dt, A.scrub - A.held); A.held = A.t = A.scrub; } // a move on the clock of a duel also blends by that clock
+    let A = this.act; this.tick = dt; if (A && A.scrub === undefined) { A.t += dt * A.rate; if (A.t >= A.c.dur) { if (A.loop) A.t -= A.c.dur; else if (!A.c.hold) { this.act = A = null; this.cut = 0.2; } } } else if (A) A.t = A.scrub;
     // After a kick on the run he runs on as soon as the leg has swung through: the rest of the move is for the arms and the body.
     // When a move takes the legs over from the run, it does so softly.
     if (A && s.walk === false && A.free) A.soft = 0.16;
@@ -246,7 +246,13 @@ export class Animator {
       // How far the hips have to come along for the leg to be long enough.
       const sg = n.left ? 1 : -1, a = this.ankle(TOUCH[n.kind || 'poke'], sg, n.x, n.y, n.z, n.dx, n.dz), t = Math.min(n.tc, 0.5), dx = a.x - s.x - s.vx * t - Math.cos(s.yaw) * sg * 0.09, dz = a.z - s.z - s.vz * t + Math.sin(s.yaw) * sg * 0.09, l = Math.hypot(dx, dz), k = clamp(l - 0.45, 0, 0.34) / (l || 1); T.gx = dx * k; T.gz = dz * k;
     }
-    if (soon && (T.w < 0.3 || T.on === T.i)) { T.on = T.i; T.free = false; T.x = n.x; T.y = n.y; T.z = n.z; T.dx = n.dx; T.dz = n.dz; T.kind = TOUCH[n.kind || 'poke']; T.w = Math.max(T.w, Math.min(n.tc < 0.01 ? 1 : 1 - n.tc / (n.soon || 0.11), T.w + dt * 60)); } // a touch without warning: there in one picture at full speed, in several in slow motion
+    if (soon && (T.w < 0.3 || T.on === T.i)) {
+      if (T.on !== T.i) { T.on = T.i; T.w = 0; }
+      // One touch right after another with the same foot: it goes on from where it is, and is there in time.
+      const k = T.w < 0.05 ? 1 : Math.min(1, dt / Math.max(n.tc, 0.05)); T.x += (n.x - T.x) * k; T.y += (n.y - T.y) * k; T.z += (n.z - T.z) * k; T.dx = n.dx; T.dz = n.dz; T.free = false; T.kind = TOUCH[n.kind || 'poke'];
+      T.w = Math.max(T.w, Math.min(n.tc < 0.01 ? 1 : 1 - n.tc / (n.soon || 0.11), T.w + dt * QUICK)); T.late = n.tc < 0.01 && T.w < 1 ? 0.05 : 0; }
+    // A touch without warning: the foot gets there within three pictures, a moment after the ball has gone.
+    else if (T.late > 0) { T.late -= dt; T.w = Math.min(1, T.w + dt * QUICK); }
     else if (T.w > 0) { free = T.w > 0.3 && !T.free; T.w = Math.max(0, T.w - dt / 0.075); T.free = true; }
     const w = T.w * T.w * (3 - 2 * T.w); if (w <= 0.001) return;
     const i = T.on, sg = i ? -1 : 1, th = i ? P.thR : P.thL, a = this.ankle(T.kind, sg, T.x, T.y, T.z, T.dx, T.dz);

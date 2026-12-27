@@ -5,7 +5,7 @@ import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 const url=new URL('test-e.html',import.meta.url).href
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
-const base={pitch:2,level:1,minutes:3,wide:3,cam:1,sound:0,taught:9}
+const base={pitch:2,level:1,minutes:3,wide:3,cam:1,sound:0,learnt:{shoot:9,press:9,skill:9,pass:9}}
 async function make(prefs,before){
   const ctx=await browser.newContext({viewport:{width:960,height:540}}),p=await ctx.newPage();p.setDefaultTimeout(60000);p.errors=[]
   p.on('pageerror',e=>p.errors.push(e.message));p.on('console',m=>{if(m.type()==='error'||m.type()==='warning'&&/THREE|shader|GL_|WebGL/.test(m.text())&&!/ReadPixels/.test(m.text()))p.errors.push(m.text().slice(0,300))})

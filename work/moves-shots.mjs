@@ -1,12 +1,12 @@
-// The shots of the slow scenes: how somebody strikes the ball when his shot at goal has become a duel. Another one every time, as with the skill
-// moves (skills.mjs), whose stars and names they share. The rules (duel.mjs) read this file too, so nothing is drawn here; how the shooter is posed
-// is in moves-duel.mjs.
+// The shots: how somebody strikes the ball when he has let go in the gold, or when it is still on its way to him. Another one every time, as with the
+// skill moves (skills.mjs), whose stars and names they share. The rules (strike.mjs) read this file too, so nothing is drawn here; how the shooter is
+// posed is in moves-live.mjs.
 //
-// They run on the clock of the scene: at 1 the ball is struck. All of it is written for the right foot, the left one is its mirror image. Places are
+// They have a clock of their own: at 1 the ball is struck. All of it is written for the right foot, the left one is its mirror image. Places are
 // metres on the pitch, seen from the ball: f towards the goal, s to the left of that.
 //   id, key, name, stars   as in skills.mjs
 //   range      from how far away he tries it, in metres to the goal line
-//   clip       his pose. Until COMES (moves-duel.mjs) his legs are the last steps of his run
+//   clip       his pose. The seconds before he begins (see FIRST in strike.mjs) are not seen
 //   reach, beside   where his hips are at the strike: so far behind the ball, and so far to the left of it
 //   pace, step      how fast he still is then, and how far he goes on through the ball afterwards
 //   stand      [f, s, turn]: where the foot he stands on is, and how far it is turned. pivot: it turns with him
@@ -140,9 +140,9 @@ const ids=f=>[...SHOTS.values()].filter(f).map(s=>s.id),PLACED=ids(s=>!s.air),FL
 /** How a cross is struck out of the air d metres from the goal: one of the shots with a leap. */
 export const airborne=d=>SHOTS.get(draw(AIR,FLYING,id=>d<=SHOTS.get(id).range[1])||73)
 /** The number of the next shot from a place d metres before the goal line and z beside the middle of the goal. From a steep angle only a straight one goes in.
- * hot: the big shot of a side that is fired up, which is never a gentle chip. */
-export function deal(d,z,hot=false){
-  const far=Math.hypot(d,z),steep=Math.abs(z)>d,fits=id=>{const {range:[a,b],ball}=SHOTS.get(id);return far>=a&&far<=b&&!(steep&&(ball.curve||ball.air))&&!(hot&&ball.air)}
+ * calm: he has the time to flick it up first. over: nobody stands so close before him that a chip would not clear his head. */
+export function deal(d,z,calm=true,over=true){
+  const far=Math.hypot(d,z),steep=Math.abs(z)>d,fits=id=>{const {range:[a,b],ball,hop}=SHOTS.get(id);return far>=a&&far<=b&&!(steep&&(ball.curve||ball.air))&&(calm||!hop)&&(over||!ball.air)}
   return draw(GROUND,PLACED,fits)||61
 }
 /** How far he has turned to his left at second t, not mirrored. */

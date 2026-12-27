@@ -11,8 +11,8 @@ const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chr
 const p=await browser.newPage(),faults=[];p.on('pageerror',e=>faults.push(e.message))
 await p.goto(new URL('test-c.html',import.meta.url).href);await p.waitForFunction(()=>window.checkGame?.fx)
 // Two of them are a kick like any other, played in another way.
-const how={super:['shot',{speed:27,hot:true}],bicycle:['shot',{speed:22,air:'bicycle'}],shot:['shot',{speed:22}]}
-const list=['touch','tap','take','pass','shot','super','lob','volley','head','bicycle','bounce','post','wall','net','block','slide','fall','save','dive','drop','miss','trick','josh','golden','beaten','ready','goal','end','tick','crowd','cheer','ooh','shout','clap','swing','whoosh','foot','bat','oar','bell','snap','dance','been']
+const how={hard:['shot',{speed:27,hot:true}],bicycle:['shot',{speed:22,air:'bicycle'}],shot:['shot',{speed:22}]}
+const list=['touch','tap','take','pass','shot','hard','lob','volley','head','bicycle','bounce','post','wall','net','block','slide','fall','save','dive','drop','miss','over','trick','dash','poke','golden','beaten','ready','goal','end','tick','crowd','cheer','ooh','shout','clap','swing','whoosh','foot','bat','oar','bell','snap','dance','been']
 const out=await p.evaluate(async ({list,synth,how})=>{
   let takes=0
   const Kind=checkGame.fx.constructor,rate=32000,res=[]

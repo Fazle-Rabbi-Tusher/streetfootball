@@ -3,127 +3,123 @@
 // player, which it moves at once and then corrects against the host.
 // The two browsers talk directly (WebRTC) when their networks allow it, and through the room server
 // otherwise. The faster device is made the host.
-import {X,Z,wet,clamp,venue} from './physics.mjs'
+// Nobody sees the bar of the other one: a guest fills his own on his own screen, and tells the host how long he has held it (see press).
+import {X,Z,R,wet,clamp,venue} from './physics.mjs'
 import {CELEBRATIONS,keyOf} from './celebrate.mjs'
-import {begin,clock,drive,carry} from './duel.mjs'
-import {skill,speedAt} from './skills.mjs'
+import {RUN,FAST,DASH,BURST,GRIP,HALT,SWING,LOW,stride} from './match.mjs'
+import * as strikes from './strike.mjs'
+import * as tricks from './tricks.mjs'
+import {skill} from './skills.mjs'
+import {SHOTS} from './moves-shots.mjs'
 // Both players need the same version of the game: older ones know other rules, and other numbers in the messages.
-export const VERSION=2
-const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','scoop','burst','safe','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','bike','diveY','grab','hands','slide','set','block','beaten','call']
-const kinds=['','shot','pass','lob','heel','out','look']
+export const VERSION=4
+const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','scoop','burst','safe','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','bike','diveY','grab','hands','slide','set','block','beaten','call','poke','rue','lunge','save','aside','tired']
+const kinds=['','shot','pass','lob','heel','out','look'],GRADES=['','tap','early','good','perfect','late']
 // How a player celebrates, as one number: that of the celebration, or 100 and his part in the one of a friend; below zero the other way round.
 // They begin at 4, because earlier versions of the page had others at 1 to 3. A page shows nothing for a number that it does not know.
 const joy=p=>(p.cel?CELEBRATIONS[p.cel].id:p.part?100+p.part:0)*(p.turn<0?-1:1)
 const r=v=>Math.round((+v||0)*1000)/1000
-const fights=['tackle','slide','shot'],grades=['','perfect','good','poor','miss'],outs=['','steal','past','hold','push','goal','block']
-const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),{hypot,exp}=Math
 export function pack(g,arg){
   return arg===g.b?['b']:arg&&typeof arg==='object'?['p',arg.i]:['n',arg??0]
 }
+// The way of somebody to the place where he strikes the ball (see strike.mjs).
+const WAY=['x','z','vx','vz','x1','z1','vx1','vz1','S']
 export function encode(g,ev){
-  const idx=p=>p?p.i:-1,b=g.b,k=g.trick,w=g.pending
+  const idx=p=>p?p.i:-1,b=g.b,k=g.trick,w=g.pending,u=g.strike
   return {t:'s',
-    g:[g.phase,r(g.time),g.delay===Infinity?99:r(g.delay),g.kickoff,g.goalTeam??-1,g.points[0],g.points[1],idx(g.owner),idx(g.receiver),idx(g.users[0]),idx(g.users[1]),r(g.elapsed),r(g.josh[0]),r(g.josh[1]),+g.golden,r(Math.max(0,g.truce)),+g.hunts(g.users[1])],
+    g:[g.phase,r(g.time),g.delay===Infinity?99:r(g.delay),g.kickoff,g.goalTeam??-1,g.points[0],g.points[1],idx(g.owner),idx(g.receiver),idx(g.users[0]),idx(g.users[1]),r(g.elapsed),+g.golden,+g.hunts(g.users[1]),r(g.speed),r(g.since),g.gone?1+g.gone.side:0],
     touch:g.owner?[r(g.owner.touchWait),g.owner.stepSide]:null,
-    b:[b.x,b.y,b.z,b.vx,b.vy,b.vz,b.spin].map(r).concat(b.shot?b.hot?3:b.perfect?2:1:0),
+    b:[b.x,b.y,b.z,b.vx,b.vy,b.vz,b.spin,b.heavy].map(r).concat(b.shot?b.hot?2:1:0,GRADES.indexOf(b.grade)),
     p:g.players.map(p=>PF.map(f=>r(p[f])).concat(kinds.indexOf(p.kind),joy(p),r(p.celT))),
-    air:g.air?[g.air.type,r(g.air.tx),r(g.air.tz)]:0,
+    air:g.air?[g.air.type,r(g.air.tx),r(g.air.tz),r(g.air.flight),+g.air.near]:0,
+    lead:g.lead?[r(g.lead.x),r(g.lead.z)]:0,
     pend:w?[w.p.i,r(w.prep),w.a,w.flair||'',idx(w.chosen)]:0,
-    // A move on the run: which one, how far it has got, and from where and how it began. It runs by itself on both screens.
-    ...(k?{tr:[k.id,k.a,k.move,r(k.t),+k.flip,+k.human[0],...[k.x,k.z,k.nx,k.nz,k.off,k.y,...k.ea,...k.eb].map(r)]}:{}),
+    // A street move and a shot: which one, how far it has got, and from where and how it began. Both run by themselves on both screens.
+    ...(k?{tr:[k.id,k.a,k.d,k.win,k.move,k.tier,+(k.kind==='slide'),r(k.t),+k.flip,r(k.turn),+k.human[0],+k.human[1],...[k.bx,k.bz,k.yaw,k.y,...k.off,...k.ea,...k.eb,...k.ed||[]].map(r)]}:{}),
+    ...(u?{sk:[u.id,u.p,u.style,r(u.t),r(u.T),r(u.from),+u.hit,+u.miss,u.foot,GRADES.indexOf(u.grade||''),+(!!u.s&&u.s===g.down[1]),...[u.nx,u.nz,u.x1,u.y1,u.z1,...WAY.map(k=>u.way[k])].map(r)]}:{}),
     rip:g.ripple?[g.ripple.x,g.ripple.y,g.ripple.z,g.ripple.time,g.ripple.power].map(r):0,
     st:g.phase==='end'?[g.stats,g.volleys,g.lobs,g.headers,g.bikes,g.saves]:0,
-    // A duel, and how fast the match runs. What the opponent pressed is not told before it is decided.
-    ...(g.duel?{du:fight(g,g.duel),sp:r(g.speed)}:{}),
     ev}
 }
-// At the end: what the bar and the waits follow from, and what is special about a shot. The verdict ends with the number of the move (skills.mjs).
-const fight=(g,u)=>{const over=u.done>=0;return [u.id,fights.indexOf(u.kind),u.a,u.d,r(u.x),r(u.z),u.from,r(u.t),+u.struck,u.at?[r(u.at.x),r(u.at.y),r(u.at.z)]:0,u.hand,over?[u.win,r(u.end-u.done),grades.indexOf(u.grade[0]),grades.indexOf(u.grade[1]),u.err[0]===null?9:r(u.err[0]),u.err[1]===null?9:r(u.err[1]),outs.indexOf(u.out),r(u.turn),u.move]:0,+u.flip,r(u.beat[1]),u.pa?[u.nx,u.nz,u.pa.x1,u.pa.z1,u.pb.x1,u.pb.z1].map(r):0,[r(u.wait[0]),r(u.wait[1]),u.seed,u.style,u.save],[+u.leap,+u.hot,u.man,+u.block,u.leg?u.leg.map(r):0]]}
-// The guest's copy runs on his own clock from the moment he first sees it; only the verdict comes from the host.
-function watch(g,s){
-  if(!Array.isArray(s)){g.duel=null;g.speed=1;return}
-  const [id,kind,a,d,x,z,from,t,struck,at,hand,over,flip,beat,line,more,shot]=s
-  let u=g.duel
-  if(u?.id!==id){u=g.duel=begin(id,fights[kind]||'tackle',a,d,[true,true],x,z,from);u.t=t}
-  // A first picture that came late would leave his clock behind for the whole scene. It catches up before a press counts.
-  else if(t>u.t&&u.t<u.beat[0]-u.lead)u.t=t
-  // The line between the two at the beat, and where the first of them and the ball will be: the moves are set to it.
-  if(line)Object.assign(u,{nx:line[0],nz:line[1],pa:{x1:line[2],z1:line[3]},pb:{x1:line[4],z1:line[5]}})
-  if(Array.isArray(more)&&u.done<0){u.wait=[clamp(+more[0]||0,0,2),clamp(+more[1]||0,0,2)];u.seed=more[2]|0;u.style=more[3]|0;u.save=more[4]|0}
-  if(Array.isArray(shot))Object.assign(u,{leap:!!shot[0],hot:!!shot[1],man:shot[2]|0,block:!!shot[3],leg:Array.isArray(shot[4])?shot[4]:null})
-  u.flip=!!flip;if(beat>0&&u.done<0&&u.err[1]===null)u.beat[1]=beat
-  u.struck=!!struck;u.at=at?{x:at[0],y:at[1],z:at[2]}:null;u.hand=hand
-  if(over&&u.done<0){
-    u.win=over[0];u.done=u.t;u.end=u.t+over[1];u.grade=[grades[over[2]],grades[over[3]]];u.err=[over[4],over[5]].map(v=>v===9?null:v);u.out=outs[over[6]];u.turn=over[7];u.move=over[8]|0
-    // From here on a tackle runs by itself on this screen: the same move from the same places, and no delay of the line shows in it (see tick).
-    if(u.pb&&u.kind!=='shot'){const yaw=Math.atan2(u.nx,u.nz),near=(i,to)=>g.players[i].angle+wrap(to-g.players[i].angle);Object.assign(u,{yaw,bx:u.pb.x1,bz:u.pb.z1,angle:[near(a,yaw),near(d,yaw+Math.PI)]})}
-  }
-}
-// The guest's copy of a move on the run. One that is over here does not begin again because the host's news of it are late.
+// The guest's copy of a street move and of a shot runs on his own clock from the moment he first sees it. A first picture that came late would leave that behind
+// for the whole of it, so it catches up. One that is over here does not begin again because the host's news of it are late.
 function follow(g,s){
   const n=g.net;if(!Array.isArray(s)){g.trick=null;return}
-  const [id,a,move,t,flip,person,x,z,nx,nz,off,y,...e]=s;if(g.trick?.id===id||n.shown===id||!g.players[a]||g.duel)return
-  const yaw=Math.atan2(nx,nz);g.trick={id,solo:true,kind:'tackle',a,d:-1,win:0,move,t,done:0,x,z,nx,nz,bx:x,bz:z,yaw,flip:!!flip,turn:0,angle:[yaw,0],human:[!!person,false],off,y,ea:e.slice(0,4),eb:e.slice(4,8)}
+  const [id,a,d,win,move,tier,slide,t,flip,turn,h0,h1,bx,bz,yaw,y,o0,o1,...e]=s;if(g.trick?.id===id){g.trick.t=Math.max(g.trick.t,t);return}
+  if(n.shown===id||!g.players[a]||d>=0&&!g.players[d])return
+  const u=g.trick={id,kind:slide?'slide':'tackle',a,d,win,move,t,tier,x:bx,z:bz,bx,bz,nx:Math.sin(yaw),nz:Math.cos(yaw),yaw,flip:!!flip,turn,human:[!!h0,!!h1],y,off:[o0,o1],ea:e.slice(0,4),eb:e.slice(4,8),ed:e.slice(8,12)}
+  if(!skill(u))g.trick=null
 }
-/** The press of this screen's player in an online match, on either side. Returns the message for the host, or null. */
-export function tap(g){
-  const u=g.duel
-  if(!u||!g.press(g.side)||!g.mirror)return null
-  return {t:'a',a:'press',v:r(u.err[g.players[u.a].team===g.side?0:1]),d:u.id}
+function strike(g,s){
+  if(!Array.isArray(s)){g.strike=null;return}
+  const [id,p,style,t,T,from,hit,miss,foot,grade,held,nx,nz,x1,y1,z1,...w]=s,how=SHOTS.get(style);if(!how||!g.players[p])return
+  let u=g.strike
+  if(u?.id!==id)u=g.strike={id,p,style,t,T,from,foot,nx,nz,x1,y1,z1,leap:!!how.leap,first:how.air==='first',s:null,way:Object.fromEntries(WAY.map((k,i)=>[k,w[i]||0]))}
+  else u.t=Math.max(u.t,t)
+  const mine=g.down[g.side];u.hit=!!hit;u.miss=!!miss;u.grade=GRADES[grade]||''
+  // He has it still in his hand how good this one will be.
+  if(held)u.s=mine
+  else if(u.hit&&mine&&u.s===mine){mine.said=u.grade;g.down[g.side]=null}
 }
 // Apply a snapshot. Positions become targets that tick() eases toward.
 export function decode(g,s){
-  const [phase,time,delay,kickoff,goalTeam,p0,p1,owner,receiver,u0,u1,elapsed,j0,j1,golden,truce,hunt]=s.g
+  const [phase,time,delay,kickoff,goalTeam,p0,p1,owner,receiver,u0,u1,elapsed,golden,hunt,speed,since,gone]=s.g
   const P=i=>i<0?null:g.players[i],n=g.net||(g.net={age:0,gap:1/30,pt:g.players.map(()=>null),at:g.players.map(()=>({x:0,z:0,ox:0,oz:0})),bt:null})
   // Kick-off: everybody and the ball are in their places at once. Somebody in a hurry kicks off before a snapshot has told of the wait for it.
-  const jump=phase!==g.phase&&(phase==='ready'||g.phase==='goal'&&phase==='play')||!n.bt
-  Object.assign(g,{phase,time,delay,kickoff,goalTeam,elapsed,golden:!!golden,truce,josh:[j0,j1],owner:P(owner),receiver:P(receiver),users:[P(u0),P(u1)]})
+  const jump=phase!==g.phase&&(phase==='ready'||g.phase==='goal'&&phase==='play')||!n.bt,had=g.owner
+  // A ball that flew over the goal is back in the match, in the hands of the goalkeeper.
+  const back=g.gone&&!gone
+  Object.assign(g,{phase,time,delay,kickoff,goalTeam,elapsed,golden:!!golden,speed:speed>0?Math.min(1,speed):1,since,gone:gone?{t:0,side:gone-1}:null,owner:P(owner),receiver:P(receiver),users:[P(u0),P(u1)]})
   if(g.owner&&s.touch)[g.owner.touchWait,g.owner.stepSide]=s.touch
   g.points=[p0,p1];n.hunt=!!hunt
-  const [x,y,z,vx,vy,vz,spin,shot]=s.b
-  Object.assign(g.b,{vx,vy,vz,spin,shot:!!shot,perfect:shot>1,hot:shot===3})
+  // Whoever has won the ball by holding the button does not shoot with it by accident (see gain in match.mjs).
+  const w=g.down[g.side];if(phase!=='play'&&phase!=='ready')g.down[g.side]=null;else if(w&&!w.c&&g.owner&&g.owner!==had&&g.owner===g.user)w.used=true
+  const [x,y,z,vx,vy,vz,spin,heavy,shot,grade]=s.b
+  Object.assign(g.b,{vx,vy,vz,spin,heavy:heavy||1,shot:!!shot,grade:GRADES[grade]||'',perfect:GRADES[grade]==='perfect',hot:shot===2})
   n.bt={x,y,z}
-  if(jump){Object.assign(g.b,n.bt);n.be={...n.bt};n.me=-1;n.ox=n.oz=0}
+  if(jump||back){Object.assign(g.b,n.bt);n.be={...n.bt};n.ox=n.oz=0}
+  if(jump)n.me=-1
   n.gap=Math.min(.2,Math.max(1/60,n.age));n.age=0
   for(const [i,row] of s.p.entries()){
-    const p=g.players[i],old=n.pt[i]
+    const p=g.players[i],old=n.pt[i],dash=p.burst
     const t={x:row[0],z:row[1],vx:row[2],vz:row[3],angle:row[4],phase:row[5]}
     t.rate=old?Math.max(0,t.phase-old.phase)/n.gap:0
     n.pt[i]=t
     for(const [j,f] of PF.entries())if(j>1&&j!==4&&j!==5)p[f]=row[j]
+    // A dash of this screen's own man has begun here before the host has heard of it.
+    if(i===n.me&&n.free)p.burst=dash
     p.kind=kinds[row[PF.length]]||'';const c=row[PF.length+1]|0,m=Math.abs(c);p.cel=m<100?keyOf(m):'';p.part=m>100&&m<130?m-100:0;p.turn=c<0?-1:1;p.celT=row[PF.length+2]||0
     p.fx=Math.sin(t.angle);p.fz=Math.cos(t.angle)
-    const s=n.at[i];if(jump||Math.hypot(t.x-s.x,t.z-s.z)>2.5){Object.assign(s,{x:t.x,z:t.z,ox:0,oz:0});Object.assign(p,{x:t.x,z:t.z,angle:t.angle,phase:t.phase})}
+    const s=n.at[i];if(jump||hypot(t.x-s.x,t.z-s.z)>2.5){Object.assign(s,{x:t.x,z:t.z,ox:0,oz:0});Object.assign(p,{x:t.x,z:t.z,angle:t.angle,phase:t.phase})}
   }
-  g.air=s.air?{type:s.air[0],tx:s.air[1],tz:s.air[2]}:null
+  g.air=s.air?{type:s.air[0],tx:s.air[1],tz:s.air[2],flight:s.air[3],near:!!s.air[4]}:null
+  g.lead=s.lead?{x:s.lead[0],z:s.lead[1]}:null
   g.pending=s.pend?{p:P(s.pend[0]),prep:s.pend[1],a:s.pend[2],flair:s.pend[3],chosen:P(s.pend[4]),x:0,z:0}:null
   g.ripple=s.rip?{x:s.rip[0],y:s.rip[1],z:s.rip[2],time:s.rip[3],power:s.rip[4]}:null
-  watch(g,s.du);follow(g,s.tr);if(g.duel)g.speed=s.sp>0?Math.min(1,s.sp):1
+  follow(g,s.tr);strike(g,s.sk)
   if(s.st)[g.stats,g.volleys,g.lobs,g.headers,g.bikes,g.saves]=s.st
 }
 // Countdowns that drive the animations. The guest runs them down between snapshots, so a dive or a
 // slide moves every frame and not only when a snapshot arrives.
-const timers=['burst','safe','kick','scoop','stun','tap','touchWait','dive','bike','grab','slide','set','block','beaten','call']
+const timers=['burst','safe','kick','scoop','stun','tap','touchWait','dive','bike','grab','slide','set','block','beaten','call','poke','rue']
 // Where somebody is on this screen: s.x and s.z are the host's view of him, smoothed, and s.ox and s.oz how far he is from there. This screen's own man is
 // ahead of the host's view whenever he runs freely, by as far as he gets while a message goes there and back (see predict). When the host takes over
-// (a kick, a move, a scene, another man is chosen), that lead melts away in a fifth of a second and he does not jump back. MELT: how fast, in a scene faster.
-const MELT=5,MELT_SCENE=14
+// (a kick, a move, a shot, another man is chosen), that lead melts away in a fifth of a second and he does not jump back. MELT: how fast, before a shot faster.
+const MELT=5,MELT_SHOT=14
 const within=(v,to,most)=>{const m=Math.max(most,Math.abs(v));return clamp(v+to,-m,m)},put=(p,s)=>{p.x=within(s.x,s.ox,X-.28);p.z=within(s.z,s.oz,Z-.27)}
 export function tick(g,dt){
   const n=g.net
   if(!n?.bt)return
-  n.age+=dt;g.truce-=dt;g.since=g.phase==='goal'?g.since+dt:0
-  const u=g.duel
-  if(u){u.t+=clock(u,dt);if(u.kind==='shot'&&u.done<0)u.cut=+(u.t>u.beat[0]+.12)}
-  const own=u&&u.done>=0&&u.angle&&g.phase==='play';if(own)g.speed=speedAt(skill(u),u.t-u.done)
-  const v=g.trick;if(v&&(v.t+=dt)>=skill(v).long){n.shown=v.id;g.trick=null}
-  const show=own?u:g.phase==='play'&&!u&&g.trick
-  // Everything below belongs to the match, which runs slower in a duel.
-  const smooth=dt,melt=n.led&&!show?1:Math.exp(-dt*(u?MELT_SCENE:MELT));dt*=g.speed;n.led=false
-  if(g.phase==='play'||g.phase==='goal')for(const p of g.players)for(const f of timers)if(p[f]>0)p[f]=Math.max(0,p[f]-dt)
+  n.age+=dt;const v=g.trick;if(v&&(v.t+=dt*tricks.PACE)>=skill(v).long){n.shown=v.id;g.trick=null}
+  const u=g.strike,play=g.phase==='play',show=play&&g.trick||null,kick=play&&!show&&u||null;if(u)u.t+=dt
+  // After a goal the match runs slower for a moment.
+  const smooth=dt;dt*=g.speed;g.since=g.phase==='goal'?g.since+smooth:0
+  if(play||g.phase==='goal')for(const p of g.players)for(const f of timers)if(p[f]>0)p[f]=Math.max(0,p[f]-dt)
   // A celebration counts up instead.
   for(const p of g.players)if(p.cel||p.part)p.celT+=dt
-  const lead=Math.min(n.age,.12)*g.speed,k=1-Math.exp(-smooth*22),live=g.phase==='play'||g.phase==='goal'
+  const lead=Math.min(n.age,.12)*g.speed,k=1-exp(-smooth*22),live=play||g.phase==='goal'
+  const melt=n.led&&!show?1:exp(-smooth*(kick&&!kick.hit?MELT_SHOT:MELT));n.led=false
   for(const [i,p] of g.players.entries()){
     const t=n.pt[i],s=n.at[i]
     if(!t)continue
@@ -136,56 +132,60 @@ export function tick(g,dt){
   const b=g.b,t=n.bt,air=t.y>.15,e=n.be||(n.be={x:b.x,y:b.y,z:b.z})
   if(!n.free){n.ox=(n.ox||0)*melt;n.oz=(n.oz||0)*melt}
   e.x+=(t.x+(live?b.vx*lead:0)-e.x)*k;e.z+=(t.z+(live?b.vz*lead:0)-e.z)*k
-  e.y+=(Math.max(.137,t.y+(live&&air?b.vy*lead-4.9*lead*lead:0))-e.y)*k
+  e.y+=(Math.max(R,t.y+(live&&air?b.vy*lead-4.9*(b.heavy||1)*lead*lead:0))-e.y)*k
   b.x=e.x+(n.ox||0);b.z=e.z+(n.oz||0);b.y=e.y
-  // The two of a decided tackle, somebody with a move on the run, and the ball are where the move has them.
-  if(show){
-    const his=own&&u.win?u.d:show.a,first=!show.ahead;show.ahead||={x:0,z:0}
-    for(const i of own?[u.a,u.d]:[show.a]){
-      const p=g.players[i],s=n.at[i],x=p.x,z=p.z;p.x=s.x;p.z=s.z;drive(g,p,dt);s.x=p.x;s.z=p.z
-      if(first&&Math.hypot(x-p.x,z-p.z)<4){s.ox=x-p.x;s.oz=z-p.z}
+  // Whoever shows a move, his opponent and the ball are where the move has them, and somebody who strikes the ball is where his shot has him.
+  if(show||kick){
+    const his=show?show.win?show.d:show.a:kick.p,at=show||kick,first=!at.ahead;at.ahead||={x:0,z:0}
+    for(const i of show&&show.d>=0?[show.a,show.d]:[his]){
+      const p=g.players[i],s=n.at[i],x=p.x,z=p.z;p.x=s.x;p.z=s.z;if(show)tricks.drive(g,p,dt);else strikes.drive(g,p,dt);s.x=p.x;s.z=p.z
+      if(first&&hypot(x-p.x,z-p.z)<4){s.ox=x-p.x;s.oz=z-p.z}
       // This screen's own man gets his lead back until the host lets go of him: on a slow line he would have to leap otherwise.
-      if(i===his&&i===n.me){
+      if(show&&i===his&&i===n.me){
         const w=show.ahead;if(first){w.x=s.ox;w.z=s.oz}
-        const q=clamp(own?1-(u.end-u.t)/.5:show.t/skill(show).long,0,1),m=q*q*(3-2*q);s.ox=w.x*(1-m)+n.wx*n.lag*m;s.oz=w.z*(1-m)+n.wz*n.lag*m;n.led=true
+        const q=clamp(show.t/skill(show).long,0,1),m=q*q*(3-2*q);s.ox=w.x*(1-m)+n.wx*n.lag*m;s.oz=w.z*(1-m)+n.wz*n.lag*m;n.led=true
       }
-      put(p,s);if(i===his&&u?.out!=='push'){n.ox=p.x-s.x;n.oz=p.z-s.z}
+      put(p,s);if(show&&i===his){n.ox=p.x-s.x;n.oz=p.z-s.z}
     }
-    carry(g,dt);e.x=b.x;e.y=b.y;e.z=b.z;b.x+=n.ox||0;b.z+=n.oz||0
   }
+  if(show){
+    const {x,z}=b;tricks.carry(g,dt);e.x=b.x;e.y=b.y;e.z=b.z;b.x+=n.ox||0;b.z+=n.oz||0
+    // On a slow line the ball can be somewhere else when the news of the move arrives: from there it glides into it.
+    if(n.show!==show.id){n.show=show.id;n.tx=x-b.x;n.tz=z-b.z;if(hypot(n.tx,n.tz)>4)n.tx=n.tz=0}else{const f=exp(-smooth*14);n.tx*=f;n.tz*=f}
+    b.x+=n.tx;b.z+=n.tz
+  }
+  // A ball that he flicks up himself before he strikes it.
+  else if(kick&&!kick.hit&&!kick.miss){const h=strikes.lift(kick);if(h!==null)b.y=e.y=R+h}
 }
 // Guest: this player's own man answers the controls at once, with the host's movement rules. lag: how long a message goes there and back, in seconds.
 export function predict(g,dt,k,lag=0){
   const n=g.net,p=g.user,t=n?.pt[p?.i]
   if(!n?.bt||!t)return
   // Where he wants to go, in metres a second (see tick).
-  const go=k.sprint?6.65:4.8,q=1-Math.exp(-dt*9);n.wx=(n.wx||0)+(k.x*go-(n.wx||0))*q;n.wz=(n.wz||0)+(k.z*go-(n.wz||0))*q;n.lag=clamp(lag,0,.4)
-  // The host moves him by itself while he strikes, shows a move, lies on the ground, runs onto a pass or after the ball, so follow the host then.
-  const free=g.phase==='play'&&!g.duel&&!n.hunt&&g.trick?.a!==p.i&&!(p.stun||p.slide||p.dive||p.kick||p.bike||p.hands)&&g.pending?.p!==p&&g.receiver!==p,s=n.at[p.i]
+  const go=k.sprint?FAST:RUN,q=1-exp(-dt*9);n.wx=(n.wx||0)+(k.x*go-(n.wx||0))*q;n.wz=(n.wz||0)+(k.z*go-(n.wz||0))*q;n.lag=clamp(lag,0,.4)
+  // The host moves him by itself while he strikes, shows a move, lies on the ground, runs onto a pass or after the ball for a reason that only the host knows,
+  // so follow the host then.
+  const u=g.trick,free=g.phase==='play'&&(!n.hunt||g.hunts(p))&&!(u&&(u.a===p.i||u.d===p.i))&&g.strike?.p!==p.i&&!(p.stun||p.slide||p.dive||p.kick||p.bike||p.hands)&&g.pending?.p!==p&&g.receiver!==p,s=n.at[p.i],own=g.owner===p
   if(n.me!==p.i||!free||!n.free){
     const was=g.players[n.me],o=n.at[n.me];if(n.free&&was){o.ox=was.x-o.x;o.oz=was.z-o.z}
     // The ball keeps what it has by now of the lead of the man before him; that part melts away (rx, rz).
-    const c=+(g.owner===p);Object.assign(n,{me:p.i,free,px:p.x,pz:p.z,dx:0,dz:0,pvx:p.vx,pvz:p.vz,pa:p.angle,pp:p.phase,hist:[],carry:c,rx:(n.ox||0)-(p.x-s.x)*c,rz:(n.oz||0)-(p.z-s.z)*c})
+    const c=+own;Object.assign(n,{me:p.i,free,px:p.x,pz:p.z,dx:0,dz:0,pvx:p.vx,pvz:p.vz,pa:p.angle,pp:p.phase,hist:[],carry:c,rx:(n.ox||0)-(p.x-s.x)*c,rz:(n.oz||0)-(p.z-s.z)*c})
     return
   }
-  if(p.energy<.04)n.tired=true
-  if(p.energy>.25)n.tired=false
-  const moving=k.x||k.z,run=k.sprint&&!n.tired&&moving,own=g.owner===p
-  const speed=(run?6.65:4.8)*(own?p.burst?1.1:.94:1)
-  const f=1-Math.pow(1-(moving?10.5:14)/120,dt*120),grip=1-wet(n.px,n.pz,g.venue)*.105
-  n.pvx+=(k.x*speed-n.pvx)*f;n.pvz+=(k.z*speed-n.pvz)*f
+  g.steer(p,k,own);g.apart(p);const moving=p.dx||p.dz,f=1-Math.pow(1-(p.burst>0?26:moving?GRIP:HALT)/120,dt*120),grip=1-wet(n.px,n.pz,g.venue)*.105
+  n.pvx+=(p.dx-n.pvx)*f;n.pvz+=(p.dz-n.pvz)*f
   n.px=clamp(n.px+n.pvx*dt*grip,-X+.28,X-.28);n.pz=clamp(n.pz+n.pvz*dt*grip,-Z+.27,Z-.27)
-  const v=Math.hypot(n.pvx,n.pvz)*grip
+  const v=hypot(n.pvx,n.pvz)*grip
   // Facing and stride follow the controls; with none held they drift back to the host's.
-  if(Math.hypot(k.x*speed,k.z*speed)>.3)n.pa+=clamp(wrap(Math.atan2(k.x,k.z)-n.pa)*(1-Math.exp(-dt*15)),-10.5*dt,10.5*dt)
-  else n.pa+=wrap(t.angle-n.pa)*(1-Math.exp(-dt*10))
-  n.pp+=dt*v*2*Math.PI/clamp(.93+.345*v,1.12,3.39)+(t.phase-n.pp)*(1-Math.exp(-dt*1.5))
+  if(hypot(p.dx,p.dz)>.3)n.pa+=clamp(wrap(Math.atan2(p.dx,p.dz)-n.pa)*(1-exp(-dt*24)),-SWING*dt,SWING*dt)
+  else n.pa+=wrap(t.angle-n.pa)*(1-exp(-dt*10))
+  n.pp+=dt*v*2*Math.PI/stride(v,p.aside||0)+(t.phase-n.pp)*(1-exp(-dt*1.5))
   // What settle() corrects shows as a short glide, not as a jump.
-  const glide=Math.exp(-dt*6);n.dx*=glide;n.dz*=glide
-  Object.assign(p,{x:n.px+n.dx,z:n.pz+n.dz,vx:n.pvx,vz:n.pvz,angle:n.pa,phase:n.pp})
+  const glide=exp(-dt*6);n.dx*=glide;n.dz*=glide
+  Object.assign(p,{x:n.px+n.dx,z:n.pz+n.dz,vx:n.pvx,vz:n.pvz,angle:n.pa,phase:n.pp,fx:Math.sin(n.pa),fz:Math.cos(n.pa)})
   // The ball he carries travels with him, so it does not trail behind by the length of the delay.
-  const fade=Math.exp(-dt*12);n.carry+=((own?1:0)-n.carry)*(1-fade);n.rx*=fade;n.rz*=fade
-  const ox=(p.x-s.x)*n.carry+n.rx,oz=(p.z-s.z)*n.carry+n.rz,m=Math.max(1,Math.hypot(ox,oz)/2.5)
+  const fade=exp(-dt*12);n.carry+=((own?1:0)-n.carry)*(1-fade);n.rx*=fade;n.rz*=fade
+  const ox=(p.x-s.x)*n.carry+n.rx,oz=(p.z-s.z)*n.carry+n.rz,m=Math.max(1,hypot(ox,oz)/2.5)
   n.ox=ox/m;n.oz=oz/m
 }
 // Guest: remember where the estimate stood when input number q was sent.
@@ -203,9 +203,34 @@ export function settle(g,ack){
   while(n.hist.length>1&&n.hist[0].q<ack)n.hist.shift()
   const h=n.hist[0]
   if(h.q!==ack)return
-  const ex=t.x-h.x,ez=t.z-h.z,f=Math.hypot(ex,ez)>2?1:.2
+  const ex=t.x-h.x,ez=t.z-h.z,f=hypot(ex,ez)>2?1:.2
   n.px+=ex*f;n.pz+=ez*f;n.dx-=ex*f;n.dz-=ez*f
   for(const r of n.hist){r.x+=ex*f;r.z+=ez*f}
+}
+const ACTIONS=['pass','through','lob','skill','dash','shoot','strike','cancel']
+/** Guest: a button. What can be seen of it at once happens here, and the message for the host comes back. k: where the stick points. lag as in predict(). */
+export function press(g,a,k,lag=0){
+  const p=g.user,n=g.net,side=g.side,m={t:'a',a,k:[r(k.x),r(k.z)]}
+  if(a==='shoot'&&p&&(g.phase==='play'||g.phase==='ready')&&g.owner!==g.keeper(side)){const w=g.down[side]=strikes.wind(g,side);m.g=r(w.gold[0]);m.l=r(lag)}
+  if(a==='strike'){
+    const w=g.down[side];g.down[side]=null
+    // In the same steps as it is sent, so that a shot at the very edge of the gold is the same on both screens.
+    if(w){w.c=r(w.c);const grade=strikes.grade(w);w.said=p&&g.aiming(p)==='own'?grade:strikes.soft(grade);if(w.c&&!w.used){m.h=r(w.c);m.m=r(w.z)}}
+  }
+  // The dash of match.mjs, for the time until the host has heard of it.
+  if(a==='dash'&&n?.free&&n.me===p?.i&&!(p.burst>0)&&p.energy>=LOW&&!p.tired){
+    const way=k.x||k.z,d=way?hypot(k.x,k.z):1,x=way?k.x/d:p.fx,z=way?k.z/d:p.fz;p.burst=BURST;n.pvx+=(x*DASH-n.pvx)*.6;n.pvz+=(z*DASH-n.pvz)*.6
+  }
+  return m
+}
+/** Host: a button of the guest. Returns his controls, with what he knows better himself: when his bar turns golden, how long he has held it, and where his mark is.
+ *  Null for anything that is not a button. */
+export function heard(m){
+  if(!ACTIONS.includes(m?.a))return null
+  const [x,z]=Array.isArray(m.k)?m.k:[0,0],k=stick(x,z),num=v=>Number.isFinite(+v)?+v:0
+  if(m.a==='shoot'){k.from=num(m.g);k.lag=clamp(num(m.l),0,.3)}
+  if(m.a==='strike'&&num(m.h)>0){k.held=num(m.h);k.mark=clamp(num(m.m),-3,3)}
+  return k
 }
 // The controls of the other player. Whatever arrives, he runs no faster than anybody else.
 export const stick=(x,z)=>{x=clamp(+x||0,-1,1);z=clamp(+z||0,-1,1);const d=Math.max(1,Math.hypot(x,z));return {x:x/d,z:z/d}}

@@ -173,32 +173,34 @@ try{
       await p.waitForTimeout(60);await check(p,at('defending, layout '+l+' size '+s))
     }
     await p.evaluate(()=>{const c=document.body.classList;for(let i=0;i<4;i++)c.toggle('lay-'+i,!i);c.remove('pad-s','pad-l')});await shot(p,name+'-defend')
-    // The signs over the player's head, one after the other: what a press would do now, that his side is fired up, what his trick is called, and that the next goal wins.
+    // The signs over the player's head and the hints, one after the other: when a street move is worth it, what his move was called, a goal of the others, and
+    // that the next goal wins.
     await freeze(p,false)
-    const sign=o=>p.evaluate(({mine,x,foe,josh})=>{
-      const g=checkGame.game,u=g.players[0],q=g.players[g.n];if(g.phase!=='play')g.restart(0);Object.assign(g,{phase:'play',duel:null,trick:null,pending:null,air:null,receiver:null,truce:0,nerve:99,duelled:g.elapsed,opening:false,josh:[josh,0]});g.users[0]=u
-      for(const o of g.team(0).concat(g.team(1)))if(o!==u&&o!==q)Object.assign(o,{x:-12,z:o.i-3,stun:60});Object.assign(u,{x,z:1,vx:0,vz:0,stun:0,bike:0,next:null});Object.assign(q,{rethink:9,x:foe?x+2:-12,z:1,vx:0,vz:0,stun:foe?0:60,safe:0});const w=mine?u:q
-      g.owner=g.hit=w;Object.assign(g.b,{x:w.x+(mine?.45:-.45),z:1,y:.137,vx:0,vy:0,vz:0,shot:false})
-    },{mine:true,x:0,foe:false,josh:0,...o})
+    const sign=o=>p.evaluate(({mine,x,foe,slide})=>{
+      const g=checkGame.game,u=g.players[0],q=g.players[g.n];if(g.phase!=='play')g.restart(0);Object.assign(g,{phase:'play',trick:null,strike:null,pending:null,air:null,receiver:null,lead:null,gone:null,down:[null,null],nerve:[99,99],opening:false});g.users[0]=u
+      for(const o of g.team(0).concat(g.team(1)))if(o!==u&&o!==q)Object.assign(o,{x:-12,z:o.i-3,stun:60});Object.assign(u,{x,z:1,vx:0,vz:0,stun:0,bike:0,slide:0,poke:0,energy:1,next:null});Object.assign(q,{rethink:9,x:foe?x+foe:-12,z:1,vx:0,vz:0,stun:foe?0:60,slide:0,poke:0,safe:0});const w=mine?u:q
+      g.owner=g.hit=w;Object.assign(g.b,{x:w.x+(mine?.45:-.45),z:1,y:.137,vx:0,vy:0,vz:0,shot:false});if(slide)Object.assign(q,{slide:1.2,sx:-1,sz:0})
+    },{mine:true,x:0,foe:0,slide:false,...o})
     // The word is there for a moment only, or the match goes on: so it stands still as soon as the word shows.
     const size=name,still=async(sel,name)=>{await p.waitForFunction(s=>{const e=document.querySelector(s);if(e.hidden)return false;checkGame.game.update=()=>{};return true},sel,{timeout:6000,polling:'raf'});await check(p,at(name));await apart(p,HUD,at(name));await shot(p,size+'-'+name);await freeze(p,false)}
-    for(const [o,name] of [[{mine:false,foe:true},'sign-tackle'],[{foe:true},'sign-skill'],[{x:9},'sign-shoot'],[{josh:1},'sign-super']]){await sign(o);await p.waitForTimeout(320);await sign(o);await still('#chance',name)}
-    await sign({josh:.99});await p.evaluate(()=>checkGame.game.cheer(0,.5));await still('#pop','super-ready')
-    for(const id of [0,1,2,5]){await p.waitForFunction(()=>document.querySelector('#pop').hidden);await sign({});await p.evaluate(()=>{const g=checkGame.game;g.truce=0;g.action('skill',{x:1,z:0})});await still('#pop','trick-'+id)}
+    await sign({foe:1.5});await p.waitForTimeout(320);await sign({foe:1.5});await still('#chance','sign-skill')
+    for(const id of [0,1,2,5]){await p.waitForFunction(()=>document.querySelector('#pop').hidden);await sign({foe:id===1?1.5:0});await p.evaluate(()=>checkGame.game.action('skill',{x:1,z:0}));await still('#pop','move-'+id)}
     await sign({});await p.evaluate(()=>checkGame.game.event('golden'));await still('#announce','next-goal')
-    // A scene: the page around it, and once every word that is painted on the picture, for each way it can go.
-    await sign({x:9});await p.evaluate(()=>checkGame.game.action('shoot',{x:1,z:0}));await p.waitForTimeout(250);await freeze(p);await check(p,at('a scene'));await p.evaluate(()=>{checkGame.game.duel=null});await freeze(p,false)
+    // Every hint of the coach, as the page shows it to somebody who has never played.
+    for(const l of await p.evaluate(()=>checkGame.lessons)){await sign({});await p.evaluate(l=>checkGame.teach(l),l);await p.waitForTimeout(80);await still('#coach','hint-'+l)}
+    await p.evaluate(()=>checkGame.teach(''))
+    // The bar of a shot: the page around it, and once every word that is painted on the picture.
+    await sign({x:7});await p.evaluate(()=>checkGame.game.action('shoot',{x:0,z:0}));await p.waitForFunction(()=>!checkGame.liveHud.blank);await freeze(p);await check(p,at('the bar'));await apart(p,HUD,at('the bar'));await shot(p,name+'-bar');await freeze(p,false);await p.evaluate(()=>checkGame.game.action('cancel',{x:0,z:0}))
     if(name==='pc'){
       const said=await p.evaluate(()=>{
-        const H=checkGame.duelHud,g=checkGame.game,out=new Set();let now=1e6;checkGame.manual=true;H.word=function(t,...a){out.add(String(t));return Object.getPrototypeOf(H).word.call(H,t,...a)}
-        for(const [kind,a,d] of [['tackle',0,4],['tackle',4,0],['slide',0,4],['slide',4,0],['shot',0,7],['shot',3,6]])for(const hot of kind==='shot'?[0,1]:[0])for(const e of [0,.09,-.19,.19,null]){
-          const me=a>2?1:0;g.phase='play';g.duel=null;g.josh=[hot,hot];H.stop();g.phase='play';for(const q of g.players)if(!q.gk&&q.i!==a&&q.i!==d)q.stun=9;g.startDuel(kind,a,d);const u=g.duel
-          // Only the bar and its words are painted, one time in five.
-          for(let i=0;i<700&&g.duel===u;i++){if(e!==null&&u.err[me]===null&&u.t>=u.beat[me]+e*u.size[me]-.004&&(!me||kind!=='shot'||u.struck))g.press(0);for(const n of [1,2])g.update(1/120,{x:0,z:0});if(i%5===0)H.draw(g,checkGame.view,now+=5/60)}
+        const H=checkGame.liveHud,g=checkGame.game,out=new Set();let now=1e6;checkGame.manual=true;H.word=function(t,...a){out.add(String(t));return Object.getPrototypeOf(H).word.call(H,t,...a)};H.lesson=true
+        for(const want of ['early','perfect','good','late'])for(let n=0;n<2;n++){
+          g.restart(0);g.phase='play';H.stop();const u=g.user;for(const q of g.players)if(q!==u&&!q.gk)q.stun=9;Object.assign(u,{x:2,z:0});Object.assign(g.b,{x:2.45,z:0});g.steady=true;g.action('shoot',{x:0,z:0})
+          const [a,b]=g.down[0].gold,at={early:a-.1,perfect:(a+b)/2,good:b+.04,late:b+.2}[want];for(let i=0;i<200;i++){if(g.down[0]?.c>=at)g.action('strike',{x:0,z:0});g.update(1/120,{x:0,z:0});H.draw(g,checkGame.view,now+=1/120)}
         }
         H.stop();delete H.word;checkGame.manual=false;return [...out]
       })
-      assert.ok(said.length>25,said.length+' words');assert.deepEqual(said.filter(t=>/[A-Za-z0-9]/.test(t.replace('Space',''))),[],'painted words');checked.push('the words in the scenes')
+      assert.ok(said.length>=6,said.length+' words: '+said);assert.deepEqual(said.filter(t=>/[A-Za-z0-9]/.test(t)),[],'painted words');checked.push('the words on the picture')
     }
     // Our goalkeeper has the ball, first in his hands and then at his feet.
     await freeze(p,false);await keeperBall(p);await p.waitForFunction(()=>checkGame.game.players[2*checkGame.game.n].hands);await freeze(p);await p.waitForTimeout(80);await check(p,at('keeper'));await apart(p,HUD,at('keeper'));await shot(p,name+'-keeper')

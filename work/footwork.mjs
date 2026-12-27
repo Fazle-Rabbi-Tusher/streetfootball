@@ -43,7 +43,7 @@ function stand(o,x,z,yaw,a){
 }
 // Which way a foot looks, however far its toe points down: as if it stood flat again. Counted on from where he looks himself.
 const heading=(o,look)=>{const a=Math.atan2(o.tx*o.ly-o.lx*o.ty,o.tz*o.ly-o.lz*o.ty)-look;return look+a-2*PI*Math.round(a/2/PI)}
-// Where entry e has a foot at second t. c: the scene, see moves-duel.mjs. sg: 1 for his left foot, -1 for his right one.
+// Where entry e has a foot at second t. c: the move as he sees it, see scene() in moves-live.mjs. sg: 1 for his left foot, -1 for his right one.
 function spot(e,t,c,sg,o){
   if(e.part){
     const T=BOOT[e.part],b=c.ball(t,B);let yaw
@@ -86,7 +86,7 @@ function swing(list,n,t,c,sg,st,o){
   if(free)o.y+=(e.h!==undefined?e.h/S:clamp(.02+.2*far,.03,.14))*sin(PI*u)
   o.y=max(SOLE*max(0,o.ly)-min(0,o.ty)*TOE+.003,o.y);return o
 }
-/** Puts both feet where the plan has them at second t. c: the scene (moves-duel.mjs). m.feet: what is remembered from picture to picture. m.hold, 0 to 1:
+/** Puts both feet where the plan has them at second t. c: see scene() in moves-live.mjs. m.feet: what is remembered from picture to picture. m.hold, 0 to 1:
  * how much of the plan holds yet.
  * Returns how much of it holds, 1 to 0: after the last entry a foot goes back to the pose, or to his own running. */
 export function step(rig,anim,plan,t,c,m,dt,free){

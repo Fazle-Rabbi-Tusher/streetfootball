@@ -1,6 +1,6 @@
-// How a goalkeeper stops a shot in the slow scenes. Another way every time, as with the skill moves (skills.mjs) and the shots (moves-shots.mjs),
-// whose stars and names they share. It is chosen when the ball is on its way, before anybody knows whether he will get there. The rules (duel.mjs)
-// read this file too, so nothing is drawn here; how he meets the ball is in moves-keeper.mjs.
+// How a goalkeeper stops a shot. Another way every time, as with the skill moves (skills.mjs) and the shots (moves-shots.mjs). It is chosen when the
+// ball is on its way, before anybody knows whether he will get there. The rules (match.mjs) read this file too, so nothing is drawn here; how he
+// meets the ball is in moves-keeper.mjs.
 //   id, key, name, stars   as in skills.mjs
 //   side     true: for a ball he has to fly to; false: for one that comes at him; left out: for both
 //   high     [lowest, highest]: how high the ball may be, in metres
@@ -61,8 +61,6 @@ export const SAVES=new Map([
   {id:87,key:'scorpion',name:['Scorpion save','বিচ্ছু সেভ'],stars:5,side:false,high:[.85,1.95],clip:'gkScorpion',by:'heels',away:[7.5,2,4],fall:true}
 ].map(s=>[s.id,s]))
 const fits=(s,side,y)=>(s.side===undefined||s.side===side)&&y>=s.high[0]&&y<=s.high[1]
-/** The save of this scene. An older page may send none: then the usual one. */
-export const saved=u=>SAVES.get(u.save)||SAVES.get(u.hand?81:85)
 // As from a pack of cards, like the shots.
 const pack={left:[],last:0}
 /** The number of the next save. side: whether he has to fly to the ball; y: how high it is. now: the one he had in mind, which he keeps if it still fits. */

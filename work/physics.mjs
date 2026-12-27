@@ -27,6 +27,7 @@ export function wet(x,z,rural){
 export const BREEZE=[.4,1,1,0]
 // How fast the way of a ball turns that spins once round itself in 2 PI seconds: radians a second, in the air.
 export const CURL=.022
+/** One step of a ball. b.heavy: so many times as hard as usual it falls, until it has touched the ground: a lob is up and down again sooner than a real one. */
 export function integrate(b,dt,rural,emit,time=0){
   const ground=b.y<=R+.0001&&b.vy<=0
   const wind=b.y>1?(BREEZE[+rural]||0)*clamp((b.y-1)*.7,0,1)*(1.8+.74*Math.sin(3.15*time-1.46*b.x/K+.84*b.z/K)):0
@@ -41,11 +42,14 @@ export function integrate(b,dt,rural,emit,time=0){
   b.spin*=Math.exp(-(ground?2.37:.54)*dt)
   b.x+=b.vx*dt;b.z+=b.vz*dt
   if(!ground){
-    b.y+=dt*(b.vy-G*dt*.5)
-    b.vy-=G*dt
+    const g=G*(b.heavy||1)
+    b.y+=dt*(b.vy-g*dt*.5)
+    b.vy-=g*dt
     if(b.y<=R){
       const w=wet(b.x,b.z,rural)
       b.y=R
+      // It comes up again as if it had fallen like any other.
+      if(b.heavy>1){b.vy/=Math.sqrt(b.heavy);b.heavy=1}
       if(b.vy<-.94)emit('bounce',b)
       b.vy=b.vy<-.94?-b.vy*(.56-.28*w-.064*soft(rural)):0
       b.vx*=.926-.18*w;b.vz*=.926-.18*w
@@ -67,6 +71,8 @@ function strikePipe(b,x,y,z,emit){
   if(normal<-.65)emit('post',b)
   return true
 }
+/** Keeps the ball on the pitch. Returns 1 for a goal of the left side, 2 for one of the right side, 3 and 4 when it has flown out over the left or the right end,
+ *  -1 when it has come back off the goal or the wall at an end, and otherwise 0. */
 export function boundaries(b,emit){
   if(Math.abs(b.z)>Z-R){
     const side=Math.sign(b.z)
@@ -84,6 +90,8 @@ export function boundaries(b,emit){
   if(Math.abs(b.z)<MOUTH&&b.y<BAR){
     if(Math.abs(b.x)>X+R)return s>0?1:2
   }else if(Math.abs(b.x)>X-R){
+    // Over the crossbar, and over the wall beside it: nothing holds it there.
+    if(b.y>BAR+R*.5)return Math.abs(b.x)>X+R?s>0?4:3:0
     b.x=s*(X-R)
     if(b.vx*s>0){
       if(Math.abs(b.vx)>1.3)emit('wall',b)
@@ -95,6 +103,7 @@ export function boundaries(b,emit){
   return 0
 }
 export const netDepth=y=>1.32-.47*y/BAR
+/** The ball in the goal. */
 export function netStep(b,dt,rural,emit){
   integrate(b,dt,rural,emit)
   const s=Math.sign(b.x),depth=netDepth(b.y)

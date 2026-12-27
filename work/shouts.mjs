@@ -6,6 +6,7 @@ const lines={
   miss:['বোকাচোদা!'],
   clean:['ধুর! কী মারলি!','ইশ!'],
   saved:['ইশ! ধরে ফেলল!'],
+  parried:['ইশ! ঠেকিয়ে দিল!'],
   keeper:['সাবাশ!','দারুণ সেভ!'],
   // In the celebrations: celebrate.mjs says when.
   goal:['গোওওল!','দিছি রে!','জিতছি!','হুররে!'],

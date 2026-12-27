@@ -1,11 +1,11 @@
 // Strikes at a ball that is still on its way: a cross that is met in the air, or a pass that is hit first time. They belong to the shots of
 // moves-shots.mjs, where the fields are told; the rules read this file too. What is new in them:
 //   air        what it counts as at the end of the match: 'bicycle', 'head', 'volley' or 'first'
-//   leap       how high the middle of the ball is when he meets it, metres. A cross that comes lower takes him along (see feet() in moves-duel.mjs)
+//   leap       how high the middle of the ball is when he meets it, metres. A cross that comes lower takes him along (see feet() in moves-live.mjs)
 //   back       he has his back to the goal, and f in all of his places points away from it
 //   nod        [f, h]: the way from the middle of his head to the ball at the strike, one long. It is a header then
 //   plan       [[foot (0 left, 1 right), from, to, seconds to let go], ...]: when a foot stands on the ground
-//   floor      it ends on the ground: 'seat' or 'front'. He gets up from there once the scene is over
+//   floor      it ends on the ground: 'seat' or 'front'. He gets up from there a moment later
 const GO={px:0,py:-.06,pz:0,pitch:.14,yaw:0,roll:0,sp:.12,sy:.1,sr:0,hp:-.25,hy:0,hr:0,aLf:-.45,aLo:.3,aLt:0,eL:1.1,aRf:.6,aRo:.3,aRt:0,eR:1.1,lLf:.35,lLo:.03,lLt:0,kL:.75,fL:.2,lRf:-.2,lRo:.03,lRt:0,kR:.5,fR:.55}
 // Sitting on the ground, one hand behind him, and on his front, propped up on his elbows.
 export const SEAT={px:0,py:-.552,pz:0,pitch:-.42,yaw:0,roll:.06,sp:.34,sy:.3,sr:0,hp:-.05,hy:.6,hr:0,aLf:-.85,aLo:.5,aLt:0,eL:.1,aRf:.55,aRo:.35,aRt:0,eR:.9,lLf:1.3,lLo:.3,lLt:.3,kL:1.55,fL:0,lRf:1.2,lRo:.1,lRt:0,kR:.85,fR:-.1}

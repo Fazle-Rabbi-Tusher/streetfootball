@@ -1,77 +1,82 @@
 // How hard the computer is to beat, and how much happens in a match: many matches without a picture.
 // node simulate.mjs [matches]    a weak, an average and a strong person on every level, all nine at the same time
-// The tests use the same person (see Person): on his own in duel-test.mjs, and two of them against each other in lag-test.mjs.
+// The tests use the same person (see Person), on his own and two of them against each other.
 import {Match,X} from './match.mjs'
-import {left} from './duel.mjs'
+import {SHOW,open} from './strike.mjs'
+import {rival,timing} from './tricks.mjs'
 import {spawn} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 const to=(x,z)=>{const m=Math.hypot(x,z)||1;return {x:x/m,z:z/m}},apart=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-/** Somebody at the controls: he runs at the ball, takes opponents on, shows a trick when nobody is near, crosses from the wing, passes when he is closed in and
- * shoots when he is near enough. side: 0 green, 1 red. miss: how far he is from the perfect moment on average, in seconds. He sees and decides a few times a
- * second, a weak one less often than a strong one, and does not always sprint. */
+/** Somebody at the controls: he runs at the goal, takes opponents on, passes when he is closed in, crosses from the wing, holds Shoot and lets go when he thinks
+ * the bar is in the gold. Without the ball he presses, and now and then he slides. side: 0 green, 1 red. miss: how far he is from the right moment on average, in
+ * seconds. He sees and decides a few times a second, a weak one less often than a strong one. */
 export class Person{
-  constructor(side,miss){Object.assign(this,{side,miss,k:{x:0,z:0},t:0,next:0,u:null,plan:0,did:false})}
+  constructor(side,miss){Object.assign(this,{side,miss,k:{x:0,z:0},t:0,next:0,held:null,seen:null})}
   bell(){let s=0;for(let i=0;i<12;i++)s+=Math.random();return (s-6)*this.miss*1.2533}
-  /** One step of dt seconds in the match g, as he sees it. act(button,stick): what he presses in the play. press(): his press in a scene. Returns where he runs. */
-  think(g,dt,act,press){
-    const s=this.side,p=g.users[s],u=g.duel;this.t+=dt
-    if(u!==this.u){this.u=u;this.plan=this.bell();this.did=false}
-    if(u){
-      const me=g.players[u.a].team===s?0:1
-      if(!this.did&&u.err[me]===null&&(u.kind!=='shot'||!me||u.struck)&&left(u,me)<=-this.plan){this.did=true;press()}
+  /** One step of dt seconds in the match g, as he sees it. act(button,stick): what he does with the buttons. Returns where the stick points. */
+  think(g,dt,act){
+    const s=this.side,p=g.users[s],b=g.b,dir=s?-1:1,w=g.down[s];this.t+=dt
+    if(g.phase!=='play'||!p){if(this.held){this.held=null;act('strike',{})}return this.k}
+    // Shoot is down.
+    if(this.held){
+      const h=this.held;h.t+=dt
+      if(w&&!w.used&&w.c>0){
+        // He looks where the mark is and moves it to the corner he wants, and watches the bar.
+        if(h.z===null&&w.z!==null)h.z=(Math.random()<.8?Math.sign(open(g,p)):-Math.sign(open(g,p)))*(1.25+.35*Math.random()+this.bell()*2)
+        const off=h.z===null||w.z===null?0:h.z-w.z;this.k={x:this.k.x,z:Math.abs(off)>.12?Math.sign(off):0,sprint:false}
+        if(w.c>=(h.tap?SHOW*.6:(w.gold[0]+w.gold[1])/2+h.off)){this.held=null;act('strike',{});this.next=this.t+.15}
+        return this.k
+      }
+      // It is the ball he is after.
+      if(g.owner===p||w?.used||!w||g.owner?.team===s||h.t>h.most){this.held=null;act('strike',{});this.next=this.t+.05+this.miss}
+      else{this.k={...to(b.x-p.x,b.z-p.z),sprint:false};if(g.owner&&apart(p,g.owner)>1.6&&apart(p,g.owner)<3&&p.energy>.4&&Math.random()<.02)act('dash',this.k)}
       return this.k
     }
-    if(!p||g.phase!=='play'||this.t<this.next)return this.k
-    this.next=this.t+.12+1.3*this.miss
-    // dir: the way he attacks. far: from there to the goal line.
-    const b=g.b,dir=s?-1:1,r=Math.random()
+    if(this.t<this.next)return this.k
+    this.next=this.t+.1+1.1*this.miss
+    const far=X-b.x*dir,r=Math.random(),gk=g.keeper(s),press=(most,tap=false)=>{this.held={t:0,z:null,off:this.bell(),most,tap};act('shoot',this.k)}
+    if(g.owner===gk){if(r<.15)act('pass',{x:dir,z:0});this.k=to(-dir,-p.z*.2);return this.k}
     if(g.owner===p){
-      const foe=g.closest(g.team(1-s).filter(q=>!q.stun),p)||p,near=apart(foe,p),ahead=(foe.x-p.x)*dir>-.5,far=X-b.x*dir,aim={x:dir,z:Math.random()<.5?-.8:.8}
-      this.k=to(X*dir-p.x,-p.z*.5+(near<2.6&&ahead?(p.z>foe.z?1:-1)*6:0))
-      if(g.hot(s)&&far<22&&r<.3||far<7+4*Math.random()&&Math.abs(p.z)<6&&(near>1.6||!ahead)&&r<.5)act('shoot',aim)
-      else if(near<2.7&&ahead&&r<.35)act('skill',this.k)
-      else if(p.x*dir>1&&Math.abs(p.z)>3.2&&far>3&&r<.22)act('lob',{x:.6*dir,z:-Math.sign(p.z)*.8})
-      else if(near>5&&r<.05)act('skill',this.k)
-      else if(near<2.6&&r<.55||p.held>3&&r<.2)act('pass',{x:dir,z:Math.random()*2-1})
+      const foe=g.closest(g.team(1-s).filter(q=>!q.stun),p)||p,near=apart(foe,p),ahead=(foe.x-p.x)*dir>-.4
+      this.k={...to(X*dir-p.x,-p.z*.5+(near<2.8&&ahead?(p.z>foe.z?1:-1)*6:0)),sprint:near>2.2&&this.t%6<3.5}
+      const o=rival(g,p)
+      if(far<7+5*Math.random()&&Math.abs(p.z)<6&&(near>1.5||!ahead)&&r<.6)press(9,far<4.5&&r<.2)
+      else if(o&&timing(g,p,o)>(this.miss>.12?1:2)&&r<.5)act('skill',this.k)
+      else if(near<2.4&&ahead&&r<.55)act(r<.2&&p.energy>.4?'dash':'pass',r<.2?this.k:{x:dir,z:Math.random()*2-1})
+      else if(p.x*dir>1&&Math.abs(p.z)>3.2&&far>3&&r<.18)act('lob',{x:.6*dir,z:-Math.sign(p.z)*.8})
+      else if(r>.97)act('through',{x:dir,z:0})
+      else if(p.held>3&&r<.2)act('pass',{x:dir,z:Math.random()*2-1})
     }else{
-      this.k=to(b.x+b.vx*.2-p.x,b.z+b.vz*.2-p.z);const o=g.owner,n=apart(b,p)
-      if(g.receiver===p){if(!g.air&&X-p.x*dir<9&&r<.4)act('shoot',{x:dir,z:Math.random()<.5?-.8:.8})}
-      else if(o?.team===1-s&&!o.gk&&n<3.3&&r<.5)act(r<.12?'skill':'shoot',this.k)
-      else if(o?.team!==s&&!o?.gk&&n>5&&r<.12)act(r<.05?'pass':'shoot',this.k)
+      const o=g.owner,n=apart(b,p);this.k={...to(b.x+b.vx*.2-p.x,b.z+b.vz*.2-p.z),sprint:n>4}
+      if(g.receiver===p){if(far<10&&r<.45)press(9)}
+      else if(!o&&far<10&&n<4&&r<.5)press(9)
+      else if(o?.team===1-s&&!o.gk){if(n<2.6&&r<.1)act('skill',this.k);else if(n<7&&r<.6)press(1+Math.random());else if(n>7&&r<.3)act('pass',{})}
     }
-    this.k.sprint=this.t%5<3
-    if(g.owner===g.keeper(s)&&r<.1)act('pass',{x:dir,z:0})
     return this.k
   }
 }
-/** A whole match of such a person against the computer. The result: what happened, see c. */
+/** A whole match of such a person against the computer. The result: what happened. */
 export function person(level,miss,seconds=180){
-  // match, slow: real seconds altogether and in scenes. gaps: seconds between two scenes. won: [lost, won] by what he did in them. what: events by side.
-  const c={match:0,slow:0,scenes:0,gaps:[],kinds:{tackle:0,slide:0,shot:0},won:{att:[0,0],def:[0,0],shoot:[0,0],save:[0,0],super:[0,0],air:[0,0]},what:[{},{}],golden:false}
-  const g=new Match(level,seconds,(e,p)=>{const w=c.what[typeof p==='number'?p:p?.team];if(w)w[e]=(w[e]||0)+1;if(e==='golden')c.golden=true})
-  g.action('pass',{x:0,z:1})
-  const he=new Person(0,miss),act=(a,v)=>g.action(a,v),press=()=>g.press(0);let u=null,last=0,done=false,i=0
+  const c={what:[{},{}],shots:[{},{}],match:0,golden:false},g=new Match(level,seconds,(e,p)=>{
+    const w=c.what[typeof p==='number'?p:p?.team];if(w)w[e]=(w[e]||0)+1;if(e==='golden')c.golden=true
+    if(e==='perfect'||e==='struck'||e==='late'){const l=c.shots[p.team],k=g.b.grade;l[k]=(l[k]||0)+1;last=[p.team,k]}
+    if(e==='goal'&&last?.[0]===p){const l=c.shots[p];l[last[1]+'!']=(l[last[1]+'!']||0)+1}})
+  let last=null;g.action('pass',{x:0,z:1})
+  const he=new Person(0,miss),act=(a,v)=>g.action(a,v);let i=0
   while(g.phase!=='end'&&i++<120000){
-    if(g.duel!==u){
-      if(u)last=c.match
-      u=g.duel;done=false
-      if(u){c.scenes++;c.kinds[u.kind]++;if(last)c.gaps.push(c.match-last)}
-    }
-    g.update(1/120,he.think(g,1/120,act,press))
-    if(u&&u.done>=0&&!done){done=true;const me=g.players[u.a].team===0?0:1,w=+(u.win===me);c.won[u.kind==='shot'?me?'save':'shoot':me?'def':'att'][w]++;if(u.hot)c.won.super[+!u.win]++;if(u.leap)c.won.air[+!u.win]++}
+    g.update(1/120,he.think(g,1/120,act))
     if(!Number.isFinite(g.b.x+g.b.y+g.b.z+g.user.x+g.user.z))throw Error('NaN')
-    if(i>1){c.match+=1/120;if(g.duel)c.slow+=1/120}
+    if(g.phase==='play')c.match+=1/120
   }
-  return Object.assign(c,{points:g.points,ended:g.phase==='end',stats:g.stats})
+  return Object.assign(c,{points:g.points,ended:g.phase==='end',stats:g.stats,saves:g.saves})
 }
 const run=process.argv[1]===fileURLToPath(import.meta.url),n=+process.argv[2]||20
 if(run&&process.argv[4]){
   const [level,miss]=process.argv.slice(3).map(Number),all=Array.from({length:n},()=>person(level,miss))
-  const sum=f=>all.reduce((s,c)=>s+f(c),0),time=sum(c=>c.match),per=f=>(sum(f)/n).toFixed(1),pct=k=>{const w=sum(c=>c.won[k][1]),l=sum(c=>c.won[k][0]);return (w+l?Math.round(100*w/(w+l)):0)+'% of '+((w+l)/n).toFixed(1)}
-  const gaps=all.flatMap(c=>c.gaps).sort((a,b)=>a-b),q=p=>gaps[Math.floor(gaps.length*p)]?.toFixed(1),both=e=>per(c=>c.what[0][e]||0)+'/'+per(c=>c.what[1][e]||0)
-  console.log(['Easy','Normal','Hard'][level]+' '+miss.toFixed(2)+' s | goals '+per(c=>c.points[0])+' : '+per(c=>c.points[1])+', wins '+Math.round(100*sum(c=>c.points[0]>c.points[1])/n)+'%, golden goal '+Math.round(100*sum(c=>c.golden)/n)+'% | lasts '+(time/n/60).toFixed(1)+
-    ' min, a scene every '+(time/sum(c=>c.scenes)).toFixed(1)+' s (gap '+q(.1)+' / '+q(.5)+' / '+q(.9)+'), slow '+Math.round(100*sum(c=>c.slow)/time)+'%\n   keeps the ball '+pct('att')+', wins it '+pct('def')+', scores '+pct('shoot')+', saves '+pct('save')+
-    ', super '+pct('super')+', in the air '+pct('air')+' | passes '+both('pass')+', lobs '+both('lob')+', tricks '+both('trick')+', fired up '+both('josh')+', blocked '+both('block'))
+  const sum=f=>all.reduce((s,c)=>s+f(c),0),per=(f,d=1)=>(sum(f)/n).toFixed(d),both=e=>per(c=>c.what[0][e]||0)+'/'+per(c=>c.what[1][e]||0)
+  const grades=t=>['tap','early','perfect','good','late'].map(k=>k+' '+per(c=>c.shots[t][k]||0)+' ('+Math.round(100*sum(c=>c.shots[t][k+'!']||0)/(sum(c=>c.shots[t][k]||0)||1))+'%)').join(', ')
+  console.log(['Easy','Normal','Hard'][level]+' '+miss.toFixed(2)+' s | goals '+per(c=>c.points[0])+' : '+per(c=>c.points[1])+', wins '+Math.round(100*sum(c=>c.points[0]>c.points[1])/n)+'%, golden goal '+Math.round(100*sum(c=>c.golden)/n)+'% | a shot every '+(sum(c=>c.match)/sum(c=>c.stats[0].shots+c.stats[1].shots)).toFixed(1)+
+    ' s, ball '+Math.round(100*sum(c=>c.stats[0].hold)/sum(c=>c.stats[0].hold+c.stats[1].hold))+'%\n   his shots: '+grades(0)+'\n   theirs:    '+grades(1)+'\n   takes '+both('take')+', slides '+both('slide')+', stabs '+both('poke')+', moves '+both('beaten')+', shows '+both('trick')+', dashes '+both('dash')+', passes '+both('pass')+', lobs '+both('lob')+', saves '+per(c=>c.saves[0])+'/'+per(c=>c.saves[1])+', blocked '+both('block'))
 }else if(run){
   const lines=[]
   await Promise.all([0,1,2].flatMap(l=>[.15,.09,.05].map(m=>[l,m])).map(([level,miss],i)=>new Promise(ok=>spawn(process.execPath,[fileURLToPath(import.meta.url),n,level,miss],{stdio:['ignore','pipe','inherit']}).stdout.on('data',d=>lines[i]=(lines[i]||'')+d).on('end',ok))))

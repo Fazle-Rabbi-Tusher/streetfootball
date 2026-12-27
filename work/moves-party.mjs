@@ -74,7 +74,7 @@ function others(game,p,began,actor){
   const seen=goal(game),since=seen.t
   const m=actor.party||={clip:'',yaw:0}
   const over=game.phase==='end',side=over?Math.sign(game.points[0]-game.points[1])*(p.team?-1:1):game.phase==='goal'?p.team===game.goalTeam?1:-1:0
-  // A dive, a fall and the end of a duel are finished first. Nobody takes notice at the same moment.
+  // A dive, a fall and the end of a street move are finished first. Nobody takes notice at the same moment.
   // The beaten goalkeeper does not get up again before it goes on.
   if(side<0&&!over&&p.gk){
     const a=actor.anim,down=m.clip==='partySit'||m.clip==='partyKneel',from=a.playing==='gkFloored'?'partySit':a.playing==='gkBeaten'?'partyKneel':''
@@ -82,7 +82,7 @@ function others(game,p,began,actor){
     if(down&&game.delay<.75){m.clip='partyUp';m.turn=turn(p.angle,m.face);return {clip:'partyUp',blend:.6,still:true,mood:'sad',yaw:m.turn}}
     if(down||m.clip==='partyUp')return {still:true,mood:'sad',look:null,yaw:m.clip==='partyUp'?m.turn*=.93:turn(p.angle,m.face)}
   }
-  const busy=!side||p.beaten||p.dive||p.stun||p.slide||p.bike||p.hands||game.duel&&(p.i===game.duel.a||p.i===game.duel.d)||actor.duel||(over?1:since)<.22+(p.i*5%7)*.07
+  const busy=!side||p.beaten||p.dive||p.stun||p.slide||p.bike||p.hands||game.trick&&(p.i===game.trick.a||p.i===game.trick.d)||actor.live||(over?1:since)<.22+(p.i*5%7)*.07
   if(busy){
     if(m.clip){if(actor.anim.playing===m.clip)actor.anim.stop();m.clip='';m.yaw=0}
     return undefined
