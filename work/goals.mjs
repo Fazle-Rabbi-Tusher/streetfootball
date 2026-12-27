@@ -2,7 +2,7 @@
 // pitch. goal(root,side) builds one and returns update(game,t), to be called once a frame. It finds out by itself when the
 // ball is in the net and when it strikes the frame.
 import * as T from 'three'
-import {BAR,MOUTH,R,X,netDepth} from './physics.mjs'
+import {BAR,MOUTH,X,netDepth} from './physics.mjs'
 import {repaint} from './paint.mjs'
 import {Goal} from './engine/physics/world.mjs'
 import {Cords} from './engine/render/cords.mjs'
@@ -49,8 +49,7 @@ export function goal(root,frames,side){
     // A sudden turn close to the frame can only be the post or the bar.
     const jump=Math.hypot(b.vx-was.x,b.vy-was.y,b.vz-was.z);was.x=b.vx;was.y=b.vy;was.z=b.vz
     if(jump>3&&Math.abs(b.x-side*X)<.45&&(Math.abs(Math.abs(b.z)-MOUTH)<.45&&b.y<BAR+.4||Math.abs(b.y-BAR)<.45&&Math.abs(b.z)<MOUTH+.4))own.knock(jump*.6)
-    // Somebody who has been shot into the net leans against it with his back: then it is he who pushes the cloth.
-    const back=game.back&&game.back.x*side>0?game.back:null;own.ball.r=back?.23:R;own.follow(back||b,dt);cords.sync()
+    own.follow(b,dt);cords.sync()
     wood.rotation.z=-side*Math.sin(t*52)*own.shake*.022;wood.rotation.y=Math.sin(t*43)*own.shake*.013
   }
   update.night=()=>{};return update

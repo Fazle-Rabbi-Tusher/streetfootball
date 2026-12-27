@@ -6,9 +6,7 @@ Everything in it looks painted by hand: soft brushwork in warm light, a thin lin
 
 There are no ordinary tackles and shots here. Every tackle, every opponent you take on, every shot and every save is a short scene in slow motion. A football rolls along a bar at the bottom of the screen, over 3, 2 and 1 and into the green. Press once while it is in the green and you win; in the gold, in the middle, your timing is perfect. You see your own timing only, and it is another moment every time.
 
-Shooting is the heart of it. A shot is cut together like a film: the eyes, the boots, the goalkeeper through the net, the strike, the ball on its way, the glove, the net, the joy. There are more than sixty camera views, dealt out anew every time, so no two shots look the same. Every other shot begins with a street move: a roulette and then a knuckleball, a rainbow flick and then a bicycle kick. Win the ball near the goal and the shot follows at once. A save is not always the end: the ball goes up, and a friend strikes it once more. A perfect shot may take the goalkeeper along into the net. Your finest goals are shown again, and at the end of a match there is a film of the best three.
-
-Whoever wins a duel does a street skill move, and never the same one twice in a row: a rainbow flick, a panna, a roulette, a seal dribble, an elastico, a scissor steal and thirty more. The better the timing, the greater the move. A cross is struck out of the air, with a bicycle kick, a diving header or a flying side kick. All 64 moves, shots and saves have a name and one to five stars, and the game keeps count of the ones you have done. Get past the goalkeeper with the ball, and the goal is empty.
+Whoever wins does a street skill move, and never the same one twice in a row: a rainbow flick, a panna, a roulette, a seal dribble, an elastico, a scissor steal and thirty more. The better the timing, the greater the move. A cross is struck out of the air, with a bicycle kick, a diving header or a scorpion kick. All 58 moves, shots and saves have a name and one to five stars, and the game keeps count of the ones you have done. Get past the goalkeeper with the ball, and the goal is empty.
 
 Good timing, street tricks and passes fire your team up. When the flame under its name is full, you have a super shot, from anywhere on the pitch. A goal against you fills half of it at once. And nobody goes home with a draw: the next goal wins.
 
@@ -34,8 +32,6 @@ In a slow-motion scene press any letter, **Space**, the mouse or the screen once
 Every key can be changed under **Controls**. On a phone there are five round buttons, in four layouts to choose from under **Button layout**. Standard gamepads work too. **Graphics** sets the picture to Low, Medium or High, or leaves the choice to the game (Auto).
 
 After a goal you are offered five celebrations: press **1** to **5**, or tap one on a phone. There are fourteen, from a rickshaw ride to a boat race on dry land, and the team-mates join in. They were first made for ছুটি (Chuti), a street football game by the same author.
-
-After the press of a shot, press again to see the end of it sooner. The same goes for a replay and a celebration.
 
 Press **S** while a pass is on its way to you for a first-time shot. Press **B** to cycle through the four camera angles. Watch the grass and leaves for gusts that can carry a high ball.
 

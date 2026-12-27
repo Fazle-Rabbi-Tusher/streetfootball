@@ -12,8 +12,7 @@ async function make(options={}){
   const ctx=await browser.newContext({viewport:{width:960,height:540},...options}),p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message))
   await p.goto(url);await p.click('#play');await p.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:60000})
   // The clock stands still between the steps of the test.
-  // What a scene can lead to, a shot at once or a ball that comes back, is tested in duel-test.mjs: here it would only be in the way.
-  await p.evaluate(()=>{checkGame.manual=true;checkGame.step(4);Object.assign(checkGame.game,{phase:'play',chain:0,rebounds:0,prelude:0})});return p
+  await p.evaluate(()=>{checkGame.manual=true;checkGame.step(4);checkGame.game.phase='play'});return p
 }
 // What a press could set off besides: kicks and tricks of his side so far.
 const DONE='(()=>{const g=checkGame.game;return [g.stats[0].passes,g.stats[0].shots,g.lobs[0],g.scenes.shot+g.scenes.tackle+g.scenes.slide,+!!g.trick,+!!g.pending]})()'
@@ -28,8 +27,6 @@ const hit=async(p,what,i=0)=>{const e=await err(p,i);assert.ok(e!==null&&Math.ab
 const put=(p,mine,x=0,{foe=false,josh=0}={})=>p.evaluate(([mine,x,foe,josh])=>{
   const g=checkGame.game,a=g.players[0],o=g.players[3],w=mine?a:o;Object.assign(g,{phase:'play',duel:null,trick:null,pending:null,air:null,duelled:-99,truce:0,nerve:99,opening:false,josh:[josh,0]});g.users[0]=a
   for(const q of g.players)if(!q.gk&&q!==a)Object.assign(q,{x:-12,z:q.i-3,stun:99});Object.assign(a,{x,z:1,vx:0,vz:0,fx:1,fz:0,stun:0,wait:0,slide:0,safe:0,burst:0});if(!mine||foe)Object.assign(o,{rethink:9,x:x+(foe?2:1.3),z:1,vx:0,vz:0,stun:0,safe:0})
-  // The goalkeepers are on their feet again, whatever they did in the scene before: nobody shoots at one who still lies there.
-  for(const k of [g.keeper(0),g.keeper(1)])Object.assign(k,{x:k.dir*-17.6,z:0,vx:0,vz:0,stun:0,dive:0,grab:0,bike:0,block:0,beaten:0,wait:0})
   g.owner=g.hit=w;Object.assign(g.b,{x:w.x+(mine?.45:-.45),z:1,y:.137,vx:0,vy:0,vz:0,shot:false});checkGame.step(1)
 },[mine,x,foe,josh])
 const shown=(p,id)=>p.evaluate(id=>{const e=document.querySelector(id);return e.checkVisibility()?e.textContent:null},id)
@@ -54,19 +51,12 @@ try{
   // As the goalkeeper: his bar lies still until the shot is on its way. Then it is his turn.
   await duel(p,1,'shot',3,6);await p.keyboard.press('a');assert.equal(await err(p,1),null,'not his turn yet');assert.deepEqual(await p.evaluate(()=>{const H=checkGame.duelHud;return [!!H.line,H.heard]}),[true,false],'his bar waits');await p.evaluate(()=>{const u=checkGame.game.duel;while(u.t<u.beat[1]-.004)checkGame.step(1,undefined,false)});await p.keyboard.press('a');await hit(p,'the save',1)
   // He is told what it is about, how his own press was, what came of it, and which move of his it was. Nothing at all of the other one's timing.
-  const HEAD=['Get past!','Win the ball!','Shoot!','Save it!'],LOUD=/^(Thwack|Whack|Thump|Boom|Dhishum|Pow|Wham|Kaboom)!$/
-  const said=async(p,mine,luck,kind='tackle',a=0,d=4)=>{const r=await words(p,mine,luck,kind,a,d);assert.deepEqual(r.said.filter(t=>HEAD.includes(t)),[HEAD[(kind==='shot'?2:0)+(a?1:0)]]);
-    // The noise of a boot, painted beside the ball, belongs to a shot. The replay is of a goal of his.
-    const loud=r.said.filter(t=>LOUD.test(t));assert.ok(kind==='shot'?loud.length<2:!loud.length,'noise: '+loud);assert.ok(!r.said.includes('Replay')||kind==='shot'&&!a&&r.said.includes('Goal!'),'replay: '+r.said)
-    // Now and then a shot begins with the eyes of the two, one above the other, and then their names stand there.
-    const eyes=await p.evaluate(l=>l.map(i=>checkGame.game.players[i].name),[a,d]),named=r.said.filter(t=>eyes.includes(t));assert.ok(!named.length||kind==='shot'&&named.length===2,'names: '+named)
-    r.said=r.said.filter(t=>!HEAD.includes(t)&&!LOUD.test(t)&&!eyes.includes(t)&&t!=='Replay');return r}
+  const HEAD=['Get past!','Win the ball!','Shoot!','Save it!']
+  const said=async(p,mine,luck,kind='tackle',a=0,d=4)=>{const r=await words(p,mine,luck,kind,a,d);assert.deepEqual(r.said.filter(t=>HEAD.includes(t)),[HEAD[(kind==='shot'?2:0)+(a?1:0)]]);r.said=r.said.filter(t=>!HEAD.includes(t));return r}
   const words=(p,mine,luck,kind,a,d)=>p.evaluate(([mine,luck,kind,a,d])=>{
     const H=checkGame.duelHud,g=checkGame.game,said=new Set(),real=Math.random,me=a?1:0,before=JSON.parse(localStorage['goli-prefs-1']||'{}').moves||[];g.phase='play';g.duel=null;checkGame.step(80);g.form=[0,0];g.josh=[0,0]
     // Nobody but the two of them: a man in the way of a shot would block it.
     for(const q of g.players)if(!q.gk&&q.i!==a&&q.i!==d)q.stun=9
-    // A shot from eight metres: from far away the green is so short that a press a little beside it falls between two pictures.
-    if(kind==='shot'){const w=g.players[a],x=w.dir*10;Object.assign(w,{x,z:1,vx:0,vz:0,stun:0,fx:w.dir,fz:0,angle:w.dir*Math.PI/2});Object.assign(g.b,{x:x+w.dir*.45,z:1,y:.137,vx:0,vy:0,vz:0,shot:false});g.owner=g.hit=w}
     H.word=function(t,...a){said.add(t);return Object.getPrototypeOf(H).word.call(H,t,...a)};g.phase='play';Math.random=()=>.5;g.startDuel(kind,a,d);const u=g.duel;Math.random=()=>luck?0:.999;let bars=0
     for(let i=0;i<900&&g.duel===u;i++){if(mine!==null&&u.err[me]===null&&u.t>=u.beat[me]+mine*u.size[me]-.004&&(!me||kind!=='shot'||u.struck))g.press(0);checkGame.step(1);bars=Math.max(bars,+!!H.line)}
     delete H.word;Math.random=real;const {SKILLS,SHOTS,SAVES}=checkGame.skills,s=kind!=='shot'?SKILLS.get(u.move):me?SAVES.get(u.save):SHOTS.get(u.style);return {said:[...said].filter(t=>!/^[\d/]+$/.test(t)&&t!=='New!').sort(),fresh:said.has('New!'),bars,move:s&&s.name[0],stars:s&&s.stars,id:s&&s.id,before,after:JSON.parse(localStorage['goli-prefs-1']).moves||[],size:u.size[me]}
@@ -81,8 +71,6 @@ try{
     const r=await said(p,mine,luck,'shot',...who);assert.deepEqual(r.said,[...want,...named?[r.move]:[]].sort(),'a shot: '+[who,mine,luck]);assert.equal(r.bars,1)
     if(named)assert.ok(r.after.includes(r.id)&&r.fresh===!r.before.includes(r.id),'it is kept: '+r.move);else assert.deepEqual(r.after,r.before)
   }
-  // A shot that begins with a street move: he reads the name of that one too, and it is not counted.
-  await p.evaluate(()=>{checkGame.game.prelude=12});{const r=await said(p,0,false,'shot',0,7),name=await p.evaluate(()=>{checkGame.game.prelude=0;return checkGame.skills.SKILLS.get(12).name[0]});assert.deepEqual(r.said,['Full energy for your team!','Goal!','Perfect!',r.move,name].sort(),'a shot after a move')}
   // Until the last scene and every word over somebody's head are gone.
   const calm=p=>p.waitForFunction(()=>{const g=checkGame.game;g.duel=null;g.josh=[0,0];g.phase='play';checkGame.step(20);return document.querySelector('#pop').hidden&&document.querySelector('#duel').hidden},null,{polling:60})
   // ---- Signs in play. When a press would start a scene his display says so; soon after it is over the sign goes.

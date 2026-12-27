@@ -82,7 +82,7 @@ try{
   const same2=(a,b,what)=>{for(const k of ['kind','win','out','move','style','hot','leap','grade','flip','speed'])assert.deepEqual(b[k],a[k],what+': both see the same '+k);assert.ok(a.err.every((v,i)=>v===b.err[i]||v!==null&&b.err[i]!==null&&Math.abs(v-b.err[i])<.02),what+': the host counts what the guest saw '+[a.err,b.err])}
   // Only the two of them, the ball at the feet of one, and scenes again. who: 0 the host's man, 1 the guest's. gap: how far the other one is from him.
   const pair=(who,x,gap,josh=0)=>host.evaluate(([who,x,gap,josh])=>{
-    const g=checkGame.game,u=g.players[0],p=g.players[g.n],w=who?p:u,o=who?u:p;g.restart(who);Object.assign(g,{phase:'play',truce:0,duels:true,nerve:99,duelled:g.elapsed,opening:false,rebounds:0,chain:0,josh:who?[0,josh]:[josh,0]});g.users=[u,p];for(const q of g.players)if(!q.gk&&q!==u&&q!==p)Object.assign(q,{x:q.dir*-14,stun:20})
+    const g=checkGame.game,u=g.players[0],p=g.players[g.n],w=who?p:u,o=who?u:p;g.restart(who);Object.assign(g,{phase:'play',truce:0,duels:true,nerve:99,duelled:g.elapsed,opening:false,josh:who?[0,josh]:[josh,0]});g.users=[u,p];for(const q of g.players)if(!q.gk&&q!==u&&q!==p)Object.assign(q,{x:q.dir*-14,stun:20})
     Object.assign(w,{x,z:1,vx:0,vz:0,safe:0,stun:0});Object.assign(o,{x:x+w.dir*gap,z:1,vx:0,vz:0,stun:0,safe:0});Object.assign(g.b,{x:x+w.dir*.45,z:1,y:.137,vx:0,vy:0,vz:0,shot:false});g.owner=g.hit=w
   },[who,x,gap,josh])
   const his1=()=>guest.waitForFunction(()=>{const g=checkGame.game;return g.phase==='play'&&g.owner&&!g.duel&&g.user===g.players[g.n]},null,LONG)
@@ -124,7 +124,7 @@ try{
   await host.evaluate(()=>checkGame.game.restart(1));await guest.waitForTimeout(300)
   // A duel: the host goes in on the guest. Each presses on his own screen, and both see the same verdict.
   await host.evaluate(()=>{
-    const g=checkGame.game,u=g.players[0],p=g.players[g.n];g.restart(1);g.phase='play';g.truce=0;g.duels=true;g.duelled=-99;g.nerve=99;g.opening=false;g.rebounds=g.chain=0;g.users=[u,p];for(const q of g.players)if(q!==u&&q!==p)q.stun=9
+    const g=checkGame.game,u=g.players[0],p=g.players[g.n];g.restart(1);g.phase='play';g.truce=0;g.duels=true;g.duelled=-99;g.nerve=99;g.opening=false;g.users=[u,p];for(const q of g.players)if(q!==u&&q!==p)q.stun=9
     Object.assign(p,{x:0,z:0,vx:-3,vz:0,safe:0});Object.assign(g.b,{x:-.5,z:0,y:.137,vx:-3,vy:0,vz:0});g.owner=p;Object.assign(u,{x:-2,z:.3,vx:3,vz:0});g.engage('tackle',u,p)
   })
   ;[mine,his]=await Promise.all([fight(host,1,.12),fight(guest,0,0)]);console.log({mine,his});same2(mine,his,'tackle')

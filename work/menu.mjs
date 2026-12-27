@@ -314,29 +314,6 @@ export class AudioFX{
   // Runs f with its sounds sent past the filter. to: through this gain.
   near(f,to=this.master){if(!this.on||!this.ctx)return;this.out=to;try{f()}finally{this.out=this.world}}
   heart(seconds){for(let at=.05;at<seconds;at+=.5){this.tone(74,38,.17,1.5,at);this.tone(66,34,.2,1.05,at+.16)}}
-  /** The picture changes in the middle of a scene. part: what it shows now (montage.mjs). */
-  cut(part){
-    this.near(()=>{
-      if(part==='open'||part==='press')this.hiss(.16,520,.34,0,{rise:.05,to:1700})
-      else if(part==='fly'||part==='land'){this.hiss(.3,900,.42,0,{rise:.1,to:3600});this.tone(210,520,.26,.1,0,'triangle')}
-      else if(part==='glove'||part==='save'){this.tone(118,40,.42,1.25);this.hiss(.2,2600,.3,0,{rise:.03,to:500})}
-      else if(part==='joy')this.hiss(.24,700,.26,0,{rise:.09,to:2400})
-    })
-  }
-  /** The replay of a goal: 'on', 'hit' when its ball is struck, 'off'. */
-  again(what){
-    if(what==='hit'){this.tone(120,38,.3,.8);this.hiss(.05,900,.6,0,{rise:.002,to:300});this.hiss(.5,700,.3,.04,{rise:.12,to:2600})}
-    else this.near(()=>{this.hiss(.34,380,.5,0,{rise:.09,to:2900});this.hiss(.2,3200,.16,.05,{rise:.05,to:900})})
-  }
-  /** A shot is struck in a scene, louder than anything else in it. power: 0 a poor one, 1 good, 2 perfect, 3 a super shot. */
-  strike(power){
-    this.near(()=>{
-      const k=[.5,.75,1,1.25][power];if(!this.take('hard',1.7*k,{rate:.96-.06*power}))this.kick(.8+.25*power)
-      this.tone(140,34,.2+.1*power,1.5*k);this.hiss(.02,4200,.9*k,0,{type:'highpass',rise:.001})
-      if(power>1){this.tone(70,28,.7,1.5*k,.02);this.hiss(.55,360,.6*k,.03,{rise:.04,to:1700});this.hiss(.4,2600,.22*k,.02,{rise:.02,to:700})}
-      if(power>2)this.hiss(1.1,420,.85,.04,{rise:.08,to:2500})
-    })
-  }
   /** seconds: how long there is nothing to do yet but wait. */
   duelStart(seconds){this.muffle(true);this.near(()=>this.heart(seconds))}
   /** seconds: from now to the perfect moment. marks: when the ball rolls over 3, 2 and 1, evenly before it. All of it stops with the press. */

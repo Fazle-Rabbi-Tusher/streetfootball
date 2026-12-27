@@ -5,11 +5,11 @@
 // otherwise. The faster device is made the host.
 import {X,Z,wet,clamp,venue} from './physics.mjs'
 import {CELEBRATIONS,keyOf} from './celebrate.mjs'
-import {begin,clock,drive,carry,showy} from './duel.mjs'
+import {begin,clock,drive,carry} from './duel.mjs'
 import {skill,speedAt} from './skills.mjs'
 // Both players need the same version of the game: older ones know other rules, and other numbers in the messages.
-export const VERSION=3
-const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','scoop','burst','safe','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','bike','diveY','grab','hands','slide','set','block','beaten','call','swept']
+export const VERSION=2
+const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','scoop','burst','safe','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','bike','diveY','grab','hands','slide','set','block','beaten','call']
 const kinds=['','shot','pass','lob','heel','out','look']
 // How a player celebrates, as one number: that of the celebration, or 100 and his part in the one of a friend; below zero the other way round.
 // They begin at 4, because earlier versions of the page had others at 1 to 3. A page shows nothing for a number that it does not know.
@@ -38,13 +38,11 @@ export function encode(g,ev){
     ev}
 }
 // At the end: what the bar and the waits follow from, and what is special about a shot. The verdict ends with the number of the move (skills.mjs).
-const fight=(g,u)=>{const over=u.done>=0;return [u.id,fights.indexOf(u.kind),u.a,u.d,r(u.x),r(u.z),r(u.from),r(u.t),+u.struck+ +u.sure,u.at?[r(u.at.x),r(u.at.y),r(u.at.z)]:0,u.hand,over?[u.win,r(u.end-u.done),grades.indexOf(u.grade[0]),grades.indexOf(u.grade[1]),u.err[0]===null?9:r(u.err[0]),u.err[1]===null?9:r(u.err[1]),outs.indexOf(u.out),r(u.turn),u.move,+u.then]:0,+u.flip,r(u.beat[1]),u.pa?[u.nx,u.nz,u.pa.x1,u.pa.z1,u.pb.x1,u.pb.z1].map(r):0,[r(u.wait[0]),r(u.wait[1]),u.seed,u.style,u.save],[+u.leap,+u.hot,u.man,+u.block,u.leg?u.leg.map(r):0,r(u.y1),u.rebound,+u.low,u.again?u.again.p+1:0],first(u)]}
-// The move before a shot: which one, where and how it begins, when the shot takes over, where the ball is struck, and from where it flies there.
-const first=u=>{const v=u.pre;return v?[v.move,+v.flip,r(v.till),r(v.to),...[v.x,v.z,v.nx,v.nz,v.off,v.y,u.pb.x1,u.pb.z1,...v.ea,...v.eb,...(v.up?[v.up.t,v.up.x,v.up.y,v.up.z]:[])].map(r)]:0}
+const fight=(g,u)=>{const over=u.done>=0;return [u.id,fights.indexOf(u.kind),u.a,u.d,r(u.x),r(u.z),u.from,r(u.t),+u.struck,u.at?[r(u.at.x),r(u.at.y),r(u.at.z)]:0,u.hand,over?[u.win,r(u.end-u.done),grades.indexOf(u.grade[0]),grades.indexOf(u.grade[1]),u.err[0]===null?9:r(u.err[0]),u.err[1]===null?9:r(u.err[1]),outs.indexOf(u.out),r(u.turn),u.move]:0,+u.flip,r(u.beat[1]),u.pa?[u.nx,u.nz,u.pa.x1,u.pa.z1,u.pb.x1,u.pb.z1].map(r):0,[r(u.wait[0]),r(u.wait[1]),u.seed,u.style,u.save],[+u.leap,+u.hot,u.man,+u.block,u.leg?u.leg.map(r):0]]}
 // The guest's copy runs on his own clock from the moment he first sees it; only the verdict comes from the host.
 function watch(g,s){
   if(!Array.isArray(s)){g.duel=null;g.speed=1;return}
-  const [id,kind,a,d,x,z,from,t,struck,at,hand,over,flip,beat,line,more,shot,pre]=s
+  const [id,kind,a,d,x,z,from,t,struck,at,hand,over,flip,beat,line,more,shot]=s
   let u=g.duel
   if(u?.id!==id){u=g.duel=begin(id,fights[kind]||'tackle',a,d,[true,true],x,z,from);u.t=t}
   // A first picture that came late would leave his clock behind for the whole scene. It catches up before a press counts.
@@ -52,16 +50,11 @@ function watch(g,s){
   // The line between the two at the beat, and where the first of them and the ball will be: the moves are set to it.
   if(line)Object.assign(u,{nx:line[0],nz:line[1],pa:{x1:line[2],z1:line[3]},pb:{x1:line[4],z1:line[5]}})
   if(Array.isArray(more)&&u.done<0){u.wait=[clamp(+more[0]||0,0,2),clamp(+more[1]||0,0,2)];u.seed=more[2]|0;u.style=more[3]|0;u.save=more[4]|0}
-  if(Array.isArray(shot))Object.assign(u,{leap:!!shot[0],hot:!!shot[1],man:shot[2]|0,block:!!shot[3],leg:Array.isArray(shot[4])?shot[4]:null,y1:+shot[5]||0,rebound:shot[6]|0,low:!!shot[7],again:shot[8]>0?{p:shot[8]-1}:null})
-  if(Array.isArray(pre)&&!u.pre){
-    const [move,flip,till,to,x,z,nx,nz,off,y,x1,z1,...e]=pre,yaw=Math.atan2(nx,nz),up=e.slice(8)
-    u.pre={id:-1e6-id,solo:true,kind:'tackle',a,d:-1,win:0,move,t:0,done:0,x,z,nx,nz,bx:x,bz:z,yaw,flip:!!flip,turn:0,angle:[yaw,0],human:[true,false],off,y,ea:e.slice(0,4),eb:e.slice(4,8),till,to,over:u.t>=to,up:up.length?{t:up[0],x:up[1],y:up[2],z:up[3]}:null}
-    u.foot=-(g.players[a]?.strikeFoot||1);if(!line)Object.assign(u,{nx,nz,pb:{x:up[1]??x,z:up[3]??z,x1,z1}})
-  }
+  if(Array.isArray(shot))Object.assign(u,{leap:!!shot[0],hot:!!shot[1],man:shot[2]|0,block:!!shot[3],leg:Array.isArray(shot[4])?shot[4]:null})
   u.flip=!!flip;if(beat>0&&u.done<0&&u.err[1]===null)u.beat[1]=beat
-  u.struck=struck>0;u.sure=struck>1;u.at=at?{x:at[0],y:at[1],z:at[2]}:null;u.hand=hand
+  u.struck=!!struck;u.at=at?{x:at[0],y:at[1],z:at[2]}:null;u.hand=hand
   if(over&&u.done<0){
-    u.win=over[0];u.done=u.t;u.end=u.t+over[1];u.grade=[grades[over[2]],grades[over[3]]];u.err=[over[4],over[5]].map(v=>v===9?null:v);u.out=outs[over[6]];u.turn=over[7];u.move=over[8]|0;u.then=!!over[9]
+    u.win=over[0];u.done=u.t;u.end=u.t+over[1];u.grade=[grades[over[2]],grades[over[3]]];u.err=[over[4],over[5]].map(v=>v===9?null:v);u.out=outs[over[6]];u.turn=over[7];u.move=over[8]|0
     // From here on a tackle runs by itself on this screen: the same move from the same places, and no delay of the line shows in it (see tick).
     if(u.pb&&u.kind!=='shot'){const yaw=Math.atan2(u.nx,u.nz),near=(i,to)=>g.players[i].angle+wrap(to-g.players[i].angle);Object.assign(u,{yaw,bx:u.pb.x1,bz:u.pb.z1,angle:[near(a,yaw),near(d,yaw+Math.PI)]})}
   }
@@ -115,21 +108,21 @@ const timers=['burst','safe','kick','scoop','stun','tap','touchWait','dive','bik
 // ahead of the host's view whenever he runs freely, by as far as he gets while a message goes there and back (see predict). When the host takes over
 // (a kick, a move, a scene, another man is chosen), that lead melts away in a fifth of a second and he does not jump back. MELT: how fast, in a scene faster.
 const MELT=5,MELT_SCENE=14
-const within=(v,to,most)=>{const m=Math.max(most,Math.abs(v));return clamp(v+to,-m,m)},put=(p,s)=>{p.x=within(s.x,s.ox,p.swept?X+2:X-.28);p.z=within(s.z,s.oz,Z-.27)}
+const within=(v,to,most)=>{const m=Math.max(most,Math.abs(v));return clamp(v+to,-m,m)},put=(p,s)=>{p.x=within(s.x,s.ox,X-.28);p.z=within(s.z,s.oz,Z-.27)}
 export function tick(g,dt){
   const n=g.net
   if(!n?.bt)return
   n.age+=dt;g.truce-=dt;g.since=g.phase==='goal'?g.since+dt:0
   const u=g.duel
-  if(u){u.step=clock(u,dt);u.t+=u.step;if(showy(u)){u.pre.t=u.t-u.from;u.pre.over=u.t>=u.pre.to}}
+  if(u){u.t+=clock(u,dt);if(u.kind==='shot'&&u.done<0)u.cut=+(u.t>u.beat[0]+.12)}
   const own=u&&u.done>=0&&u.angle&&g.phase==='play';if(own)g.speed=speedAt(skill(u),u.t-u.done)
   const v=g.trick;if(v&&(v.t+=dt)>=skill(v).long){n.shown=v.id;g.trick=null}
-  const show=own?u:g.phase==='play'&&(u?showy(u)&&u.pre:g.trick)
+  const show=own?u:g.phase==='play'&&!u&&g.trick
   // Everything below belongs to the match, which runs slower in a duel.
   const smooth=dt,melt=n.led&&!show?1:Math.exp(-dt*(u?MELT_SCENE:MELT));dt*=g.speed;n.led=false
   if(g.phase==='play'||g.phase==='goal')for(const p of g.players)for(const f of timers)if(p[f]>0)p[f]=Math.max(0,p[f]-dt)
-  // A celebration counts up instead, and so does the way of a goalkeeper into his net.
-  for(const p of g.players){if(p.cel||p.part)p.celT+=dt;if(p.swept)p.swept+=u?u.step:dt}
+  // A celebration counts up instead.
+  for(const p of g.players)if(p.cel||p.part)p.celT+=dt
   const lead=Math.min(n.age,.12)*g.speed,k=1-Math.exp(-smooth*22),live=g.phase==='play'||g.phase==='goal'
   for(const [i,p] of g.players.entries()){
     const t=n.pt[i],s=n.at[i]
@@ -158,9 +151,8 @@ export function tick(g,dt){
       }
       put(p,s);if(i===his&&u?.out!=='push'){n.ox=p.x-s.x;n.oz=p.z-s.z}
     }
+    carry(g,dt);e.x=b.x;e.y=b.y;e.z=b.z;b.x+=n.ox||0;b.z+=n.oz||0
   }
-  // A ball that a shooter has thrown up himself flies on by itself until he strikes it: as fast as it falls, every delay would show.
-  if(show||g.phase==='play'&&u?.pre?.up&&!u.struck){carry(g,dt);e.x=b.x;e.y=b.y;e.z=b.z;b.x+=n.ox||0;b.z+=n.oz||0}
 }
 // Guest: this player's own man answers the controls at once, with the host's movement rules. lag: how long a message goes there and back, in seconds.
 export function predict(g,dt,k,lag=0){

@@ -24,7 +24,7 @@ try{
   // A pass to a friend near the goal, and S while it is on its way: he shoots first time.
   await setup(6,3,12.5,-1);await page.keyboard.down('ArrowRight');await page.keyboard.press('a');await page.waitForFunction(()=>checkGame.game.receiver&&!checkGame.game.pending,null,LONG);await page.keyboard.press('s');await page.keyboard.up('ArrowRight');await strike('first-time',s=>s.leap&&s.style===74)
   // From the wing, high: he strikes it out of the air, with whatever suits the ball.
-  await setup(8,6.5,13.6,-.5);await page.keyboard.down('ArrowRight');await page.keyboard.press('q');await page.waitForFunction(()=>checkGame.game.b.y>1,null,LONG);await shot('lob');await page.keyboard.up('ArrowRight');await strike('air',s=>s.leap&&[71,72,73,75,76,77,88,89].includes(s.style))
+  await setup(8,6.5,13.6,-.5);await page.keyboard.down('ArrowRight');await page.keyboard.press('q');await page.waitForFunction(()=>checkGame.game.b.y>1,null,LONG);await shot('lob');await page.keyboard.up('ArrowRight');await strike('air',s=>s.leap&&[71,72,73,75,76,77].includes(s.style))
   // Fired up: from his own half.
   await setup(-3,1,-13,4,1);assert.equal(await page.evaluate(()=>{checkGame.game.update(1/120,{x:0,z:0});return checkGame.game.chance(checkGame.game.user)}),'super');await page.keyboard.press('s');await strike('super',s=>s.hot)
   // Nobody near: a trick. Then away with it.

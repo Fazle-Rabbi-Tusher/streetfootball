@@ -15,12 +15,10 @@
 //   turn       [[t, radians], ...]: how far all of him has turned to his left
 //   hop        [t, h]: at t he flicks the ball up, and strikes it in the air, h metres above the ground
 //   ball       what the ball does: curve, how far it bends on its way, in radians, above 0 to the side of his standing foot; fast, times the usual
-//              speed; high, how high it is at the goal; air, how many seconds it takes to get there, for one that is lifted over the goalkeeper; wobble,
-//              how many metres it flutters to and fro on the way, only for the eye
-//   down       when he comes down on the ground, for one that ends there (floor, see moves-leaps.mjs), on the clock of the scene
+//              speed; high, how high it is at the goal; air, how many seconds it takes to get there, for one that is lifted over the goalkeeper
 // The ones that meet a ball on its way to them are in moves-leaps.mjs, which tells what else there is.
 import {clamp} from './engine/core/math.mjs'
-import {MOVES as LEAP_MOVES,LEAPS,SEAT} from './moves-leaps.mjs'
+import {MOVES as LEAP_MOVES,LEAPS} from './moves-leaps.mjs'
 const GO={px:0,py:-.06,pz:0,pitch:.14,yaw:0,roll:0,sp:.12,sy:.1,sr:0,hp:-.15,hy:0,hr:0,aLf:-.45,aLo:.3,aLt:0,eL:1.1,aRf:.6,aRo:.3,aRt:0,eR:1.1,lLf:.35,lLo:.03,lLt:0,kL:.75,fL:.2,lRf:-.2,lRo:.03,lRt:0,kR:.5,fR:.55}
 // Down on the foot he shot with, and he watches where it goes.
 const CALM=[[1.92,{px:0,py:-.15,pz:.02,pitch:.2,yaw:0,roll:0,sp:.26,sy:0,sr:0,hp:-.35,hy:0,hr:0,aLf:.45,aLo:.55,aLt:0,eL:1.5,aRf:.45,aRo:.55,aRt:0,eR:1.5,lLf:.1,lLo:.12,lLt:0,kL:.75,fL:.35,lRf:.72,lRo:.12,lRt:0,kR:.85,fR:.1}],
@@ -109,50 +107,7 @@ export const MOVES={...LEAP_MOVES,
     [1,{py:-.08,pitch:-.2,yaw:.1,roll:.4,sp:.05,sy:.15,hp:-.1,hy:0,aLf:.2,aLo:1.6,eL:.15,aRf:.1,aRo:1.3,eR:.35,lLf:.1,kL:.3,lRf:.75,lRo:.5,kR:.45,fR:.75}],
     [1.1,{py:-.03,pitch:-.26,yaw:.4,roll:.36,sp:.15,sy:.45,aLf:-.4,aRf:.7,lLf:-.02,kL:.15,fL:.3,lRf:1.35,lRo:.1,kR:.2,fR:.7}],
     [1.27,{py:.01,pitch:-.3,yaw:.75,roll:.24,sp:.3,sy:.6,hp:-.2,hy:-.6,aLf:-.8,aLo:1.2,eL:.3,aRf:1.2,aRo:.8,eR:.35,lLf:-.06,kL:.08,fL:.65,lRf:1.6,lRo:-.35,kR:.3,fR:.6}],
-    [1.5,{py:0,pitch:-.2,yaw:.7,aLf:-.8,lRf:1.4,kR:.5}],...LAND]},
-  // Through the middle of the ball with a hard ankle, and the leg stops dead behind it: the ball does not turn at all, and nobody knows where it goes. The
-  // swing takes him off the ground, and he comes down on the foot he shot with.
-  shotKnuckle:{dur:9,hit:1,keys:[[0,GO],STRIDE,
-    [.52,{py:-.1,pz:-.02,pitch:-.1,yaw:-.36,roll:.06,sp:-.2,sy:-.4,hp:.12,hy:.4,aLf:1.2,aLo:1.35,eL:.15,aRf:-1,aRo:.9,eR:.3,lLf:.78,lLo:.34,kL:.28,fL:-.1,lRf:-1,lRo:.12,kR:1.45,fR:.8}],
-    [.76,{py:-.15,pitch:-.12,yaw:-.42,roll:.1,sp:-.28,sy:-.5,hp:.22,hy:.5,aLf:1.4,aLo:1.5,eL:.05,aRf:-1.15,aRo:.85,eR:.25,lLf:.6,lLo:.12,kL:.55,fL:0,lRf:-1.18,lRo:.16,kR:2,fR:.8}],
-    [.9,{py:-.15,pitch:0,yaw:-.18,sp:.08,sy:-.15,hp:.05,hy:.2,aLf:.9,aLo:1.5,aRf:-.8,aRo:1,lLf:.36,kL:.55,lRf:-.35,lRo:.1,kR:1.7,fR:.75}],
-    [1,{py:-.1,pz:.05,pitch:.08,yaw:.02,roll:.08,sp:.4,sy:.1,hp:0,hy:0,aLf:.3,aLo:1.45,eL:.15,aRf:-.4,aRo:1.15,eR:.3,lLf:.1,kL:.36,fL:.2,lRf:.48,lRo:.02,kR:.4,fR:.6}],
-    [1.08,{py:.03,pz:.09,pitch:.06,yaw:.08,sp:.5,sy:.16,hp:-.1,aLf:-.25,aLo:1.35,aRf:-.55,aRo:1.2,lLf:-.35,kL:.6,fL:.6,lRf:.66,kR:.34,fR:.55}],
-    [1.24,{py:.07,pz:.12,pitch:.1,yaw:.06,roll:.02,sp:.42,sy:.1,hp:-.2,aLf:-.5,aLo:1.25,eL:.3,aRf:-.3,aRo:1.15,eR:.35,lLf:-.7,lLo:.1,kL:1.25,fL:.6,lRf:.5,kR:.3,fR:.2}],
-    [1.42,{py:-.12,pitch:.16,yaw:0,roll:0,sp:.36,sy:-.05,hp:-.3,aLf:.3,aLo:1.1,eL:.5,aRf:-.2,aRo:1,eR:.5,lLf:-.75,kL:1.5,lRf:.45,kR:.85,fR:0}],
-    [1.66,{py:-.1,pitch:.16,sp:.28,sy:0,hp:-.35,aLf:.4,aLo:.8,eL:.9,aRf:.3,aRo:.8,eR:.9,lLf:-.2,lLo:.1,kL:.9,fL:.4,lRf:.42,lRo:.08,kR:.8}],...CALM]},
-  // Hardly any swing: he stabs at the ball with his toes, before anybody has seen it coming.
-  shotToe:{dur:9,hit:1,keys:[[0,GO],
-    [.3,{py:-.08,pitch:.1,yaw:-.08,sy:.1,sp:.18,hp:-.1,aLf:.2,aLo:.6,eL:.9,aRf:.3,aRo:.6,eR:.9,lLf:.6,lLo:.16,kL:.7,fL:-.05,lRf:-.15,kR:.8,fR:.3}],
-    [.6,{py:-.12,pitch:.12,yaw:-.14,roll:.04,sp:.22,sy:.05,hp:-.05,hy:.1,aLf:.35,aLo:.7,eL:.8,aRf:.1,aRo:.7,eR:.8,lLf:.4,lLo:.14,kL:.7,fL:0,lRf:.05,lRo:.04,kR:.95,fR:.05}],
-    [.84,{py:-.14,pitch:.06,yaw:-.2,roll:.06,sp:.16,sy:-.15,hp:.05,hy:.2,aLf:.75,aLo:.95,eL:.6,aRf:-.55,aRo:.85,eR:.7,lLf:.3,kL:.6,lRf:-.32,lRo:.05,kR:1.35,fR:-.05}],
-    [1,{py:-.12,pz:.05,pitch:-.1,yaw:.04,roll:.08,sp:.3,sy:.2,hp:.05,hy:0,aLf:-.1,aLo:1.05,eL:.4,aRf:.5,aRo:.95,eR:.5,lLf:.08,kL:.4,lRf:.72,lRo:0,kR:.18,fR:-.2}],
-    [1.1,{py:-.09,pz:.08,pitch:-.2,yaw:.1,sp:.34,sy:.3,hp:-.05,aLf:-.4,aRf:.8,lLf:-.02,kL:.3,fL:.1,lRf:1.12,kR:.05,fR:-.25}],
-    [1.3,{py:-.05,pitch:-.2,yaw:.1,roll:.04,sp:.28,sy:.25,hp:-.1,aLf:-.45,aLo:1,eL:.5,aRf:.85,aRo:.85,eR:.5,lLf:-.05,kL:.26,fL:.25,lRf:1.15,kR:.2,fR:-.1}],
-    [1.5,{py:-.06,pitch:-.06,yaw:.04,sp:.22,sy:.1,lRf:.95,kR:.7,fR:0}],[1.72,{py:-.1,pitch:.08,yaw:0,roll:0,sp:.24,sy:0,hp:-.25,aLf:.1,aLo:.7,eL:1,aRf:.5,aRo:.6,eR:1,lLf:-.05,kL:.45,fL:.3,lRf:.6,kR:.6}],...CALM]},
-  // The ball is nearly out of reach: he goes down on his hip, slides after it, and the long leg pokes it in.
-  shotSlide:{dur:9,hit:1,keys:[[0,GO],STRIDE,
-    [.46,{py:-.17,pitch:-.08,yaw:-.12,roll:.1,sp:.1,sy:-.1,hp:0,hy:.1,aLf:.5,aLo:1,eL:.4,aRf:.2,aRo:1,eR:.5,lLf:.9,lLo:.25,lLt:.3,kL:1.2,fL:.1,lRf:.5,lRo:0,kR:1.3,fR:.3}],
-    [.64,{py:-.43,pitch:-.46,yaw:-.1,roll:.34,sp:.24,sy:0,sr:-.16,hp:.08,hr:-.1,aLf:-.6,aLo:.85,eL:.25,aRf:.6,aRo:1.15,eR:.4,lLf:1.12,lLo:.7,lLt:.7,kL:1.95,fL:.4,lRf:.95,lRo:0,kR:.95,fR:.2}],
-    [.78,{py:-.535,pitch:-.66,roll:.46,sp:.36,sr:-.26,hr:-.2,aLf:-.92,aLo:.7,eL:.15,lLf:1.1,lLo:.86,lLt:.88,kL:2.15,fL:.5,lRf:.82,kR:.62,fR:.4}],
-    [.9,{py:-.55,pitch:-.7,roll:.5,sp:.38,sr:-.3,hp:.1,lRf:.7,kR:.5,fR:.6}],
-    [1,{py:-.55,pitch:-.72,yaw:.02,roll:.5,sp:.44,sy:.1,sr:-.3,hp:.12,hy:0,hr:-.25,aLf:-.95,aLo:.65,eL:.2,aRf:.45,aRo:1.15,eR:.5,lLf:1.1,lLo:.9,lLt:.9,kL:2.2,fL:.5,lRf:.8,lRo:0,kR:.03,fR:.5}],
-    [1.14,{py:-.545,pitch:-.8,yaw:.1,sp:.5,sy:.2,aRf:.9,aRo:1.05,lRf:1.18,lRo:-.05,kR:.05,fR:.6}],
-    [1.4,{py:-.55,pitch:-.72,yaw:.14,roll:.4,sp:.5,hp:.1,hy:.1,aLf:-1,aRf:.9,lLf:1.15,lLo:.7,lLt:.7,kL:2,lRf:1.12,kR:.3,fR:.3}],
-    [1.8,{...SEAT,roll:.2,lLo:.5,lLt:.6,kL:1.85,fL:.3}],[2.3,SEAT],[9,SEAT]]},
-  // The toes lift the ball, he jumps off, turns once all the way round in the air, and the leg comes round with him.
-  shotTornado:{dur:9,hit:1,keys:[[0,GO],
-    [.26,{py:-.08,pitch:.04,yaw:.05,sy:-.1,sp:.1,hp:.1,aLf:.4,aLo:.9,eL:.5,aRf:-.2,aRo:.8,eR:.6,lLf:.5,lLo:.1,kL:.55,fL:-.1,lRf:-.1,kR:.7,fR:.2}],
-    [.4,{py:-.14,pitch:-.02,roll:.05,sp:.2,sy:-.2,hp:.2,aLf:.2,aLo:1.2,eL:.3,aRf:-.5,aRo:1.1,eR:.4,lLf:.3,kL:.55,fL:0,lRf:.6,lRo:.02,kR:.42,fR:-.35}],
-    [.53,{py:-.13,pitch:.02,roll:0,sp:.1,sy:.45,hp:0,hy:.3,aLf:-.5,aLo:1.2,eL:.6,aRf:1,aRo:.9,eR:.6,lLf:.3,kL:.8,fL:.1,lRf:.75,lRo:.1,kR:1.1,fR:0}],
-    [.67,{py:.06,pitch:0,roll:0,sp:.02,sy:.3,hy:.5,aLf:.5,aLo:.35,eL:1.9,aRf:.6,aRo:.35,eR:1.9,lLf:-.1,lLo:.05,kL:.4,fL:.7,lRf:.9,lRo:.1,kR:1.7,fR:.5}],
-    [.82,{py:.16,pitch:-.04,roll:.12,sp:-.02,sy:-.1,hy:.7,aLf:.5,aLo:.5,eL:1.6,aRf:.3,aRo:.6,eR:1.6,lLf:.45,lLo:.1,kL:1.3,lRf:.2,lRo:.5,kR:1.75,fR:.6}],
-    [.92,{py:.18,pitch:-.1,roll:.32,sy:-.35,hy:.5,aLf:.8,aLo:1.2,eL:.6,aRf:-.5,aRo:1.1,eR:.7,lLf:.65,kL:1.55,lRf:.1,lRo:.85,kR:1.4,fR:.7}],
-    [1,{py:.17,pitch:-.16,roll:.46,sp:.05,sy:.1,hp:0,hy:.1,hr:-.2,aLf:.3,aLo:1.55,eL:.2,aRf:-.1,aRo:1.3,eR:.35,lLf:.6,lLo:.15,kL:1.5,fL:.5,lRf:.85,lRo:.6,kR:.2,fR:.75}],
-    [1.1,{py:.13,pitch:-.16,roll:.36,sp:.15,sy:.4,hy:-.2,aLf:-.4,aLo:1.45,aRf:.7,aRo:1.15,lLf:.4,kL:1.2,lRf:1.35,lRo:.15,kR:.15}],
-    [1.24,{py:.02,pitch:-.06,roll:.12,sp:.2,sy:.5,hy:-.5,hr:0,aLf:-.6,aLo:1.2,eL:.4,aRf:.9,aRo:.9,eR:.4,lLf:.1,kL:.65,fL:.5,lRf:1,lRo:-.1,kR:.45,fR:.3}],
-    [1.4,{py:-.24,pitch:.22,yaw:0,roll:0,sp:.34,sy:.2,hp:-.3,hy:-.2,aLf:.2,aLo:1,eL:.5,aRf:.6,aRo:.9,eR:.5,lLf:.5,lLo:.2,kL:1.35,fL:0,lRf:.95,lRo:.15,kR:1.3,fR:0}],
-    [1.68,{py:-.12,pitch:.14,sp:.24,sy:0,hp:-.3,hy:0,aLf:.35,aLo:.8,eL:1,aRf:.4,aRo:.8,eR:1,lLf:.2,kL:.8,lRf:.6,kR:.8}],...CALM]}
+    [1.5,{py:0,pitch:-.2,yaw:.7,aLf:-.8,lRf:1.4,kR:.5}],...LAND]}
 }
 const PLAIN={range:[0,99],reach:.47,beside:.14,pace:1.5,step:.5,stand:[-.07,.24,0],hits:[[1,-.192,0,.01]],knee:[1,0],ball:{}}
 /** Every shot, by its number. */
@@ -166,16 +121,11 @@ export const SHOTS=new Map([
   {id:66,key:'nolook',name:['No-look shot','না-দেখা শট'],stars:4,clip:'shotNolook',range:[0,13],step:.35,ball:{},mood:'cheeky'},
   {id:67,key:'chip',name:['Chip','চিপ'],stars:4,clip:'shotChip',range:[5.5,99],reach:.4,beside:.13,pace:1,step:.15,stand:[-.02,.22,0],hits:[[1,-.17,0,-.06]],ball:{air:.95,high:1.45}},
   {id:68,key:'flickup',name:['Flick-up volley','তুলে ভলি'],stars:5,clip:'shotFlick',range:[3,99],reach:.5,beside:.24,pace:1,step:.3,stand:[-.14,.27,.3],hits:[[.49,-.13,0,-.05],[1,-.19,-.02,.01]],knee:[.6,-.8],hop:[.5,.42],ball:{high:1.15}},
-  {id:78,key:'knuckle',name:['Knuckleball','কাঁপা শট'],stars:4,clip:'shotKnuckle',range:[5,99],step:.35,plan:[[0,.42,1.04,.06],[1,1.4,9],[0,2.02,9]],ball:{wobble:.2,high:1.3,fast:.98}},
-  {id:79,key:'toe',name:['Toe punt','টো-কিক'],stars:3,clip:'shotToe',range:[0,9.5],reach:.5,beside:.11,pace:1.8,step:.3,stand:[-.16,.21,0],hits:[[1,-.24,0,-.02]],ball:{fast:1.14,high:.5}},
-  {id:80,key:'slideshot',name:['Sliding shot','স্লাইডিং শট'],stars:4,clip:'shotSlide',range:[0,11],reach:.98,beside:.06,pace:3.1,step:.75,stand:null,plan:[],hits:[[1,-.19,0,0]],knee:[.3,0],floor:'seat',down:.72,ball:{fast:1.02,high:.7}},
-  {id:90,key:'tornado',name:['Tornado volley','ঘূর্ণিঝড় ভলি'],stars:5,clip:'shotTornado',range:[3,99],reach:.52,beside:.22,pace:.9,step:.35,stand:[-.16,.25,0],plan:[[0,.14,.55,.06],[1,1.36,9],[0,1.46,9]],hits:[[.41,-.13,0,-.05],[1,-.19,-.02,.01]],knee:[.6,-.8],hop:[.42,.62],
-    turn:[[.5,0],[.62,1],[.76,2.9],[.9,4.9],[1,6],[1.12,6.75],[1.4,6.42],[1.7,2*Math.PI]],ball:{fast:1.04,high:1.2}},
 ].map(s=>({...PLAIN,...s})).concat(LEAPS).map(s=>[s.id,s]))
 /** The shot of this scene. An older page may send none: then the plain one. */
 export const shot=u=>SHOTS.get(u.style)||SHOTS.get(61)
 /** On which side the shooter strikes it: 1 as it is written, with the right foot, -1 mirrored. */
-export const foot=u=>u.pa&&u.pb?((u.pb.x1-u.pa.x1)*u.nz-(u.pb.z1-u.pa.z1)*u.nx)*shot(u).beside>0?-1:1:u.foot||1
+export const foot=u=>((u.pb.x1-u.pa.x1)*u.nz-(u.pb.z1-u.pa.z1)*u.nx)*shot(u).beside>0?-1:1
 // As from a pack of cards: nobody sees a shot twice before he has seen all the others that can be done from there.
 const pack=()=>({left:[],last:0}),GROUND=pack(),AIR=pack()
 function draw(p,all,fits){
