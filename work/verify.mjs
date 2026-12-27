@@ -34,7 +34,7 @@ if(on('play')){
   assert.equal(g.user,g.owner,'he plays the one who gets it');assert.equal(g.stats[0].passes,1)
   const h=new Match(1,60);advance(h,1,right);assert.equal(h.phase,'play')
   // Between two people it comes by itself, and so does every later one.
-  const two=new Match(1,60,()=>{},false,true);assert.ok(until(two,()=>two.phase==='play')*dt>3);g.restart(0);assert.ok(until(g,()=>g.phase==='play')*dt>3)
+  const two=new Match(1,60,()=>{},false,true);assert.ok(until(two,()=>two.phase==='play')*dt>3);g.restart(0);const own=until(g,()=>g.phase==='play')*dt;assert.ok(own>1.5&&own<2.2,'after a goal of the computer nobody waits long for his own kick-off '+own)
   g.restart(1);assert.ok(until(g,()=>g.phase==='play')*dt<1.5,'the computer does not wait long')
   // The computer's kick-off: nobody takes the ball off it in the first moment, and it has a man free for the first pass.
   let kept=0;for(let i=0;i<40;i++){const m=new Match(i%3,60);m.restart(1);until(m,()=>m.phase==='play');for(let n=0;n<170&&!m.duel;n++){if(n%20===5)m.action('shoot',right);m.update(dt,right)}kept+=(m.owner||m.receiver)?.team===1}
@@ -116,7 +116,7 @@ for(const side of [-1,1])for(const mode of ['post','bar','goal','miss']){
 {
   // Nothing of the older ways to play is left beside the new ones: no bar to charge, no letting go, no feints, rolls and plain slides.
   const m=new Match(1,60);for(const k of ['ch','charge','strike','volley','feint','roll','flick','dodge','slide','sweep','cue','goesPast','goesIn2'])assert.ok(!(k in m),k)
-  for(const k of ['feint','lunging','roll','skillWait','slideWait','again','swept'])assert.ok(!(k in m.user),k)
+  for(const k of ['feint','lunging','roll','skillWait','slideWait','again'])assert.ok(!(k in m.user),k)
   const rules=await import('./match.mjs');for(const k of ['CHARGE','sweetSpot','timing','CUE','slideContact','PERFECT_SPEED'])assert.ok(!(k in rules),k)
 }
 console.log('Kick-off, goals, posts, misses, mud, wind, ball control, breath, two people, calls and the goalkeeper\'s place passed.')
@@ -616,7 +616,7 @@ if(on('matches')){
 // ---- Whole matches with people who press anything at any time: on every level and pitch, with every squad, against the computer and against each other. Nobody and nothing leaves the
 // pitch or jumps, every scene ends, nobody stays on the ground, and every match comes to its end.
 {
-  const count={};let scenes=0,most=0,ball=0,where=''
+  const count={};let scenes=0,most=0,ball=0,where='',long=0
   for(const [level,venue,size,versus] of [[0,0,4,false],[1,2,4,false],[2,1,4,false],[1,3,4,false],[1,3,4,true],[2,0,4,true],[1,2,5,true],[1,1,5,false],[0,2,3,false]]){
     const what=JSON.stringify([level,venue,size,versus]),m=new Match(level,60,e=>{count[e]=(count[e]||0)+1},venue,versus,size),stick=[neutral,neutral],was=m.players.map(p=>({x:p.x,z:p.z,down:0})),b=m.b,old={x:0,y:0,z:0};let t=0,scene=0,phase=''
     while(m.phase!=='end'){
@@ -629,16 +629,19 @@ if(on('matches')){
       assert.ok(Number.isFinite(b.x+b.y+b.z+b.vx+b.vy+b.vz)&&Math.abs(b.x)<X+3&&Math.abs(b.z)<=Z+1e-6&&b.y<30&&b.y>=R-.02,'ball at '+[b.x,b.y,b.z]+what)
       if(same){const v=Math.hypot(b.x-old.x,b.y-old.y,b.z-old.z)/dt;if(v>ball){ball=v;where=what+m.phase+(m.duel?.kind||'')+(m.trick?'trick':'')+' '+m.owner?.i+' '+[old.x,old.y,old.z,b.x,b.y,b.z].map(v=>v.toFixed(2))}}
       for(const [i,p] of m.players.entries()){
-        const w=was[i];assert.ok(Number.isFinite(p.x+p.z+p.angle)&&Math.abs(p.x)<=X-.28+1e-9&&Math.abs(p.z)<=Z-.27+1e-9,'player '+i+' at '+[p.x,p.z]+what);assert.ok(p.energy>=0&&p.energy<=1)
-        if(same)most=Math.max(most,Math.hypot(p.x-w.x,p.z-w.z)/dt);w.x=p.x;w.z=p.z;w.down=p.stun>0||p.bike>0?w.down+dt:0;assert.ok(w.down<9,'player '+i+' stays on the ground '+what)
+        const w=was[i];assert.ok(Number.isFinite(p.x+p.z+p.angle)&&Math.abs(p.x)<=(p.swept?X+1.5:X-.28)+1e-9&&Math.abs(p.z)<=(p.swept?1.9:Z-.27)+1e-9,'player '+i+' at '+[p.x,p.z]+what);assert.ok(p.energy>=0&&p.energy<=1)
+        // A goalkeeper whom the ball takes along is as fast as that.
+        if(same&&!p.swept)most=Math.max(most,Math.hypot(p.x-w.x,p.z-w.z)/dt);w.x=p.x;w.z=p.z;w.down=p.stun>0||p.bike>0?w.down+dt*m.speed:0;assert.ok(w.down<5,'player '+i+' stays on the ground '+what)
       }
-      scene=m.duel?scene+dt:0;if(m.duel&&m.duel.id!==m.last){m.last=m.duel.id;scenes++}assert.ok(scene<9,'a scene that does not end '+what+m.duel?.kind);if(!m.duel)assert.equal(m.speed,1)
+      // One scene may follow the other at once: a shot after a won duel, or after a save.
+      scene=m.duel?scene+dt:0;if(m.duel&&m.duel.id!==m.last){m.last=m.duel.id;scenes++;scene=0}long=Math.max(long,scene);assert.ok(scene<9,'a scene that does not end '+what+m.duel?.kind);if(!m.duel)assert.equal(m.speed,1)
       assert.ok(m.users[0]&&!m.users[0].gk&&m.users[0].team===0&&(!versus||m.users[1].team===1));assert.ok(!(m.duel&&m.trick))
     }
     assert.ok(m.time===0&&!m.duel&&(m.points[0]!==m.points[1]||!m.played),'nobody goes home with a draw '+what+m.points)
   }
-  assert.ok(most<17,'a player jumps '+most);assert.ok(ball<60,'the ball jumps '+ball+' '+where);assert.ok(scenes>60,scenes+' scenes');for(const e of ['duel','shot','pass','lob','trick','tap','take','beaten','save','goal','josh','switch'])assert.ok(count[e]>0,'never '+e)
-  console.log('  '+scenes+' scenes, '+count.goal+' goals, '+(count.trick||0)+' tricks; at most '+most.toFixed(1)+' m/s for a player and '+ball.toFixed(1)+' for the ball '+(ball>32?where:''))
+  // After a press a scene runs three times as fast (RUSH in duel.mjs), and everything in it.
+  assert.ok(most<8*3,'a player jumps '+most);assert.ok(ball<32*3,'the ball jumps '+ball+' '+where);assert.ok(scenes>60,scenes+' scenes');for(const e of ['duel','shot','pass','lob','trick','tap','take','beaten','save','goal','josh','switch'])assert.ok(count[e]>0,'never '+e)
+  console.log('  '+scenes+' scenes, '+count.goal+' goals, '+(count.trick||0)+' tricks, the longest scene '+long.toFixed(1)+' s; at most '+most.toFixed(1)+' m/s for a player and '+ball.toFixed(1)+' for the ball '+(ball>32?where:''))
 }
 {
   // Somebody who puts the phone down: the match goes on without him. The ball never lies about for long, and the computer comes and takes it.

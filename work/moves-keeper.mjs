@@ -8,10 +8,11 @@ import {P,DIM} from './engine/doll/skeleton.mjs'
 import {SIZE as S} from './engine/config.mjs'
 import {giveWay,offBody} from './moves-clear.mjs'
 import {clamp,smooth} from './engine/core/math.mjs'
+import {X} from './match.mjs'
 import {MOVES as SAVE_MOVES,saved} from './moves-saves.mjs'
 
 // All dives go to his left; the other side is the mirror. They run on the clock of p.dive: full stretch at STRETCH, on his feet at DIVE.
-const DIVE=1.3,BLOCK=.85,SET=.36,BEATEN=1.9,STRETCH=.4,TAKE=.3
+const DIVE=1.3,BLOCK=.85,SET=.36,BEATEN=1.9,STRETCH=.4,TAKE=.3,NETTED=.46
 const crouch={px:0,py:-.17,pz:0,pitch:.16,yaw:0,roll:0,sp:.34,sy:0,sr:0,hp:-.35,hy:0,hr:0,aLf:.62,aLo:.62,aLt:0,eL:.85,aRf:.62,aRo:.62,aRt:0,eR:.85,wL:0,wR:0,lLf:.62,lLo:.24,lLt:.2,kL:1.02,fL:.1,lRf:.62,lRo:.24,lRt:.2,kR:1.02,fR:.1}
 // He lands on his side with the arms stretched out, draws his knees up, comes up on a knee and a hand, then to his feet.
 const down=(t,y)=>[
@@ -59,6 +60,18 @@ export const MOVES={...SAVE_MOVES,
   gkSling:{dur:.8,hit:.2,keys:[[0,{py:-.08,pitch:-.12,sp:-.05,sy:-.75,yaw:-.3,aRf:-.6,aRo:1.35,eR:.4,aLf:1.4,aLo:.5,eL:.2,lLf:.6,kL:.35,lRf:-.15,kR:.7,hp:0,hy:.6}],[.1,{pitch:.02,sp:0,sy:-.5,aRf:1.4,aRo:1.1,eR:1.1,lLf:.55,kL:.4}],[.2,{py:-.1,pitch:.2,yaw:.1,sp:.3,sy:.35,hy:0,hp:-.2,aRf:2.5,aRo:.3,eR:.25,aLf:.1,aLo:.8,eL:.8,lLf:.45,kL:.7,lRf:-.55,kR:.5,fR:.6}],[.34,{py:-.12,pitch:.3,sp:.5,sy:.6,aRf:1.1,aRo:-.05,eR:.2,aLf:-.7,lLf:.4,kL:.8,lRf:-.6,kR:.9}],[.8,{py:-.05,pitch:.05,yaw:0,sp:.12,sy:0,aRf:.1,aRo:.3,eR:.5,aLf:.1,aLo:.35,eL:.5,lLf:.2,kL:.4,lRf:.1,kR:.4,fR:.1,hp:-.1}]]},
   // Dropped from the hands and struck on the way down.
   gkPunt:{foot:1,dur:.95,hit:.34,keys:[[0,{py:-.06,sp:.16,aLf:1.05,aRf:1.05,aLo:.1,aRo:.1,eL:.9,eR:.9,lLf:.35,kL:.6,lRf:.1,kR:.5}],[.16,{py:-.05,pitch:-.04,sp:.1,sy:-.3,yaw:-.25,aLf:1.1,aLo:.8,eL:.3,aRf:-.4,aRo:.8,eR:.5,lLf:.35,kL:.35,lRf:-.8,kR:1.6,fR:.6}],[.34,{py:-.02,pitch:-.18,yaw:.05,sp:.25,sy:.15,hp:-.1,lRf:.95,kR:.2,fR:.7,lLf:-.1,kL:.2,aLf:.6,aLo:1.1,aRf:.2,aRo:.9}],[.46,{py:.07,pitch:-.32,yaw:.3,sp:.35,lRf:1.95,kR:.08,fR:.5,lLf:-.25,kL:.15,fL:.7,aLf:-.3,aLo:1.2,aRf:.9}],[.64,{py:-.04,pitch:-.05,lRf:1.1,kR:.8,lLf:0,kL:.4,fL:.1}],[.95,{py:-.05,pitch:.04,yaw:0,sp:.12,sy:0,hp:0,lRf:.15,kR:.4,fR:0,lLf:.1,kL:.35,aLf:.1,aRf:.1,aLo:.35,aRo:.35,eL:.5,eR:.5}]]},
+  // Taken along by a shot. He has the ball in his arms and is doubled over it, arms and legs behind; the net throws him open (at NETTED), he slides down it, sits
+  // there with stars before his eyes and shakes his head.
+  gkSwept:{dur:9,keys:[[0,{px:0,py:-.13,pz:0,pitch:.06,yaw:0,roll:0,sp:.22,sy:0,sr:0,hp:-.1,hy:0,hr:0,aLf:1.25,aRf:1.25,aLo:.05,aRo:.05,aLt:0,aRt:0,eL:.55,eR:.55,lLf:.66,lRf:.66,lLo:.24,lRo:.24,lLt:.2,lRt:.2,kL:1.05,kR:1.05,fL:.1,fR:.1}],
+    [.07,{py:-.12,pitch:-.08,sp:.72,hp:.3,aLf:1.05,aRf:1.05,eL:1,eR:1,lLf:.95,lRf:.7,kL:.6,kR:.75,fL:.4,fR:.5}],
+    [.2,{py:.14,pitch:-.3,yaw:.1,roll:.05,sp:.82,sr:.08,hp:.42,aLf:1.42,aRf:1.36,aLo:.2,aRo:.16,eL:.35,eR:.42,lLf:1.62,lRf:1.34,lLo:.2,lRo:.24,kL:.12,kR:.34,fL:.55,fR:.65}],
+    [.36,{py:.17,pitch:-.36,yaw:.16,sp:.78,hp:.5,lLf:1.5,lRf:1.58,kL:.3,kR:.1}],
+    [NETTED,{py:.1,pitch:-.42,yaw:.1,sp:.1,hp:-.35,aLf:1,aRf:.8,aLo:1.25,aRo:1.35,eL:.3,eR:.25,lLf:1.15,lRf:.85,lLo:.4,lRo:.5,kL:.45,kR:.8,fL:.5,fR:.5}],
+    [NETTED+.12,{py:0,pitch:-.36,sp:-.12,hp:-.6,aLf:.9,aRf:.65,aLo:1.6,aRo:1.7,lLf:1,lRf:.72,kL:.6,kR:1}],
+    [NETTED+.32,{py:-.32,pitch:-.3,yaw:.04,roll:0,sp:.1,sr:0,hp:-.1,aLf:.7,aRf:.5,aLo:1.2,aRo:1.3,eL:.5,eR:.5,lLf:1.2,lRf:1,lLo:.34,lRo:.4,kL:.7,kR:1,fL:.1,fR:.1}],
+    [NETTED+.48,{py:-.56,pitch:-.26,sp:.42,hp:.5,aLf:.2,aRf:.1,aLo:.75,aRo:.85,eL:.35,eR:.35,lLf:1.36,lRf:1.3,lLo:.36,lRo:.42,kL:.4,kR:.62,fL:0,fR:0}],
+    [NETTED+.6,{py:-.545,sp:.36,hp:.4}],[NETTED+.85,{py:-.552,sp:.4,hp:.46,hy:.1}],[NETTED+1.1,{hp:.3,hy:.5,hr:.1}],[NETTED+1.28,{hy:-.5,hr:-.1}],[NETTED+1.46,{hy:.42,hr:.08}],[NETTED+1.62,{hy:-.3,hr:-.05}],
+    [NETTED+1.9,{pitch:-.2,sp:.3,hp:-.05,hy:0,hr:0,aRf:1.9,aRo:.35,eR:2.1,aLf:-.4,aLo:.5,eL:.15}],[NETTED+2.6,{hp:0,hy:.1}],[9,{hp:.05,hy:0}]]},
   // Beaten on his feet: the hands come up too late, he drops on his knees and hangs his head.
   gkBeaten:{dur:BEATEN,keys:[[0,crouch],[.2,{py:-.1,sp:.05,hp:-.3,aLf:1.4,aRf:1.4,aLo:.7,aRo:.7,eL:.6,eR:.6,kL:.7,kR:.7,lLf:.4,lRf:.4}],[.55,{py:-.38,pitch:.05,sp:.2,hp:.1,aLf:.7,aRf:.7,aLo:.5,aRo:.5,eL:.5,eR:.5,lLf:.5,lRf:.35,kL:2.05,kR:2.05,fL:.75,fR:.75,lLo:.15,lRo:.15,lLt:0,lRt:0}],[.8,{py:-.42,sp:.55,hp:.45,aLf:.95,aRf:.95,aLo:.18,aRo:.18,eL:.3,eR:.3}],[1.25,{py:-.42,sp:.6,hp:.5}],[1.55,{py:-.31,pitch:.3,sp:.4,hp:.1,lLf:1.45,kL:1.65,fL:0,aLf:1,eL:.7,lRf:.35,kR:1.9}],[BEATEN,{...UPRIGHT,py:-.06,aLf:.1,aRf:.1,aLo:.2,aRo:.2,eL:.3,eR:.3,sp:.3,hp:.3,fL:0,fR:0}]]},
   // Beaten in a dive: he lies there, props himself up and looks back into the net, a fist into the ground.
@@ -151,6 +164,7 @@ export function choose(game,p,began,actor){
 }
 function decide(game,p,began,actor,m){
   const u=game.duel,b=game.b,T=DIVE-p.dive;m.gripped--
+  if(p.swept)return taken(game,p,m)
   if(u&&u.kind==='shot'&&p.i===u.d){const o=scene(game,p,actor,m,u);if(o!==undefined)return o}
   else if(m.id!==undefined){
     // The scene is over in the middle of a dive or a catch: from here the clip runs so that it ends together with the dive of the match.
@@ -235,6 +249,16 @@ function carry(rig,game,p,m){
   reach(rig,m,p.angle,at.x,at.y,at.z,1);offBody(rig,null,m.kept||=new Float64Array(6))
 }
 const at={x:0,y:0,z:0}
+// A shot has taken him along into the net. He holds on to the ball until the cloth stops them.
+function taken(game,p,m){
+  const b=game.b,t=p.swept;if(m.on!=='swept'){m.on='swept';m.id=undefined;m.tail=null;m.hit=0;m.keep0=0}
+  // The net has them as soon as the ball all but stands. If that takes longer, he stays doubled over it.
+  if(!m.hit&&(-b.x*p.dir>X+.3&&-b.vx*p.dir<5||t>1.2))m.hit=t
+  const e=m.hit?t-m.hit:0,w=m.hit?1-smooth(.02,.16,e):1
+  m.x=b.x/S;m.y=b.y/S;m.z=b.z/S
+  return {clip:'gkSwept',mirror:p.i%2>0,scrub:m.hit?NETTED+e:Math.min(NETTED-.08,t),blend:.06,still:true,hands:null,mood:!m.hit?'shout':e<.5?'ouch':e<1.7?'dizzy':'sad',
+    fix:rig=>{if(w>.01)reach(rig,m,p.angle,m.x,m.y,m.z,w);offBody(rig,null,m.kept||=new Float64Array(6));floor(rig)}}
+}
 function floored(game,p,m,actor){
   const t=BEATEN-p.beaten,lying=DOWNED.has(actor.anim.playing)
   if(m.on!=='beaten'){
@@ -250,15 +274,17 @@ function floored(game,p,m,actor){
 }
 
 // ---- The duel: he waits, reads it, pushes off and is stretched out full length on the beat.
-const PUSH=.62,RISE=.5
+const PUSH=.62,RISE=.5,UP_AGAIN=.97
 function scene(game,p,actor,m,u){
   const beat=u.beat[1],left=beat-u.t
   if(m.id!==u.id){m.id=u.id;m.on='';m.tail=null;m.lost=0;m.k0=0;m.lean=0;m.mood='focus'}
+  // The ball has come back, and he is only just getting up from the ground.
+  if(u.low&&!u.struck&&u.t<UP_AGAIN)return {clip:'gkFloored',mirror:m.mirror,scrub:BEATEN-(UP_AGAIN-u.t)*1.25,blend:.05,still:true,mood:'effort',hands:null,fix:rig=>floor(rig)}
   if(!u.at||left>(u.hand?PUSH:RISE)&&u.done<0)return {clip:'gkWait',scrub:Math.max(0,u.t),blend:.2,ready:0,still:true,mood:u.t>u.beat[0]?'focus':u.t%1<.5?'focus':'calm'}
   const how=saved(u)
   if(!m.on){m.on='scene';m.clip=typeof how.clip==='function'?how.clip(u.at.y):how.clip||(u.hand?byHeight(u.at.y):standing(u.at.y));m.mirror=u.hand?u.hand>0:(u.at.z-p.z)*p.dir>0}
   m.x=u.at.x;m.y=u.at.y;m.z=u.at.z
-  const dive=!!u.hand||!!how.fall,hit=MOVES[m.clip].hit,by=how.by,e=u.done<0?0:u.t-u.done,back=u.done<0?0:e*.22+(e>.12?(e-.12)*.32:0)
+  const dive=!!u.hand||!!how.fall,hit=MOVES[m.clip].hit,by=how.by,e=u.done<0?0:u.t-u.done,lies=u.win?e:Math.min(e,.95),back=u.done<0?0:lies*.22+(lies>.12?(lies-.12)*.32:0) // beaten, he does not begin to get up as long as the scene lasts
   // Nearly there well before the ball is: he hangs in the air and it comes to him.
   const run=dive?PUSH:RISE,t=left>0?hit*(1-Math.pow(Math.max(0,left-.06)/(run-.06),1.5)):hit+back
   // Who presses better is known a moment before the ball is there: the hands arrive, or stay a few centimetres short.

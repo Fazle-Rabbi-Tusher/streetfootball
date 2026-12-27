@@ -489,7 +489,7 @@ export function* lane(root){
   // A rickshaw passes behind the houses now and then: seen down the side lane, over the wall and at the corner.
   const ride=traffic(root,{z:-12.6*k,from:-10*k,to:22*k,secs:11,every:31})
   glass.hidden.push(outer,...small)
-  return {air:AIR,
+  return {fans:folk.map(({x,y,z})=>({x,y,z})),air:AIR,
     night(v){mat.emissiveIntensity=.12+v*1.1;for(const net of nets)net.night(v)},
     animate(game,t){gale.value=game.elapsed;for(const net of nets)net(game,t);ride(game,t)}}
 }

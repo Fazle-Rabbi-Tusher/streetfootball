@@ -38,7 +38,7 @@ export class Trail{
         if(a<.01)discard;
         float heat=clamp(t*1.05-d*.85-strand*.35+.18,0.,1.);
         vec3 c=mix(vec3(1.,.20,.03),vec3(1.,.55,.05),smoothstep(.15,.5,heat));c=mix(c,vec3(1.25,1.12,.80),smoothstep(.55,.9,heat));
-        gl_FragColor=vec4(c,a*(.25+.70*t));
+        gl_FragColor=vec4(c,a*(.25+.70*t)*smoothstep(.35,1.5,far));
         #include <colorspace_fragment>
       }`}))
     // The flash: strokes of different length around a white heart, open in the middle as it grows.

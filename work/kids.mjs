@@ -177,6 +177,8 @@ export class Kid{
     this.wind+=(v/6-this.wind)*(1-Math.exp(-dt*7));this.t+=dt;this.flap.set(this.t,0,0,.12+this.wind)
     this.cloth.step(p[c],p[c+1],p[c+2],dt)
   }
+  /** It is somewhere else all at once: nothing of the last picture swings on. */
+  still(){this.cloth.fresh=true;this.head.reset()}
   /** mood: one of FACES in head.mjs. x, y: where he looks, -1 to 1 (+x is his left). */
   express(mood,dt,x=0,y=0){this.head.express(mood,dt,x,y)}
   // The hour comes to the body with the light of the pitch.

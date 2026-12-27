@@ -50,7 +50,15 @@ In a shot the shooter presses first, for the strike, and the goalkeeper when the
 
 **Shoot.** Anywhere in the other half one press starts the scene of a shot. The nearer you are to the goal, the longer the green. An opponent who stands near the line of the shot throws himself in front of the ball; in the green it goes past him all the same, beside it he blocks it. From your own half Shoot plays the ball long and forward.
 
-**First-time shots and crosses.** Press Shoot while a pass is on its way to you, and he strikes it first time. A lob to a friend within 13 metres of the goal line does it by itself: he meets it in the air, with a volley, a header, a diving header, a bicycle kick, a scissors kick or a scorpion kick. The broken yellow ring shows where it comes down. Both have a somewhat longer green than a shot from the ground, so run down the wing and cross.
+**Straight on.** Whoever wins a duel within eleven metres of the goal he attacks strikes at once: the scene of the shot follows on the one of the duel. Pull the stick back while the move runs, and you keep the ball instead. The computer does the same near your goal, not quite as often (`ONTO` in `duel.mjs`).
+
+**Openings.** Every other shot of a person, and every super shot, begins with one of twelve street moves: a stepover, an elastico, a croqueta or a roulette along the ground, or a move that throws the ball up, and then he takes it out of the air. The bar begins when the move is over. Which moves there are, and when the shot takes over from them, is in `openings.mjs`.
+
+**Second shots.** A save is not always the end, and neither is a man who throws himself in the way. Six times in ten the ball goes up, and the nearest friend strikes it once more, while the goalkeeper is only just getting up; the green is longer then. It can happen twice in a row. After a shot of the computer it is three times in ten, and you have to save it again (`REBOUND`).
+
+**Into the net.** A super shot, and now and then a perfect one, flies straight at the goalkeeper, and he goes with it into the net (`TAKEN`).
+
+**First-time shots and crosses.** Press Shoot while a pass is on its way to you, and he strikes it first time. A lob to a friend within 13 metres of the goal line does it by itself: he meets it in the air, with a volley, a header, a diving header, a bicycle kick, a scissors kick, a scorpion kick, a flying side kick or a flying back-heel. The broken yellow ring shows where it comes down. Both have a somewhat longer green than a shot from the ground, so run down the wing and cross.
 
 **Skill.** With an opponent within 2.7 metres in front of you, you take him on: a scene, in which your timing decides. So does running the ball at the goalkeeper; whoever gets past him finds the goal empty and rolls the ball in. With nobody near you your player shows a street trick on the run. It costs a little stamina and fires your team up, more for a trick with more stars.
 
@@ -62,9 +70,15 @@ In a shot the shooter presses first, for the strike, and the goalkeeper when the
 
 **Skill moves.** Whoever wins a tackle or gets away from one does a street skill move, 36 in all. A perfect press brings one of the great ones: rainbow flick, panna, roulette, sombrero, seal dribble, leapfrog, around the world, a scoop and cartwheel over a sliding boot, or, for the one who goes in, a pickpocket spin, a flick over the shoulder, a scissor steal. A good press brings quick feet such as the elastico, the croqueta, the V-pull or the fake shot, and a lucky one something clumsy. They are dealt like a pack of cards, so the same one never comes twice running. The one who was beaten falls for each of them in his own way, and the better the press that beat him, the longer he is out of the match.
 
-**Shots and saves.** There are fifteen ways to strike the ball: eight from the ground (thunderbolt, banana curl, rabona, outside of the boot, spinning back-heel, no-look shot, chip and flick-up volley) and seven that meet it on its way. The curl really bends, and the chip goes over the goalkeeper. The goalkeeper stretches full length, tips the ball away with his fingertips, kicks it out in the air, does the splits, punches with both fists, takes it safely or kicks it over his own back like a scorpion. A ball he cannot hold goes to a free team-mate after a perfect press.
+**Shots and saves.** There are twenty-one ways to strike the ball: twelve from the ground (thunderbolt, banana curl, rabona, outside of the boot, spinning back-heel, no-look shot, chip, flick-up volley, knuckleball, toe punt, sliding shot and tornado volley) and nine that meet it on its way. The curl really bends, and the chip goes over the goalkeeper. The goalkeeper stretches full length, tips the ball away with his fingertips, kicks it out in the air, does the splits, punches with both fists, takes it safely or kicks it over his own back like a scorpion. A ball he cannot hold goes to a free team-mate after a perfect press.
 
-**The collection.** When a move, a shot or a save of yours was worth it, its name comes up in the lower corner with one to five stars and with how many of the 58 you have done so far. The browser remembers them.
+**The collection.** When a move, a shot or a save of yours was worth it, its name comes up in the lower corner with one to five stars and with how many of the 64 you have done so far. The browser remembers them.
+
+**A shot is a film.** The camera does not stay in one place. A shot is cut together from many views, seven on average for one of your own: the move, the eyes or the boots or the goalkeeper through the net, the strike, the ball on its way, the glove, the net, the joy. There are 68 views in thirteen parts. They are dealt like cards, so no two shots look alike, and one that has no room here is put back. What has to be pressed is never cut up: from about a second before the moment of your press the picture stays, behind your shooter or beside your goalkeeper. Whoever has asked the system for less motion gets three or four calm pictures instead. A new view is one entry in `VIEWS` in `montage.mjs`; the text above it says what it may use.
+
+**Once more.** A goal of yours that was perfect, a super shot or struck out of the air is shown again in one long look, and of those in the green every second. The best three of a match are kept, and when it is over they are shown one after the other from two sides each, the finest last. Only against the computer. A replay (`replay.mjs`) is not a video: it keeps the skeletons and the ball of the scene, so it can be seen from anywhere.
+
+**Nobody has to wait.** After the press of a shot another press runs on to the end of it. A press also ends a replay, a celebration, the computer's celebration and the film of the best goals. Online nothing is cut short, because there are two who watch.
 
 **What a perfect press is worth.** It fills the energy of the whole team. Whoever wins a tackle with one is about a sixth faster with the ball for 2.2 seconds, 3 seconds with the second perfect press in a row and 4 from the third on: he has a brush stroke at his heels and a golden energy bar. The ball draws a golden ribbon behind it, and the people round the pitch jump up.
 
@@ -167,7 +181,8 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | File | What to change |
 | --- | --- |
 | match.mjs | What each button does, movement, touches, passes, lobs, the flame, goalkeepers and the computer's play. The distances and times are at the top |
-| duel.mjs, bar.mjs | The scenes: the timing windows, how long the green is, how well the computer presses, how they run and end; how the ball rolls along the bar, another way every time |
+| duel.mjs, bar.mjs | The scenes: the timing windows, how long the green is, how well the computer presses, how they run and end, what follows on them; how the ball rolls along the bar, another way every time |
+| openings.mjs | The street moves that a shot can begin with |
 | skills.mjs, footwork.mjs, poses.mjs | The skill moves: which there are and which one comes next; where the feet go; poses that several of them share |
 | moves-air.mjs, moves-basic.mjs, moves-flair.mjs, moves-ground.mjs, moves-quick.mjs, moves-slide.mjs, moves-steal.mjs, moves-floor.mjs, moves-grab.mjs, moves-falls.mjs | The 36 moves themselves, and how the beaten one falls |
 | moves-shots.mjs, moves-leaps.mjs, moves-saves.mjs | The ways to shoot from the ground, to strike a ball on its way, and to save |
@@ -183,7 +198,9 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | menu.mjs | Title lettering and the sounds of the match: short recordings from `assets/sounds/`, with a synthesized version of each as a spare |
 | lang.mjs | English and Bangla: the word list, Bengali digits, player names in Bangla |
 | shouts.mjs | Bangla shouts for the bubbles over the players |
-| view.mjs, director.mjs, camera.mjs | What is drawn each frame; the cameras of the scenes and celebrations; the Live camera |
+| view.mjs, director.mjs, camera.mjs | What is drawn each frame; the cameras of the duels and celebrations; the Live camera |
+| montage.mjs | How a shot is filmed: all the views, and how they are cut together |
+| replay.mjs, reel.mjs | A goal once more; the film of the best three |
 | worlds.mjs | Which pitch is which, its light and its lens |
 | paint.mjs, sky.mjs | The painted light; day and night, the sky, lamps, birds and tree shade |
 | lane.mjs, lane-art.mjs | Old Dhaka: the street; its painted house fronts and signs |
@@ -191,7 +208,7 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | field.mjs, field-art.mjs, meadow.mjs | Para Field, its paintings and the grass |
 | nature.mjs, folk.mjs, life.mjs, scenery.mjs, murals.mjs | Trees and plants; spectators and how they move; stalls, rickshaws and other things; painted ornaments |
 | table.mjs, engine/render/ | The Workbench, and the renderer |
-| goals.mjs, football.mjs, ground.mjs, trail.mjs | Bamboo goals and nets, the ball, dust and footprints, the trail of a perfect shot or move, the flames of a super shot |
+| goals.mjs, football.mjs, ground.mjs, trail.mjs, burst.mjs | Bamboo goals and nets, the ball, dust and footprints, the trail of a perfect shot or move, the flames of a super shot, the rings behind a hard one |
 | cast.mjs, stature.mjs | Who plays: names, faces, builds, hair and clothes of the 25 kids; how a body of another size does the same moves |
 | kids.mjs, kid-kit.mjs, bodies.mjs, head.mjs, hair.mjs, hair-*.mjs | The players: bodies and clothes, faces, hair and what is worn on it |
 | actor.mjs, moves-*.mjs, engine/doll/ | How the players move |

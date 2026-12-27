@@ -172,21 +172,22 @@ function shoot(game,p,actor,u){
   // The clock hangs at the strike as long as the other side has not pressed: so does he, a hair before the ball is gone.
   const t=u.struck?u.t:Math.min(u.t,.995),walk=t<COMES&&(!m.shot.leap||t<.14),s=m.shot
   // He turns to where the shot wants him in his last steps, also when that is with his back to the goal.
-  m.yaw=round(p.angle,Math.atan2(u.nx,u.nz))+m.off*(1-smooth(0,TURNS,t-u.from))
+  m.yaw=round(p.angle,Math.atan2(u.nx,u.nz))+m.off*(1-smooth(0,TURNS,t-(u.pre?u.pre.to:u.from)))
   return {clip:s.clip,mirror:m.side<0,scrub:t,blend:.18,yaw:m.yaw+spun(s,t)*m.side,still:!walk,walk,mood:t>.5&&s.mood||STRIKES(t),fix:r=>feet(r,actor,s.clip,t,u,s)}
 }
 function react(game,p,actor,u){
   const s=shot(u),m=actor.duel&&actor.duel.id===u.id?actor.duel:actor.duel={id:u.id,side:foot(u),yaw:0,ball:{x:0,y:0,z:0},shot:s,at:null}
-  const clip=REACT[s.floor||''][u.win],t=(u.t-u.done)*1.05;m.clip=clip;m.face=Math.atan2(u.nx,u.nz)+spun(s,9)*m.side;m.yaw=round(p.angle,m.face)
-  // One who was still on the run when he struck it walks on.
+  const clip=REACT[s.floor||''][u.win],t=u.again?Math.min(u.t-u.done,.1):(u.t-u.done)*1.05;m.clip=clip;m.face=Math.atan2(u.nx,u.nz)+spun(s,9)*m.side;m.yaw=round(p.angle,m.face)
+  // One who was still on the run when he struck it walks on. While the ball is still in play he waits for it with bent knees.
   const walk=m.walk||=!s.floor&&Math.hypot(p.vx,p.vz)>.25
-  return {clip,mirror:m.side<0,scrub:t,blend:.16,yaw:m.yaw,still:!walk,walk,mood:WATCH[clip](t),fix:r=>{if(!walk)feet(r,actor,clip,t,u);if(SADLY.has(clip))clutch(r,grip(t))}}
+  return {clip,mirror:m.side<0,scrub:t,blend:.16,yaw:m.yaw,still:!walk,walk,mood:u.again?'shout':WATCH[clip](t),fix:r=>{if(!walk)feet(r,actor,clip,t,u);if(SADLY.has(clip))clutch(r,grip(t))}}
 }
 
 // The rigs of the two in the duel of a match: each keeps his hands out of the other.
 const PAIR=new WeakMap()
 export function choose(game,p,began,actor){
-  const u=game.duel||(game.trick?.a===p.i?game.trick:null),S=SIZE,role=u&&u.kind!=='shot'?p.i===u.a?0:p.i===u.d?1:-1:-1
+  // A shooter who shows a move before he strikes does it as on the run.
+  const w=game.duel,u=w?.pre&&!w.pre.over&&p.i===w.a?w.pre:w||(game.trick?.a===p.i?game.trick:null),S=SIZE,role=u&&u.kind!=='shot'?p.i===u.a?0:p.i===u.d?1:-1:-1
   if(u&&u.kind==='shot'&&p.i===u.a){const o=shoot(game,p,actor,u);if(o!==undefined)return o}
   if(role<0)return after(game,p,began,actor)
   let m=actor.duel;if(!m||m.id!==u.id)m=actor.duel={id:u.id,side:flipped(u)?-1:1,yaw:0,ball:{x:0,y:0,z:0}}

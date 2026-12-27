@@ -1,15 +1,14 @@
 // The camera. In play it follows the ball with the view the player chose. In a duel it cuts in low and close, always from the
-// side of the person who plays: over the shoulder of his shooter, close in front of his goalkeeper. It sees the match, never changes it.
+// side of the person who plays. A shot is a montage of many views: which ones, says montage.mjs. It sees the match, never changes it.
 import * as T from 'three'
 import {clamp,X,Z,K,MOUTH} from './match.mjs'
 import {LiveCamera} from './camera.mjs'
 import {skill,flipped} from './skills.mjs'
-import {shot as strikeOf} from './moves-shots.mjs'
+import {Montage} from './montage.mjs'
 
 const {sin,cos,abs,sign,hypot,exp,min,max}=Math
 const ease=(a,b,v)=>{const k=clamp((v-a)/(b-a),0,1);return k*k*(3-2*k)},mix=(a,b,k)=>a+(b-a)*k
 const IN=.17,OUT=.5,NONE={} // seconds from the play into a scene, and back; and a move that has no wishes for the camera
-const AFTER=.3,LANDED=.46 // so many seconds after the strike the camera leaves the player's own shooter and goes to the goal; and when he struck it in the air
 // How the celebrations are filmed: from how far, from how high, how high the camera looks, and how many metres of the pitch are seen across an upright screen.
 // Those in ALL are about everybody who takes part.
 const PARTY={knee:[4.6,.95,.92,2],flip:[5,1.05,1.2],wheel:[5.4,1.05,1.05,2.7],snake:[4.9,1.15,1.05,2],drum:[5,1.35,1,2.1],kite:[4.8,1,1.12],boat:[5,1.35,.72,2.8],rickshaw:[5.6,1.35,.95,2.4],listen:[4.5,1.05,1.08,2.1],spin:[4.8,.95,1.15],huddle:[4.7,1.5,1,1.95],photo:[4.6,1.15,.95,2.35]},ALL=['boat','rickshaw','huddle','photo']
@@ -17,7 +16,7 @@ const PARTY={knee:[4.6,.95,.92,2],flip:[5,1.05,1.2],wheel:[5.4,1.05,1.05,2.7],sn
 export const roomy=()=>({x:X+1.05,far:Z+.2,near:Z+1.5})
 export class Director{
   constructor(stage){
-    this.stage=stage;this.camera=stage.camera;this.live=new LiveCamera();this.look=new T.Vector3()
+    this.stage=stage;this.camera=stage.camera;this.live=new LiveCamera();this.look=new T.Vector3();this.eye=new T.Vector3()
     // Where the picture of a celebration is free of buttons: 1 on the right, -1 on the left, 0 everywhere. Set by main.mjs.
     this.free=0
     // What the scene wants (at, to: from where and to where it looks), and the last thing it wanted, to leave from.
@@ -25,12 +24,18 @@ export class Director{
     this.calm=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
     // boards: {x,z,h}, where the pitch has some round it (view.mjs): how far out they stand and how high they are.
     // room: see above. A pitch with walls near the lines has its own.
-    this.boards=null;this.room=roomy();this.reset()
+    // fans: [{x,y,z}], where people watch from. head(i,out): the middle of somebody's head. Both from view.mjs.
+    this.boards=null;this.room=roomy();this.fans=null;this.head=null;this.montage=new Montage(this);
+    // hear(what,...): 'cut' when the picture changes in the middle of a scene, 'hit' (power,x,y,z) when a shot is struck. Two listeners, set by view.mjs and by main.mjs.
+    this.told=[];this.two=null
+    // Where the black bands of a scene leave room for two pictures: three parts of the height, from the top. Set by main.mjs.
+    this.bands=()=>[0,.5,1];this.reset()
   }
   reset(){
     this.cx=this.cz=this.pan=this.focusGoal=this.street=this.lift=0;this.zoom=1;this.star=null;this.cut=true;this.blend=0;this.live.reset()
-    this.scene=null;this.k=0;this.trauma=0;this.punch=0;this.lines=0;this.clock=0
+    this.scene=this.rerun=this.two=null;this.jump=false;this.k=0;this.trauma=0;this.punch=0;this.kick=0;this.lines=0;this.hit=0;this.mark=null;this.clock=0
   }
+  tell(...a){for(const f of this.told)f(...a)}
   /** Called once a frame, after everybody has moved. wide: 3 Live, 2 Street, 0 Follow, 1 Wide. */
   update(dt,t,game,wide){
     this.play(dt,game,wide)
@@ -41,18 +46,26 @@ export class Director{
     }
     // Picture tools may park the camera: hold={at:[x,y,z],look:[x,y,z],fov}.
     if(h){c.position.set(...h.at);L.set(...h.look);this.lens(h.fov||30);roll=0}
-    this.trauma=max(0,this.trauma-dt*2.1);this.punch*=exp(-dt*9);this.lines*=exp(-dt*(this.scene?.u.done>0?3:5))
+    this.trauma=max(0,this.trauma-dt*2.1);this.punch*=exp(-dt*9);this.lines*=exp(-dt*(this.scene?.u.done>0?3:5));this.kick*=exp(-dt*13)
     const e=this.trauma*this.trauma*(this.calm?.25:1),q=i=>sin(this.clock*(31+i*7.3)+i*2.1)*sin(this.clock*(17+i*3.1)+i)
     c.position.x+=q(1)*e*.16;c.position.y+=q(2)*e*.12
-    if(this.punch>.002&&!h)this.lens(c.fov*(1-this.punch*.16))
+    if((this.punch>.002||this.kick>.002)&&!h)this.lens(c.fov*(1-this.punch*.16-this.kick*.07))
     c.lookAt(L.x+q(3)*e*.12,L.y+q(4)*e*.1,L.z);if(roll||e)c.rotateZ(roll+q(5)*e*.025);c.updateMatrixWorld()
+    // Two faces, one over the other (see montage.mjs).
+    const two=this.k>=1&&!h&&this.two;s.pair?.(two?two[0]:null,two?two[1]:null,this.fov,this.bands())
+    // Speed lines run together where a shot is struck, for as long as that is seen, and else in the middle.
+    this.hit=max(0,this.hit-dt);const m=s.middle;if(m){if(this.mark){const v=this.eye.copy(this.mark).project(c);m.set(clamp(.5+v.x/2,.1,.9),clamp(.5+v.y/2,.1,.9))}else m.set(.5,.5)}
     // The lens is sharp where the ball is, in a scene where the scene wants it.
-    const b=game.b,far=hypot(b.x-c.position.x,b.y-c.position.y,b.z-c.position.z),want=this.scene?mix(far,this.sharpAt,this.k):far
+    const b=game.b,far=hypot(b.x-c.position.x,b.y-c.position.y,b.z-c.position.z),want=this.scene||this.rerun?mix(far,this.sharpAt,this.k):far
     if(h)this.sharp=c.position.distanceTo(L)
-    else this.sharp=this.sharp&&dt&&!this.scene?this.sharp+(want-this.sharp)*(1-exp(-dt*6)):want;s.focus=this.sharp
+    else this.sharp=this.sharp&&dt&&!this.scene&&!this.rerun?this.sharp+(want-this.sharp)*(1-exp(-dt*6)):want;s.focus=this.sharp
   }
   /** The lens in a scene: softer behind, darker at the edges, a little less colour, and it opens where they are in the shade, more than in the play. Called after the pitch has set its own. */
-  lensed(s){const k=this.k;s.aperture+=k*(this.soft-s.aperture);s.vignette+=.5*k;s.sat*=1-.1*k;s.open=1+(s.open-1)*(.3+.7*k);s.lines=this.calm?0:this.lines}
+  lensed(s){const k=this.k;s.aperture+=k*(this.soft-s.aperture);s.vignette+=.5*k;s.sat*=1-.1*k;s.open=1+(s.open-1)*(.3+.7*k);s.lines=this.calm?0:this.lines;s.hit=this.calm||this.hit<=0?0:this.hit>this.dark?-1:1}
+  /** A shot has been struck at (x,y,z). power: 0 a poor one, 1 good, 2 perfect, 3 a super shot. The picture is that of a comic for so many seconds; the first of them, for the best, the wrong way round. */
+  impact(power,x,y,z){
+    this.hit=[0,.05,.085,.13][power];this.dark=power>1?this.hit-.034:9;this.mark=power?new T.Vector3(x,y,z):null;this.lines=max(this.lines,[.2,.6,.9,1][power]);this.punch=max(this.punch,.2+.2*power);this.shake(.2+.17*power);this.tell('hit',power,x,y,z)
+  }
   /** Hits and strikes are felt in the camera. */
   flash(e,p,b,game){
     const near=game.duel?1.6:1
@@ -63,15 +76,20 @@ export class Director{
 
   // ---- Scenes. Returns whether one is on (or still fading out).
   film(dt,game){
-    const u=game.duel,s=this.scene,star=game.phase==='goal'&&this.star
+    const u=game.duel,s=this.scene,star=game.phase==='goal'&&this.star;this.two=null
+    // A goal is shown once more. Then it cuts to whoever celebrates.
+    if(this.rerun){this.montage.again(this.rerun,dt,this.camera.aspect);this.scene=null;this.k=1;this.jump=true;return true}
+    if(this.jump){this.jump=false;this.k=star?1:0}
     if(star&&!u)return this.party(dt,star,game)
     if(u&&(!s||s.u.id!==u.id))this.open(u,game)
     else if(u)this.scene.u=u
     if(!this.scene)return false
     // It leaves the scene only once that is decided, and a goal not before the ball is in the net.
-    const last=!u||u.done>=0&&u.out!=='goal'&&u.t>u.end-OUT&&game.phase!=='goal',from=this.scene,turned=from.back!==last
+    const last=!u||u.done>=0&&u.out!=='goal'&&!u.again&&!u.then&&u.t>u.end-OUT&&game.phase!=='goal',from=this.scene,turned=from.back!==last
     this.k=clamp(this.k+(last?-dt/OUT:dt/IN),0,1);from.back=last
     if(u)this.frame(u,game,dt)
+    // The montage of a shot begins with a cut.
+    if(u?.kind==='shot'&&turned&&!last&&!this.calm)this.k=1
     // Seen from the far side, the way there and the way back would lead right through the two: there it cuts.
     if(turned&&!from.star&&this.through(from.u,game))this.k=last?0:1
     if(!u&&!this.k)this.scene=null
@@ -93,7 +111,7 @@ export class Director{
     s.far+=(far-s.far)*e;s.high+=(high-s.high)*e;s.look+=(look-s.look)*e;s.free+=(this.free-s.free)*e
     let x=p.x,z=p.z;if(ALL.includes(kind)){let n=1;for(const q of game.players)if(q.part>3&&hypot(q.x-p.x,q.z-p.z)<4.5){x+=q.x;z+=q.z;n++}x/=n;z/=n}
     const f=1-exp(-dt*(kind==='wheel'?11:kind==='rickshaw'?7:5));s.x+=(x-s.x)*f;s.z+=(z-s.z)*f
-    this.k=clamp(this.k+dt/.45,0,1)
+    this.k=clamp(this.k+dt/.3,0,1)
     // Near a line it goes round to the side of him rather than leave the pitch, look through the goal or come too close.
     const r=s.far,edge=min(X-.2,this.room.x-.1),want=front*.8+s.side*(-.4+.8*(1-exp(-.55*s.t)))*(kind==='huddle'?.3:1);let best=want,least=Infinity
     for(let i=0;i<34;i++){
@@ -117,13 +135,12 @@ export class Director{
    * and on the way back to the play until he is no longer in front of it. Nobody at all stands right before the lens, whatever it looks at.
    */
   blocks(p,i){
-    const s=this.scene,c=this.camera.position;if(s&&(s.star?p===s.star||p.part>3&&p.part!==17:i===s.u.d||i===s.u.a&&!(s.u.kind==='shot'&&s.part>0)))return false
+    const s=this.scene,c=this.camera.position;if(this.rerun)return this.montage.hides(p,i,c,this.to);if(s&&(s.star?p===s.star||p.part>3&&p.part!==17:i===s.u.d||i===s.u.a))return false
+    if(s&&!s.star&&s.u.kind==='shot'&&this.k>=.5)return this.montage.hides(p,i,c,this.to)
     if(!s||this.k<.5&&(s.star||!s.back||!this.k))return c.y<(s?.star?3:2.2)&&hypot(p.x-c.x,p.z-c.z)<(s?.star?3:2)
-    // The man who throws himself in the way of a shot belongs to the picture as long as it is about the shooter.
-    if(!s.star&&i===s.u.man&&!s.part)return false
     if(s.gone?.has(i)&&this.k>=.5)return true
     // A tackle is between two. Whoever is as near as that would only crowd the picture.
-    if(!s.star&&this.k>=.5&&s.u.kind!=='shot'&&hypot(p.x-s.cx,p.z-s.cz)<2.1){(s.gone||=new Set()).add(i);return true}
+    if(!s.star&&this.k>=.5&&hypot(p.x-s.cx,p.z-s.cz)<2.1){(s.gone||=new Set()).add(i);return true}
     const dx=this.to.x-c.x,dz=this.to.z-c.z,k=((p.x-c.x)*dx+(p.z-c.z)*dz)/(dx*dx+dz*dz)
     const off=hypot(p.x-c.x-dx*k,p.z-c.z-dz*k),far=hypot(dx,dz)
     // The higher the camera is again, the more it looks over his head.
@@ -140,19 +157,18 @@ export class Director{
   // Works out where the camera wants to be at this moment of the duel.
   frame(u,game,dt){
     const s=this.scene,a=game.players[u.a],d=game.players[u.d],b=game.b,me=u.human[0]&&(!u.human[1]||a.team===game.side)?0:1
-    // It stays behind a shooter of mine until the ball is well on its way, so that the strike and the bend of the ball are seen, and altogether when somebody
-    // is in the way of it.
-    const part=u.block?0:u.done>0?2:u.kind==='shot'?me?u.cut:+(u.t>u.beat[0]+(this.aloft(u)?LANDED:AFTER)):0,cut=part!==s.part;s.part=part;if(cut)s.gone=null
-    this.soft=.4
     // A narrow picture sees less to the sides, so the camera stands further away; on an upright phone no further than the two of them need.
-    const see=this.camera.aspect,wide=see<1?1.12/see:max(1,1.5/see)
-    // A goalkeeper at full stretch is wider than two who stand face to face.
-    if(u.kind==='shot')this.shot(u,game,a,d,b,me,part,cut,see<1&&part?wide*1.16:wide,dt)
-    else this.tackle(u,a,d,b,me,part,cut,wide,dt)
-    // Never through the ground, the wall behind or the stands in front.
-    const p=this.at,r=this.room;p.x=clamp(p.x,-r.x,r.x);p.z=clamp(p.z,-r.far,r.near);p.y=max(.22,p.y);this.over()
-    // Sharp is what the scene is about: the two at the ball, then the one who wins it; the shooter, then the glove and the ball, or the player's own goalkeeper.
-    const q=u.kind!=='shot'?part<2?this.to:u.win?d:a:part===0?a:me?d:this.to;this.sharpAt=hypot(p.x-q.x,p.y-.8,p.z-q.z)
+    const see=this.camera.aspect,wide=see<1?1.12/see:max(1,1.5/see),p=this.at,r=this.room
+    if(u.kind==='shot'){
+      if(this.montage.frame(u,game,a,d,me,wide,dt)){s.gone=null;s.part++;if(!this.calm)this.kick=1;if(this.montage.part!=='hit')this.mark=null;this.tell('cut',this.montage.part)}
+      // Never through the ground, the wall behind or the stands in front. Behind a goal there is room for a view that is meant to be there.
+      const deep=this.montage.view.deep,x=deep?X+2.4:r.x;p.x=clamp(p.x,-x,x);p.z=clamp(p.z,-r.far,r.near);p.y=max(.2,p.y);if(!deep)this.over();return
+    }
+    const part=u.done>0?2:0,cut=part!==s.part;s.part=part;if(cut)s.gone=null
+    this.soft=.4;this.tackle(u,a,d,b,me,part,cut,wide,dt)
+    p.x=clamp(p.x,-r.x,r.x);p.z=clamp(p.z,-r.far,r.near);p.y=max(.22,p.y);this.over()
+    // Sharp is what the scene is about: the two at the ball, then the one who wins it.
+    const q=part<2?this.to:u.win?d:a;this.sharpAt=hypot(p.x-q.x,p.y-.8,p.z-q.z)
   }
   /** How far outside of its room the camera would be at this place, in metres. */
   outside(x,z){const r=this.room;return max(0,abs(x)-r.x)+max(0,-r.far-z)+max(0,z-r.near)}
@@ -221,48 +237,6 @@ export class Director{
     const air=max(0,b.y-1.15);s.hi+=(air-s.hi)*(1-exp(-dt*(air>s.hi?12:4)));const lift=max(up*.64,s.hi*.42)
     const go=ease(0,1.5,t),far=(cam.far??mix(3.75,4.2,go))*wide*(1+lift*.42),way=this.past(s.cx,s.cz,s.way+s.turn*mix(cam.from??.12,cam.to??.8,go),far,cut,dt)
     this.at.set(s.cx+sin(way)*far,mix(cam.low??.5,.78,go),s.cz+cos(way)*far);this.to.set(s.cx,mix(.84,.9,go)+lift,s.cz);this.fov=37;this.roll=-.045*s.turn*(1-go*.6)
-  }
-  /** Whether he strikes the ball in the air, higher than his hips. */
-  aloft(u){return u.leap&&strikeOf(u).leap>0}
-  shot(u,game,a,d,b,me,part,cut,wide,dt){
-    const s=this.scene,gx=a.dir*X,high=this.aloft(u) // the goal he shoots at
-    if(part===0){
-      let ux=gx-a.x,uz=-a.z*.8;const l=hypot(ux,uz)||1;ux/=l;uz/=l
-      if(cut){const nx=-uz,nz=ux;s.sx=sign(nx*(s.px-a.x)+nz*(s.pz-a.z))||1;s.sx*=this.side(a.x,a.z,nx*s.sx*2.4,nz*s.sx*2.4);s.cx=a.x;s.cz=a.z}
-      const f=1-exp(-dt*9),nx=-uz*s.sx,nz=ux*s.sx,go=clamp((u.t-u.from)/(u.beat[0]-u.from||1),0,1.2);s.cx+=(a.x-s.cx)*f;s.cz+=(a.z-s.cz)*f
-      if(me===0&&high){
-        // Up in the air: half from behind and from below, so that the whole leap is seen and the goal beyond it. Then down with him.
-        const fall=ease(.02,.36,u.t-u.beat[0]),back=(mix(4.3,3.5,go)+.35*fall)*wide;this.at.set(s.cx+(nx*.8-ux*.6)*back,mix(.95,.5,go),s.cz+(nz*.8-uz*.6)*back)
-        this.to.set(s.cx+ux*.45,mix(mix(1.05,1.28,go),strikeOf(u).floor?.5:.95,fall),s.cz+uz*.45);this.soft=.2-.1*fall;this.fov=40;this.roll=-.06*s.sx*go
-      }else if(me===0){
-        // Behind his own shooter, low, with the goal in front of him.
-        const back=mix(3.5,2.8,go)*wide;this.at.set(s.cx-ux*back+nx*1.2,mix(1.45,1.08,go),s.cz-uz*back+nz*1.2);this.to.set(s.cx+ux*2.6,.75,s.cz+uz*2.6);this.soft=.13;this.fov=41;this.roll=-.03*s.sx
-      }else{
-        // The other one winds up: from the front, from below. So near to the goal that there is no room in front of him, from the side: that of the nearer post.
-        // The same when it would look from beside the goal through its net.
-        if(cut){const x=a.x+ux*3.65*wide-uz*s.sx*1.5,z=a.z+uz*3.65*wide+ux*s.sx*1.5;s.flank=abs(a.x+(ux*3.65-uz*s.sx*1.5)*wide)>this.room.x+.3||abs(z)>MOUTH-.3&&this.behind(x,z,a.x,a.z)>.3?sign(a.z)||s.sx:0}
-        const front=mix(4.3,3.65,go)*wide,out=min(2.3*wide,max(.3,this.room.x-abs(s.cx)))
-        if(s.flank){const l=s.flank*Math.sqrt(max(1,front*front-out*out)),r=hypot(out,l),way=this.past(s.cx,s.cz,Math.atan2(a.dir*out,l),r,cut,dt);this.at.set(s.cx+sin(way)*r,mix(.6,.38,go),s.cz+cos(way)*r)}
-        else this.at.set(s.cx+ux*front+nx*1.5,mix(.6,.38,go),s.cz+uz*front+nz*1.5)
-        this.to.set(s.cx,high?1.15:.95,s.cz);this.fov=high?41:36;this.roll=.06*(s.flank?-s.flank*a.dir:s.sx)
-      }
-      return
-    }
-    const m=u.at||{x:gx-a.dir*.5,y:.9,z:clamp(b.z+(b.vx?(gx-b.x)/b.vx*b.vz:0),-1.9,1.9)}
-    if(cut&&part===1){s.sx=sign(m.z)||1;s.t0=u.t}
-    const go=clamp((u.t-(s.t0||0))/1.1,0,1.4)
-    if(me===1){
-      // From in front of the post he dives to: his face, the gloves and the ball that comes in between, the net behind him.
-      this.at.set(gx-a.dir*mix(3.1,2.6,go)*wide,mix(.92,.7,go),m.z+s.sx*mix(2,1.6,go));this.to.set(mix(m.x,d.x,.5),mix(.85,m.y,.45),mix(m.z,d.z,.45));this.fov=43;
-      // Down to the ground with him, when it is over: with the ball in his arms, or with an eye on the net behind him.
-      const down=u.done>0?ease(.04,.42,u.t-u.done):0,held=max(u.win?.42:.62,(this.top?this.top(u.d):0)-.98);this.to.x=mix(this.to.x,d.x,down*.7);this.to.y=mix(this.to.y,held,down);this.to.z=mix(this.to.z,d.z,down*(u.win?.85:.4));this.roll=.05*s.sx*a.dir;this.soft=.26
-      // While he stands it keeps further away from him, so that his head is in the picture.
-      const need=mix(2.4,3.35,ease(1.1,1.75,this.top?this.top(u.d):1.9))*wide;s.need=s.need?s.need+(need-s.need)*(1-exp(-dt*6)):need
-      const dx=this.at.x-d.x,dz=this.at.z-d.z,l=hypot(dx,dz)||1,back=max(0,s.need/l-1);this.at.x+=dx*back;this.at.z+=dz*back
-    }else{
-      // After the ball: it flies away from the lens to the glove, the net behind it.
-      const back=mix(5,3.9,go)*wide;this.at.set(m.x-a.dir*back,mix(.95,.7,go),mix(m.z,0,.35)-s.sx*1.15);this.to.set(m.x,mix(.8,m.y,.45),mix(m.z,d.z,.45));this.fov=36;this.roll=.04*s.sx*a.dir
-    }
   }
 
   // ---- The view of the running match.

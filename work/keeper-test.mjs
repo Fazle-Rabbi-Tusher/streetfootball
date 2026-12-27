@@ -20,9 +20,9 @@ try{
   page.on('pageerror',e=>errors.push(e.message))
   await page.goto(new URL('test.html',import.meta.url).href)
   await page.click('#play');await page.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:40000})
-  await hold(page);await page.waitForTimeout(700)
+  await hold(page);await page.waitForFunction(()=>!document.querySelector('#keeperHint').hidden,null,{timeout:4000})
   let s=await state(page)
-  assert.ok(s.own&&s.hands);assert.match(s.hint,/Goalkeeper:  A  Throw  •  S  Put it down  •  Q  Long kick/)
+  assert.ok(s.own&&s.hands,'in his hands: '+JSON.stringify(s));assert.match(s.hint,/Goalkeeper:  A  Throw  •  S  Put it down  •  Q  Long kick/)
   assert.equal(await page.textContent('#passLabel'),'Throw');assert.equal(await page.textContent('#kickLabel'),'Drop')
   // The picture can take a while, and he only waits four seconds: so he is given the ball afresh.
   await page.screenshot({path:'snapshots/keeper-hold.jpg',type:'jpeg',quality:82});await hold(page);await page.waitForTimeout(300)

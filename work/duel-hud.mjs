@@ -1,7 +1,7 @@
 // What the player sees of a duel, on top of the close-up: two black bands, and in the lower one a single bar. A football rolls along it, over
 // the marks 3, 2 and 1 and into the green, where a flag says what to press. He stops it there. It is his own timing only: nothing here ever
 // shows what the other one does, just what came of it. game.duel (duel.mjs) is the only source: every picture follows from its clock.
-import {GOOD,PERFECT,POOR,grade,left,solo} from './duel.mjs'
+import {GOOD,PERFECT,POOR,grade,left,solo,showy} from './duel.mjs'
 import {bar,field} from './bar.mjs'
 import {skill} from './skills.mjs'
 import {SHOTS} from './moves-shots.mjs'
@@ -17,8 +17,10 @@ export function outcome(u,me){
   const won=u.win===me,shot=u.kind==='shot'
   return [u.out==='block'?'Blocked!':shot?me?won?'Saved!#mine':'Goal!':won?'Goal!':'Saved!#theirs':me?won?'Won the ball!':'Got past you!':won?'Skipped past!':'Lost the ball!',won]
 }
+/** What a strike sounds like, for each power: a word of a comic. Good, perfect, and the big shot. */
+const NOISE={en:[[],['Thwack!','Whack!','Thump!'],['Boom!','Dhishum!','Pow!','Wham!'],['Kaboom!','Dhishum!']],bn:[[],['ঠাস!','ধাপ!'],['ঢিশুম!','ধুম!','ধাম!'],['গুড়ুম!','ধুড়ুম!']]}
 /** What the scene is about, for this side. It stands in the upper band until the ball rolls. */
-export const heading=(u,me)=>u.kind==='shot'?u.hot?me?'Super shot! Save it!':'Super shot!':me?'Save it!':'Shoot!':me?'Win the ball!':'Get past!'
+export const heading=(u,me)=>u.kind==='shot'?u.hot?me?'Super shot! Save it!':'Super shot!':u.rebound?me?'Save it again!':'Rebound!':me?'Save it!':'Shoot!':me?'Win the ball!':'Get past!'
 /** What a perfect press has earned, or that he was lucky, or ''. */
 export function reward(u,me){
   if(u.win!==me)return ''
@@ -38,14 +40,14 @@ export class DuelHud{
     this.tall=h>w;this.bar=this.tall?h*.1:Math.max(38,h*.088)
     const room=w-2*Math.max(this.safe[1],this.safe[3]),H=this.H=Math.round(this.tall?clamp(w*.085,28,44):clamp(h*.064,25,48))
     this.L=Math.round(Math.min(room-H*2.2,this.tall?w*.84:clamp(w*.56,320,820)));this.low=H*2.75+this.safe[2]
-    this.x=(w-this.L)/2;this.y=h-this.safe[2]-H*.95;this.made.clear();this.edge=null
+    this.bands=[(this.bar-10)/h,(this.bar+h-this.low)/2/h,(h-this.low+10)/h];this.x=(w-this.L)/2;this.y=h-this.safe[2]-H*.95;this.made.clear();this.edge=null
   }
   /** What a duel shows can be drawn before there is one: a piece with every call of warm(). So the first duel does not stand still for it. */
   prepare(){
     const word=(text,size,color,tilt)=>()=>this.word(t(text),size,color,tilt)
-    this.todo=[()=>this.strip(),()=>this.rail(),()=>this.ball(),()=>this.flag(false),()=>this.flag(true),...[3,2,1].flatMap(n=>[()=>this.digit(n,false),()=>this.digit(n,true)]),
-      ...[0,.1,-.2,.2,null].map(e=>{const [text,color]=verdict(e,1);return word(text,this.H*1.1,color,-.05)}),
-      ...[[{kind:'shot'},0],[{kind:'shot'},1],[{kind:'tackle'},0],[{kind:'tackle'},1],[{kind:'shot',hot:true},0]].map(([u,me])=>word(heading(u,me),this.title0,u.hot?C.sun:C.paper,-.02)),word('Blocked!',this.loud,C.red,-.03),
+    this.todo=[()=>this.strip(),...NOISE[lang()==='bn'?'bn':'en'].flatMap((l,i)=>l.map(text=>()=>this.noisy(text,i))),()=>this.rail(),()=>this.ball(),()=>this.flag(false),()=>this.flag(true),...[3,2,1].flatMap(n=>[()=>this.digit(n,false),()=>this.digit(n,true)]),
+      ()=>this.word(t('Replay'),this.title0*1.05,C.paper,-.03),()=>this.word(t('Best goals'),this.title0*1.05,C.sun,-.03),...[0,.1,-.2,.2,null].map(e=>{const [text,color]=verdict(e,1);return word(text,this.H*1.1,color,-.05)}),
+      ...[[{kind:'shot'},0],[{kind:'shot'},1],[{kind:'tackle'},0],[{kind:'tackle'},1],[{kind:'shot',hot:true},0],[{kind:'shot',rebound:1},0],[{kind:'shot',rebound:1},1]].map(([u,me])=>word(heading(u,me),this.title0,u.hot?C.sun:C.paper,-.02)),word('Blocked!',this.loud,C.red,-.03),
       ...['tackle','shot'].flatMap(kind=>[0,1].flatMap(me=>[0,1].map(win=>{const [text,won]=outcome({kind,win},me);return word(text,this.loud,won?C.sun:C.red,-.03)})))]
   }
   warm(){this.todo?.shift()?.()}
@@ -55,8 +57,23 @@ export class DuelHud{
   /** The words are drawn once and then only stamped. */
   word(text,size,fill,tilt=0){
     if(lang()==='bn')size*=1.12;else text=text.toUpperCase()
-    const k=text+size+fill+tilt+lang();if(!this.made.has(k)){if(this.made.size>60)this.made.clear();this.made.set(k,sticker(text,size,fill,{bn:lang()==='bn',ratio:this.ratio,tilt}))}
+    const k=text+size+fill+tilt+lang();if(!this.made.has(k)){if(this.made.size>90)this.made.clear();this.made.set(k,sticker(text,size,fill,{bn:lang()==='bn',ratio:this.ratio,tilt}))}
     return this.made.get(k)
+  }
+  /** A shot has been struck at (x,y,z) on the pitch: its noise is written there. power: see NOISE. */
+  bang(power,x,y,z){
+    const l=NOISE[lang()==='bn'?'bn':'en'][power];if(!l?.length){this.boom=null;return}
+    this.noise=(this.noise??Math.floor(Math.random()*9))+1;this.boom={text:l[this.noise%l.length],power,x,y,z,from:null,off:null,side:Math.random()<.5?-1:1}
+  }
+  /** The picture has changed: what was written on the last one goes. */
+  cut(){if(this.boom)this.boom.off??=this.last}
+  // The word with a star of paper behind it.
+  noisy(text,power){
+    const size=this.loud*[0,1.05,1.35,1.75][power],img=this.word(text,size,power>2?C.sun:power>1?C.red:C.sun,-.1),w=img.w*1.42,h=img.h*1.75+img.w*.1
+    return this.make('noise '+text+power,w,h,c=>{
+      const r=dice(31+text.length),tips=Array.from({length:18},(_,i)=>[i/18*TAU+(r()-.5)*.14,.86+.14*r()]),star=(q,color)=>{c.fillStyle=color;c.beginPath();for(const [a,l] of tips){c.lineTo(Math.cos(a)*w/2*l*q,Math.sin(a)*h/2*l*q);c.lineTo(Math.cos(a+TAU/36)*w/2*.66*q,Math.sin(a+TAU/36)*h/2*.66*q)}c.closePath();c.fill()}
+      star(1,C.ink);star(.945,power>2?C.red:C.paper);star(.8,power>2?'#ff8a2a':power>1?C.sun:'#ffe9a8');c.drawImage(img,-img.w/2,-img.h/2,img.w,img.h)
+    })
   }
   /** Stamps a word round a point, never past the sides of the screen. */
   stamp(img,x,y,scale=1,alpha=1){
@@ -72,14 +89,40 @@ export class DuelHud{
     return this.edge=out
   }
   /** Off the screen at once: the match was left. */
-  stop(){if(!this.u)return;if(!this.ended)this.hear.end?.();this.u=null;this.c.setTransform(1,0,0,1,0,0);this.c.clearRect(0,0,this.canvas.width,this.canvas.height);this.canvas.hidden=true}
+  stop(){if(!this.u)return;if(!this.ended)this.hear.end?.();this.u=this.boom=null;this.c.setTransform(1,0,0,1,0,0);this.c.clearRect(0,0,this.canvas.width,this.canvas.height);this.canvas.hidden=true}
+  // Bands of colour that lie over the picture and are swept off it, age seconds after it has changed.
+  sweep(age){
+    const {c,w,h}=this,lean=h*.42
+    for(const [i,color] of [[3,C.ink],[2,C.paper],[1,C.sun],[0,C.red]]){
+      const x=(w+lean*1.5)*ease(0,.2,age-.01-i*.035)-lean*.45;if(x>w+lean)continue
+      c.fillStyle=color;c.beginPath();c.moveTo(x,-2);c.lineTo(w+lean,-2);c.lineTo(w+lean,h+2);c.lineTo(x-lean,h+2);c.closePath();c.fill()
+    }
+  }
+  /** The replay of a goal (replay.mjs): what it is, in the corner, and a sweep before and after it. In the film of the best goals (reel.mjs) also which shot it was, and whose. */
+  again(view,now){
+    const {c,w,h,safe,ratio,H}=this,on=view.replay.on,best=view.reel?.now;if(this.u||!this.rerun||best&&this.rerun.best!==best){this.stop();this.rerun={at:now,off:null,best};if(best){this.title={};this.me=0}}
+    const r=this.rerun;if(!on)r.off??=now
+    this.gone=9;c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,w,h);if(r.off!==null&&now-r.off>.55){this.rerun=null;this.canvas.hidden=true;return false}
+    this.canvas.hidden=false
+    if(on){
+      const age=now-r.at,img=this.word(t(best?'Best goals':'Replay'),this.title0*1.05,best?C.sun:C.paper,-.03),y=safe[0]+H*.9+img.h/2,k=ease(.12,.26,age),dot=H*.24;this.stamp(img,safe[3]+H*1.2+img.w/2,y,1.5-.5*k,k)
+      c.globalAlpha=k*(Math.floor(age*2.4)%2?.25:1);for(const [q,color] of [[1.4,C.ink],[1,C.red]]){c.fillStyle=color;c.beginPath();c.arc(safe[3]+H*.75,y,dot*q,0,TAU);c.fill()}
+      c.globalAlpha=1
+      if(best){
+        const l=view.reel.goals,name=this.word(num(l.indexOf(best)+1)+'/'+num(l.length)+'  '+who(best.name),H*.8,C.paper,-.02);this.stamp(name,safe[3]+H*1.2+name.w/2,y+img.h/2+name.h*.35,1,ease(.3,.42,age))
+        this.name(best.u,age+.1,0)
+      }
+    }
+    this.sweep(now-(r.off??r.at));return true
+  }
   /** Called with every picture of the match. now: seconds on the clock of the pictures. Returns whether a duel is on the screen. */
   draw(game,view,now){
-    const u=game.duel,c=this.c;let old=this.u
+    const u=game.duel,c=this.c;let old=this.u;if(!u&&(view.replay?.on||this.rerun))return this.again(view,now)
+    this.rerun=null
     if(u&&(!old||u.id!==old.id||u!==old&&u.t<old.t-.5)){
       // How many of my presses in a row were perfect, in this match.
       if(game!==this.game){this.game=game;this.run=0}
-      const me=sideOf(game,u);Object.assign(this,{me,begun:now,told:false,ended:false,line:null,heard:false,stuck:0,passed:0,title:null,names:[u.a,u.d].map(i=>game.players[i].name)});this.hear.start?.(u,me)
+      const me=sideOf(game,u);Object.assign(this,{me,begun:now,told:false,ended:false,line:null,ready:null,showed:false,heard:false,stuck:0,passed:0,title:null,names:[u.a,u.d].map(i=>game.players[i].name)});this.hear.start?.(u,me)
     }
     if(u){this.u=old=u;this.gone=0;this.last=now}
     else if(old){
@@ -92,20 +135,35 @@ export class DuelHud{
     const {w,h,bar:top,safe,me,ratio,H}=this,d=old,T=d.t+this.gone,out=ease(0,.4,this.gone),on=ease(0,.18,now-this.begun)*(1-out),mine=d.err[me],over=d.done>=0,shot=d.kind==='shot',size=d.size[me]
     c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,w,h)
     // The lower band makes room for the move when the bar has done its work.
-    const strip=this.strip(),dy=(1-on)*(top+12),slim=this.stuck?ease(.42,.7,now-this.stuck):0,low=this.low+(top-safe[0]+safe[2]-this.low)*slim;c.drawImage(strip,0,-dy,w,top+10);c.save();c.translate(0,h+(1-on)*(low+12));c.scale(1,-1);c.drawImage(strip,0,0,w,low+10);c.restore()
+    const strip=this.strip(),dy=(1-on)*(top+12),early=shot&&showy(d),slim=this.stuck?ease(.42,.7,now-this.stuck):early?1:this.showed?1-ease(0,.16,now-(this.ready??now)):0,low=this.low+(top-safe[0]+safe[2]-this.low)*slim;c.drawImage(strip,0,-dy,w,top+10);c.save();c.translate(0,h+(1-on)*(low+12));c.scale(1,-1);c.drawImage(strip,0,0,w,low+10);c.restore()
+    // Two faces: a torn edge between them, and who they are. The one of this side is below.
+    const eyes=shot&&view.director.two;if(eyes){
+      this.eyed??=now;const age=now-this.eyed,y=h*this.bands[1],end=h-this.low,size=clamp((end-top)*.16,20,58),k=ease(.05,.18,age);this.tear(y,age)
+      for(const [i,name] of [this.names[1-me],this.names[me]].entries()){const img=this.word(who(name),size,i?C.sun:C.paper,i?-.04:.03),x=w/2-eyes[i].side*w*(this.tall?.24:.25);this.stamp(img,x-eyes[i].side*(1-k)*w*.4,i?y+(end-y)*.66:top+(y-top)*.36,1,k)}
+    }else this.eyed=null
+    const B=this.boom;if(B&&shot){
+      B.from??=now;const k=now-B.from,gone=B.off===null?1-ease(.42,.58,k):1-ease(0,.07,now-B.off);if(gone<=0)this.boom=null
+      else{
+        const img=this.noisy(B.text,B.power),[x,y]=view.project(B.x,B.y,B.z),fit=Math.min(1,w*.62/img.w),up=y-img.h*fit*.62,most=h-low-img.h*fit*.5,least=top+img.h*fit*.42
+        const jump=1.75-.75*ease(0,.08,k)+.07*Math.sin(Math.PI*clamp((k-.08)/.12,0,1)),quake=Math.max(0,1-k/.25)*H*.12;this.stamp(img,x+B.side*img.w*fit*.42+Math.sin(k*90)*quake,clamp(up>least?up:y+img.h*fit*.62,least,Math.max(least,most)),fit*jump,ease(0,.03,k)*gone)
+      }
+    }
     if(over&&!this.told){this.told=true;this.run=grade(mine,size)==='perfect'?this.run+1:0;this.hear.done?.(d.win===me)}
     // My bar stands there from the beginning. That of a goalkeeper waits until the ball is struck.
     const turn=d.human[me],ready=!(shot&&me)||d.struck,late=ready?-left(d,me):-9
-    if(turn&&!this.line){this.line=bar((d.seed||d.id*7919)+(shot?me*31:0),shot&&me?1.28:left(d,me),this.easy?0:d.human[0]&&d.human[1]?3:game.level);this.hear.shown?.()}
+    // While he still shows a move before his shot the lower band tells what it is called. The bar and what it is about come after that.
+    if(!early)this.ready??=now
+    else{const age=now-this.begun,s=skill(d.pre),img=this.word(s.name[+(lang()==='bn')],H*1.7,C.sun,-.03),k=ease(.08,.18,age)*(1-ease(-.13,-.02,d.t-d.pre.to));this.showed=true;this.stamp(img,this.tall?w/2:safe[3]+H*.9+img.w/2,h-low-img.h*.1,1.5-.5*ease(.08,.22,age),k)}
+    if(turn&&!early&&!this.line){this.line=bar((d.seed||d.id*7919)+(shot?me*31:0),shot&&me?1.28:left(d,me),this.easy?0:d.human[0]&&d.human[1]?3:game.level);this.hear.shown?.()}
     // Its sounds begin when its clock does.
-    if(turn&&ready&&!this.heard){this.heard=true;if(mine===null&&late<0)this.hear.turn?.(-late,this.line.marks.map(s=>s-late).filter(s=>s>0))}
-    if(turn)this.track(d,mine,late,now,out,(1-ease(0,.18,now-this.begun))*(this.low+12))
-    if(turn&&!over){
+    if(turn&&ready&&!early&&!this.heard){this.heard=true;if(mine===null&&late<0)this.hear.turn?.(-late,this.line.marks.map(s=>s-late).filter(s=>s>0))}
+    if(turn&&!early)this.track(d,mine,late,now,out,(1-ease(0,.18,now-this.ready))*(this.low+12))
+    if(turn&&!over&&!early){
       // What it is about, until his ball is on its way.
-      const age=now-this.begun,k=ease(.1,.24,age)*(1-ease(-.34,-.12,shot&&me&&!ready?-9:late)),img=this.word(t(heading(d,me)),this.title0,d.hot?C.sun:C.paper,-.02)
+      const age=now-this.ready,k=ease(.1,.24,age)*(1-ease(-.34,-.12,shot&&me&&!ready?-9:late)),img=this.word(t(heading(d,me)),this.title0,d.hot?C.sun:C.paper,-.02)
       if(k>.01)this.stamp(img,w/2,(top+safe[0])/2-dy,Math.min(1,(top-safe[0]+4)/img.h)*(1.35-.35*ease(.1,.26,age)+(d.hot?.05*Math.sin(now*12):0)),k)
     }
-    if(this.lesson&&turn&&mine===null&&late<POOR*size){
+    if(this.lesson&&turn&&!early&&mine===null&&late<POOR*size){
       const now2=late>-GOOD*size,img=this.word(t(this.keyName()?now2?'Press now!':'Press when the ball is in the green!':now2?'Tap now!':'Tap when the ball is in the green!'),clamp(top*.55,19,34),now2?'#7dff9e':C.sun);this.stamp(img,w/2,top+img.h*.62-dy,now2?1.15+.08*Math.sin(now*14):1,on)
     }
     if(over){
@@ -164,6 +222,11 @@ export class DuelHud{
     if(!spent)return
     const [text,color]=verdict(mine,size),runs=this.told?this.run:this.run+1
     this.stamp(this.word(t(text)+(g==='perfect'&&runs>1?' ×'+num(runs):''),H*1.1,color,-.05),mine===null?mid:bx,up-H*.05,1.6-.6*ease(0,.09,still),ease(0,.04,still)*alpha)
+  }
+  // A torn edge right across the picture at height y. It crackles.
+  tear(y,age){
+    const {c,w,H}=this,r=dice(5+Math.floor(age*11)%4),n=Math.max(8,Math.round(w/(H*2.2))),p=Array.from({length:n+1},(_,i)=>[i/n*w,(i%2?-1:1)*H*(.08+.2*r())])
+    for(const [l,color] of [[.36,C.ink],[.22,C.paper],[.1,C.sun]]){c.fillStyle=color;c.beginPath();for(const [x,d] of p)c.lineTo(x,y+d-H*l);for(const [x,d] of [...p].reverse())c.lineTo(x,y+d+H*l);c.closePath();c.fill()}
   }
   /** A star of paper, age seconds after a press of grade g. */
   spark(x,y,r,age,g,alpha){

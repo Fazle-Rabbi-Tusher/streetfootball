@@ -91,7 +91,31 @@ export const MOVES={
     [1.28,{py:.09,pz:.1,pitch:-.1,yaw:.62,roll:.05,sp:.18,sy:.4,hp:-.2,hy:-.6,aLf:-.8,aLo:1.2,eL:.35,aRf:1,aRo:.9,eR:.4,lLf:.1,lLo:.08,kL:.65,fL:.6,lRf:1.3,lRo:-.25,lRt:.7,kR:.35,fR:.1}],
     [1.45,{py:.01,pitch:-.02,yaw:.5,roll:0,sy:.25,hy:-.5,aLf:-.5,aRf:.7,lLf:.15,kL:.4,fL:.35,lRf:.95,lRo:-.1,lRt:.2,kR:.5}],
     [1.62,{py:-.14,pitch:.12,yaw:.3,sp:.26,hy:-.25,aLf:-.1,aLo:.8,eL:.7,aRf:.4,aRo:.7,eR:.7,lLf:.35,kL:.85,fL:0,lRf:.75,lRo:0,lRt:0,kR:.75,fR:0}],
-    [1.92,{py:-.12,pz:.04,pitch:.16,yaw:0,sp:.22,sy:0,hp:-.3,hy:0,aLf:.45,aLo:.55,eL:1.5,aRf:.45,aRo:.55,eR:1.5,lLf:.1,lLo:.12,kL:.7,fL:.35,lRf:.66,lRo:.12,kR:.8,fR:.1}],[2.2,{py:-.07,pitch:.14,sp:.12,aLf:.7,aLo:.5,eL:1.7,aRf:.7,aRo:.5,eR:1.7,lLf:.12,kL:.5,fL:.4,lRf:.5,kR:.55,fR:.15}],[9,{py:-.07}]]}
+    [1.92,{py:-.12,pz:.04,pitch:.16,yaw:0,sp:.22,sy:0,hp:-.3,hy:0,aLf:.45,aLo:.55,eL:1.5,aRf:.45,aRo:.55,eR:1.5,lLf:.1,lLo:.12,kL:.7,fL:.35,lRf:.66,lRo:.12,kR:.8,fR:.1}],[2.2,{py:-.07,pitch:.14,sp:.12,aLf:.7,aLo:.5,eL:1.7,aRf:.7,aRo:.5,eR:1.7,lLf:.12,kL:.5,fL:.4,lRf:.5,kR:.55,fR:.15}],[9,{py:-.07}]]},
+  // As in a kung-fu film: he flies at the ball side on, one leg drawn up under him, the other one stretched out, and comes down in a crouch.
+  shotFlying:{dur:9,hit:1,keys:[[0,GO],
+    [.28,{py:-.16,pitch:.14,yaw:-.1,sp:.2,sy:0,hp:-.35,aLf:-.7,aLo:.5,eL:.5,aRf:-.5,aRo:.6,eR:.5,lLf:.6,lLo:.05,kL:1.15,fL:0,lRf:.1,kR:1,fR:.4}],
+    [.46,{py:.02,pitch:-.02,yaw:-.3,sp:.06,sy:-.15,hp:-.2,hy:.3,aLf:1.1,aLo:.7,eL:.5,aRf:.4,aRo:.9,eR:.6,lLf:-.05,kL:.22,fL:.7,lRf:1.35,lRo:.1,kR:1.85,fR:.3}],
+    [.64,{py:.15,pitch:-.2,yaw:-.7,roll:.12,sp:.06,sy:-.25,hp:-.05,hy:.75,aLf:1.15,aLo:1,eL:.7,aRf:-.3,aRo:1,eR:.8,lLf:1.2,lLo:.25,kL:1.7,fL:.3,lRf:1.55,lRo:.2,kR:2,fR:0}],
+    [.84,{py:.21,pitch:-.42,yaw:-1,roll:.22,sp:.02,sy:-.3,hp:0,hy:1.05,aLf:1.1,aLo:1.25,eL:.35,aRf:-.7,aRo:1.1,eR:.5,lLf:1.3,lLo:.4,kL:2.15,lRf:1.35,lRo:.35,kR:1.5,fR:-.2}],
+    [1,{py:.19,pitch:-.6,yaw:-1.05,roll:.28,sp:-.04,sy:-.25,hp:.1,hy:1.05,aLf:.8,aLo:1.45,eL:.1,aRf:-.9,aRo:1.2,eR:.3,lLf:1.3,lLo:.45,kL:2.25,fL:.4,lRf:1.12,lRo:.5,kR:.03,fR:-.3}],
+    [1.14,{py:.14,pitch:-.56,yaw:-.95,lRf:1.15,kR:.05}],
+    [1.27,{py:.02,pitch:-.2,yaw:-.6,roll:.12,sp:.14,sy:0,hp:-.1,hy:.6,aLf:.7,aLo:1.3,eL:.3,aRf:-.4,aRo:1.2,eR:.4,lLf:.65,lLo:.2,kL:1.2,fL:.4,lRf:.9,lRo:.15,kR:.6,fR:.2}],
+    [1.41,{py:-.33,pitch:.24,yaw:-.3,roll:0,sp:.42,sy:.1,hp:-.45,hy:.2,aLf:.9,aLo:.5,eL:.3,aRf:-.6,aRo:1,eR:.3,lLf:.75,lLo:.3,kL:1.75,fL:.1,lRf:1.15,lRo:.2,kR:1.5,fR:0}],
+    [1.62,{py:-.36,pitch:.28,sp:.46,hp:-.5}],[1.95,{py:-.12,pitch:.16,yaw:0,sp:.24,sy:0,hp:-.3,hy:0,aLf:.45,aLo:.55,eL:1.4,aRf:.4,aRo:.55,eR:1.4,lLf:.15,lLo:.12,kL:.75,fL:.35,lRf:.66,lRo:.12,kR:.85}],
+    [2.25,{py:-.07,pitch:.14,sp:.12,aLf:.7,aLo:.5,eL:1.7,aRf:.7,aRo:.5,eR:1.7,lLf:.12,kL:.5,fL:.4,lRf:.5,kR:.55,fR:.15}],[9,{py:-.07}]]},
+  // His back to the goal he jumps up, looks over his shoulder, and the heel snaps up behind him.
+  shotFlyheel:{dur:9,hit:1,keys:[[0,GO],
+    [.28,{py:-.17,pitch:.16,sp:.24,sy:0,hp:-.3,hy:-.3,aLf:-.8,aLo:.5,eL:.5,aRf:-.8,aRo:.5,eR:.5,lLf:.6,lLo:.08,kL:1.2,fL:0,lRf:.4,lRo:.08,kR:1.1,fR:.05}],
+    [.48,{py:.02,pitch:.06,sp:.02,sy:-.15,hp:-.35,hy:-.6,aLf:1,aLo:.9,eL:.5,aRf:.8,aRo:.9,eR:.5,lLf:-.05,kL:.2,fL:.7,lRf:.5,kR:1.05,fR:.5}],
+    [.68,{py:.19,pitch:.2,sp:-.1,sy:-.4,hp:-.1,hy:-.95,aLf:1.2,aLo:1.2,eL:.35,aRf:.2,aRo:1.35,eR:.4,lLf:.75,lLo:.1,kL:1.35,fL:.5,lRf:.65,lRo:.1,kR:.9,fR:.1}],
+    [.87,{py:.25,pitch:.4,sp:-.2,sy:-.55,hp:.05,hy:-1.05,aLf:1.25,aLo:1.35,eL:.25,aRf:-.2,aRo:1.45,eR:.3,lLf:.95,kL:1.5,lRf:.1,lRo:.05,kR:.45,fR:-.1}],
+    [1,{py:.23,pitch:.52,sp:-.28,sy:-.6,hp:.1,hy:-1.05,hr:-.1,aLf:1.1,aLo:1.5,eL:.15,aRf:-.45,aRo:1.45,eR:.2,lLf:.9,kL:1.45,lRf:-.72,lRo:.02,kR:1.25,fR:-.25}],
+    [1.1,{py:.18,pitch:.5,lRf:-.85,kR:1.8,fR:.1}],
+    [1.26,{py:.02,pitch:.26,sp:.02,sy:-.3,hp:-.1,hy:-.7,hr:0,aLf:.7,aLo:1.25,eL:.4,aRf:.1,aRo:1.2,eR:.4,lLf:.45,kL:.75,fL:.4,lRf:-.1,kR:.9,fR:.5}],
+    [1.41,{py:-.26,pitch:.24,sp:.36,sy:-.1,hp:-.25,hy:-.4,aLf:.5,aLo:.8,eL:.6,aRf:.5,aRo:.8,eR:.6,lLf:.8,lLo:.15,kL:1.4,fL:0,lRf:.6,lRo:.15,kR:1.3,fR:0}],
+    [1.7,{py:-.1,pitch:.12,sp:.18,sy:-.3,hp:-.15,hy:-.9,aLf:.4,aLo:.6,eL:1.2,aRf:.3,aRo:.7,eR:1.1,lLf:.3,kL:.6,lRf:.3,kR:.65}],
+    [2.1,{py:-.07,pitch:.12,sp:.14,sy:0,hp:-.2,hy:0,aLf:.7,aLo:.5,eL:1.7,aRf:.7,aRo:.5,eR:1.7,lLf:.2,lLo:.1,kL:.5,lRf:.32,lRo:.1,kR:.55}],[9,{py:-.07}]]}
 }
 const JUMP={range:[0,12.5],reach:.5,beside:.1,pace:1,step:.3,stand:null,hits:[],knee:[1,0],ball:{}}
 export const LEAPS=[
@@ -102,5 +126,8 @@ export const LEAPS=[
   {id:75,key:'scissorkick',name:['Scissor kick','সিজার কিক'],stars:5,clip:'shotScissors',air:'volley',leap:1.25,reach:.81,beside:.48,pace:.9,step:.3,plan:[[0,.1,.47,.08]],hits:[[1,-.18,-.02,0]],knee:[.4,-.8],floor:'seat',ball:{fast:1.05}},
   {id:76,key:'dive',name:['Diving header','ডাইভিং হেড'],stars:5,clip:'shotDive',air:'head',leap:1.02,range:[0,9],reach:.9,beside:.01,pace:2.4,step:1,plan:[[0,.16,.5,.08]],nod:[.97,.24],floor:'front',ball:{fast:.95}},
   {id:77,key:'scorpionkick',name:['Scorpion kick','বিছা কিক'],stars:5,clip:'shotScorpion',air:'volley',leap:1.52,range:[0,8],reach:-.11,beside:.11,pace:1,step:.55,plan:[[0,.12,.5,.08]],hits:[[1,-.16,0,.02]],knee:[-1,0],floor:'front',ball:{fast:.88}},
+  {id:88,key:'flying',name:['Flying side kick','উড়ন্ত কিক'],stars:5,clip:'shotFlying',air:'volley',leap:1.2,range:[0,11],reach:.98,beside:.1,pace:2.3,step:.75,plan:[[0,.12,.46,.08],[0,1.4,9],[1,1.48,9]],hits:[[1,-.21,0,-.03]],knee:[.3,-.9],ball:{fast:1.06}},
+  {id:89,key:'flyheel',name:['Flying back-heel','উড়ন্ত ব্যাকহিল'],stars:5,clip:'shotFlyheel',air:'volley',leap:.98,back:true,range:[0,9],reach:-.44,beside:.1,pace:.2,step:.1,plan:[[0,.12,.48,.08],[0,1.38,9],[1,1.44,9]],hits:[[1,.17,0,-.02]],knee:[1,0],
+    turn:[[1.55,0],[2.1,-1.9]],ball:{fast:.94}},
   {id:74,key:'onetouch',name:['One-touch shot','এক ছোঁয়ার শট'],stars:4,clip:'shotTouch',air:'first',range:[0,99],reach:.46,beside:.2,pace:1.6,step:.55,stand:[-.1,.26,-.1],plan:[[0,.42,1.14,.07],[0,1.56,9],[1,1.72,9]],hits:[[1,-.13,-.06,0]],knee:[.9,-.4],ball:{fast:1.04,curve:.22}}
 ].map(s=>({...JUMP,...s}))

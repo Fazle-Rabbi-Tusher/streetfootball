@@ -35,7 +35,7 @@ export function* table({scene,stage}){
     lens:k=>mixLens(DAY,NIGHT,k),
     update(dt,t,game){
       const slow=dt*(game.speed??1),b=game.b;G.uTime.value=air.uClock.value=t
-      for(const g of world.goals)g.follow(b,slow)
+      for(const g of world.goals){const back=game.back&&game.back.x*g.side>0?game.back:null;g.ball.r=back?.23:.137;g.follow(back||b,slow)}
       arena.score(game.points[0],game.points[1]);if(game.phase==='goal')arena.excite(.8,game.goalTeam?1:-1)
       arena.update(dt)
       if(arena.steam>.2&&(puff-=dt)<0){puff=.07;fx.puff(arena.stack.x,arena.stack.y,arena.stack.z,2,{cols:['#fbf3e4','#e9e2da'],v:.5,up:2.2,size:.5,life:1.5,a:.7})}

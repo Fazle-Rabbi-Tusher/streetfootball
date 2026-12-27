@@ -164,7 +164,7 @@ function sync(){
   try{localStorage.setItem('goli-prefs-1',JSON.stringify(prefs))}catch{}
 }
 // What moves behind the title: a film that is playing already, then the living picture and the still one in turn (menu-scene.mjs).
-const scene=new MenuScene({canvas:$('game'),cover:$('cover'),film:window.openingFilm,view:()=>view||=new View($('game'),prefs.gfx),want:()=>({pitch:prefs.pitch,night:isNight()}),
+const scene=new MenuScene({canvas:$('game'),cover:$('cover'),film:window.openingFilm,view:()=>view||newView(),want:()=>({pitch:prefs.pitch,night:isNight()}),
   free:()=>screen==='home'&&!dialog&&$('loading').hidden,ready:fonts})
 // The title picture: the chosen pitch at the chosen hour, laid over the one before, which goes when it is covered.
 // The style sheet knows the pictures by these two classes. Upright, the picture ends where the page of buttons begins.
@@ -321,6 +321,7 @@ function open(id){
     content+='<div class="tips">'+[
       ['Your timing',touch?'Every tackle, shot and save is a scene in slow motion. A football rolls along a bar: 3, 2, 1. Tap once, anywhere on the screen, when it is in the <strong>green</strong>, and you win it. The <strong>gold</strong> in the middle brings the best moves.':'Every tackle, shot and save is a scene in slow motion. A football rolls along a bar: 3, 2, 1. Press <strong>Space</strong> or any letter once when it is in the <strong>green</strong>, and you win it. The <strong>gold</strong> in the middle brings the best moves.'],
       ['Shoot','<strong>{shoot}</strong> shoots from anywhere in their half. The nearer the goal, the longer the green. Whoever is in the way slides in front of the ball: find a free way first.'],
+      ['It is not over','A save is not always the end: when the ball comes back, press once more. And whoever wins the ball near their goal shoots at once.'],
       ['Skill','<strong>{skill}</strong> takes on whoever stands in front of you, even the goalkeeper. With nobody near you show a street trick.'],
       ['Pass and lob','<strong>{pass}</strong> plays the ball to a friend. <strong>{lob}</strong> sends it high: near their goal your friend strikes it out of the air, with a header, a volley or a bicycle kick. Press <strong>{shoot}</strong> while a pass is on its way for a first-time shot.'],
       ['Win the ball','Without the ball <strong>{shoot}</strong> goes in on it, and runs after it if it is far away. <strong>{skill}</strong> slides, <strong>{pass}</strong> takes another player.'],
@@ -487,7 +488,8 @@ function input(){
 // What a press would start right now (see chance in match.mjs).
 const ripe={what:'',until:0}
 function action(a){
-  if(dialog||!game||game.duel||!$('loading').hidden)return
+  if(epilogue&&!dialog){view.skip();return}
+  if(dialog||!game||game.duel||!$('loading').hidden||game.hurry())return
   const k=input()
   if(game.mirror)net.send({t:'a',a,k:{x:k.x,z:k.z}})
   else game.action(a,k)
@@ -569,6 +571,12 @@ const duelHud=new DuelHud($('duel'),{
   },
   end(){fx.muffle(false)}
 },()=>document.body.classList.contains('touch')?'':pad.active?'A':t('Space'))
+// What the camera has to tell in the middle of a scene: a cut, or the strike.
+function newView(){
+  view=new View($('game'),prefs.gfx);view.director.bands=()=>duelHud.bands
+  view.director.told.push((what,...a)=>{if(!game)return;if(what==='cut'){if(a[0]!=='hit')duelHud.cut();fx.cut(a[0])}else if(what==='again')fx.again(a[0]);else{duelHud.bang(...a);fx.strike(a[0]);if(a[0])buzz([0,35,[60,20,60],[90,25,140]][a[0]])}})
+  return view
+}
 // Whether the first bar of all has its ball in the middle of the green: there it waits for him.
 function waiting(){
   const u=game.duel,i=u&&sideOf(game,u);if(!u||u.err[i]!==null||u.done>=0){lesson=0;return false}
@@ -582,6 +590,9 @@ function duelPress(){
   if(u.err[i]!==null)duelHud.hear.press(mark(u,i))
 }
 addEventListener('pointerdown',e=>{
+  // A tap anywhere but on a button shortens what comes after a goal.
+  if(epilogue&&!dialog)view.skip()
+  if(game?.phase==='goal'&&!dialog&&!halted()&&!e.target.closest?.('button'))game.hurry()
   if(!dueling()||e.pointerType==='mouse'&&e.button)return
   duelPress()
   // A thumb that lands on its half of the screen may go on steering. Everything else ends here.
@@ -613,7 +624,7 @@ function handleKey(e){
   if(k==='Escape'||k==='KeyP'&&game&&!bound.has(k)){
     if(e.repeat)return
     e.preventDefault()
-    if(dialog)back();else if(game)open('pause')
+    if(dialog)back();else if(epilogue)view.stop();else if(game)open('pause')
     return
   }
   if(dialog)return
@@ -740,23 +751,26 @@ function events(e,p){
   view?.flash(e,p)
   if(e==='josh'&&p===me)popUp(null,t('Super shot ready!'),1500,()=>game.hot(game.side))
   if(e==='golden'){plate=performance.now()+2400;announceText()}
-  if(e==='end')open('end')
+  // Full time: first the best goals once more, then the result.
+  if(e==='end'){if(view?.scene&&game.replays&&view.best())epilogue=true;else open('end')}
   if(e==='goal'){scorer=p;announceText()}
   if(e==='ready'&&view?.scene)view.reset()
 }
+// Whether the film of the best goals is on (reel.mjs).
+let epilogue=false
 // Whoever waits for a match looks at a bar that grows. Bigger pieces are done sooner.
 const LOADING={slice:45}
 async function start(mode='',cfg=null){
   if(!$('loading').hidden)return
   if(!mode)net.close()
-  cancelAnimationFrame(anim);close();clearKeys();fx.wake()
+  cancelAnimationFrame(anim);close();clearKeys();fx.wake();epilogue=false
   // Phones go full screen and sideways when a match starts.
   if(isTouch()&&canFull&&!isFull()&&!installed()&&Math.min(innerWidth,innerHeight)<700)fullscreen(true)
   $('loading').hidden=false
   document.activeElement?.blur()
   await fonts;await scene.stop(k=>$('loading').style.setProperty('--k',k*.66));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
   try{
-    if(!view)view=new View($('game'),prefs.gfx)
+    if(!view)newView()
     view.setNight(isNight())
     const pitch=venue(cfg?cfg.pitch:prefs.pitch),minutes=cfg?cfg.minutes:prefs.minutes
     Object.assign(halt,{until:0,mine:false,left:2,theirs:2});bubble.until=pop.until=ripe.until=plate=0;pop.trick=null
@@ -765,6 +779,8 @@ async function start(mode='',cfg=null){
     let kids=cfg?.names;if(!kids&&mode!=='guest'){if(!prefs.turns||typeof prefs.turns!=='object')prefs.turns={};kids=deal(prefs.turns);sync()}
     const match=new Match(prefs.level,minutes*60,mode==='guest'?()=>{}:events,pitch,!!mode,SIZE,kids)
     if(mode==='guest'){match.side=1;match.mirror=true}
+    // Online nobody waits for the replay of the other one.
+    match.replays=!mode&&!view.director.calm
     game=match;net.ev=[];net.steps=0
     if(mode==='host')net.send({t:'cfg',pitch,minutes,names:match.names})
     // Building the pitch is two thirds of the way.
@@ -791,7 +807,8 @@ const vary=(e,name,v)=>{v=String(v);if(e.style.getPropertyValue(name)!==v)e.styl
 function place(id,x,y){$(id).style.translate=x.toFixed(1)+'px '+y.toFixed(1)+'px'}
 function hud(now=performance.now()/1000){
   // The bars and the verdict stay a moment longer. The buttons are back at once; the score and the keys come when the words in their place are gone.
-  const bars=duelHud.draw(game,view,now);document.body.classList.toggle('dueling',bars&&!!game.duel);document.body.classList.toggle('closing',bars&&!game.duel&&duelHud.gone<.28);if(!bars)duelHud.warm()
+  const bars=duelHud.draw(game,view,now);document.body.classList.toggle('dueling',bars&&(!!game.duel||view.replay.on));document.body.classList.toggle('closing',bars&&!game.duel&&duelHud.gone<.28);if(!bars)duelHud.warm()
+  if(epilogue&&!view.reel.on&&!duelHud.rerun){epilogue=false;open('end')}
   const {user,time,phase,owner,points,kickoff}=game
   const secs=Math.ceil(time)
   set('clock',num(Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')));set('our',num(points[0]));set('their',num(points[1]))
@@ -800,7 +817,7 @@ function hud(now=performance.now()/1000){
   // After a goal and after the match there is nobody to control.
   const idle=phase==='goal'||phase==='end'
   hide('marker',idle)
-  const talking=bubble.until>performance.now()&&(phase==='play'||phase==='goal')
+  const talking=bubble.until>performance.now()&&!view.replay.on&&(phase==='play'||phase==='goal')
   hide('shout',!talking)
   if(talking){
     // Whoever celebrates is seen from near, sits, lies or stands on his hands: there the bubble keeps to his head, and on the screen.
@@ -879,7 +896,7 @@ function crowd(ts){
   if(ts<murmur&&murmur-ts<400)return
   murmur=ts+250
   const near=clamp((Math.abs(game.b.x)/X-.4)/.5,0,1)
-  fx.crowd(game.phase==='goal'?1:game.phase==='play'?.25+.45*near+(game.b.shot?.3:0)+.2*Math.max(...game.josh):.2)
+  fx.crowd(game.phase==='goal'||epilogue?1:game.phase==='play'?.25+.45*near+(game.b.shot?.3:0)+.2*Math.max(...game.josh):.2)
 }
 function frame(ts){
   if(!game)return

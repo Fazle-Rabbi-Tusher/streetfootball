@@ -95,9 +95,10 @@ export function boundaries(b,emit){
   return 0
 }
 export const netDepth=y=>1.32-.47*y/BAR
-export function netStep(b,dt,rural,emit){
+/** The ball in the goal. room: so much sooner the cloth stops it, for somebody who is between the two. */
+export function netStep(b,dt,rural,emit,room=0){
   integrate(b,dt,rural,emit)
-  const s=Math.sign(b.x),depth=netDepth(b.y)
+  const s=Math.sign(b.x),depth=netDepth(b.y)-room,most=.6-room*.55
   if(b.y>BAR-R){b.y=BAR-R;b.vy=-Math.abs(b.vy)*.21}
   if(Math.abs(b.z)>MOUTH-R){b.z=Math.sign(b.z)*(MOUTH-R);b.vz*=-.22}
   if(Math.abs(b.x)>X+depth-R){
@@ -107,7 +108,7 @@ export function netStep(b,dt,rural,emit){
     // The cloth gives, pulls back like a soft spring and swallows nearly all of the speed.
     b.vx-=s*dt*(past*(v>0?150:26)+v*(v>0?6.5:7))
     const hold=Math.exp(-dt*7);b.vy*=hold;b.vz*=hold
-    if(past>.6){b.x=s*(X+depth-R+.6);b.vx=Math.min(0,b.vx*s)*s}
+    if(past>most){b.x=s*(X+depth-R+most);b.vx=Math.min(0,b.vx*s)*s}
   }else b.net=false
   if(s*b.x<X+R){b.x=s*(X+R);b.vx*= -.26}
 }
