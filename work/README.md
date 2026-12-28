@@ -8,7 +8,7 @@ There are four pitches, chosen with the picture cards on the title screen: a lan
 
 Open **Goli Football.html** in a WebGL 2 browser such as Chrome or Edge. The file includes all runtime code, art and fonts. You can play offline. Only the films that open the title screen lie beside it; on its own the file begins with the title picture.
 
-You control Shobuj, the green team. Who plays is dealt out at random for every match; of the four on each side two are girls and two are boys. Attack the goal on the right. Follow the yellow triangle and ring. The bar under the player's name shows how much breath he has left. The ball rebounds from the edges. There are no throw-ins or offsides. If it is a draw when the time is up, the next goal wins.
+You control Shobuj, the green team. Who plays is dealt out at random for every match; of the four on each side two are girls and two are boys. Attack the goal on the right. Follow the yellow triangle and ring. The bar under the player's name shows how much breath he has left. There is no offside. If it is a draw when the time is up, the next goal wins.
 
 | Action | Keyboard | Standard controller |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Live never turns more than about 14 degrees, so up, down, left and right on the 
 
 **Graphics.** Auto, Low, Medium or High, in the settings and in the pause menu, where you see the difference at once. Auto starts with what your device is likely to manage and steps down by itself when the frame rate falls. A picture you choose stays: only its sharpness gives way on a slow device. Low has a smaller crowd, less grass and simpler shadows. The choice is saved on the device and does not affect an online opponent.
 
-**Everything is live.** Nothing stops for a tackle, a street move, a shot or a save, and the camera stays where it is. Only a goal is a film: the ball goes into the net in slow motion, your own goal is shown once more, and somebody celebrates.
+**Everything is live.** Nothing stops for a tackle, a street move, a shot or a save, and the camera stays where it is. Only a ball that goes out makes a short break, of about a second and a half. Two things are a film. What you have timed perfectly is shown in slow motion (see **The right moment**). And a goal: the ball goes into the net in slow motion, your own goal is shown once more, and somebody celebrates.
 
 **Running.** A player is at full speed, turned round or standing within about an eighth of a second. The ball stays half a metre in front of his feet, and nearer when an opponent is close. **Dash** is a short burst of speed, with the ball or after it; held down, he goes on running faster. Both cost breath, and whoever has none left has to get it back first, which takes a little more than a second.
 
@@ -51,7 +51,7 @@ It pays to wait for the gold. In matches on Normal nearly every second perfect s
 
 The gold begins between 0.45 and 0.6 seconds after the press, not always at the same moment, so it cannot be learned by heart. Near a post the mark is worth the most and may miss the goal: then it turns red. When the goal is out of the picture, a small panel at the edge of the screen shows it with the mark. After the strike Up and Down bend the ball a little in the air. An opponent in the way blocks most shots that are not perfect, and one at your heels makes them less exact.
 
-**First-time shots and crosses.** Hold Shoot while a pass or a lob is on its way to you, and your player strikes the ball without taking it down first: along the ground, or out of the air with a volley, a header, a diving header, a scissors kick or a scorpion kick. If you steer away from the goal, it is a bicycle kick. The bar works in the same way, and in the air nobody is too late, only not perfect. A lob shows a broken yellow ring where it comes down: run down the wing and cross.
+**First-time shots and crosses.** Hold Shoot while a pass or a lob is on its way to you, and your player strikes the ball without taking it down first: along the ground, or out of the air with a volley, a header, a diving header, a scissors kick or a scorpion kick. If you steer away from the goal, it is a bicycle kick. The bar works in the same way, and in the air nobody is too late, only not perfect. Once you have let go in the gold the ball is yours: neither a defender nor the goalkeeper gets to it before you. A lob shows a broken yellow ring where it comes down: run down the wing and cross.
 
 **Orange means get ready, gold means now.** These two colours tell you when to press Skill, with the ball and without it. The time it takes is never the same, so it has to be watched and cannot be learned by heart. It is your own moment only; nothing shows what an opponent has to press.
 
@@ -59,11 +59,13 @@ The gold begins between 0.45 and 0.6 seconds after the press, not always at the 
 
 **Win the ball.** Hold Shoot without the ball: your player runs after it by himself and takes it when he gets there, with a stab of the foot on the way. Near the ball an orange ring with four arrows closes in on it. When it has got there it is a golden sun: press **Skill** now for a perfect tackle, from up to 3.4 metres. It is gold for about half a second, and whoever misses it gets another one a little later. Letting go of Shoot and pressing it again does the same. At any other time Skill is only a slide, which finds a ball within about four metres by itself and takes him 1.3 seconds to get up from, or, within 1.45 metres and in front of the opponent, a simple steal. From behind there is no ring.
 
-**The right moment** pays, for a move and for a tackle alike. An alpana, the painting on the ground before a house on a feast day, opens under the two, petals of marigold and krishnachura fly, and the one who was beaten sits there with stars round his head for longer than otherwise. It costs no breath but gives all of it back, and your player runs away faster. The match goes on all the while. **Pass** takes the player nearest to the ball; a thin ring shows which one that would be. The computer's players come at you in the same ways.
+**The right moment** pays, for a move and for a tackle alike: you see it as a montage in slow motion. That is two or three shots from close by, a little more than two and a half seconds in all: how it begins, the best moment, in which time all but stands still while the camera swings round the two, and how your player gets away. There are 16 cameras for it, dealt like cards, so the same move looks different the next time. The whole match runs slower meanwhile, the clock and the opponents as well, so nobody gains or loses anything by it, and there is nothing to press: at the end your player has the ball at his feet. On average it comes about every half a minute. The one who was beaten sits there with stars round his head for longer than otherwise. It costs no breath but gives all of it back, and your player runs away faster. For those who have asked their device for reduced motion every shot is a view that stands still. Online both see it at the same time. **Pass** takes the player nearest to the ball; a thin ring shows which one that would be. The computer's players come at you in the same ways.
 
 **Passes.** The friend with the pulsing white ring gets the ball; if he is outside the picture, an arrow at the edge points at him. Steer to choose another one. You control the one who gets it from the moment of the kick. To somebody behind or beside him your player passes with the heel, with the outside of the boot or without looking. A **through ball** goes into the space ahead of a friend who runs. A **lob** goes over everybody's head, rather to a friend in front of the goal. Whoever gets a pass lets it come to his feet before he takes it. In wet patches the ball loses speed and bounce, and a high ball drifts with the wind.
 
-**The replay.** Your own goal is shown once more, for about two and a half seconds, slowly where the ball is struck. Any key, a click or a tap goes on. Online there is no replay: the other one would have to wait for it.
+**Throw-ins, corners and goal kicks.** Over a touchline it is a throw-in for the side that has not touched the ball last. Over a goal line it is a corner kick when one of those who defend this goal has touched it last, and otherwise a goal kick. Whoever is nearest takes it, and when it is your ball you go on with that player. Somebody beside the pitch throws the ball back to him. Meanwhile his friends come free, the opponents keep about three metres away from a throw and four from a corner, and the clock stands still. Press **Pass**, or any other button for a kick, as soon as you like: a press that comes too early counts as well. A throw goes to the friend with the white ring, and the stick chooses another one. A corner comes down in front of the goal, high enough for a header or a volley: hold Shoot while it is on its way. Now and then the goalkeeper comes out and takes it out of the air. When you press nothing, your player plays it by himself after three or four seconds. At a goal kick the goalkeeper has the ball in his hands after about a second. The rules and the times are in `outs.mjs`.
+
+**The replay.** Your own goal is shown once more, unless you have only just seen it in slow motion, for about two and a half seconds, slowly where the ball is struck. Any key, a click or a tap goes on. Online there is no replay: the other one would have to wait for it.
 
 **Signs.** As soon as the **!** or the ring is gold a bell rings, and **Skill!** or **Tackle!** stands over your player's head with the key for it. The button that is worth pressing lights up: Skill then, Shoot near the goal, Press when the ball is within reach. On a phone the Skill button itself is gold for as long as the moment lasts. In the first matches a line under the score explains shooting, winning the ball, the **!**, the ring and passing, each until you have done it three times.
 
@@ -73,11 +75,11 @@ The gold begins between 0.45 and 0.6 seconds after the press, not always at the 
 
 **The collection.** When you do a street move, or a perfect shot that is one of the fifteen, its name comes up in the lower corner with one to five stars and with how many of the 51 you have done so far. The browser remembers them.
 
-**What a perfect shot looks like.** The ball draws a golden ribbon behind it, or painted flames when it was struck out of the air. Rings of paint spread on its way, and the people round the pitch jump up. A bicycle kick has more to show: the boot draws a golden arc with the stripes of a tiger, an alpana opens on the ground and petals fly, and the replay shows it once more. A good one, let go just after the gold, gets a smaller, paler arc.
+**What a perfect shot looks like.** The ball draws a golden ribbon behind it, or painted flames when it was struck out of the air. Rings of paint spread on its way, and the people round the pitch jump up. A bicycle kick that you let go in the gold is a montage in slow motion as well: the leap, the strike, for which the boot draws a golden arc with the stripes of a tiger, and the ball on its way past the goalkeeper. A goal from it is not shown a second time. A good one, let go just after the gold, gets a small, pale arc and no slow motion.
 
 **Pressing a moment early.** A press does not have to wait. One that comes while the ball is still on its way is done with the first touch, to where the stick points then. One that comes while your player still stumbles or kicks is kept for half a second, and one during a street move until the move is over.
 
-**Goalkeepers.** Each team has a goalkeeper the computer moves. He stands on the line between the ball and the middle of the goal, side-steps to stay there, comes out to narrow the angle and sets himself when the ball is close. He sees where a shot is going and dives for it. A perfect shot into the corner beats him about four times in five, a weak one hardly ever. He holds most weak shots. A hard one he can only parry with a flat hand, a fist or a foot, and the rebound stays in play.
+**Goalkeepers.** Each team has a goalkeeper the computer moves. He stands on the line between the ball and the middle of the goal, side-steps to stay there, comes out to narrow the angle and sets himself when the ball is close. He sees where a shot is going and dives for it. A perfect shot into the corner beats him about four times in five, a weak one hardly ever. He holds most weak shots. A hard one he can only parry with a flat hand, a fist or a foot, and the rebound is anybody's ball, or a corner.
 
 **Your goalkeeper with the ball.** When your goalkeeper catches the ball, he holds it and waits for you; a line on screen and the button labels show the choices. **Pass** throws it to the team-mate you aim at, or to the most open one if you aim nowhere. **Lob** is a long kick out of his hands. **Shoot** puts the ball down at his feet, where Pass plays it short and Shoot or Lob kicks it long. If you do nothing he plays it out himself after four seconds, and a ball he has put down goes at once if an opponent closes in. The computer's goalkeeper puts the ball down and passes out after about a second.
 
@@ -89,7 +91,7 @@ The gold begins between 0.45 and 0.6 seconds after the press, not always at the 
 
 The celebrations come from ছুটি (Chuti), a street football game by the same author, with thanks: the moves, who stands where and the shouts were first made there.
 
-**On a phone.** Hold the phone sideways. Put your left thumb anywhere on the left half of the screen and the stick appears under it. The right thumb has six round buttons: Shoot, Pass, Skill, Lob, Through and Dash. Each acts as soon as it is touched; Shoot is held and let go like the key, while the left thumb goes on running and moves the mark. Without the ball Shoot becomes Press, Skill becomes Tackle and Pass becomes Switch.
+**On a phone.** Hold the phone sideways. Put your left thumb anywhere on the left half of the screen and the stick appears under it. The right thumb has six round buttons: Shoot, Pass, Skill, Lob, Through and Dash. Each acts as soon as it is touched; Shoot is held and let go like the key, while the left thumb goes on running and moves the mark. Without the ball Shoot becomes Press, Skill becomes Tackle and Pass becomes Switch; at a throw-in Pass becomes Throw, and at a corner Cross.
 
 **Behind the menu.** On the title screen the kids measure their goal the way it is done before every street match: one walks heel to toe along the line from post to post and counts the feet, a friend leans on the far post, and the goalkeeper sits on the ball until they have finished. They are always the same three (`NAMES` in `moves-menu.mjs`), so that nobody sees where the film ends. First comes a film of it on Para Field, which starts with the first lines of the page, long before the game has loaded. Then the same scene is drawn live on the pitch you have chosen, by day or night, and takes the film's place at a change of the camera, or at the latest after the title picture has had its turn. After each round the title picture shows for eight seconds, then the kids begin again. Where the live scene would be a burden (on a phone for the painted pitches and the Workbench, and on slow devices) the film comes back in its place. People who asked their device for less motion see only the title picture.
 
@@ -99,7 +101,7 @@ There are four films, by day and by night, for wide and for upright screens; a v
 
 **Install button.** On a phone the title screen has an **Install** button that puts the game on the home screen. On Android (and in Chrome or Edge on a computer) it opens the browser's own install prompt. On an iPhone, where a page cannot open that prompt, it shows three drawn steps: Share, Add to Home Screen, Add. Inside the Facebook, Messenger, Instagram or TikTok browser it explains that the game must first be opened in Safari or Chrome, with a Copy link button. The button is hidden once the game runs from the home screen. The code is in `install.mjs`, `install.css` and `install.html`, which the build joins into the page.
 
-**Rotate hint.** Held upright, a phone shows an animated icon and "Rotate your phone for the best experience": a small chip on the title screen, and in a match a card for four seconds that then shrinks to a badge until the phone is turned.
+**Rotate hint.** Held upright, a phone shows an animated icon and "Rotate your phone for the best experience": for four seconds a small chip on the title screen, and for a second and a half a card at the start of the first match, which any touch takes away at once. After that it does not come back.
 
 **iPhone status bar.** A game saved to the home screen is drawn under the iPhone's status bar, and iOS blurs whatever sits there. The top row of buttons, the score and the menus stay below the status bar, and clear of the notch and the home bar when the phone is sideways.
 
@@ -133,7 +135,7 @@ This project's room server runs on Render at `wss://goli-football-rooms.onrender
 
 ## Shouts
 
-Team-mates shout in Bangla, in a bubble over whoever says it. An open team-mate ahead of you calls "পাস দে!" (pass it), one beside you calls "এইদিকে!" (over here) when you are under pressure, and in range of goal you are told "শুট কর!" (shoot). A save gets its own call, and a shot off the frame or the end wall gets a street jeer. **Shouts** in settings switches between Off, Clean (no swearing) and Street. The words are only written; nothing is spoken.
+Team-mates shout in Bangla, in a bubble over whoever says it. An open team-mate ahead of you calls "পাস দে!" (pass it), one beside you calls "এইদিকে!" (over here) when you are under pressure, and in range of goal you are told "শুট কর!" (shoot). A save gets its own call, and a shot off the frame or past the goal gets a street jeer. **Shouts** in settings switches between Off, Clean (no swearing) and Street. The words are only written; nothing is spoken.
 
 ## Engine and look
 
@@ -151,11 +153,11 @@ Team-mates shout in Bangla, in a bubble over whoever says it. An open team-mate 
 
 **Movement.** `actor.mjs` turns what the match says about a player into movement: the stride follows the distance he covers, a foot that is down stays where it is, and a boot, a head or a glove is brought to the ball at the moment of contact. The moves themselves are keyed clips: runs, kicks, headers and tricks in `engine/doll/clips.mjs`, goalkeeping in `moves-keeper.mjs`, the street moves, the special shots, slides and stabs in `moves-live.mjs` and the files it joins, and how a goal is taken by everybody but the scorer in `moves-party.mjs`. The celebrations are calculated instead of keyed: `moves-joy.mjs` says for every moment where the hips, the hands and the feet are, so hands find a friend's shoulder and feet stay on the ground.
 
-**A new skill move** is one entry in the `MOVES` and `SKILLS` of a `moves-*.mjs` file that `skills.mjs` joins: a number that no other has, its name in both languages, its stars, where both players and the ball are at every moment, the poses of the two, and a plan for their feet (`footwork.mjs`), which puts the boots on the ground and on the ball. A new shot goes into `moves-shots.mjs`, one that meets the ball in the air into `moves-leaps.mjs`, and a new save into `moves-saves.mjs`. The number is what an online guest is told, so it never changes. `film.mjs` shows it at once: `node film.mjs strip strip.jpg do='g.wish=5'`.
+**A new skill move** is one entry in the `MOVES` and `SKILLS` of a `moves-*.mjs` file that `skills.mjs` joins: a number that no other has, its name in both languages, its stars, where both players and the ball are at every moment, the poses of the two, and a plan for their feet (`footwork.mjs`), which puts the boots on the ground and on the ball. A new shot goes into `moves-shots.mjs`, one that meets the ball in the air into `moves-leaps.mjs`, and a new save into `moves-saves.mjs`. The number is what an online guest is told, so it never changes. Where time goes slowly in its montage and where that is cut is a line in `PLANS` in `slowmo.mjs`, and which cameras suit it one in `SETS` in `cuts.mjs`; without them it gets the usual ones. `film.mjs` shows it at once: `node film.mjs strip strip.jpg do='g.wish=5'`.
 
 **A new celebration** needs a number, a name and a time in `CELEBRATIONS` and the places of the friends in `spot()` (both in `celebrate.mjs`, with its sounds in `CUES`), a pose with the same number in `moves-joy.mjs`, how far away the camera stands in `PARTY` in `director.mjs`, and its Bangla name in `lang.mjs`. A page that does not know the number shows nothing for it.
 
-**The match** (`match.mjs`) knows nothing about any of this. It advances at 120 fixed steps per second and can run without a screen, which is how the tests and the online host use it. It runs slower only for the second after a goal in which the ball goes into the net. A person's players and the computer's follow the same rules (`strike.mjs` for shots, `tricks.mjs` for street moves); the computer only decides for itself what to press.
+**The match** (`match.mjs`) knows nothing about any of this. It advances at 120 fixed steps per second and can run without a screen, which is how the tests and the online host use it. It runs slower only in a montage (`slowmo.mjs`) and for the second after a goal in which the ball goes into the net. A person's players and the computer's follow the same rules (`strike.mjs` for shots, `tricks.mjs` for street moves); the computer only decides for itself what to press.
 
 **The nets** are cloth: a ball in the goal pushes them out, and they swing back.
 
@@ -176,6 +178,7 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | match.mjs | What each button does, movement, touches, passes, lobs, tackles, goalkeepers and the computer's play. The distances and times are at the top |
 | strike.mjs | Shots: the bar, how long the gold is and when it begins, the mark on the goal, how hard and how exact each shot is, first-time shots |
 | cue.mjs | The moment for Skill: when an opponent goes in and how long he makes up his mind, how the ring closes, and how long both are gold |
+| outs.mjs, moves-outs.mjs | The ball is out: throw-ins, corners and goal kicks, who takes them, who goes where and how long it lasts; how a player throws |
 | tricks.mjs | Street moves in the running match: from how near, how good each moment is, what they cost and what a perfect one brings |
 | skills.mjs, footwork.mjs, poses.mjs | The skill moves: which there are and which one comes next; where the feet go; poses that several of them share |
 | moves-air.mjs, moves-basic.mjs, moves-flair.mjs, moves-ground.mjs, moves-quick.mjs, moves-slide.mjs, moves-steal.mjs, moves-floor.mjs, moves-grab.mjs, moves-falls.mjs | The 36 moves themselves, and how the beaten one falls |
@@ -185,7 +188,8 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | main.mjs | Input, settings, pause, scoreboard and match flow |
 | index.html, ui.css, ink.mjs | Menus and layout; the paper, ink and lettering of the interface, drawn in code |
 | live-hud.mjs | What is drawn over the match: the bar, the mark on the goal, the **!** over an opponent, the words, the arrow to a friend outside the picture |
-| hoop.mjs, wonder.mjs | The ring that closes in on the ball; what a perfect moment looks like: the alpana, the petals, the stars, the arc of a bicycle kick |
+| slowmo.mjs, cuts.mjs | The montage for a perfect moment: how slowly time goes and where it is cut; its cameras |
+| hoop.mjs, wonder.mjs | The ring that closes in on the ball; the stars round the head of the one who was beaten, the arc of a bicycle kick |
 | replay.mjs | The replay of a goal |
 | menu-scene.mjs, moves-menu.mjs | The scene behind the menu: what shows when, its camera and words; how the kids measure the goal |
 | first.mjs, menu-film.mjs, menu-words.mjs | The film that opens the title screen: what starts it with the first lines of the page; the film itself; where its words belong, written by film.mjs |
@@ -194,7 +198,7 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | menu.mjs | Title lettering and the sounds of the match: short recordings from `assets/sounds/`, with a synthesized version of each as a spare |
 | lang.mjs | English and Bangla: the word list, Bengali digits, player names in Bangla |
 | shouts.mjs | Bangla shouts for the bubbles over the players |
-| view.mjs, director.mjs, camera.mjs | What is drawn each frame; the cameras of the match, the replay and the celebrations; the Live camera |
+| view.mjs, director.mjs, camera.mjs | What is drawn each frame; the cameras of the match, the montages, the replay and the celebrations; the Live camera |
 | worlds.mjs | Which pitch is which, its light and its lens |
 | paint.mjs, sky.mjs | The painted light; day and night, the sky, lamps, birds and tree shade |
 | lane.mjs, lane-art.mjs | Old Dhaka: the street; its painted house fronts and signs |
@@ -202,7 +206,7 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | field.mjs, field-art.mjs, meadow.mjs | Para Field, its paintings and the grass |
 | nature.mjs, folk.mjs, life.mjs, scenery.mjs, murals.mjs | Trees and plants; spectators and how they move; stalls, rickshaws and other things; painted ornaments |
 | table.mjs, engine/render/ | The Workbench, and the renderer |
-| goals.mjs, football.mjs, ground.mjs, trail.mjs, burst.mjs | Bamboo goals and nets, the ball, dust and footprints, the trail of a perfect shot, the rings it leaves in the air |
+| goals.mjs, football.mjs, ground.mjs, trail.mjs, burst.mjs | Bamboo goals, nets and corner flags, the ball, dust and footprints, the trail of a perfect shot, the rings it leaves in the air |
 | cast.mjs, stature.mjs | Who plays: names, faces, builds, hair and clothes of the 25 kids; how a body of another size does the same moves |
 | kids.mjs, kid-kit.mjs, bodies.mjs, head.mjs, hair.mjs, hair-*.mjs | The players: bodies and clothes, faces, hair and what is worn on it |
 | actor.mjs, moves-live.mjs, moves-*.mjs, engine/doll/ | How the players move |

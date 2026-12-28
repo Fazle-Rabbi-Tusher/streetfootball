@@ -71,36 +71,21 @@ function strikePipe(b,x,y,z,emit){
   if(normal<-.65)emit('post',b)
   return true
 }
-/** Keeps the ball on the pitch. Returns 1 for a goal of the left side, 2 for one of the right side, 3 and 4 when it has flown out over the left or the right end,
- *  -1 when it has come back off the goal or the wall at an end, and otherwise 0. */
-export function boundaries(b,emit){
-  if(Math.abs(b.z)>Z-R){
-    const side=Math.sign(b.z)
-    b.z=side*(Z-R)
-    if(side*b.vz>0){
-      if(Math.abs(b.vz)>1.2)emit('wall',b)
-      b.vz*=-.68;b.vx*=.93;b.spin*=-.63
-    }
-  }
-  const s=Math.sign(b.x)
+/** Where the ball is. Returns 1 for a goal of the left side and 2 for one of the right side; when it is out, 3 and 4 for the left and the right goal line, 5 and 6 for the far and
+ *  the near touchline; -1 when it has come back off the goal; and otherwise 0. held: somebody has it at his foot, and there it stays in. out: how far over a line it is out. */
+export function boundaries(b,emit,held=false,out=R){
+  const s=Math.sign(b.x)||1,side=Math.sign(b.z)||1,mouth=Math.abs(b.z)<MOUTH&&b.y<BAR
+  if(held){
+    // One that he has only just got back from the line comes in smoothly.
+    if(Math.abs(b.z)>Z-R){b.z=side*Math.max(Z-R,Math.abs(b.z)-.012);if(side*b.vz>0)b.vz=0}
+    if(Math.abs(b.x)>X-R&&!mouth){b.x=s*Math.max(X-R,Math.abs(b.x)-.012);if(s*b.vx>0)b.vx=0}
+  }else if(Math.abs(b.z)>Z+out)return side<0?5:6
   if(Math.abs(b.x)<X-R-POST-.005)return 0
-  const post=strikePipe(b,X*s,clamp(b.y,0,BAR),Math.sign(b.z||1)*MOUTH,emit)
+  const post=strikePipe(b,X*s,clamp(b.y,0,BAR),side*MOUTH,emit)
   const bar=strikePipe(b,X*s,BAR,clamp(b.z,-MOUTH,MOUTH),emit)
   if(post||bar){b.shot=false;return -1}
-  if(Math.abs(b.z)<MOUTH&&b.y<BAR){
-    if(Math.abs(b.x)>X+R)return s>0?1:2
-  }else if(Math.abs(b.x)>X-R){
-    // Over the crossbar, and over the wall beside it: nothing holds it there.
-    if(b.y>BAR+R*.5)return Math.abs(b.x)>X+R?s>0?4:3:0
-    b.x=s*(X-R)
-    if(b.vx*s>0){
-      if(Math.abs(b.vx)>1.3)emit('wall',b)
-      b.vx*=-.67;b.vz*=.92;b.spin*=-.54
-      b.shot=false
-      return -1
-    }
-  }
-  return 0
+  if(mouth)return Math.abs(b.x)>X+R?s>0?1:2:0
+  return Math.abs(b.x)>X+out&&!held?s>0?4:3:0
 }
 export const netDepth=y=>1.32-.47*y/BAR
 /** The ball in the goal. */

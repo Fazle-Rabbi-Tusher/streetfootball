@@ -149,23 +149,19 @@ try{
     await p.waitForTimeout(1300);if(w!==320)await shot(p,'chip-'+w)
     await p.setViewportSize({width:h,height:w});assert.equal(await sees(p,'#turn'),false,'gone sideways');await p.context().close()
   }
-  // In a match: a card, then a badge, and again after a turn and in the next match. The page itself takes the time: a test on a busy computer looks late.
-  p=await page(390,844)
-  const small=()=>p.evaluate(()=>document.querySelector('#turn').classList.contains('badge'))
-  await p.evaluate(()=>{loading.hidden=false;match(true)});await p.waitForTimeout(4300);assert.equal(await small(),false,'the time does not run while loading')
-  await p.evaluate(()=>{const from=performance.now(),el=document.querySelector('#turn');window.after=0;new MutationObserver(()=>{if(!after&&el.classList.contains('badge'))after=performance.now()-from}).observe(el,{attributes:true});loading.hidden=true});await p.waitForTimeout(1200)
-  assert.ok((await box(p,'#turn')).w>200,'card');assert.equal(await sees(p,'#turn span'),true);await shot(p,'card')
+  // It is gone after four seconds there. In a match it is a card, for a second and a half. The page itself takes the time: a test on a busy computer looks late.
+  const watch=()=>p.evaluate(()=>{const from=performance.now(),el=document.querySelector('#turn');window.after=0;new MutationObserver(()=>{if(!after&&el.classList.contains('gone'))after=performance.now()-from}).observe(el,{attributes:true})}),gone=()=>p.evaluate(()=>document.querySelector('#turn').classList.contains('gone')),left=async()=>{await p.waitForFunction(()=>after);return p.evaluate(()=>after)}
+  p=await page(390,844,{init:()=>{window.born=0;addEventListener('DOMContentLoaded',()=>{born=performance.now()})}});await p.waitForFunction(()=>document.querySelector('#turn').classList.contains('gone'),null,{polling:50});const title=await p.evaluate(()=>performance.now()-born);assert.ok(title>3700&&title<6500,'the chip goes after four seconds: '+title);await p.waitForTimeout(350);assert.equal(await sees(p,'#turn span'),false)
+  await p.evaluate(()=>{loading.hidden=false;match(true)});await p.waitForTimeout(1900);assert.equal(await gone(),false,'the time does not run while loading')
+  await watch();await p.evaluate(()=>{loading.hidden=true});await p.waitForTimeout(500);assert.ok((await box(p,'#turn')).w>200,'card');assert.equal(await sees(p,'#turn span'),true);await shot(p,'card')
   assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#turn')).pointerEvents),'none')
   const c=await box(p,'#turn');assert.equal(await p.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('#turn'),[(c.l+c.r)/2,(c.t+c.b)/2]),false,'touches go through')
-  await p.waitForFunction(()=>after);const ms=await p.evaluate(()=>after);assert.ok(ms>3200&&ms<6000,'a badge after four seconds: '+ms)
-  await p.waitForFunction(()=>document.querySelector('#turn').getBoundingClientRect().width<=44)
-  const badge=await box(p,'#turn');assert.ok(badge.w<=44&&badge.l<30&&badge.t<200,JSON.stringify(badge));assert.equal(await sees(p,'#turn span'),false)
-  for(const s of ['#score','#tools','#stick'])assert.ok(apart(badge,await box(p,s)),'the badge covers '+s)
-  await shot(p,'badge')
-  await p.setViewportSize({width:844,height:390});await p.waitForTimeout(100);assert.equal(await sees(p,'#turn'),false);assert.equal(await small(),false)
-  await p.setViewportSize({width:390,height:844});await p.waitForTimeout(100);assert.equal(await small(),false,'card again after a turn');await p.waitForTimeout(4200);assert.equal(await small(),true)
-  await p.evaluate(()=>match(false));await p.waitForTimeout(50);assert.equal(await small(),false);assert.ok((await box(p,'#turn')).w>150&&!await p.evaluate(()=>document.body.classList.contains('live')),'chip again')
-  await p.evaluate(()=>match(true));await p.waitForTimeout(50);assert.equal(await small(),false,'card again in the next match');await p.context().close()
+  const ms=await left();assert.ok(ms>1200&&ms<3000,'gone after a second and a half: '+ms);await p.waitForTimeout(350);assert.equal(await sees(p,'#turn span'),false)
+  // Nobody has to read it twice: not after a turn, not on the title screen and not in the next match.
+  await p.setViewportSize({width:844,height:390});await p.waitForTimeout(100);assert.equal(await sees(p,'#turn'),false);await p.setViewportSize({width:390,height:844});await p.waitForTimeout(600);assert.equal(await gone(),true,'not again after a turn')
+  await p.evaluate(()=>match(false));await p.waitForTimeout(50);assert.equal(await gone(),true);await p.evaluate(()=>match(true));await p.waitForTimeout(50);assert.equal(await gone(),true,'nor in the next match');await p.context().close()
+  // A touch takes it away at once.
+  p=await page(390,844);await watch();await p.evaluate(()=>{match(true)});await p.waitForTimeout(300);assert.equal(await gone(),false);await p.touchscreen.tap(190,700);assert.equal(await gone(),true);await p.context().close()
   // Reduced motion: a still picture.
   p=await page(390,844,{motion:'reduce'});assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('.turnPhone')).animationName),'none');await p.context().close()
   // Missing elements do no harm.

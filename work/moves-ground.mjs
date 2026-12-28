@@ -40,7 +40,7 @@ export const MOVES={
   lossTangled:{dur:2.55,keys:[
     [0,STALK],[.16,{px:0,py:-.17,pz:0,pitch:.08,yaw:.05,roll:0,sp:.26,sy:.05,sr:0,hp:-.05,hy:0,hr:0,aLf:.4,aLo:1.2,eL:.35,aRf:.5,aRo:1.2,eR:.35,lRf:.5,lRo:.3,lRt:.2,kR:.6,fR:0,lLf:.1,lLo:.25,lLt:.2,kL:.6,fL:0}],
     [.4,{py:-.2,pitch:.14,sp:.3,hp:.2,aLf:.2,aLo:1.35,aRf:.3,aRo:1.35}],
-    [.56,{py:-.15,pitch:.55,sp:.55,hp:.7,aLf:.6,aLo:.9,aRf:.6,aRo:.9}],[.7,{py:-.12,pitch:.85,sp:.6,hp:.75,aLf:.9,aRf:.9,aLo:.8,aRo:.8}],
+    [.56,{py:-.17,pitch:.24,sp:.42,hp:.7,aLf:.4,aLo:1.1,aRf:.45,aRo:1.1}],[.72,{py:-.16,pitch:.38,sp:.5,hp:.75,aLf:.6,aRf:.6,aLo:.95,aRo:.95}],
     [.92,{py:-.13,pitch:.2,sp:.15,sy:.5,hp:-.05,hy:.9,aLf:-.3,aLo:1.2,aRf:.9,aRo:1.1}],
     [1.08,{py:-.14,pitch:.22,sp:.1,sy:.3,hp:-.1,hy:.6,aLf:.2,aLo:1.5,aRf:.9,aRo:1.4,eL:.2,eR:.2,lLf:.1,lLo:-.12,lLt:0,kL:.4,fL:.2,lRf:-.1,lRo:-.2,lRt:0,kR:.9,fR:.5}],
     [1.2,{py:-.22,pitch:.7,sp:.05,sy:0,hp:-.5,hy:.1,aLf:1.6,aLo:.8,aRf:1.6,aRo:.8,lLf:-.4,kL:.7,fL:.7,lRf:-.2,kR:1.4,fR:.7}],

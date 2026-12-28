@@ -1,7 +1,7 @@
 // Turns what the match says about one player into a moving body. The match decides where he is and what he does; the actor
 // decides how that looks, and hands out a rig: a boy of 1.56 m, who stands SIZE times larger on the pitch.
 //
-// Every frame it asks who has something to say, in this order: moves-menu (only in the scene behind the menu), moves-party, moves-live, moves-keeper, then choose() below.
+// Every frame it asks who has something to say, in this order: moves-menu (only in the scene behind the menu), moves-party, moves-live, moves-outs, moves-keeper, then choose() below.
 //   choose(game,p,began,actor)   began('dive') is true in the frame in which that countdown of the match starts
 //   undefined   nothing to say, the next one is asked
 //   null        in charge, whatever plays goes on
@@ -26,10 +26,11 @@ import {clamp,smooth} from './engine/core/math.mjs'
 import {SPAN,manner,touchFoot} from './match.mjs'
 import * as keeper from './moves-keeper.mjs'
 import * as live from './moves-live.mjs'
+import * as outs from './moves-outs.mjs'
 import * as party from './moves-party.mjs'
 import * as menu from './moves-menu.mjs'
 
-for(const m of [keeper,live,party])addClips(m.MOVES)
+for(const m of [keeper,live,outs,party])addClips(m.MOVES)
 const S=SIZE,{hypot,sin,cos}=Math
 // The move for each kind of kick in the match. The last three are passes with some flair (see flair in match.mjs).
 const CLIP={shot:'drive',pass:'pass',through:'pass',lob:'chip',heel:'heel',out:'trivela',look:'nolook'},FLAIR=['heel','out','look']
@@ -73,7 +74,7 @@ function choose(game,p,began,a){
   }else if(w.on){w.on=false;if(playing===w.clip)anim.stop()}
   if(began('call')&&!playing)return {clip:'call',mirror:(p.x<b.x)===(cos(p.angle)>0)}
 }
-const ORDER=[menu.choose,party.choose,live.choose,keeper.choose,choose]
+const ORDER=[menu.choose,party.choose,live.choose,outs.choose,keeper.choose,choose]
 // Every countdown of the match that can start something.
 const TIMERS=['kick','slide','dive','bike','stun','call','tap','celT','grab','block','set','beaten','hands','burst','scoop','poke','rue']
 export class Actor{

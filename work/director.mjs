@@ -1,8 +1,11 @@
-// The camera. In play it follows the ball with the view the player chose, and nothing takes it away from there: every tackle, shot and save is seen in the running
-// match. Only a goal is a film: once more in slow motion from close by, then whoever celebrates. It sees the match, never changes it.
+// The camera. In play it follows the ball with the view the player chose: tackles, shots and saves are seen in the running match. Two things are a film. When a person has timed
+// a street move, a tackle or a bicycle kick perfectly, that is shown in slow motion from close by, in a few cuts (slowmo.mjs, cuts.mjs), and then the camera is back in its place.
+// And a goal: once more in slow motion, then whoever celebrates. It sees the match, never changes it.
 import * as T from 'three'
-import {clamp,X,Z,K} from './match.mjs'
+import {clamp,X,Z,K,NET} from './match.mjs'
 import {LiveCamera} from './camera.mjs'
+import {reel,BACK} from './slowmo.mjs'
+import {Cuts} from './cuts.mjs'
 
 const {sin,cos,abs,sign,hypot,exp,min,max}=Math
 const ease=(a,b,v)=>{const k=clamp((v-a)/(b-a),0,1);return k*k*(3-2*k)},mix=(a,b,k)=>a+(b-a)*k
@@ -24,11 +27,13 @@ export class Director{
     this.calm=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
     // boards: {x,z,h}, where the pitch has some round it (view.mjs): how far out they stand and how high they are.
     // room: see above. A pitch with walls near the lines has its own.
-    this.boards=null;this.room=roomy();this.reset()
+    this.boards=null;this.room=roomy();this.cuts=new Cuts();this.reset()
   }
+  /** Whether a montage is on, and the camera close to it. */
+  get near(){return !!this.cuts.id&&this.k>.35}
   reset(){
     this.cx=this.cz=this.pan=this.focusGoal=this.street=this.lift=0;this.zoom=1;this.star=null;this.cut=true;this.blend=0;this.live.reset()
-    this.scene=null;this.shown=null;this.rerun=null;this.k=0;this.trauma=0;this.punch=0;this.lines=0;this.clock=0
+    this.scene=null;this.shown=null;this.rerun=null;this.cuts.clear();this.k=0;this.trauma=0;this.punch=0;this.lines=0;this.clock=0
   }
   /** Called once a frame, after everybody has moved. wide: 3 Live, 2 Street, 0 Follow, 1 Wide. */
   update(dt,t,game,wide){
@@ -36,29 +41,46 @@ export class Director{
     const c=this.camera,h=this.hold,L=this.look,s=this.stage;this.clock+=dt
     let roll=0
     if(this.rerun){this.again(dt,this.rerun);c.position.copy(this.at);L.copy(this.to);this.lens(this.fov);roll=this.roll}
+    else if(this.montage(dt,game)){const k=ease(0,1,this.k);c.position.lerp(this.at,k);L.lerp(this.to,k);this.lens(mix(c.fov,this.fov,k));roll=this.roll*k}
     else if(this.film(dt,game)){
       const k=this.calm?ease(0,1,this.k):this.k;c.position.lerp(this.at,k);L.lerp(this.to,k);this.lens(mix(c.fov,this.fov,k));roll=this.roll*k
     }
     // Picture tools may park the camera: hold={at:[x,y,z],look:[x,y,z],fov}.
     if(h){c.position.set(...h.at);L.set(...h.look);this.lens(h.fov||30);roll=0}
+    if(this.cuts.id&&this.calm)roll=0
     this.trauma=max(0,this.trauma-dt*2.1);this.punch*=exp(-dt*9);this.lines*=exp(-dt*5)
     const e=this.trauma*this.trauma*(this.calm?.25:1),q=i=>sin(this.clock*(31+i*7.3)+i*2.1)*sin(this.clock*(17+i*3.1)+i)
     c.position.x+=q(1)*e*.16;c.position.y+=q(2)*e*.12
     if(this.punch>.002&&!h)this.lens(c.fov*(1-this.punch*.16))
     c.lookAt(L.x+q(3)*e*.12,L.y+q(4)*e*.1,L.z);if(roll||e)c.rotateZ(roll+q(5)*e*.025);c.updateMatrixWorld()
     // The lens is sharp where the ball is, in a film where the film wants it.
-    const b=game.b,far=hypot(b.x-c.position.x,b.y-c.position.y,b.z-c.position.z),want=this.scene||this.rerun?mix(far,this.sharpAt,this.k):far
+    const b=game.b,far=hypot(b.x-c.position.x,b.y-c.position.y,b.z-c.position.z),film=this.scene||this.rerun||this.cuts.id,want=film?mix(far,this.sharpAt,this.k):far
     if(h)this.sharp=c.position.distanceTo(L)
-    else this.sharp=this.sharp&&dt&&!this.scene&&!this.rerun?this.sharp+(want-this.sharp)*(1-exp(-dt*6)):want;s.focus=this.sharp
+    else this.sharp=this.sharp&&dt&&!film?this.sharp+(want-this.sharp)*(1-exp(-dt*6)):want;s.focus=this.sharp
+    // slowed(n): how far a montage is, for the sound of it. 0: time goes on as usual, 1: it has begun, 2: after the first cut.
+    const m=this.cuts,n=m.id&&this.k===1&&!this.rerun?min(2,m.n+1):0;if(n!==this.heard){this.heard=n;this.slowed?.(n)}
   }
   /** The lens in a film: softer behind, darker at the edges, a little less colour, and it opens where they are in the shade, more than in the play. Called after the pitch has set its own. */
   lensed(s){const k=this.k;s.aperture+=k*(this.soft-s.aperture);s.vignette+=.5*k;s.sat*=1-.1*k;s.open=1+(s.open-1)*(.3+.7*k);s.lines=this.calm?0:this.lines}
   /** Hits and strikes are felt in the camera, but in play never so much that the ball is lost from sight. */
   flash(e,p,b,game){
-    if(e==='perfect'){const u=game?.strike,up=u?.style===71;this.shake(up?.6:.42);this.punch=up?.95:.55;this.lines=up?1:.75}else if(e==='prime'){this.shake(.4);this.punch=.75;this.lines=.85}else if(e==='struck'||e==='late')this.shake(.2)
+    if(e==='perfect'){const up=game?.strike?.style===71;this.shake(up?.5:.42);this.punch=up?.5:.55;this.lines=up?1:.75}else if(e==='prime'){this.shake(.3);this.punch=.75;this.lines=.85}else if(e==='struck'||e==='late')this.shake(.2)
     else if(e==='post')this.shake(.55);else if(e==='goal')this.shake(.6);else if(e==='block'||e==='save')this.shake(.3);else if(e==='take'||e==='beaten')this.shake(.26)
   }
   shake(k){this.trauma=min(1,this.trauma+k)}
+
+  // ---- The montage: the match says when, by the move or the shot that is on. A goal at the end of it is still seen from there, until the net has shaken.
+  montage(dt,game){
+    const m=this.cuts,r=reel(game);if(r&&r.id!==m.id&&r.t<r.plan.out-.12&&!game.show)m.begin(r,game)
+    if(!m.id)return false
+    const on=game.phase==='goal'?game.since<NET:r?.id===m.id&&r.t<r.plan.out
+    if(on)this.k=1;else{
+      // It flies back to its place in the match, or is there with a cut.
+      this.k=this.calm||this.k===1&&m.far(this.at,this.to,this.camera.position,this.look)?0:max(0,this.k-dt/BACK);if(!this.k||game.phase==='ready'){m.clear();this.k=this.sharp=0;return false}
+    }
+    m.wide=min(1.7,this.wide**.8);m.still=this.calm;m.view=.38*this.camera.aspect;if(m.shoot(dt,r?.id===m.id?r.t:null,game,this.rig,this.beyond||=(x,z)=>this.outside(x,z),this.room)&&m.n)this.lines=max(this.lines,m.n===1?.5:.25)
+    this.at.set(...m.at);this.to.set(...m.to);this.fov=m.fov;this.roll=m.roll;this.soft=m.soft;this.over();this.sharpAt=hypot(this.at.x-m.on[0],this.at.y-m.on[1],this.at.z-m.on[2]);return true
+  }
 
   // ---- The film of a goal: the replay, then the celebration.
   film(dt,game){
@@ -146,6 +168,7 @@ export class Director{
    */
   blocks(p,i){
     const s=this.scene,A=this.rerun,c=this.camera.position,close=hypot(p.x-c.x,p.z-c.z)
+    if(this.near)return this.cuts.hides(p,i,c)
     if(A){
       if(i===A.shot.by)return false
       const dx=this.to.x-c.x,dz=this.to.z-c.z,k=((p.x-c.x)*dx+(p.z-c.z)*dz)/(dx*dx+dz*dz),off=hypot(p.x-c.x-dx*k,p.z-c.z-dz*k);return close<1.25||k>0&&k<.72&&off<.3+.35*k

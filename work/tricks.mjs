@@ -132,6 +132,7 @@ export function drive(game,p,dt){
 /** The ball in a move. */
 export function carry(game,dt){
   const u=game.trick,b=game.b,o=stage(u,u.t,lines);place(u,o.bf,o.bs);drift(u.eb,u.t)
-  const x=clamp(at.x,-X+.5,X-.5),z=clamp(at.z,-Z+.3,Z-.3);if(dt>0){b.vx=clamp((x-b.x)/dt,-11,11);b.vz=clamp((z-b.z)/dt,-11,11)}
+  // It stays off the lines. From one that it was lying on it comes in little by little.
+  const line=1-ease(0,.3,u.t),lim=(v,m,from)=>{const most=m+max(0,abs(from)-m)*line;return clamp(v,-most,most)},x=lim(at.x,X-.5,u.bx+u.eb[0]),z=lim(at.z,Z-.3,u.bz+u.eb[1]);if(dt>0){b.vx=clamp((x-b.x)/dt,-11,11);b.vz=clamp((z-b.z)/dt,-11,11)}
   b.x=x;b.z=z;b.y=R+o.bh+(u.y-R)*(1-ease(0,.2,u.t));b.vy=0;b.spin=0
 }

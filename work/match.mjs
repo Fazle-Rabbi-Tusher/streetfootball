@@ -1,11 +1,14 @@
 // The ground plane uses metres. Green attacks along +X, the near touchline is +Z.
 // The match runs live from one whistle to the other: nothing stops for a tackle, a shot or a save. What needs the most thought has files of its own:
-// strike.mjs how somebody shoots, tricks.mjs the street moves, cue.mjs the right moment for them, celebrate.mjs what comes after a goal.
+// strike.mjs how somebody shoots, tricks.mjs the street moves, cue.mjs the right moment for them, outs.mjs throw-ins, corners and goal kicks, celebrate.mjs what comes after
+// a goal.
 import {X,Z,K,BAR,MOUTH,R,G,clamp,integrate,boundaries,netStep,wet,setField,venue} from './physics.mjs'
 import * as joys from './celebrate.mjs'
 import * as strikes from './strike.mjs'
 import * as tricks from './tricks.mjs'
 import * as cue from './cue.mjs'
+import * as outs from './outs.mjs'
+import {tempo} from './slowmo.mjs'
 import * as saves from './moves-saves.mjs'
 import {lineup,PLACES} from './cast.mjs'
 export {lineup}
@@ -78,12 +81,13 @@ const HANDS={perfect:[.02,.06,.17],good:[.45,.55,.65],early:[.84,.91,.96],late:[
 const PAST={perfect:.45,good:.8}
 // How often a goalkeeper holds a shot that he has stopped, however hard it is. The others he can only parry, and they stay in play.
 const GRIPS={tap:.85,early:.75,good:.25}
+// How often he comes out for a corner.
+const CLAIM=[.2,.4,.55]
 // ---- After a goal: for NET seconds everybody watches the ball in the net, which happens SLOW times as fast. A goal of a person is shown once more then, for REPLAY
-// seconds. A ball that has flown over the bar is out of sight for AWAY seconds.
+// seconds.
 export const NET=.95,REPLAY=2.4,SLOW=.36
-const AWAY=1.05
 // The clocks of a player that run down to nothing.
-export const CLOCKS=['kick','safe','wait','stun','rethink','touchWait','tap','scoop','dive','bike','grab','slide','set','block','beaten','call','burst','go','poke','lunge','due','rue']
+export const CLOCKS=['kick','safe','wait','stun','rethink','touchWait','tap','scoop','dive','bike','grab','slide','set','block','beaten','call','burst','go','poke','lunge','due','rue','toss']
 const idle={x:0,z:0},stop={x:0,z:0},SAVES=saves.SAVES,s1=v=>Math.sign(v)||1
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)},between=([a,b])=>a+(b-a)*Math.random()
 // So fast a ball has to leave the foot to roll d metres over dry ground in t seconds (see integrate).
@@ -173,7 +177,7 @@ export class Match {
         look:gk?6+team:team*3+[0,1,2,2,1][slot],phase:i,energy:1}
     })
     this.b={x:0,z:0,y:R}
-    this.speed=1;this.still=0          // how fast the match runs: below 1 only for a blink, when a perfect shot is struck, and as a goal goes in
+    this.speed=1;this.still=0          // how fast the match runs: below 1 in a montage (slowmo.mjs) and as a goal goes in. still: it stands for a blink, when a perfect shot is struck
     this.golden=false                  // the time is up and it is a draw: the next goal wins
     this.trick=null;this.tricks=0      // the street move somebody is doing, see tricks.mjs
     this.streets=[9,9]                 // from when on the computer's men on either side may do the next one
@@ -181,7 +185,7 @@ export class Match {
     this.down=[null,null]              // the bar of each person who holds Shoot, see strike.mjs
     this.sight=[null,null]             // the friend each person's pass would go to now
     this.ring=[null,null];this.lull=[0,0] // the moment for a tackle of each person, see cue.mjs
-    this.gone=null                     // the ball has flown out over a goal line: {t, side}, and whose goalkeeper gets it
+    this.gone=null                     // the ball is out: a throw-in, a corner or a goal kick, see outs.mjs
     this.restart(0)
   }
   /** Whether there is still something to play for. */
@@ -189,7 +193,7 @@ export class Match {
   /** Whether a person plays, and not only the computer against itself (tools: nobody). */
   get played(){return !!(this.users[0]||this.users[1])}
   // Whoever is in the middle of something is not pushed about.
-  anchored(p){const u=this.trick;return !!u&&(p.i===u.a||p.i===u.d)||this.strike?.p===p.i||p.hands>0&&p===this.owner}
+  anchored(p){const u=this.trick;return !!u&&(p.i===u.a||p.i===u.d)||this.strike?.p===p.i||p.hands>0&&p===this.owner||outs.taker(this,p)}
   /** Whether somebody is not free to do anything else just now. */
   busy(p){const u=this.trick;return !!u&&(p.i===u.a||p.i===u.d)||this.strike?.p===p.i||this.pending?.p===p||p.stun>0||p.bike>0||p.slide>0}
   // The goalkeeper who has the ball in his hands, or null.
@@ -224,7 +228,7 @@ export class Match {
       const attack=p.team===side
       Object.assign(p,{x:p.dir*(p.gk?.75-X:(attack?f.ax:f.dx)[p.role]*(p.role?K:1)),z:p.gk?0:(attack?f.az:f.dz)[p.role]*p.dir*K,
         vx:0,vz:0,fx:p.dir,fz:0,dx:0,dz:0,angle:p.dir*Math.PI/2,kick:0,stun:0,
-        wait:0,tap:0,touchWait:0,stepSide:0,foot:1,strikeFoot:1,contact:.48,kind:'',phase:p.i*.79,scoop:0,burst:0,safe:0,held:0,rethink:0,dive:0,diveZ:0,diveV:0,diveY:0,diveLeft:0,grab:0,hands:0,slide:0,sx:0,sz:0,poke:0,lunge:0,low:false,due:0,rue:0,save:0,bike:0,hold:0,cel:'',celT:0,part:0,partT:0,turn:1,set:0,block:0,beaten:0,call:0,go:0,aside:0,square:0,step:0,asked:null,next:null,rt:0,rx:0,rz:0,energy:Math.min(1,p.energy+.4)})
+        wait:0,tap:0,touchWait:0,stepSide:0,foot:1,strikeFoot:1,contact:.48,kind:'',phase:p.i*.79,scoop:0,burst:0,safe:0,held:0,rethink:0,dive:0,diveZ:0,diveV:0,diveY:0,diveLeft:0,grab:0,hands:0,slide:0,sx:0,sz:0,poke:0,lunge:0,low:false,due:0,rue:0,save:0,bike:0,hold:0,toss:0,off:false,cel:'',celT:0,part:0,partT:0,turn:1,set:0,block:0,beaten:0,call:0,go:0,aside:0,square:0,step:0,asked:null,next:null,rt:0,rx:0,rz:0,energy:Math.min(1,p.energy+.4)})
     }
     this.owner=this.hit=this.players[side*this.n];this.owner.safe=.65
     Object.assign(this.b,{x:0,z:0,y:R,vx:0,vz:0,vy:0,last:this.owner,shot:false,sent:false,perfect:false,hot:false,grade:'',bend:null,aim:null,heavy:1,beat:null,brush:false,spin:0,free:0})
@@ -242,9 +246,11 @@ export class Match {
   }
   gain(p){
     const b=this.b,k=this.inputs[p.team],w=this.down[p.team]
+    // A throw-in is his as he comes down with it: nobody is on him at once.
+    const thrown=this.air?.type==='throw'
     b.sent=false;p.poke=0;for(const q of this.players)q.lunge=0
     // Whoever has won the ball by holding the button does not shoot with it by accident: he has to let go first.
-    if(w&&!w.c)w.used=true
+    if(w&&!w.c)w.used=w.won=true
     // First touch: take the ball where the stick points, otherwise open up toward goal. A man who gets it from behind that way stays
     // turned to it, so that it lies in front of him and not at his heels.
     if(this.users[p.team]&&!p.gk&&(k.x||k.z))[p.fx,p.fz]=unit(k.x,k.z)
@@ -252,7 +258,7 @@ export class Match {
       const [x,z]=unit(b.x-p.x,b.z-p.z)
       if(p.gk||x*p.dir>-.3){p.fx=p.dir;p.fz=0}else{p.fx=x;p.fz=z}
     }
-    this.owner=this.hit=p;p.held=0;p.safe=p.gk?1.6:this.users[p.team]===p?.42:this.played&&!this.users[p.team]?SURE[this.level]:.31;p.rethink=.2;this.receiver=null
+    this.owner=this.hit=p;p.held=0;p.safe=p.gk?1.6:this.users[p.team]===p?.42:this.played&&!this.users[p.team]?SURE[this.level]:.31;if(thrown)p.safe=Math.max(p.safe,.8);p.rethink=.2;this.receiver=null
     // The computer's goalkeeper waits until his men have taken up their places. A player's goalkeeper holds on for
     // four seconds, waiting for the player to choose (see release).
     if(p.gk){p.hold=this.users[p.team]?4:1+Math.random()*.6;this.places=null;p.hands=1;p.dropped=0;p.safe=2.8;p.asked=null;b.vx*=.2;b.vz*=.2
@@ -325,7 +331,7 @@ export class Match {
   }
   /** Plays the ball to a friend. how: 'pass' to his feet, 'through' into the space ahead of him, or 'lob' through the air. */
   pass(p,x,z,chosen=null,how='pass'){
-    const b=this.b,high=how==='lob',into=how==='through'&&this.space(p,{x,z});chosen=into?into.m:chosen||this.mate(p,x,z,high)
+    const b=this.b,set=this.pending?.set,high=how==='lob',into=how==='through'&&this.space(p,{x,z});chosen=into?into.m:chosen||this.mate(p,x,z,high)
     // Whoever has passed the ball on runs on himself: he wants it back.
     p.go=high||p.gk?0:1.7
     if(into){
@@ -341,13 +347,21 @@ export class Match {
     // struck out of the air, and does not come down right under the crossbar.
     const T=clamp(.52+d*.034,.68,1.1),tx=clamp(chosen.x+chosen.vx*T*.7+p.dir*.5,p.dir<0?3.6-X:.65-X,p.dir>0?X-3.6:X-.65),tz=clamp(chosen.z+chosen.vz*T*.7,-Z+.65,Z-.65)
     const dx=tx-b.x,dz=tz-b.z,near=X-tx*p.dir<AIRY&&Math.abs(tz)<Z-1.2,top=near?2.55:clamp(1.3+d*.07,1.7,2.4),heavy=8*(top-R)/(T*T*G),up=heavy*G*T/2
-    this.launch(p,dx,dz,(Math.exp(.0108*dist(dx,dz))-1)/(.0108*T),up,'lob',chosen);b.heavy=heavy
-    // Mark the wind-adjusted landing point and guide the receiver there.
-    const f={...b},steps=Math.ceil(T*120)
-    for(let i=0;i<steps;i++)integrate(f,T/steps,this.venue,()=>{},this.elapsed+i*T/steps)
-    this.air={type:'lob',tx:clamp(f.x,-X+R,X-R),tz:clamp(f.z,-Z+R,Z-R),flight:T,near}
+    this.launch(p,dx,dz,(Math.exp(.0108*dist(dx,dz))-1)/(.0108*T),up,'lob',chosen);b.heavy=heavy;this.aloft('lob',chosen,T,near,set)
+  }
+  /** The ball is in the air for T seconds, on its way to player m, who goes to the place where it comes down: that is worked out here, with the wind. near: he can strike it before.
+   *  set: it comes from a corner or a throw-in, and everybody has seen it coming. */
+  aloft(type,m,T,near,set=false){
+    const f={...this.b},steps=Math.ceil(T*120),k=this.keeper(1-m.team);let claim=null
+    for(let i=0;i<steps;i++){
+      integrate(f,T/steps,this.venue,()=>{},this.elapsed+i*T/steps)
+      // Now and then their goalkeeper comes out for it: he wants to have it in his hands before anybody gets his head to it.
+      if(set&&near&&!claim&&f.vy<0&&f.y<1.95)claim={x:f.x,z:f.z}
+    }
+    if(claim&&(dist(claim.x-k.x,claim.z-k.z)>5||Math.random()>CLAIM[this.users[k.team]?1:this.level]))claim=null
+    this.air={type,tx:clamp(f.x,-X+R,X-R),tz:clamp(f.z,-Z+R,Z-R),flight:T,near,claim}
     // One of the computer's men makes up his mind at once whether he strikes it out of the air.
-    if(near&&!this.users[p.team]&&Math.random()<FIRST[this.level])chosen.next={a:'shoot',shot:true,x:p.dir,z:0,ttl:T+.6,...this.luck(chosen)}
+    if(near&&!this.users[m.team]&&Math.random()<FIRST[this.level])m.next={a:'shoot',shot:true,x:m.dir,z:0,ttl:T+.6,...this.luck(m)}
   }
   // Who a lob goes to: the one the stick points at, rather far up the pitch than near, and best of all somebody in front of their goal.
   lobTarget(p,k){
@@ -382,6 +396,8 @@ export class Match {
   /** The person of a side lets go of Shoot. of: how long an online guest has wound up on his own screen, and where his mark was, {held,mark}. */
   letGo(side,of=null){
     const w=this.down[side],p=this.users[side];this.down[side]=null
+    // On the screen of an online guest the ball was still free as he pressed, and his bar has been running since: then it is a shot.
+    if(w?.won&&of?.held>0){w.used=false;w.c=of.held}
     if(!w||w.used||!p||this.phase!=='play'||this.strike?.p===p.i&&this.strike.s!==w)return
     if(of?.held>0&&w.c>0){w.c=clamp(of.held,w.c-.35,w.c+.35);w.z=of.mark}
     const s={grade:strikes.grade(w),z:w.z,y:strikes.height(w)},soft={...s,grade:strikes.soft(s.grade)}
@@ -447,7 +463,7 @@ export class Match {
   // ---- Winning the ball
   /** Whether he runs after the ball by himself, because the one who plays him holds the button for it. */
   hunts(p){
-    if(!p||this.users[p.team]!==p||p===this.owner)return false
+    if(!p||this.users[p.team]!==p||p===this.owner||this.gone)return false
     const w=this.down[p.team],o=this.owner;if(o&&(o.team===p.team||o.hands))return false
     return !!w&&!w.used&&!this.receiver||p.next?.a==='press'||p.next?.a==='shoot'&&!this.receiver
   }
@@ -522,6 +538,9 @@ export class Match {
     if(a==='cancel'){this.down[side]=null;return}
     if(this.phase==='ready'&&this.kickoff===side)this.phase='play'
     if(this.phase!=='play')return
+    // The ball is out: whoever takes it plays it with any button for a kick. Nobody slides into him.
+    if(this.gone&&(a==='skill'||a==='dash'&&outs.taker(this,p)))return
+    if(this.gone&&a!=='dash')outs.ask(this,p,k)
     if(a==='dash'){this.dash(p,k);return}
     const gk=this.keeper(side),o=this.owner,keep=ttl=>{p.next={a,x:k.x,z:k.z,ttl}}
     if(o===gk&&a!=='skill'){this.release(gk,a==='through'?'lob':a,k);return}
@@ -540,7 +559,7 @@ export class Match {
     }
     // The ball is on its way to him: what he does with his first touch.
     const t=this.arrival(p);if(t!==null){keep(t+.6);return}
-    if(a==='pass'){const m=this.next(side);if(m)this.control(m)}
+    if(a==='pass'&&!outs.taker(this,p)){const m=this.next(side);if(m)this.control(m)}
     else if(a==='skill'&&!tricks.steal(this,p,k))this.tackle(p,k)
   }
   /** Whom Pass takes when the others have the ball: the one nearest to it. */
@@ -659,7 +678,7 @@ export class Match {
   // ---- The computer: where the ones go whom nobody plays, and what they do with the ball
   aimAI(p,dt){
     const dir=p.dir,b=this.b,d=gap(p,b),mates=this.team(p.team),pos=this.owner||this.receiver
-    const ours=!!this.users[p.team],factor=ours||!this.users[1-p.team]?.96:PACE[this.level],holder=this.holder||this.gone&&this.keeper(this.gone.side)
+    const ours=!!this.users[p.team],factor=ours||!this.users[1-p.team]?.96:PACE[this.level],holder=this.holder||this.gone?.kind==='goal'&&this.keeper(this.gone.side)
     let tx=b.x,tz=b.z,pace=5.2*factor,drift=0,across=.75
     p.rt-=dt
     if(this.owner===p){
@@ -710,6 +729,8 @@ export class Match {
       tx=b.x+b.vx*.25;tz=b.z+b.vz*.25;pace=5
     }else if(holder){
       const at=this.settle(p,holder);tx=at.x;tz=at.z;pace=5*factor;drift=.5
+    }else if(this.gone){
+      const at=outs.place(this,p);tx=at.x;tz=at.z;pace=5.8*factor;drift=.35
     }else if(pos&&pos.team===p.team){
       // Rotate into space, retaining a deep option.
       const cover=this.stay(p.team,pos)
@@ -896,8 +917,11 @@ export class Match {
     // His shot has gone over: for a moment he can only hold his head.
     if(p.rue>.45)p.dx=p.dz=0
   }
-  // Everybody leaves a goalkeeper alone who has the ball in his hands.
-  apart(p){if(this.holder&&!p.gk)keepOff(p,this.owner.x,this.owner.z,ROOM[p.team===this.owner.team?2:this.human(p)?0:1])}
+  // Everybody leaves a goalkeeper alone who has the ball in his hands, and the opponents whoever takes a throw-in or a corner.
+  apart(p){
+    const g=this.gone;if(p.gk)return
+    if(this.holder)keepOff(p,this.owner.x,this.owner.z,ROOM[p.team===this.owner.team?2:this.human(p)?0:1]);else if(g&&g.kind!=='goal'&&g.side!==p.team)keepOff(p,g.x,g.z,outs.ROOM[g.kind])
+  }
   move(p,dt,k){
     const stabbed=p.poke>0
     for(const key of CLOCKS)p[key]=Math.max(0,p[key]-dt)
@@ -908,7 +932,8 @@ export class Match {
     if(this.strike?.p===p.i){strikes.drive(this,p,dt);return}
     const seat=this.users.indexOf(p),own=p===this.owner,b=this.b
     if(seat>=0)k=this.inputs[seat]
-    if(this.pending?.p===p&&gap(p,b)>.86){
+    const takes=outs.taker(this,p);if(takes)outs.drive(this,p)
+    else if(this.pending?.p===p&&gap(p,b)>.86){
       const [x,z]=unit(b.x-p.x,b.z-p.z)
       p.dx=7.07*x;p.dz=7.07*z
     }else if(p===this.receiver&&this.meeting){
@@ -952,8 +977,8 @@ export class Match {
       }
     }
     this.apart(p)
-    // Whoever lies on the ground stays there until he is up.
-    if(p.bike)p.dx=p.dz=0
+    // Whoever lies on the ground stays there until he is up, and whoever throws the ball in until he has thrown it.
+    if(p.bike||p.toss)p.dx=p.dz=0
     if(p.dive){
       this.glide(p,dt)
       ;[p.fx,p.fz]=[p.dir,0]
@@ -961,7 +986,7 @@ export class Match {
     else{
       const moving=p.dx||p.dz,rate=dt*(p.stun?8:p.gk?moving?13:16:p.burst>0?26:moving?GRIP:HALT)
       p.vx+=((p.stun?0:p.dx)-p.vx)*rate;p.vz+=((p.stun?0:p.dz)-p.vz)*rate
-      if(p.kick<.125&&!p.bike&&this.pending?.p!==p){
+      if(p.kick<.125&&!p.bike&&!takes&&!p.toss&&this.pending?.p!==p){
         if(p.gk&&!own)[p.fx,p.fz]=unit(b.x-p.x,b.z-p.z)
         else if(this.watching(p)||p.poke>0||p.lunge>0&&seat<0)[p.fx,p.fz]=unit(b.x-p.x,b.z-p.z)
         else if(dist(p.dx,p.dz)>.3)[p.fx,p.fz]=unit(p.dx,p.dz)
@@ -1006,10 +1031,14 @@ export class Match {
     }
     // A blink in which everything stands still, as a perfect shot is struck.
     if(this.still>0){this.still-=dt;return}
+    // Slow motion, as long as a montage is on. It is slow for everybody, and for the clock as well.
+    this.speed=tempo(this);dt*=this.speed
     const b=this.b
-    this.time=Math.max(0,this.time-dt);this.elapsed+=dt;this.nerve[0]-=dt;this.nerve[1]-=dt
+    // Nobody loses time while the ball is out.
+    if(!this.gone)this.time=Math.max(0,this.time-dt)
+    this.elapsed+=dt;this.nerve[0]-=dt;this.nerve[1]-=dt
     // The whistle waits for a shot or a street move to end. At a draw the match goes on until somebody scores.
-    if(!this.time&&!this.golden&&!this.trick&&!this.strike&&!this.gone&&!(b.shot&&b.free<1.3)){
+    if(!this.time&&!this.golden&&!this.trick&&!this.strike&&!(this.gone?.t<.8)&&!(b.shot&&b.free<1.3)){
       if(this.played&&this.points[0]===this.points[1]){this.golden=true;this.event('golden')}
       else{this.phase='end';this.event('end');return}
     }
@@ -1038,21 +1067,21 @@ export class Match {
         }
       }
     }
-    for(const p of this.players){p.x=clamp(p.x,-X+.28,X-.28);p.z=clamp(p.z,-Z+.27,Z-.27)}
+    for(const p of this.players)outs.inside(this,p,dt)
     this.tryKick()
     if(this.trick){tricks.carry(this,dt);return}
     b.free+=dt
-    if(this.gone){this.away(dt);return}
+    if(this.gone){outs.run(this,dt);return}
     // At high speed use extra collision samples so thin uprights cannot be skipped.
     const steps=Math.max(1,Math.ceil(Math.hypot(b.vx,b.vy,b.vz)*dt/(R*.56)))
     for(let i=0;i<steps;i++){
       const striker=b.shot&&b.last
       integrate(b,dt/steps,this.venue,this.event,this.elapsed-dt+i*dt/steps)
-      const result=boundaries(b,this.event)
-      if(result>2){this.over(result-3,striker);return}
+      const result=boundaries(b,this.event,!!this.owner,outs.over(this.venue))
+      if(result>2){outs.begin(this,result,striker);return}
       if(result>0){this.scored(result-1);return}
       if(result<0){
-        // A shot that comes back off the frame or the end wall is a miss.
+        // A shot that comes back off the frame is a miss.
         if(striker)this.event('miss',striker)
         this.air=null;this.lead=null;this.receiver=null;this.owner=null;this.pending=null
         this.lock=.125
@@ -1074,7 +1103,8 @@ export class Match {
     // Whoever has scored may choose how he celebrates. When nobody does, one begins by itself; the computer's teams do not wait so long.
     this.since=this.replay=0;this.scorer=this.author();this.show=null;this.party=this.want='';this.cram=this.scorer.outing=0;this.stage=null;this.joy=this.users[side]?joys.ALONE:joys.THEIRS
     // A goal of a person is shown once more, as soon as everybody has seen the net shake.
-    if(this.replays&&this.users[side]){this.replay=this.joy=NET+REPLAY;this.celebrateTill(this.replay+.8)}
+    // Not one that he has only just seen in slow motion from close by.
+    if(this.replays&&this.users[side]&&!(this.b.shot&&this.b.epic)){this.replay=this.joy=NET+REPLAY;this.celebrateTill(this.replay+.8)}
     this.speed=SLOW;this.event('goal',side)
   }
   // After a goal, until the next kick-off.
@@ -1120,24 +1150,11 @@ export class Match {
       }
     }
   }
-  // Over the crossbar and out over the fence. end: 0 at green's end of the pitch, 1 at red's.
-  over(end,striker){
-    this.gone={t:0,side:end};this.owner=this.receiver=this.air=this.lead=this.pending=null;this.b.shot=false;this.places=null
-    // He cannot believe it.
-    if(striker&&striker.team!==end&&!striker.bike)striker.rue=RUE
-    this.event('over',striker||null)
-  }
-  // The ball flies on. A moment later their goalkeeper has it.
-  away(dt){
-    const b=this.b,g=this.gone,k=this.keeper(g.side);g.t+=dt;integrate(b,dt,this.venue,()=>{},this.elapsed)
-    if(g.t<AWAY||k.dive>0)return
-    this.gone=null;Object.assign(b,{x:k.x+k.dir*.3,y:1.05,z:k.z,vx:0,vy:0,vz:0,spin:0});this.gain(k);k.hold=this.users[k.team]?4:1;this.event('keeperball',k)
-  }
-  // Whom a pass of each person would go to now; without the ball, whom Pass would take instead.
+  // Whom a pass of each person would go to now, also a throw-in or a corner; without the ball, whom Pass would take instead.
   look(){
     for(const s of [0,1]){
-      const p=this.users[s],k=this.inputs[s],o=this.owner,gk=this.keeper(s)
-      this.sight[s]=!p||this.gone?null:o===gk?k.x||k.z?this.mate(gk,k.x,k.z,false,this.sight[s]):this.freest(gk,false):o===p||this.receiver===p?this.mate(p,k.x,k.z,false,this.sight[s]):o&&o.team===s||this.receiver?.team===s?null:this.next(s)
+      const p=this.users[s],k=this.inputs[s],o=this.owner,gk=this.keeper(s),g=this.gone
+      this.sight[s]=!p||g?.kind==='goal'?null:g?outs.taker(this,p)?outs.target(this,p,k):g.side===s?null:this.next(s):o===gk?k.x||k.z?this.mate(gk,k.x,k.z,false,this.sight[s]):this.freest(gk,false):o===p||this.receiver===p?this.mate(p,k.x,k.z,false,this.sight[s]):o&&o.team===s||this.receiver?.team===s?null:this.next(s)
     }
   }
   // Hand control to the team-mate best placed to win the ball back.
@@ -1197,7 +1214,9 @@ export class Match {
     const threat=this.owner&&this.owner.team!==p.team
     const out=away>X?2.3:threat&&away<7.5?.8+clamp((7.5-away)*.34,0,1.8):clamp(.6+away*.055,.8,1.35)
     let tx=gx+dir*Math.max(.5,dir*(b.x-gx)/away*out),tz=clamp(b.z/away*out,-MOUTH+.35,MOUTH-.35),pace=3.6,shot=false
-    if(b.shot&&b.vx*dir<-1.5&&b.last?.team!==p.team){
+    const claim=this.receiver&&this.receiver.team!==p.team&&this.air?.claim
+    if(claim){tx=claim.x;tz=claim.z;pace=6.8*skill;shot=true}
+    else if(b.shot&&b.vx*dir<-1.5&&b.last?.team!==p.team){
       const t=clamp((p.x-b.x)/b.vx,0,1.4),pz=b.z+b.vz*t,py=Math.max(R,b.y+b.vy*t-G*t*t*.5),off=Math.abs(pz-p.z)
       shot=true
       // A shot from close range near his body: no time to dive, so he throws himself wide and low.
@@ -1306,7 +1325,7 @@ export class Match {
     this.gain(p);this.event('touch',p);return true
   }
   freeBall(){
-    const b=this.b
+    const b=this.b;if(strikes.sure(this.strike))return
     for(const p of this.players){
       if(p.stun>0||p.bike>0||this.strike?.p===p.i||p===b.last&&this.lock>0)continue
       if(p.gk){if(this.stop(p))return;continue}

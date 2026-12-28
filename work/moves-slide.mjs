@@ -24,8 +24,8 @@ export const MOVES={
     [1.46,{roll:-TURN}],[1.460001,{roll:0}],
     [1.75,{py:-.05,pitch:.18,yaw:0,roll:0,sp:.14,sy:.2,hp:0,aLf:-.6,aLo:.4,eL:1.2,aRf:.6,aRo:.4,eR:1.2}],
     // The legs: from the last step until he stands again.
-    [.4,{lLf:-.28,lLo:-.12,lLt:.09,kL:.12,fL:-.41}],[.46,{fL:.4}],[.52,{lLf:-.5,lLo:.65,kL:.35,fL:.9}],[.64,{lLf:-.1,lLo:1.2,kL:.1,fL:.9}],[.8,{lLf:.1,lLo:1.3,lLt:.3,kL:.05,fL:.9}],[.95,{lLf:.1,lLo:1.25,kL:.05,fL:.8}],[1.08,{lLf:.1,lLo:1.2,kL:.1,fL:.4}],[1.17,{lLf:.1,lLo:1.12,kL:.15,fL:.1}],[1.5,{lLf:1.33,lLo:.16,lLt:-.05,kL:1.94,fL:0}],
-    [.66,{lRf:.55,lRo:1.37,lRt:.13,kR:.12,fR:.1}],[.73,{lRf:.2,fR:.75}],[.8,{lRf:.05,lRo:1.2,kR:.1,fR:.9}],[.95,{lRf:.05,lRo:1.3,kR:.05,fR:.9}],[1.1,{lRf:.1,lRo:1.25,kR:.1,fR:.8}],[1.22,{lRf:.3,lRo:.9,kR:.35,fR:.4}],[1.34,{lRf:.5,lRo:.4,lRt:.1,kR:.5,fR:0}],[1.5,{lRf:1,lRo:.2,lRt:-.2,kR:1.31,fR:-.6}]
+    [.4,{lLf:-.28,lLo:-.12,lLt:.09,kL:.12,fL:-.41}],[.46,{fL:.4}],[.52,{lLf:-.5,lLo:.65,kL:.35,fL:.9}],[.64,{lLf:-.1,lLo:.9,kL:.25,fL:.9}],[.78,{lLf:.25,lLo:.2,lLt:.1,kL:.6,fL:.9}],[.93,{lLf:.25,lLo:.16,kL:.55,fL:.8}],[1.06,{lLf:.15,lLo:.6,kL:.25,fL:.4}],[1.17,{lLf:.1,lLo:1.12,kL:.15,fL:.1}],[1.5,{lLf:1.33,lLo:.16,lLt:-.05,kL:1.94,fL:0}],
+    [.66,{lRf:.55,lRo:1.37,lRt:.13,kR:.12,fR:.1}],[.73,{lRf:.35,lRo:.8,kR:.4,fR:.75}],[.8,{lRf:.3,lRo:.3,kR:.65,fR:.9}],[.95,{lRf:.3,lRo:.16,kR:.65,fR:.9}],[1.1,{lRf:.3,lRo:.3,kR:.7,fR:.8}],[1.22,{lRf:.35,lRo:.45,kR:.65,fR:.4}],[1.34,{lRf:.5,lRo:.35,lRt:.1,kR:.5,fR:0}],[1.5,{lRf:1,lRo:.2,lRt:-.2,kR:1.31,fR:-.6}]
   ].sort((a,b)=>a[0]-b[0])},
   // A rainbow flick, and up after it: the knees come to the chest, the slide goes through under him, he lands and looks up where the ball is.
   skillChipover:{dur:2,keys:[

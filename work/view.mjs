@@ -33,7 +33,7 @@ export class View{
     // plain: a few phones cannot run the lens and show black. They get the picture without it (see draw).
     let plain=false;try{plain=localStorage.getItem('goli-plain')==='1'}catch{}
     this.stage=new Stage(canvas,plain);this.renderer=this.stage.r;this.camera=this.stage.camera
-    this.director=new Director(this.stage);this.director.top=i=>this.rig(i).p[P.head*3+1]+.36*SIZE+this.bodies[i].rise.y;this.tmp=new T.Vector3()
+    this.director=new Director(this.stage);this.director.top=i=>this.rig(i).p[P.head*3+1]+.36*SIZE+this.bodies[i].rise.y;this.director.rig=i=>this.rig(i);this.tmp=new T.Vector3()
     // tall: how much what floats above a player is raised.
     this.tall=.16;this.dark=0;this.actors=[];this.replay=new Replay();this.looks=[]
     // level: the picture there is now, a place in LEVELS. found: the best one this machine has been able to keep up with.
@@ -123,7 +123,7 @@ export class View{
   // A person has hit the right moment for a street move or a tackle (u).
   prime(u){
     if(!u)return
-    const s=skill(u),long=s.long/PACE,wait=long*.45,w=this.wonder;w.open(u.bx,u.bz,2.35,long);w.throw(u.bx,.25,u.bz,46,1.1);w.daze(u.win?u.a:u.d,Math.max(s.down,s.long)/PACE+.7-wait,wait)
+    const s=skill(u),long=s.long/PACE,wait=long*.45;this.wonder.daze(u.win?u.a:u.d,Math.max(s.down,s.long)/PACE+.7-wait,wait)
   }
   setNight(on){this.dark=on?1:0}
   project(x,y,z){const p=this.tmp.set(x,y,z).project(this.camera);return [(1+p.x)*this.w/2,(1-p.y)*this.h/2]}
@@ -152,11 +152,11 @@ export class View{
     this.director.update(dt,t,game,wide);for(const [i,p] of game.players.entries())if(!p.away&&this.director.blocks(A?A.rigs[i]:p,i))this.bodies[i].mesh.visible=false
     this.marks(t,game,user,b);this.shade();world.update(dt,t,seen,this.camera);this.trail.update(g,b,this.camera);this.burst.update(g,b,this.ball)
     if(this.upside&&!A){const {i,way,power}=this.upside;this.upside=null;this.wonder.bicycle(this.rig(i),...way,power)}
-    this.wonder.update(g,this.posed||=i=>this.rig(i),this.camera,1-.3*this.hour);this.hoop.update(dt,t,A||game.phase!=='play'?null:game.ring[game.side],b)
+    this.wonder.update(g,this.posed||=i=>this.rig(i),this.camera);if(this.director.near)this.hoop.clear();else this.hoop.update(dt,t,A||game.phase!=='play'?null:game.ring[game.side],b)
     // A dash draws strokes behind the heels of whoever makes it, and the ball does in a street move that a person has begun at the right moment.
     const u=game.trick,trick=!A&&!!u?.prime,q=[user,game.owner].find(p=>p?.burst>0),fast=!A&&!!q&&Math.hypot(q.vx,q.vz)>3,w=this.wake
     if(trick!==this.trick){this.trick=trick;w.clear();w.life=trick?.62:.34;w.wide=trick?.145:.2;if(trick){w.age=0;w.star.position.set(b.x,b.y+.2,b.z)}}
-    w.update(g,trick||fast?Object.assign(this.mark,trick?{x:b.x,y:b.y,z:b.z}:{x:q.x,y:.24,z:q.z}):NONE,this.camera)
+    w.update(g,trick||fast?Object.assign(this.mark,trick?{x:b.x,y:b.y,z:b.z}:{x:q.x,y:.24,z:q.z}):NONE,this.camera,trick&&this.director.near?dt:0)
     stage.render(dt,t)
     if(!this.seen&&!stage.plain&&dt){this.seen=true;if(stage.dark())try{localStorage.setItem('goli-plain','1');location.reload()}catch{}}
   }
@@ -194,7 +194,8 @@ export class View{
     this.flying=up;ball.rotateY(dt*b.spin);this.bx=b.x;this.bz=b.z
   }
   marks(t,game,user){
-    const on=game.phase!=='goal'&&game.phase!=='end',spot=game.air?{x:game.air.tx,z:game.air.tz}:game.lead||null,to=on&&game.phase==='play'&&game.sight?.[game.side]||null,ours=game.owner?.team===game.side||game.receiver?.team===game.side
+    // In a montage nothing of what helps to play lies on the ground.
+    const on=game.phase!=='goal'&&game.phase!=='end'&&!this.director.near,spot=game.air?{x:game.air.tx,z:game.air.tz}:game.lead||null,to=on&&game.phase==='play'&&game.sight?.[game.side]||null,ours=game.owner?.team===game.side||game.receiver?.team===game.side||game.gone?.side===game.side
     this.target.visible=on&&!!spot;if(spot){this.target.position.set(spot.x,0,spot.z);this.target.scale.setScalar(1+.08*Math.sin(t*9))}
     this.sel.position.set(user.x,0,user.z);this.sel.visible=on
     for(const [m,yes] of [[this.mate,ours],[this.spare,!ours]]){m.visible=!!to&&yes;if(m.visible){m.position.set(to.x,0,to.z);m.scale.setScalar(ours?1+.09*Math.sin(t*7):1)}}

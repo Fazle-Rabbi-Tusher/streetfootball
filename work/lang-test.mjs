@@ -30,7 +30,7 @@ const checked=[]
 // Reads every visible text and looks at the box around it.
 async function check(p,name){
   // A page that is still being laid down and a word that is still flying in are not measured yet.
-  await p.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.target.closest('#overlay,#announce')&&!a.effect.pseudoElement&&a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))))
+  await p.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.target.closest('#overlay,#announce,#feat')&&!a.effect.pseudoElement&&a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))))
   const bad=await p.evaluate(()=>{
     const out=[],seen=new Set(),W=innerWidth,H=innerHeight
     // Allowed in Latin: key names, the button that names the other language, the link to copy, a room code.
@@ -173,6 +173,16 @@ try{
       await p.waitForTimeout(60);await check(p,at('defending, layout '+l+' size '+s))
     }
     await p.evaluate(()=>{const c=document.body.classList;for(let i=0;i<4;i++)c.toggle('lay-'+i,!i);c.remove('pad-s','pad-l')});await shot(p,name+'-defend')
+    // The ball is out and it is his: a throw-in and a corner, with the button for it, in every layout.
+    for(const kind of ['throw','corner']){
+      await freeze(p,false);await p.evaluate(kind=>{
+        const g=checkGame.game,goal=Math.abs(g.keeper(1).x)+.75;g.restart(0);g.phase='play';g.opening=false;g.owner=null;for(const q of g.players)if(!q.gk){q.x=(kind==='throw'?0:goal-8)+(q.i%3)*2;q.z=(q.i%3-1)*3+(q.team?1:0)}
+        Object.assign(g.b,kind==='throw'?{x:1,z:8.9,vx:0,vz:7}:{x:goal-.4,z:5,vx:8,vz:0},{y:.137,vy:0,spin:0,shot:false,last:g.players[3]})
+      },kind)
+      await p.waitForFunction(kind=>checkGame.game.gone?.kind===kind&&checkGame.game.gone.on>.1&&!document.querySelector('#keeperHint').hidden,kind,{timeout:8000});await freeze(p)
+      for(const l of touch?[0,1,2,3]:[0]){await p.evaluate(l=>{const c=document.body.classList;for(let i=0;i<4;i++)c.toggle('lay-'+i,i===l)},l);await p.waitForTimeout(60);await check(p,at(kind+', layout '+l));await apart(p,HUD,at(kind+', layout '+l))}
+      await p.evaluate(()=>{const c=document.body.classList;for(let i=0;i<4;i++)c.toggle('lay-'+i,!i)});await shot(p,name+'-'+kind)
+    }
     // The signs over the player's head and the hints, one after the other: when to press Skill with the ball and without it, that this was perfect, what his move was
     // called, a goal of the others, and that the next goal wins. comes: somebody goes in on him. gold: the ring round the ball is.
     await freeze(p,false)
@@ -184,9 +194,11 @@ try{
     },{mine:true,x:0,foe:0,slide:false,comes:false,gold:false,...o})
     // The word is there for a moment only, or the match goes on: so it stands still as soon as the word shows.
     const size=name,still=async(sel,name)=>{await p.waitForFunction(s=>{const e=document.querySelector(s);if(e.hidden)return false;checkGame.game.update=()=>{};return true},sel,{timeout:6000,polling:'raf'});await check(p,at(name));await apart(p,HUD,at(name));await shot(p,size+'-'+name);await freeze(p,false)}
-    const comes={foe:1.5,comes:true},gold={mine:false,foe:1.3,gold:true},rest=()=>p.waitForFunction(()=>document.querySelector('#pop').hidden)
+    // What was timed perfectly is a film of its own. In its corner stands that it was perfect, and then what it is called.
+    const film=async name=>{for(const [i,sel] of [[0,'#feat b'],[1,'#feat i']]){await p.waitForFunction(s=>{const e=document.querySelector(s);if(!e.checkVisibility()||!e.textContent)return false;checkGame.game.update=()=>{};return true},sel,{timeout:6000,polling:'raf'});await check(p,at(name));await apart(p,'#feat,#mobile button',at(name));await shot(p,size+'-'+name+i);await freeze(p,false)}}
+    const comes={foe:1.5,comes:true},gold={mine:false,foe:1.3,gold:true},rest=()=>p.waitForFunction(()=>document.querySelector('#pop').hidden&&!document.body.classList.contains('reel'))
     for(const [name,o] of [['skill',comes],['tackle',gold]]){
-      await sign(o);await still('#chance','sign-'+name);await sign({});await rest();await sign(o);await p.evaluate(()=>checkGame.game.action('skill',{x:1,z:0}));assert.ok(await p.evaluate(()=>checkGame.game.trick?.prime),at('a perfect '+name));await still('#pop','perfect-'+name);await sign({})
+      await sign(o);await still('#chance','sign-'+name);await sign({});await rest();await sign(o);await p.evaluate(()=>checkGame.game.action('skill',{x:1,z:0}));assert.ok(await p.evaluate(()=>checkGame.game.trick?.prime),at('a perfect '+name));await film('perfect-'+name);await sign({})
     }
     for(const id of [0,1,2,5]){await rest();await sign({foe:id===1?1.5:0});await p.evaluate(()=>checkGame.game.action('skill',{x:1,z:0}));await still('#pop','move-'+id)}
     await sign({});await p.evaluate(()=>checkGame.game.event('golden'));await still('#announce','next-goal')
@@ -202,9 +214,10 @@ try{
           g.restart(0);g.phase='play';H.stop();const u=g.user;for(const q of g.players)if(q!==u&&!q.gk)q.stun=9;Object.assign(u,{x:2,z:0});Object.assign(g.b,{x:2.45,z:0});g.steady=true;g.action('shoot',{x:0,z:0})
           const [a,b]=g.down[0].gold,at={early:a-.1,perfect:(a+b)/2,good:b+.04,late:b+.2}[want];for(let i=0;i<200;i++){if(g.down[0]?.c>=at)g.action('strike',{x:0,z:0});g.update(1/120,{x:0,z:0});H.draw(g,checkGame.view,now+=1/120)}
         }
+        for(const e of ['throwin','corner','goalkick']){H.stop();checkGame.events(e,g.players[3]);for(let i=0;i<20;i++)H.draw(g,checkGame.view,now+=1/120)}
         H.stop();delete H.word;checkGame.manual=false;return [...out]
       })
-      assert.ok(said.length>=6,said.length+' words: '+said);assert.deepEqual(said.filter(t=>/[A-Za-z0-9]/.test(t)),[],'painted words');checked.push('the words on the picture')
+      assert.ok(said.length>=9,said.length+' words: '+said);assert.deepEqual(said.filter(t=>/[A-Za-z0-9]/.test(t)),[],'painted words');checked.push('the words on the picture')
     }
     // Our goalkeeper has the ball, first in his hands and then at his feet.
     await freeze(p,false);await keeperBall(p);await p.waitForFunction(()=>checkGame.game.players[2*checkGame.game.n].hands);await freeze(p);await p.waitForTimeout(80);await check(p,at('keeper'));await apart(p,HUD,at('keeper'));await shot(p,name+'-keeper')
@@ -235,7 +248,7 @@ try{
   // The rotate card at the start of a match, and the full-screen help on a phone that cannot do it.
   p=await make(390,844,{touch:true});await p.addInitScript(()=>{delete Element.prototype.requestFullscreen;delete Element.prototype.webkitRequestFullscreen});await p.reload();await shown(p);await p.waitForTimeout(300)
   await p.tap('#full');await check(p,'full-screen help');await shot(p,'fullscreen');await p.tap('#close')
-  await p.waitForTimeout(500);await p.tap('#play');await ready(p);await p.waitForTimeout(400);assert.ok(await p.isVisible('#turn span'));await check(p,'rotate card');await shot(p,'rotate');await p.context().close()
+  await p.waitForTimeout(500);await p.tap('#play');await ready(p);await p.waitForTimeout(400);await p.evaluate(()=>document.querySelector('#turn').classList.remove('gone'));await p.waitForTimeout(300);assert.ok(await p.isVisible('#turn span'));await check(p,'rotate card');await shot(p,'rotate');await p.context().close()
   // ---- Online: two players, both in Bangla, on a computer and a phone
   const query='?lang=bn&server=localhost:'+PORT
   const a=await make(1280,720,{query}),b=await make(667,375,{touch:true,query})

@@ -11,6 +11,8 @@ const TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v,ease=(a,b,v)=>{const k=clamp((v
 /** Whether two pieces of the screen, each [left, top, right, bottom], lie over each other. */
 export const cross=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3]
 const GREEN='#35c46a',ORANGE='#ff8a2a'
+/** The colours of the two sides. */
+export const SIDES=[GREEN,'#ff5a4a']
 /** What is said to a shot, and in which colour. */
 export const VERDICT={perfect:['Perfect!',C.sun],good:['Good!',GREEN],early:['Too early!',ORANGE],late:['Too late!',C.red]}
 // The mark while the bar fills: pale before the gold, golden in it, red when the ball would go over or beside the goal.
@@ -137,7 +139,7 @@ export class LiveHud{
   }
   // ---- The friend a pass would go to is out of the picture: an arrow at its edge.
   away(game,view){
-    const m=game.sight[game.side],o=game.owner,r=game.receiver;if(!m||!(o?.team===game.side||r?.team===game.side)||game.trick)return null
+    const m=game.sight[game.side],o=game.owner,r=game.receiver;if(!m||!(o?.team===game.side||r?.team===game.side||game.gone?.side===game.side)||game.trick)return null
     const [x,y]=view.project(m.x,.9,m.z),front=view.ahead(m.x,.9,m.z),e=8;return front&&x>e&&x<this.w-e&&y>e&&y<this.h-e?null:front?[x,y]:[m.x>game.b.x?this.w*2:-this.w,this.h*.5]
   }
   arrow([x,y],now){

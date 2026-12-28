@@ -1,5 +1,6 @@
 // Two helpers for phones: the "rotate your phone" hint, and the Install button that puts the game on the home screen.
-const CARD=4000
+// So many milliseconds the hint can be read: on the title screen, and in a match. Once is enough: after that it does not come back.
+const SLIP=4000,CARD=1500
 const id=i=>document.getElementById(i)
 
 // `t` gives a text in the language of the game. Returns a function that writes the texts again after the language changes.
@@ -7,18 +8,20 @@ export function setupInstall({isLive=()=>document.body.classList.contains('live'
   rotateHint(isLive);return installButton(isLive,t)||(()=>{})
 }
 
-// CSS decides when the hint shows. This only turns the large card into a small badge once it has been read.
+// CSS decides where the hint shows: only on a phone that is held upright. This takes it away as soon as it has been read.
 function rotateHint(isLive){
   const hint=id('turn'),loading=id('loading'),upright=matchMedia('(orientation:portrait)')
   if(!hint)return
-  let timer=0,shown=false
+  let timer=0,where='';const read=new Set(),gone=()=>{clearTimeout(timer);hint.classList.add('gone')}
   const check=()=>{
     // The time starts when the pitch is visible, not while it is still loading.
-    const now=isLive()&&upright.matches&&document.body.classList.contains('touch')&&(!loading||loading.hidden)
-    if(now===shown)return
-    shown=now;clearTimeout(timer);hint.classList.remove('badge')
-    if(now)timer=setTimeout(()=>hint.classList.add('badge'),CARD)
+    const now=!upright.matches||!document.body.classList.contains('touch')?'':!isLive()?'title':!loading||loading.hidden?'match':''
+    if(now===where)return
+    where=now;clearTimeout(timer);hint.classList.toggle('gone',read.has(now))
+    if(now&&!read.has(now)){read.add(now);timer=setTimeout(gone,now==='match'?CARD:SLIP)}
   }
+  // Whoever begins to play has read it.
+  addEventListener('pointerdown',()=>{if(where==='match')gone()},{capture:true,passive:true})
   const watch=new MutationObserver(check)
   watch.observe(document.body,{attributes:true,attributeFilter:['class']})
   if(loading)watch.observe(loading,{attributes:true,attributeFilter:['hidden']})

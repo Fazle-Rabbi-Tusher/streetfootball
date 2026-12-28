@@ -60,12 +60,13 @@ export class Trail{
   clear(){for(const p of this.path)p.t=9;this.age=1;this.ribbon.visible=this.star.visible=false}
   // The trail starts at the foot, so the first pictures have no gap behind the ball.
   strike(b){this.clear();this.age=0;this.hot=!!b.hot;this.ribbon.material.uniforms.hot.value=+this.hot;this.life=this.hot?.5:.34;this.wide=this.hot?.34:.125;const t=this.star.material.uniforms.turn.value=Math.random()*9;this.ribbon.material.uniforms.turn.value=t;this.star.position.set(b.x,b.y+.05,b.z);Object.assign(this.path[0],{x:b.x,y:b.y,z:b.z,t:0})}
-  update(dt,b,camera){
+  /** near: the camera is close to it, so many seconds of the screen pass: then its star is a small one, and does not stand still in slow motion. */
+  update(dt,b,camera,near=0){
     const lit=!!(b.shot&&(b.perfect||b.hot));if(lit&&!this.lit&&b.vx!==undefined)this.strike(b);this.lit=lit;this.ribbon.material.uniforms.clock.value+=dt
     const {path,pos,info,d,side,eye,life:LIFE}=this
-    this.age=Math.min(1,this.age+dt/.32)
+    this.age=Math.min(1,this.age+(near||dt)/.32)
     this.star.visible=this.age<1
-    if(this.star.visible){this.star.material.uniforms.age.value=this.age;this.star.scale.setScalar((this.hot?1.8:1)*(.9+1.3*this.age));this.star.quaternion.copy(camera.quaternion)}
+    if(this.star.visible){this.star.material.uniforms.age.value=this.age;this.star.scale.setScalar((this.hot?1.8:near?.5:1)*(.9+1.3*this.age));this.star.quaternion.copy(camera.quaternion)}
     for(const p of path)p.t+=dt
     if(dt&&lit){
       // A shot that comes to this screen a little late starts its trail where it is first seen. There are no more points than it has room for: until the

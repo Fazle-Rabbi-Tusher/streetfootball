@@ -32,8 +32,8 @@ export const MOVES={
   duelPeek:{dur:2.5,keys:[
     [0,STALK],[.13,{py:-.14,pitch:.05,yaw:.12,sp:.3,sy:.1,hp:.1,hy:-.1,lRf:.75,lRo:.3,lRt:.2,kR:.3,fR:-.05,lLf:-.05,lLo:.2,lLt:.3,kL:.55,fL:.2,aLf:.2,aLo:1.2,aRf:.3,aRo:1.2,eL:.4,eR:.4}],
     [.28,{py:-.2,pitch:.12,yaw:0,roll:0,sp:.35,sy:0,sr:0,hp:.35,hy:0,lRf:.32,lRo:.56,lRt:.45,kR:.72,fR:.05,lLf:.32,lLo:.56,lLt:.45,kL:.72,fL:.05,aLf:.3,aLo:1.1,aRf:.3,aRo:1.1,eL:.5,eR:.5}],
-    [.46,{py:-.17,pitch:.5,sp:.55,hp:.6,lRf:.72,kR:.72,lLf:.72,kL:.72,aLf:.6,aRf:.6,aLo:.75,aRo:.75}],
-    [.68,{py:-.1,pitch:1.18,sp:.75,hp:.62,lRf:1.22,kR:.42,fR:.1,lLf:1.22,kL:.42,fL:.1,aLf:1.25,aRf:1.25,aLo:.55,aRo:.55,eL:.35,eR:.35}],
+    [.5,{py:-.19,pitch:.18,sp:.42,hp:.72,lRf:.4,kR:.74,lLf:.4,kL:.74,aLf:.45,aRf:.45,aLo:.95,aRo:.95}],
+    [.72,{py:-.13,pitch:.66,sp:.62,hp:.66,lRf:.8,kR:.55,fR:.1,lLf:.8,kL:.55,fL:.1,aLf:.85,aRf:.85,aLo:.7,aRo:.7,eL:.4,eR:.4}],
     [.92,{py:-.1,pitch:1.34,sp:.8,hp:.75,lRf:1.35,kR:.36,lLf:1.35,kL:.36,aLf:1.7,aRf:1.7,aLo:.6,aRo:.6,eL:.2,eR:.2}],
     [1.08,{py:-.13,pitch:1.9,sp:.95,hp:.85,lRf:1.35,lRo:.35,kR:.7,fR:.6,lLf:1.4,lLo:.35,kL:.7,fL:.6,aLf:1.85,aRf:1.85,eL:.7,eR:.7}],
     [1.22,{py:-.345,pitch:3.1,sp:1,hp:.8,lRf:1.5,lRo:.2,kR:1.3,lLf:1.6,lLo:.2,kL:1.4,aLf:1.1,aRf:1.1,aLo:.5,aRo:.5,eL:1.2,eR:1.2}],

@@ -40,7 +40,9 @@ function autopilot(g){
     const p=g.user,b=g.b,w=g.down[0],fast=i%600<360
     if(!['skill','steal'].includes(g.chance(p)))gold=0
     else{if(!gold)wait=22+random()*20|0;if(++gold===wait)g.action('skill',k)}
-    if(g.phase!=='play')held=0
+    // A throw-in or a corner of his own.
+    const out=g.gone;if(out&&out.p===p.i&&out.kind!=='goal'){if(out.on>.35&&!out.ask&&out.to<0)g.action('pass',{x:0,z:0});held=0;k={x:0,z:0}}
+    else if(g.phase!=='play')held=0
     else if(held){
       if(w?.c>0&&!w.used){
         // The bar runs. Up and down move the mark on the goal.
@@ -107,9 +109,11 @@ async function play(o,take){
     // From here on the page's clock is that of the film, or words that stay for a second would be gone too early or too late.
     const C=checkGame,one=C.step,go=n=>C.step(n);let now=performance.now();performance.now=()=>now;C.step=(n,...a)=>{for(let i=0;i<n;i++){now+=1000/60;one(1,...a)}}
     C.manual=true;go(20);if(pilot)(0,eval)('('+pilot+')')(C.game)
-    // The match has random numbers of its own. So it goes the same way whether many pictures are taken of it or few.
-    const {game:g}=C,next=g.update,all=Math.random;let s=seed*7919,own=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)
+    // The match has random numbers of its own, and what the page makes of its events, such as a shout, takes none of them. So it goes the same way whether many pictures are
+    // taken of it or few.
+    const {game:g}=C,next=g.update,say=g.event,all=Math.random;let s=seed*7919,own=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)
     g.update=(...a)=>{Math.random=own;try{return next.apply(g,a)}finally{Math.random=all}}
+    g.event=(...a)=>{const was=Math.random;Math.random=all;try{return say.apply(g,a)}finally{Math.random=was}}
     if(script)await new (Object.getPrototypeOf(async()=>{}).constructor)('g','v','step',script)(C.game,C.view,go)
   },[o.do,+o.play?autopilot.toString():'',+o.seed])
   const camera=await context.newCDPSession(page)

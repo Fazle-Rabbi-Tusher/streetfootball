@@ -45,8 +45,9 @@ export const MOVES={
   stealKnot:{dur:2.5,keys:[
     [0,TEASE],[.13,{py:-.1,pitch:0,yaw:.05,sp:.25,sy:0,hp:.2,lRf:.7,lRo:.2,kR:.7}],
     [.26,{px:0,py:-.16,pz:0,pitch:.25,yaw:0,roll:0,sp:.42,sy:0,sr:0,hp:.5,hy:0,hr:0,lRf:.4,lRo:.4,lRt:.3,kR:.5,fR:0,lLf:.15,lLo:.3,lLt:.3,kL:.5,fL:0,aLf:.4,aLo:1.1,eL:.4,aRf:.4,aRo:1.1,eR:.4}],
-    [.46,{py:-.11,pitch:.95,sp:.7,hp:.65,lRf:1.1,kR:.45,lLf:.85,kL:.4,aLf:1,aLo:.6,aRf:1,aRo:.6}],
-    [.64,{py:-.12,pitch:1.22,sp:.85,hp:.8,lRf:1.35,kR:.45,lLf:1.1,kL:.4,aLf:1.25,aLo:.5,eL:.5,aRf:1.25,aRo:.5,eR:.5}],
+    [.46,{py:-.15,pitch:.2,sp:.46,hp:.72,lRf:.4,kR:.55,lLf:.15,kL:.5,aLf:.5,aLo:.95,aRf:.5,aRo:.95}],
+    [.6,{py:-.13,pitch:.48,sp:.6,hp:.75,lRf:.66,kR:.5,lLf:.42,kL:.45,aLf:.8,aLo:.75,aRf:.8,aRo:.75}],
+    [.74,{py:-.12,pitch:.95,sp:.75,hp:.75,lRf:1.08,kR:.45,lLf:.84,kL:.4,aLf:1.1,aLo:.55,eL:.45,aRf:1.1,aRo:.55,eR:.45}],
     [0.90,{py:-.15,pitch:.4,roll:.05,sp:.35,sy:.45,hp:-.1,hy:.7,lRf:.6,lRo:.02,lRt:0,kR:.75,fR:.2,lLf:.35,lLo:.05,lLt:0,kL:.6,fL:.1,aLf:-.3,aLo:1.2,eL:.4,aRf:.9,aRo:.8,eR:.6}],
     [1.04,{py:-.12,pitch:.2,roll:.12,sp:.2,sy:.3,hp:-.3,hy:.35,lRf:.3,lRo:-.28,kR:.6,lLf:.1,lLo:-.2,kL:.5,fL:.3,aLf:.2,aLo:1.4,aRf:.6,aRo:1.3}],
     [1.18,{py:-.17,pitch:.5,roll:.05,sp:.15,sy:0,hp:-.5,hy:0,lRf:-.1,lRo:-.22,kR:1,fR:.6,lLf:-.1,lLo:-.18,kL:.7,fL:.6,aLf:1.3,aLo:1.1,eL:.25,aRf:1.2,aRo:1.1,eR:.25}],

@@ -19,11 +19,12 @@ export const SHOW=.13,GOLD=[.3,.25,.2],FROM=[.45,.6],SPARE=.08,LATE=.24
 /** How many metres a second the stick moves the mark across the goal, and how far it can leave it. */
 export const AIM=4.4,OUT=.42
 /** The bar of somebody who has pressed Shoot. t: seconds since then, c: seconds he has been winding up for a shot (without the ball he runs after it instead).
- *  z: where the mark is, or null as long as there is none. used: this press was for something else and does nothing more until it is let go. said: how good
- *  the shot was, once he has let go. An online guest says himself when his gold begins (k.from), and sees everything k.lag seconds late. */
+ *  z: where the mark is, or null as long as there is none. used: this press was for something else and does nothing more until it is let go; won: he
+ *  has won the ball with it. said: how good the shot was, once he has let go. An online guest says himself when his gold begins (k.from), and sees
+ *  everything k.lag seconds late. */
 export function wind(game,side,k){
   const from=k?.from>0?clamp(k.from,...FROM):game.steady?.52:Math.round(1e3*(FROM[0]+(FROM[1]-FROM[0])*Math.random()))/1e3
-  return {t:0,c:0,z:null,p:-1,used:false,said:'',lag:k?.lag||0,gold:[from,from+GOLD[game.versus?1:game.level]]}
+  return {t:0,c:0,z:null,p:-1,used:false,won:false,said:'',lag:k?.lag||0,gold:[from,from+GOLD[game.versus?1:game.level]]}
 }
 export const full=w=>w.gold[1]+SPARE+LATE
 /** What it would be if he let go now: 'tap', 'early', 'perfect', 'good' (just after the gold) or 'late'. */
@@ -96,10 +97,10 @@ export function send(game,p,s){
     if(best<ROOM)for(const k of ROUND){solve(spin+k/turn);if(sure&&!scores())continue;const c=clear(game,b,men);if(c>best+.04){best=c;way=[b.vx,b.vy,b.vz,b.spin]}if(best>=ROOM)break}
     ;[b.vx,b.vy,b.vz,b.spin]=way
   }
-  b.x=from[0];b.y=from[1];b.z=from[2];b.shot=true;b.perfect=g==='perfect';b.hot=b.perfect&&!!kind.air&&kind.air!=='first';b.grade=g;b.aim=[z,y]
+  b.x=from[0];b.y=from[1];b.z=from[2];b.shot=true;b.perfect=g==='perfect';b.hot=b.perfect&&!!kind.air&&kind.air!=='first';b.epic=b.perfect&&kind.air==='bicycle'&&!!game.strike?.human;b.grade=g;b.aim=[z,y]
   // After the strike he can still bend it: with a new move of the stick, not with the one that set the mark.
   const k=game.users[p.team]===p?game.inputs[p.team]:null;b.bend=k?{p:p.i,was:Math.abs(k.z)>.3?Math.sign(k.z):0}:null
-  if(g==='perfect'){game.stats[p.team].perfect++;if(!game.versus)game.still=.045}
+  if(g==='perfect'){game.stats[p.team].perfect++;if(!game.versus&&kind.air!=='bicycle')game.still=.045}
   game.event(g==='perfect'?'perfect':g==='late'?'late':'struck',p)
 }
 /** The stick bends a shot of a person on its way. */
@@ -138,6 +139,7 @@ function beside(p,how,x,z,aim,side){
  *   id, p, style      a new number each time, who, and which shot
  *   t, T, from        seconds since he began, when he meets the ball, and the second of the pose with which he began
  *   hit               the ball has left his foot (or nobody is there to be struck any more: miss)
+ *   human             a person strikes it, not the computer
  *   nx, nz, foot      the way he looks, and 1 for the pose as it is written, -1 for its mirror image
  *   x1, y1, z1        where he meets the ball
  */
@@ -145,11 +147,13 @@ export function take(game,p,style,T,x,y,z,s,vx=0,vz=0){
   const how=SHOTS.get(style),aim=s.z??open(game,p),{nx,nz}=beside(p,how,x,z,aim,1)
   // With the foot on the side from which it comes to him, so that it does not have to go through the other leg.
   const side=vx||vz?(vz*nx-vx*nz>=0?1:-1):p.strikeFoot||1,at=beside(p,how,x,z,aim,side)
-  const u=game.strike={id:++count,p:p.i,style,t:0,T,from:Math.max(FIRST,1-T*(how.leap?1.35:1.9)),hit:false,miss:false,nx,nz,foot:-side,x1:x,y1:y,z1:z,s,leap:!!how.leap,first:how.air==='first',way:null}
+  const u=game.strike={id:++count,p:p.i,style,t:0,T,from:Math.max(FIRST,1-T*(how.leap?1.35:1.9)),hit:false,miss:false,nx,nz,foot:-side,x1:x,y1:y,z1:z,s,leap:!!how.leap,first:how.air==='first',human:game.users[p.team]===p,way:null}
   u.way=way(p.x,p.z,p.vx,p.vz,at.x,at.z,nx*how.pace,nz*how.pace,T)
   p.kick=p.scoop=p.tap=0;p.hands=0;p.next=null;game.pending=null;if(game.owner===p)p.safe=Math.max(p.safe,T+.1)
   return u
 }
+/** Whether somebody has let go in the gold and is on his way to the ball: then nobody gets to it before him any more. */
+export const sure=u=>!!u&&u.human&&!u.hit&&!u.miss&&!!u.s&&!u.s.gold&&u.s.grade==='perfect'
 /** Which second of the pose it is. */
 export const clock=u=>u.t<u.T?u.from+(1-u.from)*u.t/u.T:1+(u.t-u.T)*ON
 /** How high he has flicked the ball up by now, for a shot that begins with that; null when he has not. */
@@ -231,9 +235,9 @@ export function meet(game,p,q,back=false){
   }
   // One that has only just been lobbed is still going up.
   if(a||b.y>.5||d>22)return null
-  // Along the ground: the first place that he can reach in time.
-  const o=Object.assign(next,{x:b.x,y:b.y,z:b.z,vx:b.vx,vy:b.vy,vz:b.vz,spin:b.spin,heavy:1}),h=1/60
-  for(let n=1;n<90;n++){
+  // Along the ground: the first place that he can reach in time. In the steps of the match: in longer ones the ball would bounce where it only rolls on.
+  const o=Object.assign(next,{x:b.x,y:b.y,z:b.z,vx:b.vx,vy:b.vy,vz:b.vz,spin:b.spin,heavy:1}),h=1/120
+  for(let n=1;n<180;n++){
     integrate(o,h,game.venue,quiet,game.elapsed+n*h);const T=n*h;if(T<.17||o.y>.6)continue
     if(hypot(o.x-p.x,o.z-p.z)-.4<=5.4*T)return Math.abs(o.x)<X-.6&&Math.abs(o.z)<Z-.4?{T,x:o.x,y:Math.max(R,o.y),z:o.z,vx:o.vx,vz:o.vz,style:74}:null
   }

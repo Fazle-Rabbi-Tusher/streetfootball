@@ -1,4 +1,4 @@
-// The rules of the match, in plain node: kick-off, ball control, passes, shots, tackles, street moves, goalkeepers, celebrations, squads and whole matches.
+// The rules of the match, in plain node: kick-off, ball control, passes, shots, tackles, street moves, goalkeepers, throw-ins and corners, celebrations, squads and whole matches.
 // node verify.mjs play shots ... runs only those parts; without a name all of them run.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -7,10 +7,14 @@ import {BAR,MOUTH,POST,integrate} from './physics.mjs'
 import * as strikes from './strike.mjs'
 import * as tricks from './tricks.mjs'
 import * as cue from './cue.mjs'
+import * as outs from './outs.mjs'
 import {SKILLS} from './skills.mjs'
 import {SHOTS} from './moves-shots.mjs'
 import {Link} from './net.mjs'
-const PARTS=['play','passes','shots','tackles','moves','keeper','party','squads','matches'],only=process.argv.slice(2),on=name=>!only.length||only.includes(name);assert.ok(only.every(n=>PARTS.includes(n)),'no such part')
+import {plan,reel,tempo,epic} from './slowmo.mjs'
+import {Cuts,VIEWS} from './cuts.mjs'
+import {P} from './engine/doll/skeleton.mjs'
+const PARTS=['play','passes','shots','tackles','moves','montage','keeper','outs','party','squads','matches'],only=process.argv.slice(2),on=name=>!only.length||only.includes(name);assert.ok(only.every(n=>PARTS.includes(n)),'no such part')
 const neutral={x:0,z:0},right={x:1,z:0},dt=1/120,far=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z),mean=l=>l.reduce((a,b)=>a+b,0)/l.length
 function advance(g,n,k=neutral){for(let i=0;i<n;i++)g.update(dt,k)}
 // Goes on until f says so. Says how many steps that took.
@@ -44,12 +48,11 @@ if(on('play')){
   assert.ok(kept>30,'the computer keeps the ball at its kick-off: '+kept+' of 40')
 }
 {
-  // Goals at both ends, and what comes off the end wall.
+  // Goals at both ends.
   const g=new Match(1,60)
   for(const t of [0,1]){
     g.restart(t);g.phase='play';g.owner=null;const s=t?-1:1
-    Object.assign(g.b,{x:(X-.051)*s,z:3,y:R,vx:s*18,vz:0});advance(g,1);assert.equal(g.phase,'play');assert.ok(g.b.vx*s<0)
-    Object.assign(g.b,{x:(X-.051)*s,z:0,y:R,vx:s*18});advance(g,1);assert.equal(g.phase,'play');advance(g,1);assert.equal(g.phase,'goal');assert.equal(g.points[t],1)
+    Object.assign(g.b,{x:(X-.051)*s,z:0,y:R,vx:s*18,vz:0});advance(g,1);assert.equal(g.phase,'play');advance(g,1);assert.equal(g.phase,'goal');assert.equal(g.points[t],1)
     // It goes in slowly, and then the match runs on as before. Somebody always celebrates, and the kick-off waits for it.
     assert.ok(g.speed<.5);advance(g,200);assert.equal(g.speed,1);for(let i=0;i<1000&&g.phase==='goal';i++)advance(g,1)
     assert.equal(g.owner.team,1-t);assert.equal(g.phase,'ready')
@@ -57,14 +60,17 @@ if(on('play')){
 }
 for(const side of [-1,1])for(const mode of ['post','bar','goal','miss']){
   const m=isolation(),b=m.b;m.owner=null;m.phase='play';for(const t of [0,1])Object.assign(m.keeper(t),{x:t,z:Z-1,stun:99})
-  Object.assign(b,{x:side*(X-.52),y:mode==='bar'?BAR:R+.12,z:mode==='post'?-MOUTH:mode==='miss'?MOUTH+.28:0,vx:side*25,vz:0,vy:0,shot:true})
+  Object.assign(b,{x:side*(X-.52),y:mode==='bar'?BAR:R+.12,z:mode==='post'?-MOUTH:mode==='miss'?MOUTH+.28:0,vx:side*25,vz:0,vy:0,shot:true,last:m.players[side>0?0:3]})
   advance(m,7)
   if(mode==='goal'){
     assert.equal(m.phase,'goal');assert.equal(m.goalTeam,side===1?0:1)
     advance(m,60);assert.ok(m.ripple);assert.ok(side*b.x>X+R)
     assert.equal(m.events.filter(e=>e==='net').length,1)
+  }else if(mode==='miss'){
+    // Past the post it is out, and does not come back.
+    assert.equal(m.phase,'play');assert.ok(m.gone.kind==='goal'&&side*b.x>X&&!m.events.includes('post')&&m.events.includes('miss'));assert.deepEqual(m.points,[0,0])
   }else{
-    assert.equal(m.phase,'play');assert.ok(b.vx*side<0);assert.equal(m.events.includes('post'),mode!=='miss')
+    assert.equal(m.phase,'play');assert.ok(b.vx*side<0&&!m.gone);assert.ok(m.events.includes('post'))
     assert.ok(side*b.x<X-POST)
   }
 }
@@ -120,10 +126,10 @@ for(const s of [0,1]){
   assert.ok(m.users[1].x<x-2||m.users[1]!==m.players[3]);m.side=1;assert.equal(m.user,m.users[1])
 }
 {
-  // Team-mates tell a carrier in range to shoot, and a shot against the end wall is reported as a miss.
+  // Team-mates tell a carrier in range to shoot, and a shot past the goal is reported as a miss.
   const seen=[],m=new Match(1,60,e=>seen.push(e)),u=m.user,k=m.keeper(1);m.nerve=[99,99]
   give(m,u,X-6.56,0);m.callWait=[0,0];u.held=1;advance(m,20);assert.ok(seen.includes('callShoot'))
-  m.owner=null;Object.assign(m.b,{x:X-4.56,z:4.5,y:.3,vx:14,vz:0,vy:0,shot:true,last:u,free:.3});advance(m,60);assert.ok(seen.includes('miss'))
+  m.owner=null;Object.assign(m.b,{x:X-4.56,z:4.5,y:.3,vx:14,vz:0,vy:0,shot:true,last:u,free:.3});advance(m,60);assert.ok(seen.includes('miss')&&m.gone);m.gone=null
   // A goalkeeper holds the ball at the chest until his men are in their places, then plays it straight out of his hands.
   m.gain(k);advance(m,40);assert.ok(k.hands&&m.b.y>.8&&m.owner===k)
   const before=seen.length;let near=9,distributed=false
@@ -507,6 +513,87 @@ const PACE=tricks.PACE
 }
 console.log('Street moves past a man, over a slide and alone, picked pockets, the right moment, walls and the computer\'s own moves passed.')
 }
+if(on('montage')){
+// ---- What is timed perfectly is shown in slow motion (slowmo.mjs says how slowly, cuts.mjs from where).
+const see=(m,u)=>cue.attacker(m,u),GREAT=[...SKILLS.values()].filter(s=>s.tier===3)
+// A perfect move or, win: 1, a perfect tackle, by the way a person gets to it. wish: that one, and at once.
+const prime=(win,x=0,z=0,wish=0)=>{
+  const m=isolation(),u=m.user,o=m.players[3]
+  if(wish){if(win){give(m,o,x,z);o.stun=0;put(u,x-1.15,z,{fx:1,angle:Math.PI/2});m.users[0]=u;m.ring[0]={o:3,k:1,s:1,t:0,T:.5,now:true,firm:true}}else{give(m,u,x,z);put(o,x+1.3,z,{lunge:.5})}}
+  else if(win){give(m,o,x,z);o.stun=0;put(u,x-1.6,z,{fx:1,angle:Math.PI/2});m.users[0]=u;m.closing=0;until(m,()=>m.ring[0]?.now,neutral,900)}
+  else{give(m,u,x,z);put(o,x+3,z);m.nerve=[0,0];until(m,()=>see(m,u)?.now,neutral,900);m.nerve=[99,99]}
+  m.wish=wish;m.action('skill',win?neutral:right);assert.ok(m.trick?.prime&&m.trick.win===win,'a perfect one '+[win,m.trick?.prime]);return m
+}
+// A bicycle kick, half a second before he meets the ball, let go as s says. who: whose man it is.
+const kick=(grade,who=0,z=1.1)=>{
+  const m=isolation(),p=m.players[who];for(const q of m.players)if(!q.gk&&q!==p)put(q,-p.dir*12,q.i-3,{stun:99});m.phase='play';m.opening=false;m.owner=null;put(p,p.dir*(X-6),0,{stun:0});m.receiver=p
+  if(m.users[p.team])m.users[p.team]=p;Object.assign(m.b,{x:p.dir*(X-7),y:2.7,z:-.4,vx:p.dir*2,vy:0,vz:.8,last:p,shot:false,spin:0,free:0});strikes.take(m,p,71,.5,p.x,1.45,p.z,{grade,z,y:1.2});return m
+}
+{
+  // The plans: two or three shots, none of them too short to be seen, and the whole neither long nor hurried. All but still at the best moment, which is never where it is cut.
+  const all=[];assert.equal(GREAT.length,19)
+  for(const {id,long} of GREAT){
+    const p=plan(id,long),[a,b,c]=p.secs,n=c<.3?2:3;all.push(p.all);assert.ok(p.all>2.2&&p.all<3.2,id+' takes '+p.all);assert.ok(a>.45&&(n===2?b+c:b)>.5&&(n===2||c>=.3)&&Math.max(a,b,c)<1.7,id+' '+p.secs.map(s=>s.toFixed(2)))
+    assert.ok(p.c[0]<p.c[1]&&p.c[1]<p.out&&p.out<=long);for(const [t,,wide] of p.h)for(const cut of p.c)assert.ok(Math.abs(t-cut)>wide,id+' is cut at '+cut+' in the middle of the best at '+t)
+  }
+  assert.ok(Math.abs(mean(all)-2.7)<.2,'on average '+mean(all));assert.equal(plan(1),plan(1),'worked out once')
+}
+{
+  // A perfect move and a perfect tackle: the whole match runs slower until it is over, everybody in it and the clock alike, and then at once as before. There is nothing to press meanwhile.
+  for(const win of [0,1])for(let i=0;i<6;i++){
+    const m=prime(win,i*2-6,i-3),k=m.trick,p=plan(k.move,SKILLS.get(k.move).long),far=m.players[4];put(far,-2,5,{vx:0,stun:0});let slow=1,secs=0,was=m.time,game=0
+    assert.equal(reel(m)?.kind,'trick');assert.equal(reel(m).w,win?k.d:k.a);assert.equal(reel(m).l,win?k.a:k.d)
+    while(m.trick){const x=far.x,z=far.z;m.update(dt,neutral);secs+=dt;slow=Math.min(slow,m.speed);assert.ok(m.speed>.05&&m.speed<=1);assert.ok(Math.abs(was-m.time-dt*m.speed)<1e-9,'the clock');was=m.time;game+=dt*m.speed;assert.ok(Math.hypot(far.x-x,far.z-z)<=8.2*dt*m.speed+1e-9,'the others');assert.ok(secs<4)}
+    assert.ok(slow<.35,'slow '+slow);assert.ok(Math.abs(secs-p.all)<.06,'as long as planned '+[secs,p.all]);assert.ok(Math.abs(game-SKILLS.get(k.move).long/tricks.PACE)<.03);assert.equal(reel(m),null);m.update(dt,neutral);assert.equal(m.speed,1);assert.equal(m.owner,win?m.players[k.d]:m.players[k.a])
+  }
+  // Nothing else is: not a move at another moment, and not what the computer does.
+  for(let i=0;i<6;i++){const m=isolation(),u=m.user;give(m,u,0,0);put(m.players[3],1.3,0,{rethink:9});m.action('skill',right);assert.ok(m.trick&&!m.trick.prime);while(m.trick){assert.equal(reel(m),null);m.update(dt,neutral);assert.equal(m.speed,1)}}
+}
+{
+  // A bicycle kick: only a person's, and only one that he has let go in the gold. It is known before he meets the ball. A goal from it is not shown a second time.
+  let goals=0;for(const [grade,who] of [['perfect',0],['good',0],['early',0],['perfect',3]])for(let i=0;i<8;i++){
+    const m=kick(grade,who,i%2?1.2:-1.1),film=grade==='perfect'&&!who,u=m.strike;m.replays=true;assert.equal(!!epic(u),film,grade+who);let slow=1,secs=0,before=0;put(m.keeper(1-m.players[who].team),(X-1)*m.players[who].dir,i%2?-1.7:1.7,{stun:9})
+    while(m.strike&&m.phase==='play'){m.update(dt,neutral);secs+=dt;if(!u.hit)before+=dt;if(m.phase==='play'){slow=Math.min(slow,m.speed);if(!film)assert.equal(m.speed,1)}assert.ok(secs<4);assert.ok(!(m.still>0))}
+    assert.ok(u.hit);if(film){assert.ok(slow<.12,'slow '+slow);assert.ok(before>1.1&&before<2,'before he meets it '+before);assert.ok(m.b.epic||m.phase==='goal')}else assert.ok(before<.6)
+    if(m.phase==='goal'){goals+=film;assert.equal(m.replay>0,!film&&!who,'shown again '+grade)}
+  }
+  assert.ok(goals>4,goals+' goals')
+  // Nobody takes the ball away from in front of him once he has let go in the gold, not even a goalkeeper who stands right there.
+  for(const grade of ['perfect','early']){
+    let hit=0;for(let i=0;i<10;i++){const m=kick(grade),u=m.strike;m.b.vx=2;put(m.keeper(1),X-5.6,.05*i-.25,{stun:0});while(m.strike===u&&!u.hit&&!u.miss){m.keeper(1).x=X-5.6;m.update(dt,neutral)}hit+=u.hit}
+    assert.ok(grade==='perfect'?hit===10:hit<9,grade+': '+hit+' of 10 struck')
+  }
+}
+{
+  // The cameras. Each move from everywhere on the pitch, with every camera that suits it: always inside the room there is for them, never deep down looking up at somebody, and left stays left.
+  const {roomy}=await import('./director.mjs'),room=roomy(),beyond=(x,z)=>Math.max(0,Math.abs(x)-room.x,z-room.near,-z-room.far),used={},seen=new Set();let n=0,cuts=0
+  const film=(m,c,rig)=>{
+    const r=reel(m);assert.ok(r);c.begin(r,m);let t=0,last=-1,way=0
+    for(;t<240;t++){
+      for(let k=0;k<2;k++)m.update(dt,neutral);const now=reel(m);if(!now||now.id!==r.id||now.t>=now.plan.out)break
+      const cut=c.shoot(1/60,now.t,m,rig,beyond,room),[x,y,z]=c.at,[a,h,b]=c.to,w=m.players[now.w];assert.ok([x,y,z,a,h,b,c.fov,c.roll,c.soft].every(Number.isFinite),c.name);if(cut){cuts++;assert.ok(c.n>last);last=c.n;seen.add(c.name);used[now.move]=(used[now.move]||new Set()).add(c.name)}
+      assert.ok(beyond(x,z)<1e-9,c.name+' at '+[x,z]);assert.ok(y>=.3&&y<4.3&&c.fov>30&&c.fov<62,c.name+' '+y);assert.ok(Math.atan2(h-y,Math.hypot(a-x,b-z))*57.3<12,c.name+' looks up by '+Math.atan2(h-y,Math.hypot(a-x,b-z))*57.3)
+      // Which way across the picture he is heading: the same in every shot, unless he comes at the lens or runs away from it.
+      if(now.kind==='trick'&&c.name!=='fallen'){const fx=a-x,fz=b-z,s=(c.d[0]*-fz+c.d[1]*fx)/Math.hypot(fx,fz);if(Math.abs(s)>.35){if(!way)way=Math.sign(s);assert.equal(Math.sign(s),way,'the other way round in '+c.name+' of '+now.move)}}
+      // Only once the ball is on its way it is about that, and he may be left out.
+      const out=c.hides(w,now.w,{x,z});if(!c.ball){assert.ok(!out,'the one it is about is hidden');n++}else{const k=m.keeper(1);if(c.name==='flight')assert.ok(out);assert.ok(Math.hypot(k.x-x,k.z-z)<.7||!c.hides(k,k.i,{x,z}),'the goalkeeper vanishes')}
+    }
+    assert.ok(last>=1&&t>100,'cuts '+last+' after '+t)
+  }
+  const rig=m=>i=>{const p=m.players[i],q=[];for(const [j,y] of [[P.pelvis,.95],[P.head,1.5]]){q[j*3]=p.x;q[j*3+1]=p.stun>0?y*.5:y;q[j*3+2]=p.z}return {p:q}}
+  const c=new Cuts();for(const wide of [1,1.56])for(const [i,s] of GREAT.entries())for(let j=0;j<5;j++){c.wide=wide;const over=s.kind==='slide'&&!s.win,x=(i*5.7+j*7.1)%30-15,z=(i*3.3+j*4.7)%15-7.5;if(over){const m=isolation(),u=m.user,o=m.players[3];give(m,u,x,z);put(o,x+1.5,z,{slide:.9,sx:-1,sz:0,vx:-6});m.wish=s.id;m.action('skill',right);if(!m.trick?.prime||m.trick.move!==s.id)continue;film(m,c,rig(m))}else{const m=prime(s.win?1:0,x,z,s.id);film(m,c,rig(m))}}
+  for(let j=0;j<12;j++){c.wide=j%2?1:1.56;const m=kick('perfect',0,j%2?1.3:-1.3);film(m,c,rig(m))}
+  assert.ok(Object.keys(used).length>=18,'moves '+Object.keys(used).join());for(const [id,l] of Object.entries(used))assert.ok(l.size>=5,id+' only from '+[...l]);assert.deepEqual(Object.keys(VIEWS).filter(v=>!seen.has(v)),[],'cameras that nobody ever sees')
+  // For those who want no camera that moves, each shot is one view.
+  const m=prime(0,0,0,1),still=new Cuts();still.still=true;still.wish=['duel','hero','track'];still.begin(reel(m),m);let at=null,moved=0;for(let i=0;i<40;i++){m.update(dt,neutral);const cut=still.shoot(1/60,reel(m).t,m,rig(m),beyond,room);if(at&&!cut)moved=Math.max(moved,Math.hypot(still.at[0]-at[0],still.at[2]-at[2]));at=[...still.at]}assert.ok(moved<.2)
+  // Back to its place in the match the camera flies, but not through one of the two, and not when it would have to turn round.
+  const w=m.players[still.w],l=m.players[still.l],to=(x,y,z)=>({x:w.x+x,y,z:w.z+z}),live=to(1,4.6,11),spot=to(2,.6,0),back=(at,on)=>still.far(at,on,live,spot);Object.assign(l,{x:w.x-3,z:w.z});still.gone.clear();still.see(m,rig(m))
+  assert.ok(!back(to(3.2,1,2),to(0,.8,0)),'beside him');assert.ok(back(to(1.2,1,-3),to(0,.8,0)),'behind him, and he would be in its way');assert.ok(back(to(4,1,1),to(6,.8,5)),'it would have to turn round')
+  l.x=w.x+2.6;l.z=w.z+4;assert.ok(back(to(3.2,1,2),to(0,.8,0)),'the other one is in its way');l.x=w.x-3;still.gone.add(still.w);assert.ok(back(to(3.2,1,2),to(0,.8,0)),'he is not to be seen')
+  console.log('  '+cuts+' shots from '+seen.size+' cameras')
+}
+console.log('Slow motion for perfect moves, tackles and bicycle kicks, its length, and its cameras passed.')
+}
 if(on('keeper')){
 {
   // The player's goalkeeper: he keeps hold of the ball until the player chooses what to do with it.
@@ -599,6 +686,84 @@ if(on('keeper')){
   }
 }
 console.log('Goalkeeper under the player\'s control, his saves, set step, dive and gather, spread block, beaten goalkeeper, moving team-mates and their online copy passed.')
+}
+if(on('outs')){
+// ---- The ball is out: throw-ins, corner kicks and goal kicks.
+// The ball goes out at a place, and p has touched it last. Everybody is somewhere on the pitch and on his feet.
+const off=(x,z,vx,vz,last,{level=1,venue=2,versus=false}={})=>{
+  const said=[],m=new Match(level,60,(e,p)=>said.push([e,p?.i]),venue,versus);m.said=said;m.opening=false;m.nerve=[99,99];m.phase='play';m.time=40
+  m.players.forEach((p,i)=>{if(!p.gk)put(p,clamp(x-Math.sign(x)*(1.5+i%3*2.5),-X+2,X-2),(i%3-1)*3.2+(p.team?.8:-.8))})
+  Object.assign(m.b,{x,z,y:R,vx,vz,vy:0,spin:0,shot:false,free:0,last:m.players[last]});m.owner=m.receiver=null;m.hit=m.b.last;until(m,()=>m.gone,neutral,120);return m
+}
+const has=(m,e)=>m.said.some(v=>v[0]===e),near=(m,p)=>Math.min(...m.team(1-p.team).map(o=>far(o,p)))
+{
+  // Over a touchline: a throw-in for the others, on every pitch and at every place of the line. Whoever is nearest takes it, and a person goes on with him.
+  for(const venue of [0,1,2,3])for(const line of [-1,1])for(const side of [0,1])for(const x of [-15,-4,0,9,16.5]){
+    const what=[venue,line,side,x].join(),m=off(x,line*(Z-.4),1.5,line*7,side?1:4,{venue}),g=m.gone,p=m.players[g.p];assert.equal(g.kind,'throw',what);assert.equal(g.side,side);assert.ok(Math.abs(g.z)===Z&&Math.abs(g.x-x)<.9&&g.z*line>0)
+    assert.ok(p.team===side&&!p.gk&&m.team(side).every(o=>!Number.isFinite(far(o,g))||far(o,g)>=far(p,g)-1e-9),'the nearest one');if(!side)assert.equal(m.user,p);assert.ok(has(m,'throwin'))
+    // The clock stands still until he has thrown it. He has the ball within a moment, over his head, behind the line, and nobody is near him.
+    const time=m.time,wait=until(m,()=>g.on,neutral,360)*dt;assert.ok(wait<2.2,'he has it after '+wait+' '+what);advance(m,20);assert.ok(m.gone===g&&m.b.y>1.75&&far(m.b,p)<.4&&p.hands,'over his head '+m.b.y)
+    assert.ok(venue===3?Math.abs(p.z)<Z:Math.abs(p.z)>Z,'where he stands '+p.z);assert.ok(near(m,p)>outs.ROOM.throw-.9,'room '+near(m,p)+' '+what);assert.equal(m.time,time)
+    if(!side)m.action('pass',neutral);const n=until(m,()=>!m.gone,neutral,200)*dt;assert.ok(n<(side?.9:.25),'he throws it after '+n);assert.ok(has(m,'throw')&&m.receiver?.team===side&&m.receiver!==p&&m.air?.type==='throw'&&!m.owner)
+    // It flies to a friend, and he himself is back on the pitch soon.
+    assert.ok(m.b.y>1.5&&Math.hypot(m.b.vx,m.b.vz)>3);advance(m,150);assert.ok(Math.abs(p.z)<=Z-.27+1e-9&&!p.off,'back on the pitch '+p.z);assert.ok(m.time<time)
+  }
+}
+{
+  // Pressed too early it counts as well, and every button for a kick does. Nobody has to press at all.
+  for(const a of ['pass','through','lob','shoot']){const m=off(3,Z-.4,0,7,4),g=m.gone;advance(m,6);m.action(a,neutral);if(a==='shoot'){advance(m,8);m.action('strike',neutral)}const n=until(m,()=>!m.gone,neutral,300)*dt;assert.ok(n<1.7,a+' '+n);assert.equal(m.said.filter(v=>v[0]==='throw').length,1);assert.ok(m.stats[0].shots===0&&!m.strike)}
+  {const m=off(3,Z-.4,0,7,4);const n=until(m,()=>!m.gone,neutral,900)*dt;assert.ok(n>3&&n<5,'by himself after '+n)}
+  // The stick says to whom.
+  for(const way of [-1,1]){
+    const m=off(0,Z-.4,0,7,4),g=m.gone;until(m,()=>g.on);advance(m,70);const [u,v]=m.team(0).filter(p=>p.i!==g.p).sort((a,b)=>a.x-b.x),to=way<0?u:v,p=m.players[g.p],l=far(to,p);m.action('pass',{x:(to.x-p.x)/l,z:(to.z-p.z)/l});until(m,()=>!m.gone);assert.equal(m.receiver,to,'to the one he points at')
+  }
+  // Skill and Dash do nothing for him, and nobody can take the ball off him or slide into him.
+  const m=off(3,Z-.4,0,7,4),g=m.gone;until(m,()=>g.on);for(const a of ['skill','dash'])m.action(a,right);advance(m,40);assert.ok(m.gone===g&&!m.trick&&!has(m,'poke')&&!has(m,'slide'))
+}
+{
+  // Whom he throws it to mostly gets it, also when nobody helps.
+  let got=0,all=0;for(let i=0;i<60;i++){const m=off(-12+i%9*3,(i%2?1:-1)*(Z-.4),0,i%2?7:-7,4,{level:i%3}),g=m.gone;until(m,()=>g.on);advance(m,30);m.action('pass',neutral);until(m,()=>!m.gone);const to=m.receiver;let who=null;for(let j=0;j<200&&!who;j++){advance(m,1);who=m.owner}all++;got+=who===to}
+  console.log('  throw-ins: '+got+' of '+all+' to the one they were for');assert.ok(got>all*.55)
+}
+{
+  // Over a goal line, touched last by somebody who defends it: a corner kick, on the side where it went out. The ball lies in the corner, and the others stay away from it.
+  const ways={};let struck=0,all=0
+  for(const venue of [0,1,2,3])for(const line of [-1,1])for(const side of [0,1])for(let i=0;i<4;i++){
+    const d=side?-1:1,what=[venue,line,side].join(),m=off(d*(X-.4),line*(3+i),d*8,line,side?1:4,{venue}),g=m.gone,p=m.players[g.p];assert.equal(g.kind,'corner',what);assert.equal(g.side,side);assert.ok(g.x*d>X-1&&g.z*line>Z-1&&Math.abs(g.x)<X&&Math.abs(g.z)<Z);assert.ok(has(m,'corner')&&p.team===side&&!p.gk);if(!side)assert.equal(m.user,p)
+    const n=until(m,()=>g.on,neutral,600)*dt;assert.ok(n<3.6,'he is there after '+n);if(side)advance(m,8);else advance(m,45);assert.ok(m.gone===g&&Math.abs(m.b.y-R)<.02&&Math.hypot(m.b.x-g.x,m.b.z-g.z)<.02,'it lies on its spot');assert.ok(near(m,p)>outs.ROOM.corner-1.2,'room '+near(m,p))
+    if(side){until(m,()=>!m.gone,neutral,200);continue}
+    // The others are in front of the goal by now, and it comes to one of them there, high enough for a header or a volley.
+    m.action('pass',neutral);until(m,()=>m.air,neutral,120);const to=m.air&&m.receiver;assert.ok(to?.team===0&&to!==p&&m.air.near&&X-m.air.tx<9&&Math.abs(m.air.tz)<4,'in front of the goal '+[m.air.tx,m.air.tz])
+    assert.equal(m.user,to,'a person goes on with him');let top=0;all++
+    for(let j=0;j<200&&!m.strike&&!m.owner&&m.phase==='play'&&!m.gone;j++){const t=m.arrival(m.user);if(!m.down[0]&&t!==null&&t<.42)m.action('shoot',neutral);if(m.down[0]&&t!==null&&t<.24)m.action('strike',neutral);advance(m,1);top=Math.max(top,m.b.y)}
+    assert.ok(top>1.9,'it flies '+top);if(m.strike){struck++;ways[SHOTS[m.strike.style]?.name||m.strike.style]=(ways[SHOTS[m.strike.style]?.name||m.strike.style]||0)+1}
+  }
+  console.log('  corners: '+struck+' of '+all+' struck out of the air, '+JSON.stringify(ways));assert.ok(struck>all*.6)
+}
+{
+  // Over a goal line, touched last by an attacker: a goal kick. Their goalkeeper has it in his hands about a second later, and nobody waits for it.
+  for(const venue of [0,1,2,3])for(const side of [0,1]){
+    const d=side?1:-1,m=off(d*(X-.4),3.4,d*9,1,side?1:4,{venue}),g=m.gone,k=m.keeper(side);assert.equal(g.kind,'goal');assert.ok(g.side===side&&has(m,'goalkick')&&g.p===k.i);const n=until(m,()=>!m.gone,neutral,300)*dt;assert.ok(n>.8&&n<1.3&&m.owner===k&&k.hands&&!has(m,'throwin')&&!has(m,'corner'));assert.deepEqual(m.points,[0,0])
+  }
+}
+{
+  // Between two people each of them takes his own.
+  for(const side of [0,1]){
+    const m=off(2,Z-.4,0,7,side?1:4,{versus:true}),g=m.gone;assert.equal(m.users[side].i,g.p);until(m,()=>g.on);m.action('pass',neutral,1-side);advance(m,30);assert.equal(m.gone,g,'not with the button of the other one');m.action('pass',neutral,side);until(m,()=>!m.gone,neutral,60);assert.equal(m.receiver.team,side)
+  }
+  // Time does not run out while the ball is out, a goal scored from a corner counts, and a match that is over is over.
+  const m=off(2,Z-.4,0,7,4);m.time=.01;advance(m,100);assert.ok(m.phase==='play'&&m.time===.01);m.action('pass',neutral);until(m,()=>m.phase==='end'||m.golden,neutral,900)
+}
+{
+  // A person sees the same on the other end of the line: who takes it, where the ball is, and that it is out.
+  const {encode,decode}=await import('./net.mjs'),copy=v=>JSON.parse(JSON.stringify(v))
+  for(const [x,z,vx,vz,last,kind] of [[3,Z-.4,0,7,4,'throw'],[X-.4,5,8,1,4,'corner'],[X-.4,5,8,1,1,'goal']]){
+    const m=off(x,z,vx,vz,last,{versus:true}),guest=new Match(1,60,()=>{},2,true);decode(guest,copy(encode(m,[])));assert.ok(guest.gone&&guest.gone.kind===kind&&guest.gone.side===m.gone.side&&guest.gone.p===m.gone.p&&!guest.gone.on)
+    if(kind==='goal'){until(m,()=>!m.gone,neutral,300);decode(guest,copy(encode(m,[])));assert.equal(guest.gone,null);continue}
+    until(m,()=>m.gone.on,neutral,600);advance(m,5);decode(guest,copy(encode(m,[])));assert.ok(guest.gone.on>0);m.action('pass',neutral,m.gone.side);until(m,()=>!m.gone,neutral,120);decode(guest,copy(encode(m,[])));assert.equal(guest.gone,null)
+  }
+}
+console.log('Throw-ins, corner kicks and goal kicks, against the computer, between two people and online, passed.')
 }
 if(on('party')){
 {
@@ -798,10 +963,10 @@ if(on('squads')){
 console.log('4 v 4: squads, names, kick-off, unknown sizes, one player staying back and the older squads passed.')
 }
 if(on('matches')){
-// ---- Whole matches with people who press anything at any time: on every level and pitch, with every squad, against the computer and against each other. Nobody and nothing leaves the
-// pitch or jumps, nobody stays on the ground, and every match comes to its end.
+// ---- Whole matches with people who press anything at any time: on every level and pitch, with every squad, against the computer and against each other. Nobody leaves the pitch but for
+// a throw-in or a corner, nothing jumps, nobody stays on the ground, and every match comes to its end.
 {
-  const count={};let most=0,ball=0,where='',who='',lain=0
+  const count={};let most=0,ball=0,where='',who='',lain=0,slow=0
   for(const [level,venue,size,versus] of [[0,0,4,false],[1,2,4,false],[2,1,4,false],[1,3,4,false],[1,3,4,true],[2,0,4,true],[1,2,5,true],[1,1,5,false],[0,2,3,false]]){
     const what=JSON.stringify([level,venue,size,versus]),m=new Match(level,60,e=>{count[e]=(count[e]||0)+1},venue,versus,size),stick=[neutral,neutral],hold=[0,0],was=m.players.map(p=>({x:p.x,z:p.z,down:0})),b=m.b,old={x:0,y:0,z:0};let t=0;m.replays=!versus
     while(m.phase!=='end'){
@@ -809,22 +974,24 @@ if(on('matches')){
       for(const s of versus?[0,1]:[0]){
         if(Math.random()<.02){const a=Math.random()*6.283;stick[s]=Math.random()<.15?neutral:{x:Math.cos(a),z:Math.sin(a),sprint:Math.random()<.4}}
         if(Math.random()<.012)m.action(['pass','through','lob','skill','dash'][Math.floor(Math.random()*5)],stick[s],s)
-        if(hold[s]>0){hold[s]-=dt;if(hold[s]<=0)m.action(Math.random()<.1?'cancel':'strike',stick[s],s)}else if(Math.random()<.012){hold[s]=.02+Math.random()*1.3;m.action('shoot',stick[s],s)}
+        if(hold[s]>0){hold[s]-=dt;if(hold[s]<=0)m.action(Math.random()<.1?'cancel':'strike',stick[s],s)}else if(Math.random()<.012){hold[s]=Math.random()<.2?2:.02+Math.random()*1.3;m.action('shoot',stick[s],s)}
         if(m.phase==='goal'&&Math.random()<.01)m.celebrate(['kite','flip','huddle'][t%3],s);if(Math.random()<.0005)m.hurry()
       }
-      const phase=m.phase,gone=!!m.gone;Object.assign(old,{x:b.x,y:b.y,z:b.z});m.update(dt,stick[0],stick[1]);const same=m.phase===phase&&phase!=='ready'
-      assert.ok(Number.isFinite(b.x+b.y+b.z+b.vx+b.vy+b.vz)&&b.y<30&&b.y>=R-.02&&(m.gone||Math.abs(b.x)<X+3&&Math.abs(b.z)<=Z+1e-6),'ball at '+[b.x,b.y,b.z]+what)
-      if(same&&gone===!!m.gone){const v=Math.hypot(b.x-old.x,b.y-old.y,b.z-old.z)/dt;if(v>ball){ball=v;where=what+m.phase+(m.trick?' trick '+m.trick.move:'')+(m.strike?' strike '+m.strike.style:'')+' '+m.owner?.i}}
+      const phase=m.phase,gone=!!m.gone,other=!m.gone?.from,film=tempo(m);Object.assign(old,{x:b.x,y:b.y,z:b.z});m.update(dt,stick[0],stick[1]);const same=m.phase===phase&&phase!=='ready'
+      // Whoever just gets to it on the line itself brings it back in.
+      assert.ok(Number.isFinite(b.x+b.y+b.z+b.vx+b.vy+b.vz)&&b.y<30&&b.y>=R-.02&&(m.gone||Math.abs(b.x)<X+3&&Math.abs(b.z)<=Z+outs.over(venue)+(m.owner?.25:1e-6)),'ball at '+[b.x,b.y,b.z]+what)
+      // Out there somebody may throw in another ball, when the one they have played with is far away.
+      if(same&&gone===!!m.gone&&!(other&&m.gone?.from)){const v=Math.hypot(b.x-old.x,b.y-old.y,b.z-old.z)/dt;if(v>ball){ball=v;where=what+m.phase+(m.trick?' trick '+m.trick.move:'')+(m.strike?' strike '+m.strike.style:'')+' '+m.owner?.i}}
       for(const [i,p] of m.players.entries()){
-        const w=was[i];assert.ok(Number.isFinite(p.x+p.z+p.angle)&&Math.abs(p.x)<=X-.28+1e-9&&Math.abs(p.z)<=Z-.27+1e-9,'player '+i+' at '+[p.x,p.z]+what);assert.ok(p.energy>=0&&p.energy<=1)
+        const w=was[i];assert.ok(Number.isFinite(p.x+p.z+p.angle)&&Math.abs(p.x)<=X+(p.off?.6:-.28)+1e-9&&Math.abs(p.z)<=Z+(p.off?.6:-.27)+1e-9,'player '+i+' at '+[p.x,p.z]+what);assert.ok(p.energy>=0&&p.energy<=1)
         if(same){const v=Math.hypot(p.x-w.x,p.z-w.z)/dt;if(v>most){most=v;who=what+(m.trick?' trick '+m.trick.move:'')+(m.strike?' strike '+m.strike.style:'')+' '+i}}w.x=p.x;w.z=p.z;w.down=p.stun>0||p.bike>0||p.slide>0?w.down+dt*m.speed:0;lain=Math.max(lain,w.down);assert.ok(w.down<5,'player '+i+' stays on the ground '+what)
       }
-      assert.ok(m.users[0]&&!m.users[0].gk&&m.users[0].team===0&&(!versus||m.users[1].team===1));assert.ok(!(m.strike&&m.trick));if(phase==='play'&&m.phase==='play')assert.equal(m.speed,1)
+      assert.ok(m.users[0]&&!m.users[0].gk&&m.users[0].team===0&&(!versus||m.users[1].team===1));assert.ok(!(m.strike&&m.trick));if(phase==='play'&&m.phase==='play'){assert.ok(Math.abs(m.speed-film)<1e-9,'slow for no reason '+[m.speed,film]);slow+=(m.speed<1)*dt}
     }
     assert.ok(m.time===0&&!m.trick&&m.points[0]!==m.points[1],'nobody goes home with a draw '+what+m.points)
   }
-  console.log('  '+count.shot+' shots, '+count.goal+' goals, '+(count.over||0)+' over the bar, '+count.save+' saves, '+(count.beaten||0)+' street moves; at most '+most.toFixed(1)+' m/s for a player ('+who+') and '+ball.toFixed(1)+' for the ball ('+where+'), '+lain.toFixed(1)+' s on the ground')
-  assert.ok(most<17,'a player jumps '+most+' '+who);assert.ok(ball<46,'the ball jumps '+ball+' '+where);for(const e of ['shot','perfect','struck','late','over','keeperball','pass','lob','dash','poke','slide','trick','beaten','tap','take','save','goal','switch'])assert.ok(count[e]>0,'never '+e)
+  console.log('  '+count.shot+' shots, '+count.goal+' goals, '+(count.over||0)+' over the bar, '+count.save+' saves, '+(count.beaten||0)+' street moves; at most '+most.toFixed(1)+' m/s for a player ('+who+') and '+ball.toFixed(1)+' for the ball ('+where+'), '+lain.toFixed(1)+' s on the ground, '+slow.toFixed(1)+' s in slow motion')
+  assert.ok(most<17,'a player jumps '+most+' '+who);assert.ok(ball<46,'the ball jumps '+ball+' '+where);for(const e of ['shot','perfect','struck','late','over','keeperball','pass','lob','dash','poke','slide','trick','beaten','tap','take','save','goal','switch','throwin','corner','goalkick','throw','catch'])assert.ok(count[e]>0,'never '+e)
 }
 {
   // Somebody who puts the phone down: the match goes on without him. The ball never lies about for long, and the computer comes and takes it.

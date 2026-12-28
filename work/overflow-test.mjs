@@ -8,6 +8,8 @@ process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
 const problems=[],[tongue,only]=process.argv.slice(2)
 async function check(p,name,touch){
+  // Nothing that is still flying in is measured.
+  await p.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.target.closest('#overlay,#announce')&&a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))))
   problems.push(...(await p.evaluate(touch=>{
     const out=[],W=innerWidth,H=innerHeight,menu=['installSheet','overlay'].map(id=>document.getElementById(id)).find(o=>o&&!o.hidden),walk=document.createTreeWalker(menu||document.body,NodeFilter.SHOW_TEXT)
     while(walk.nextNode()){

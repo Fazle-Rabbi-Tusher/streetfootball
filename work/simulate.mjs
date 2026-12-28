@@ -5,6 +5,7 @@ import {Match,X} from './match.mjs'
 import {SHOW,open} from './strike.mjs'
 import {rival,timing} from './tricks.mjs'
 import {attacker} from './cue.mjs'
+import {taker} from './outs.mjs'
 import {spawn} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 const to=(x,z)=>{const m=Math.hypot(x,z)||1;return {x:x/m,z:z/m}},apart=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -28,6 +29,12 @@ export class Person{
       this.due=!mark?0:mark.now?r<1-1.6*this.miss?this.t+wait:0:r<.9*this.miss?this.t+wait:0
     }
     if(this.due&&this.t>=this.due){this.due=0;if(this.held&&!w?.c){this.held=null;act('strike',{})}if(!this.held){act('skill',this.k);this.next=this.t+.2;return this.k}}
+    // A throw-in or a corner: he looks up, and plays it.
+    if(taker(g,p)){
+      if(this.held){this.held=null;act('strike',{})}
+      if(this.t>=this.next){this.next=this.t+.1+1.1*this.miss;if(g.gone.on>.1&&Math.random()<.4)act('pass',this.k={x:dir*.5*(1+Math.random()),z:Math.random()*2-1})}
+      return this.k
+    }
     // Shoot is down.
     if(this.held){
       const h=this.held;h.t+=dt

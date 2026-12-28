@@ -67,8 +67,8 @@ const jobs={
   // Another window is in front while a match loads, and the shaders take their time. The page goes on answering until they are there.
   async hidden(){
     const p=await make({},()=>{
-      window.from=window.turns=0;Object.defineProperty(document,'hidden',{get:()=>true});setInterval(()=>{if(from&&performance.now()<from+1200)turns++},20)
-      const G=WebGL2RenderingContext.prototype,old=G.getProgramParameter,DONE=0x91B1;G.getProgramParameter=function(q,n){if(n!==DONE)return old.call(this,q,n);window.from||=performance.now();return performance.now()>from+1200&&old.call(this,q,n)}
+      window.from=window.turns=0;Object.defineProperty(document,'hidden',{get:()=>true});setInterval(()=>{if(from&&performance.now()<from+3000)turns++},20)
+      const G=WebGL2RenderingContext.prototype,old=G.getProgramParameter,DONE=0x91B1;G.getProgramParameter=function(q,n){if(n!==DONE)return old.call(this,q,n);window.from||=performance.now();return performance.now()>from+3000&&old.call(this,q,n)}
     })
     await play(p);const [asked,turns]=await p.evaluate(()=>[from>0,turns]);assert.ok(!asked||turns>5,turns+' turns');assert.deepEqual(p.errors,[]);await p.context().close();console.log('A window that nobody sees passed'+(asked?'.':', but this graphics driver never says when a shader is ready.'))
   },

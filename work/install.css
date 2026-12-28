@@ -1,5 +1,5 @@
 
-/* Rotate hint: a slip of paper on the title screen, a page when a match starts, then a small sticker.
+/* Rotate hint: a slip of paper on the title screen, a page when the first match starts. Neither stays for long (install.mjs).
    Only on a touch device held upright. It never takes a touch. */
 #turn{display:none;position:absolute;z-index:4;pointer-events:none;align-items:center;color:var(--ink);font:700 14px/1.2 var(--tall)}
 #turn svg{flex:none;width:28px;height:28px;overflow:visible;fill:none;stroke:var(--red);stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
@@ -10,14 +10,12 @@
  body.touch #turn{display:flex;gap:8px;left:var(--edge);top:calc(var(--page,calc(var(--top) + 92px)) - 42px);padding:0 8px 0 4px;font-size:clamp(12px,3.6vw,14px);white-space:nowrap;rotate:.8deg}
  body.touch.live #turn{flex-direction:column;gap:14px;left:50%;top:45%;width:min(250px,74vw);transform:translate(-50%,-50%);padding:20px 16px 14px;border-width:14px;border-image:var(--p-page,linear-gradient(var(--paper),var(--paper))) 60 fill/30px round;font:400 23px/1.25 var(--poster);white-space:normal;text-align:center;animation:turnIn .25s ease-out}
  body.touch.live #turn svg{width:84px;height:84px;stroke-width:2.4}
- body.touch.live #turn.badge{left:var(--edge);top:calc(var(--top) + 122px);width:44px;height:44px;padding:0;justify-content:center;transform:none;rotate:none;border:2.5px solid var(--ink);border-image:none;border-radius:50%;background:var(--paper);box-shadow:var(--drop);animation:turnShrink .45s cubic-bezier(.3,.7,.3,1)}
- body.touch.live #turn.badge svg{width:27px;height:27px;stroke-width:3}
- body.touch.live #turn.badge span{display:none}
+ body.touch.live #turn .turnPhone{animation-duration:1.6s}
+ body.touch #turn.gone{opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
 }
 @keyframes turnIn{from{opacity:0}}
-@keyframes turnShrink{from{transform:translate(calc(47vw - 20px),26vh) scale(4)}}
 @media(prefers-reduced-motion:reduce){
- #turn,body.touch.live #turn,body.touch.live #turn.badge{animation:none}
+ #turn,body.touch.live #turn{animation:none}
  #turn .turnPhone{animation:none;transform:rotate(90deg)}
 }
 
