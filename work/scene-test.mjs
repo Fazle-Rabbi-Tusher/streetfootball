@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import {SHOE,script,count} from './moves-menu.mjs'
 const url=new URL('test-m.html',import.meta.url).href
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-gpu','--ignore-gpu-blocklist','--use-angle=d3d11','--no-first-run']})
-const base={pitch:2,level:1,minutes:3,wide:3,cam:1,sound:0,learnt:{shoot:9,press:9,beat:9,tackle:9,pass:9},time:0,lang:'en'}
+const base={pitch:2,level:1,minutes:3,wide:3,cam:1,sound:0,taught:9,time:0,lang:'en'}
 async function make(prefs={},{ask='?scene=1',phone=false,before}={}){
   const ctx=await browser.newContext(phone?{viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2}:{viewport:{width:1100,height:620}}),p=await ctx.newPage();p.setDefaultTimeout(45000);p.errors=[]
   p.on('pageerror',e=>p.errors.push(e.message));p.on('console',m=>{if(m.type()==='error'||m.type()==='warning'&&!/ReadPixels/.test(m.text()))if(!/ERR_FILE_NOT_FOUND/.test(m.text()))p.errors.push(m.text().slice(0,300))})
@@ -120,7 +120,7 @@ const jobs={
     // It stands still while a menu is open.
     await p.click('#settings');await p.waitForTimeout(120);const a=await t();await p.waitForTimeout(400);assert.equal(await t(),a,'stands still')
     // Another graphics level empties the canvas. The picture of this moment is there again at once, behind the menu.
-    const drawn=()=>p.evaluate(()=>[checkGame.view.renderer.info.render.frame,checkGame.view.level,checkGame.scene.state]),f=await drawn();await p.click('[data-opt="gfx"][data-val="1"]');const g=await drawn();assert.ok(g[0]>f[0]);assert.deepEqual(g.slice(1),[2,'live']);await p.click('[data-opt="gfx"][data-val="0"]');await p.click('#okay');await p.waitForFunction(a=>checkGame.scene.m.t!==a,a,{timeout:8000})
+    const drawn=()=>p.evaluate(()=>[checkGame.view.renderer.info.render.frame,checkGame.view.level,checkGame.scene.state]),f=await drawn();await p.click('[data-opt="gfx"][data-val="1"]');const g=await drawn();assert.ok(g[0]>f[0]);assert.deepEqual(g.slice(1),[2,'live']);await p.click('[data-opt="gfx"][data-val="0"]');await p.click('#okay');await p.waitForTimeout(400);assert.notEqual(await t(),a,'goes on')
     // Night falls over the living picture, another pitch brings the still one back at once.
     await p.click('#time');assert.equal(await alive(),true);await p.waitForTimeout(1700);assert.ok(await p.evaluate(()=>checkGame.view.hour)>.95,'night');await p.click('#time')
     await p.evaluate(()=>seen(false));await p.click('[data-pitch="3"]');assert.equal(await alive(),false,'another pitch');assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#cover .pic:last-child')).visibility),'visible');await p.evaluate(()=>seen(true));await live(p,3);await p.click('[data-pitch="1"]');await live(p,1)
@@ -149,7 +149,7 @@ const jobs={
     const [rest,...over]=await p.evaluate(()=>new Promise(go=>{let last=0,clock=performance.now();const look=()=>{const now=performance.now(),rest=(now-clock)/1000;clock=now;if(document.body.classList.contains('alive'))go([rest,last,checkGame.scene.m.t,openingFilm.el.hidden,openingFilm.el.hasAttribute('src')]);else{last=openingFilm.time;requestAnimationFrame(look)}};look()}))
     assert.ok(m.cuts.some(c=>Math.abs(c-over[1])<.2+rest)&&Math.abs(over[1]-over[0])<.25+rest,'takes over at '+over+' after '+rest);assert.deepEqual(over.slice(2),[true,false]);await until(p,'film scene')
     await p.evaluate(()=>{checkGame.scene.m.t=checkGame.scene.m.end-.1});await until(p,'film scene picture');await p.waitForTimeout(1200);assert.equal(await p.evaluate(()=>!!checkGame.scene.turn&&!document.querySelector('#tale b')),true,'the still picture has its turn')
-    await p.evaluate(()=>checkGame.scene.wake(30));await until(p,'film scene picture scene');assert.ok(await p.evaluate(()=>checkGame.scene.m.t<checkGame.scene.m.end/3),'the scene starts from the beginning');await done(p,'First the film, then the other backgrounds passed.')
+    await p.evaluate(()=>checkGame.scene.wake(30));await until(p,'film scene picture scene');assert.ok(await p.evaluate(()=>checkGame.scene.m.t)<1);await done(p,'First the film, then the other backgrounds passed.')
   },
   // What a player does while the film runs.
   async during(){

@@ -32,8 +32,6 @@ vec3 leather(vec3 n){
   return c*mix(.34,1.,smoothstep(.012-soft,.026+soft,seam));
 }`
 export function football(parent){
-  // In the shade of a tree it stays pale enough to be found at a glance.
-  const m=paint({more:{key:'ball',vertPars:'varying vec3 vBall;',vert:'vBall=normalize(position);',fragPars:LEATHER,albedo:'diffuseColor.rgb=leather(normalize(vBall));',
-    light:'c=max(c,diffuseColor.rgb*(.62+.26*inverseTransformDirection(normal,viewMatrix).y)*mix(1.,.8,uNight));'}})
+  const m=paint({more:{key:'ball',vertPars:'varying vec3 vBall;',vert:'vBall=normalize(position);',fragPars:LEATHER,albedo:'diffuseColor.rgb=leather(normalize(vBall));'}})
   const ball=new T.Mesh(new T.SphereGeometry(R*1.02,28,20),m);ball.castShadow=ball.receiveShadow=true;parent.add(ball);return ball
 }

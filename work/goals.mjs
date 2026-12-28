@@ -1,8 +1,8 @@
 // The goals of the painted pitches: bamboo lashed together with coir rope, and the same net of real cloth as on the wooden
-// pitch, and the flags in the corners beside them. goal(root,side) builds one and returns update(game,t), to be called once a frame. It finds out by itself when the
+// pitch. goal(root,side) builds one and returns update(game,t), to be called once a frame. It finds out by itself when the
 // ball is in the net and when it strikes the frame.
 import * as T from 'three'
-import {BAR,MOUTH,X,Z,netDepth} from './physics.mjs'
+import {BAR,MOUTH,X,netDepth} from './physics.mjs'
 import {repaint} from './paint.mjs'
 import {Goal} from './engine/physics/world.mjs'
 import {Cords} from './engine/render/cords.mjs'
@@ -42,31 +42,14 @@ function frame(s){
   cane(b,[0,BAR,-MOUTH-.27],[0,BAR,MOUTH+.27],.068,12);cane(b,[s*top,BAR,-MOUTH-.1],[s*top,BAR,MOUTH+.1],.034);cane(b,[s*DEEP,.042,-MOUTH-.1],[s*DEEP,.042,MOUTH+.1],.04)
   const m=new T.Mesh(b.finish(false),repaint(new T.MeshLambertMaterial({vertexColors:true})));m.castShadow=m.receiveShadow=true;m.position.x=s*X;return m
 }
-// The two corners on this side: a thin bamboo with a pennant in the colour of whoever defends this goal, and the wind plays with it.
-const HIGH=1.3,LONG=.46,FOLDS=7
-function corners(root,side){
-  const b=new Geo(),n=FOLDS+1,p=new Float32Array(n*12),index=[],cloth=new T.BufferGeometry(),look=c=>repaint(new T.MeshLambertMaterial(c))
-  for(const o of [-1,1]){cane(b,[0,-.04,o*(Z+.1)],[0,HIGH,o*(Z+.1)],.022,7);b.ball(.07,{color:'#7d7668',m:mat(.05*side,.015,o*(Z+.15),0,o,0,1,.55,.85),rows:4,seg:7})}
-  for(let k=0;k<2;k++)for(let i=0;i<FOLDS;i++){const a=(k*n+i)*2;index.push(a,a+1,a+2,a+1,a+3,a+2)}
-  cloth.setAttribute('position',new T.BufferAttribute(p,3));cloth.setIndex(index)
-  const poles=new T.Mesh(b.finish(false),look({vertexColors:true})),flags=new T.Mesh(cloth,look({color:side<0?'#168a55':'#d8392b',side:T.DoubleSide}));flags.frustumCulled=false
-  for(const m of [poles,flags]){m.castShadow=true;m.receiveShadow=true;m.position.x=side*(X+.1);root.add(m)}
-  return t=>{
-    let a=0;for(const o of [-1,1])for(let i=0;i<n;i++){
-      const u=i/FOLDS,w=u*(.05*Math.sin(t*5.2-u*5+o)+.05*Math.sin(t*2.3+o*2)),x=u*LONG,y=HIGH-.19-.04*u*u-.02*u*Math.sin(t*3.1+o),h=.15*(1-u)+.004
-      for(const s of [1,-1]){p[a++]=x;p[a++]=y+s*h;p[a++]=o*(Z+.1)+w}
-    }
-    cloth.attributes.position.needsUpdate=true;cloth.computeVertexNormals()
-  }
-}
 export function goal(root,frames,side){
-  const own=new Goal(side,X*side),cords=new Cords(own.net,true),wood=frame(side),wave=corners(root,side),was={x:0,y:0,z:0};root.add(wood,cords.mesh);let last=0
+  const own=new Goal(side,X*side),cords=new Cords(own.net,true),wood=frame(side),was={x:0,y:0,z:0};root.add(wood,cords.mesh);let last=0
   function update(game,t){
     const b=game.b,dt=Math.max(0,Math.min(.05,t-last))*(game.speed??1);last=t
     // A sudden turn close to the frame can only be the post or the bar.
     const jump=Math.hypot(b.vx-was.x,b.vy-was.y,b.vz-was.z);was.x=b.vx;was.y=b.vy;was.z=b.vz
     if(jump>3&&Math.abs(b.x-side*X)<.45&&(Math.abs(Math.abs(b.z)-MOUTH)<.45&&b.y<BAR+.4||Math.abs(b.y-BAR)<.45&&Math.abs(b.z)<MOUTH+.4))own.knock(jump*.6)
-    own.follow(b,dt);cords.sync();wave(t)
+    own.follow(b,dt);cords.sync()
     wood.rotation.z=-side*Math.sin(t*52)*own.shake*.022;wood.rotation.y=Math.sin(t*43)*own.shake*.013
   }
   update.night=()=>{};return update

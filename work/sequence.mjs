@@ -7,11 +7,11 @@ page.on('pageerror',e=>console.error(e))
 await page.goto(new URL('test.html',import.meta.url).href)
 await page.click('#play');await page.waitForSelector('#game')
 await page.keyboard.press('Escape')
-// Twelve moments of a run and twelve of a held shot, close up from the side.
+// Twelve moments of a run and twelve of a held shot, close up from the side. Duels are off, so the match runs at full speed.
 const result=await page.evaluate(()=>{
  const g=checkGame.game,v=checkGame.view,step=checkGame.step,sheet=document.createElement('canvas');sheet.width=1440;sheet.height=1040
  const c=sheet.getContext('2d'),move={x:1,z:0,sprint:true},still={x:0,z:0}
- checkGame.manual=true
+ checkGame.manual=true;g.duels=false
  const set=()=>{g.restart(0);g.phase='play';for(const q of g.players)if(q!==g.user)Object.assign(q,{z:-6-q.i*.3,stun:9})}
  function draw(n,front=false){
    const p=g.user,canvas=v.renderer.domElement;v.director.hold={at:[p.x+(front?3.2:0),1.1,p.z+(front?.14:3.3)],look:[p.x+(front?0:.2),.8,p.z],fov:36}
@@ -23,7 +23,7 @@ const result=await page.evaluate(()=>{
  set()
  for(let i=0;i<49;i++){
    if(i===0)g.action('shoot',still)
-   if(i===24)g.action('strike',still)
+   if(i===24)g.action('release',still)
    step(1,still);if([6,17,23,25,27,28,29,30,31,34,39,46].includes(i))draw(n++)
  }
  return sheet.toDataURL('image/jpeg',.93).split(',')[1]

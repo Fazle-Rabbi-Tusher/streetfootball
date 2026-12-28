@@ -14,22 +14,22 @@ const hold=page=>page.evaluate(()=>{
   for(const p of g.team(1))Object.assign(p,{x:10,z:p.role*2-2,stun:60})
   g.gain(k)
 })
-const state=page=>page.evaluate(()=>{const g=checkGame.game,k=g.players[2*g.n];return {own:g.owner===k,hands:k.hands,hint:document.querySelector('#keeperHint').hidden?'':document.querySelector('#keeperHint').textContent,rec:g.receiver?.team,by:+g.b.y.toFixed(2)}})
+const state=page=>page.evaluate(()=>{const g=checkGame.game,k=g.players[2*g.n];return {own:g.owner===k,hands:k.hands,hint:document.querySelector('#keeperHint').hidden?'':document.querySelector('#keeperHint').textContent,rec:g.receiver?.team,by:+g.b.y.toFixed(2),charge:g.ch[0].on}})
 try{
   const page=await browser.newPage({viewport:{width:1280,height:720}})
   page.on('pageerror',e=>errors.push(e.message))
   await page.goto(new URL('test.html',import.meta.url).href)
   await page.click('#play');await page.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:40000})
-  await hold(page);await page.waitForFunction(()=>!document.querySelector('#keeperHint').hidden,null,{timeout:4000})
+  await hold(page);await page.waitForTimeout(700)
   let s=await state(page)
-  assert.ok(s.own&&s.hands,'in his hands: '+JSON.stringify(s));assert.match(s.hint,/Goalkeeper:  A  Throw  •  S  Put it down  •  Q  Long kick/)
+  assert.ok(s.own&&s.hands);assert.match(s.hint,/Goalkeeper:  A  Throw  •  S  Put it down  •  Q  Long kick/)
   assert.equal(await page.textContent('#passLabel'),'Throw');assert.equal(await page.textContent('#kickLabel'),'Drop')
   // The picture can take a while, and he only waits four seconds: so he is given the ball afresh.
   await page.screenshot({path:'snapshots/keeper-hold.jpg',type:'jpeg',quality:82});await hold(page);await page.waitForTimeout(300)
-  // S puts the ball down, once, however long the key is held. On a busy computer the game runs slowly, and the ball falls slowly too.
+  // S puts the ball down; holding the key does not charge a shot. On a busy computer the game runs slowly, and the ball falls slowly too.
   await page.keyboard.down('s');await page.waitForTimeout(500);await page.waitForFunction(()=>checkGame.game.b.y<.3,null,{timeout:3000});await page.keyboard.up('s')
   s=await state(page)
-  assert.ok(s.own&&!s.hands&&s.by<.4,'put down: '+JSON.stringify(s));assert.match(s.hint,/A  Pass  •  S  Long kick/)
+  assert.ok(s.own&&!s.hands&&s.by<.4&&!s.charge,'put down: '+JSON.stringify(s));assert.match(s.hint,/A  Pass  •  S  Long kick/)
   await page.screenshot({path:'snapshots/keeper-down.jpg',type:'jpeg',quality:82})
   // A passes it to a team-mate.
   await page.keyboard.press('a');await page.waitForTimeout(400)

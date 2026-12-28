@@ -8,8 +8,6 @@ process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
 const problems=[],[tongue,only]=process.argv.slice(2)
 async function check(p,name,touch){
-  // Nothing that is still flying in is measured.
-  await p.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.target.closest('#overlay,#announce')&&a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))))
   problems.push(...(await p.evaluate(touch=>{
     const out=[],W=innerWidth,H=innerHeight,menu=['installSheet','overlay'].map(id=>document.getElementById(id)).find(o=>o&&!o.hidden),walk=document.createTreeWalker(menu||document.body,NodeFilter.SHOW_TEXT)
     while(walk.nextNode()){
@@ -26,7 +24,7 @@ async function check(p,name,touch){
 try{
   for(const lang of ['en','bn'])for(const [w,h,touch] of [[640,360,true],[844,390,true],[390,844,true],[1024,768,false],[1280,720,false]])if((tongue||lang)===lang&&(only||w+'x'+h)===w+'x'+h){
     const ctx=await browser.newContext({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch}),p=await ctx.newPage(),at=s=>[lang,w+'x'+h,s].join(' '),press=sel=>p.evaluate(s=>document.querySelector(s).click(),sel);p.on('pageerror',e=>problems.push(at(e.message)))
-    await p.addInitScript(()=>{localStorage['goli-prefs-1']=JSON.stringify({sound:0,learnt:{shoot:9,press:9,beat:9,tackle:9,pass:9}})});await p.goto(new URL('test-ui.html',import.meta.url).href+'?lang='+lang);await p.waitForSelector('#boot',{state:'detached'});await p.waitForTimeout(150);await check(p,at('title'),touch)
+    await p.addInitScript(()=>{localStorage['goli-prefs-1']=JSON.stringify({sound:0,taught:9})});await p.goto(new URL('test-ui.html',import.meta.url).href+'?lang='+lang);await p.waitForSelector('#boot',{state:'detached'});await p.waitForTimeout(150);await check(p,at('title'),touch)
     for(const id of ['settings','how','online']){await press('#'+id);await p.waitForTimeout(260);await check(p,at(id),touch);if(id==='settings'&&touch){await press('#layout');await p.waitForTimeout(60);await check(p,at('touch controls'),touch)}await press('#close')}
     await press('#play');await p.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden,null,{timeout:60000});await p.evaluate(()=>{checkGame.manual=true;checkGame.step(4)});await check(p,at('match'),touch)
     // The score is never under the round buttons.

@@ -263,7 +263,7 @@ export function* farBank(scene){
 }
 
 // ---- Leaves that hang into the corners of the picture, close to the lens. They stand in front of the camera itself and slide a
-// little as it moves. In the film of a goal, where the camera is low, they draw back.
+// little as it moves. In the close-ups of a duel, where the camera is low, they draw back.
 export function frame(scene){
   const Q=1024,[g,c]=sheet(Q,Q);g.lineCap='round'
   const lit=['#7fae3e','#a8c552','#d8d26a'],dim=['#12404a','#174c4b','#1d5a4a','#0f3543']

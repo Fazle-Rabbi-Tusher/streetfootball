@@ -49,8 +49,8 @@ function* painted(venue,ctx){
       dirt.update(dt*(game.speed??1),game,ctx.stage.H)
     },
     flash(e,p,b){
-      if(['pass','shot','lob','bounce','tap','wall'].includes(e)&&b.y<.37)dirt.emit(b.x,b.z,b.vx,b.vz,{shot:3.1,pass:1.7,lob:2.17,bounce:1.07,tap:.52,wall:.98}[e])
-      if(['take','trick','block','fall'].includes(e))dirt.emit(p.x,p.z,p.vx,p.vz,e==='fall'?2.6:1.9,true)
+      if(['pass','shot','lob','flick','bounce','tap','wall'].includes(e)&&b.y<.37)dirt.emit(b.x,b.z,b.vx,b.vz,{shot:3.1,pass:1.7,lob:2.17,flick:1.6,bounce:1.07,tap:.52,wall:.98}[e])
+      if(['lunge','take','skill','volley','block','slide'].includes(e))dirt.emit(p.x,p.z,p.vx,p.vz,e==='volley'?2.37:1.9,true)
     },
     reset(){sky.petals.visible=false;sky.was=false;sky.joy=0;dirt.reset()},dispose(){}}
 }

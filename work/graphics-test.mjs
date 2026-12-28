@@ -5,7 +5,7 @@ import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 const url=new URL('test-e.html',import.meta.url).href
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
-const base={pitch:2,level:1,minutes:3,wide:3,cam:1,sound:0,learnt:{shoot:9,press:9,beat:9,tackle:9,pass:9}}
+const base={pitch:2,level:1,minutes:3,wide:3,cam:1,sound:0,taught:9}
 async function make(prefs,before){
   const ctx=await browser.newContext({viewport:{width:960,height:540}}),p=await ctx.newPage();p.setDefaultTimeout(60000);p.errors=[]
   p.on('pageerror',e=>p.errors.push(e.message));p.on('console',m=>{if(m.type()==='error'||m.type()==='warning'&&/THREE|shader|GL_|WebGL/.test(m.text())&&!/ReadPixels/.test(m.text()))p.errors.push(m.text().slice(0,300))})
@@ -67,14 +67,14 @@ const jobs={
   // Another window is in front while a match loads, and the shaders take their time. The page goes on answering until they are there.
   async hidden(){
     const p=await make({},()=>{
-      window.from=window.turns=0;Object.defineProperty(document,'hidden',{get:()=>true});setInterval(()=>{if(from&&performance.now()<from+3000)turns++},20)
-      const G=WebGL2RenderingContext.prototype,old=G.getProgramParameter,DONE=0x91B1;G.getProgramParameter=function(q,n){if(n!==DONE)return old.call(this,q,n);window.from||=performance.now();return performance.now()>from+3000&&old.call(this,q,n)}
+      window.from=window.turns=0;Object.defineProperty(document,'hidden',{get:()=>true});setInterval(()=>{if(from&&performance.now()<from+1200)turns++},20)
+      const G=WebGL2RenderingContext.prototype,old=G.getProgramParameter,DONE=0x91B1;G.getProgramParameter=function(q,n){if(n!==DONE)return old.call(this,q,n);window.from||=performance.now();return performance.now()>from+1200&&old.call(this,q,n)}
     })
     await play(p);const [asked,turns]=await p.evaluate(()=>[from>0,turns]);assert.ok(!asked||turns>5,turns+' turns');assert.deepEqual(p.errors,[]);await p.context().close();console.log('A window that nobody sees passed'+(asked?'.':', but this graphics driver never says when a shader is ready.'))
   },
   // Without one shader the rest is drawn all the same.
   async missing(){
-    const p=await make({},()=>{const G=WebGL2RenderingContext.prototype,old=G.shaderSource;G.shaderSource=function(s,t){const bad=t.replace(/uniform float turn\b[^;]*;/,'$& oops ');window.broken||=bad!==t;return old.call(this,s,bad)}})
+    const p=await make({},()=>{const G=WebGL2RenderingContext.prototype,old=G.shaderSource;G.shaderSource=function(s,t){window.broken||=t.includes('uniform float turn;void main()');return old.call(this,s,t.replace('uniform float turn;void main()','uniform float turn;oops main()'))}})
     await play(p);assert.deepEqual(await p.evaluate(()=>[broken,checkGame.game.phase]),[true,'ready']);await early(p,'one shader is missing');await p.context().close();console.log('A device without one shader passed.')
   }
 }
