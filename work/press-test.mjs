@@ -1,11 +1,11 @@
 // Buttons answer at once and once only (press.mjs): the mouse, one finger, a second finger while the first one steers, a finger that scrolls,
 // keys and scripts; the pressed look; the light that changes without delay; the sound, which starts without holding up the first press.
-// Build its page first: node build.mjs --test --out=test-p.html.
+// Build its page first: node build.mjs --test --out=test-p.html. LOOK=painted runs it in the painted look.
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 const url=new URL('test-p.html',import.meta.url).href+'?scene=0'
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-gpu','--ignore-gpu-blocklist','--use-angle=d3d11','--no-first-run']})
-const base={pitch:2,level:1,minutes:3,wide:3,sound:0,learnt:{shoot:9,press:9,beat:9,tackle:9,pass:9},time:0,lang:'en'}
+const base={pitch:2,level:1,minutes:3,wide:3,sound:0,taught:9,time:0,theme:process.env.LOOK==='painted'?0:1,lang:'en'}
 async function make(prefs={},phone=false,before){
   const ctx=await browser.newContext(phone?{viewport:{width:844,height:390},hasTouch:true,isMobile:true,deviceScaleFactor:2}:{viewport:{width:1100,height:620}}),p=await ctx.newPage();p.setDefaultTimeout(30000);p.errors=[]
   p.on('pageerror',e=>p.errors.push(e.message));p.on('console',m=>{if(m.type()==='error'||m.type()==='warning'&&!/ReadPixels/.test(m.text()))p.errors.push(m.text().slice(0,300))})
@@ -70,8 +70,6 @@ const jobs={
   async thumbs(){
     const p=await make({},true);await p.touch('touchStart',await middle(p,'#play'));assert.equal(await p.evaluate(()=>!!checkGame.game),false);await p.touch('touchEnd')
     await p.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden&&document.body.classList.contains('live'));await p.waitForTimeout(400)
-    // Nobody takes the ball off him meanwhile.
-    await p.evaluate(()=>{checkGame.game.nerve=[99,99]})
     const thumb=[150,260],pushed=[195,260],steers=()=>p.evaluate(()=>checkGame.input.x),time=await middle(p,'#time'),pause=await middle(p,'#pause')
     await p.touch('touchStart',thumb);await p.touch('touchMove',pushed);assert.ok(await steers()>.5,'steers: '+await steers())
     for(const n of [1,0,1]){
@@ -82,7 +80,7 @@ const jobs={
   },
   // Half of the night is there within a sixth of a second, all of it soon after. The same for the day, on every kind of pitch.
   async light(){
-    const p=await make({pitch:0})
+    const p=await make({pitch:base.theme?2:0})
     for(const other of [null,3]){
       if(other!==null){await p.keyboard.press('Escape');await p.click('#homeBtn');await p.click(`[data-pitch="${other}"]`)}
       await p.click('#play');await p.waitForFunction(()=>checkGame.game&&document.querySelector('#loading').hidden);await p.evaluate(()=>{checkGame.manual=true;checkGame.step(1)})

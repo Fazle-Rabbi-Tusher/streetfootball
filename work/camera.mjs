@@ -7,21 +7,21 @@ const mix=(a,b,t)=>a+(b-a)*t
 const {sin,cos,tan,atan,abs,sign,min,max,hypot}=Math
 export const LIVE={
   height:3.4,           // metres above the ground at the closest distance
-  near:7,far:17,        // distance along the ground to the point it looks at
+  near:7.2,far:17,      // distance along the ground to the point it looks at
   fov:36,tall:55,       // vertical field of view: landscape, and the most it opens to on an upright phone
   turn:.25,             // the furthest it turns toward a goal (14 degrees)
-  glide:.34,swing:.6,out:.3,in:.9,near2:.4,switch:.2, // smoothing times in seconds (near2: closer in for a throw-in or a corner)
+  glide:.34,swing:.6,out:.3,in:.9,switch:.2, // smoothing times in seconds
   speed:17              // fastest catch-up, m/s
 }
 // Springs, two numbers each (value, speed).
 const PX=0,PZ=2,YAW=4,PITCH=6,DIST=8,UX=10,UZ=12
-// Points that have to stay in the picture: the ball, the player, where a lob lands, and the goal. For a throw-in or a corner of ours the last two friends as well.
-const BALL=0,USER=1,LAND=2,GOAL=3,MATE=4,N=5
+// Points that have to stay in the picture: the ball, the player, where a lob lands, and the goal.
+const BALL=0,USER=1,LAND=2,GOAL=3,N=4
 export class LiveCamera{
   constructor(){
     this.s=new Float64Array(14)
     this.q=new Float64Array(N);this.e=new Float64Array(N);this.l=new Float64Array(N);this.r=new Float64Array(N)
-    this.rest={x:0,y:.137,z:0,vx:0,vy:0,vz:0};this.x=this.y=this.z=this.yaw=this.pitch=0;this.fov=LIVE.fov;this.reach=LIVE.near
+    this.x=this.y=this.z=this.yaw=this.pitch=0;this.fov=LIVE.fov;this.reach=LIVE.near
     this.reset()
   }
   reset(){this.fresh=true;this.settle=1}
@@ -45,7 +45,7 @@ export class LiveCamera{
   room(e){
     const {q,l,r}=this
     // Nobody who matters stands right in front of the lens.
-    e=min(e,this.e[BALL]-5.9,this.e[USER]-5.9);if(this.wait)e=min(e,this.e[LAND]-5.4,this.e[MATE]-5.4)
+    e=min(e,this.e[BALL]-5.9,this.e[USER]-5.9)
     for(let i=0;i<N;i++)for(let j=0;j<N;j++)e=min(e,(q[j]+l[j]*this.e[j]-q[i]+r[i]*this.e[i])/(l[j]+r[i]))
     return e
   }
@@ -57,12 +57,7 @@ export class LiveCamera{
   // The angle from the camera down to a point.
   down(x,y,z){return atan((this.y-y)/max(2,x*this.n-z*this.c-this.back))}
   update(dt,game,aspect,touch,lefty){
-    // A ball that has gone over the bar is not worth looking at: the camera goes back to whoever has struck it. For a throw-in or a corner it goes to the place, and has the
-    // friend in the picture whom he would play it to.
-    const {user,air,gone}=game,out=gone&&gone.t>.12?gone.kind==='goal'?game.b.last:gone:null,b=out?Object.assign(this.rest,{x:out.x,z:out.z}):game.b,wait=this.wait=!air&&!!gone&&gone.kind!=='goal',s=this.s,upright=aspect<1
-    // They may still be on their way to where they wait.
-    let one=b,two=b;const kick=wait&&gone.kind==='corner',mid=wait?kick?sign(gone.x)*(X-5.8):gone.x:0,far=kick?1.4:6.6
-    if(wait)for(const p of game.players)if(p.team===gone.side&&!p.gk&&p.i!==gone.p){if(one===b)one=p;else two=p}
+    const {b,user,air}=game,s=this.s,upright=aspect<1
     // Narrow screens open the lens, the rest comes from distance.
     // The three pitches under the open sky show more of it. The workbench is filmed from the touchline with a longer lens.
     const open=game.venue<3,fov=open?45:34,close=open?LIVE.near:11.5
@@ -77,7 +72,7 @@ export class LiveCamera{
     if(air){fx=mix(b.x,air.tx,.5);fz=mix(b.z,air.tz,.5)}
     const end=X-2.4;fx=clamp(fx,-end,end)
     // On the far side the camera comes in over the touchline, so that nobody gets small there.
-    const lookZ=max(open?wait&&gone.kind==='throw'?-6.4:-3.5:Z*.6+3.4-close,fz*.75)
+    const lookZ=max(open?-2:Z*.6+3.4-close,fz*.7)
     // Turn toward the goal being approached, a little less from the near corner so the end of the side wall stays out of the picture.
     const turn=LIVE.turn*ease((abs(fx)/X-.12)/.72)*sign(fx)*(1-.35*ease(fz/Z))
     this.c=cos(turn);this.n=sin(turn)
@@ -85,13 +80,9 @@ export class LiveCamera{
     const pad=upright?.82:touch?.45:.7,stick=upright?.82:touch?.56:.7
     const L=lefty?pad:stick,Rt=lefty?stick:pad
     this.point(BALL,b.x,b.z,L,Rt);this.point(USER,user.x,user.z,L,Rt)
-    if(air)this.point(LAND,air.tx,air.tz,L,Rt);else if(wait){
-      // By the goal, one of them waits for the throw in front of it.
-      const s=sign(gone.z),low=gone.x*(gone.side?-1:1)>X-9?.7:Z-4.7,z=p=>kick?clamp(p.z,-2.4,2.4):s*max(low,p.z*s);this.point(LAND,clamp(one.x,mid-far,mid+far),z(one),L,Rt);this.point(MATE,clamp(two.x,mid-far,mid+far),z(two),L,Rt)
-    }else this.point(LAND,b.x,b.z,L,Rt)
-    if(!wait)this.point(MATE,b.x,b.z,L,Rt)
+    if(air)this.point(LAND,air.tx,air.tz,L,Rt);else this.point(LAND,b.x,b.z,L,Rt)
     // The goal comes in as the ball gets within shooting distance of it.
-    const ahead=b.x+clamp(b.vx*.6,-5,5),near=ease((min(13.5,X-1)-X+abs(ahead))/4)
+    const ahead=b.x+clamp(b.vx*.6,-5,5),near=ease((min(16,X-1)-X+abs(ahead))/4)
     const edge=1/mix(.02,upright?.5:1.09,near)
     this.point(GOAL,sign(ahead)*X,1.9,edge,edge)
     // Distance: closer in tight play, further for spread players, high balls and at the kick-off.
@@ -99,8 +90,8 @@ export class LiveCamera{
     let dist=close+(upright?1.5:0)+clamp((apart-2.5)*.2,0,1.8)+clamp(apex-1.4,0,4)*.85+clamp(hypot(b.vx,b.vz)-4,0,8)*.07+settle*settle*2+(air?.6:0)
     const q0=fx*this.c+lookZ*this.n,e0=fx*this.n-lookZ*this.c
     dist=clamp(max(dist,e0-this.room(e0-dist)),0,LIVE.far+(upright?6:0))
-    dist=this.spring(DIST,dist,dist>s[DIST]?LIVE.out:wait?LIVE.near2:LIVE.in,dt,14)
-    let e=e0-dist,q=this.hold(BALL,this.hold(USER,this.hold(LAND,this.hold(MATE,this.hold(GOAL,q0,e),e),e),e),e)
+    dist=this.spring(DIST,dist,dist>s[DIST]?LIVE.out:LIVE.in,dt,14)
+    let e=e0-dist,q=this.hold(BALL,this.hold(USER,this.hold(LAND,this.hold(GOAL,q0,e),e),e),e)
     // Back to pitch directions, and glide there.
     let x=this.spring(PX,q*this.c+e*this.n,LIVE.glide,dt,LIVE.speed),z=this.spring(PZ,q*this.n-e*this.c,LIVE.glide*1.25,dt,LIVE.speed)
     const yaw=this.spring(YAW,turn,LIVE.swing,dt,.6)
@@ -117,8 +108,6 @@ export class LiveCamera{
     const base=atan((h-(upright?.2:field?1.98:1.15))/dist),half=atan(lens)
     const top=atan((upright?.6:.62)*lens),low=atan((upright?.38:.74)*lens)
     let tilt=min(base,this.down(b.x,b.y+.2,b.z)+top)
-    // Whoever waits for a throw-in or a corner is seen down to his feet as well.
-    if(wait)tilt=max(tilt,atan(h/max(4.5,min(this.e[LAND],this.e[MATE])-e))-low)
     tilt=clamp(tilt,this.down(ux,0,uz)-low,this.down(ux,2.2,uz)+top)
     tilt=clamp(tilt,this.down(b.x,max(0,b.y-.2),b.z)-low,this.down(b.x,b.y+.2,b.z)+top)
     this.x=x;this.z=z;this.yaw=yaw;this.pitch=this.spring(PITCH,tilt,.3,dt)

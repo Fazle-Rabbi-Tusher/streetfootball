@@ -24,7 +24,7 @@ try{
   if(!await page.isVisible('#game'))throw Error('Unable to start')
   await page.keyboard.down('ArrowRight');await page.waitForTimeout(777);await page.keyboard.up('ArrowRight')
   await page.keyboard.press('a');await page.waitForTimeout(619);await status()
-  await page.keyboard.press('s');await page.waitForTimeout(330)
+  await page.keyboard.down('s');await page.waitForTimeout(330);await page.keyboard.up('s')
   await shot('match')
   // B goes from Live to Street, Follow and Wide.
   await page.keyboard.press('b');await page.waitForTimeout(980);await shot('street')
@@ -37,7 +37,7 @@ try{
   await page.click('[data-pitch="0"]');await page.click('#play');await page.waitForSelector('#loading',{state:'hidden'})
   await shot('city');await status()
   if(!prod){
-    await page.evaluate(()=>{const g=window.checkGame.game;g.points=[1,0];g.time=.08;g.phase='play'})
+    await page.evaluate(()=>{window.checkGame.game.time=.08;window.checkGame.game.phase='play'})
     await page.waitForSelector('#again',{timeout:5000})
     await shot('result');await page.click('#homeBtn')
     await page.setViewportSize({width:390,height:844});await shot('portrait')

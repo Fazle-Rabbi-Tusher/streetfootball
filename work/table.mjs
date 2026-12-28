@@ -13,8 +13,8 @@ import {dusk} from './engine/core/math.mjs'
 // The ink line is for the players alone: everything on the table is left out of it (see patch in materials.mjs).
 const DAY={aperture:.5,bloom:.55,exposure:1,open:[0,.2],vignette:.85,sat:1.06,contrast:.22,ink:.5,tint:[1,1,1],shade:[.94,.99,1.1]}
 const NIGHT={...DAY,bloom:.8,exposure:1.06,vignette:1,shade:[.9,.97,1.16]}
-// How much the crowd likes what it sees. A goal, a save and a street move are cheered by one side only.
-const JOY={goal:1.3,save:.7,post:.7,trick:.45,golden:1,beaten:.8,take:.4,perfect:.7,struck:.4,net:.6}
+// How much the crowd likes what it sees. A goal, a save and a won duel are cheered by one side only.
+const JOY={goal:1.3,duelwin:.8,save:.7,perfect:.7,volley:.6,post:.7,skill:.45,beaten:.6,shot:.4,net:.6}
 const SHAVINGS=['#f3d6a2','#f7e2ba','#e6bd84'],colors=team=>[team?'#d3222a':'#0c8a55','#f8e8c8',...SHAVINGS]
 // The light of the room for the players. They are painted like on the other pitches (paint.mjs), which have no lamps like ours.
 const CLEAR=[0,0,999,0]
@@ -47,11 +47,11 @@ export function* table({scene,stage}){
       if(JOY[e])arena.excite(JOY[e],e==='goal'?(p?1:-1):e==='post'||e==='net'?0:p?.team===undefined?0:side(p))
       if(e==='goal'){fx.shave(Math.sign(b.x)*18.7,1.2,b.z,70,{v:3.4,up:4.6,sx:.5,sy:.8,sz:1.8,life:3.4,cols:colors(p)});arena.toot()}
       else if(e==='post'){world.goals[b.x>0?1:0].knock(Math.max(5,v));fx.shave(b.x,b.y,b.z,9,{v:2,up:1.2,life:1.2});fx.puff(b.x,b.y,b.z,8,{cols:['#fbf3df'],v:1.2,size:.14})}
-      else if(e==='struck'||e==='late'||e==='perfect'){fx.puff(b.x,.05,b.z,12,{v:1.6,up:.8,size:.2,a:.5});if(b.hot)fx.shave(b.x,b.y,b.z,26,{v:3.8,up:2.6,life:1.2,cols:['#ffd35a','#ff9d14','#ff5a1c']})}
-      else if(e==='pass'||e==='lob')fx.puff(b.x,.05,b.z,4,{v:.8,up:.8,size:.2,a:.5})
+      else if(e==='shot'||e==='volley'||e==='perfect'){fx.puff(b.x,.05,b.z,12,{v:1.6,up:.8,size:.2,a:.5});if(e==='perfect')fx.shave(b.x,b.y,b.z,16,{v:3.4,up:2.4,life:1.1,cols:['#ffd35a','#f7e2ba','#e6bd84']})}
+      else if(e==='pass'||e==='lob'||e==='flick')fx.puff(b.x,.05,b.z,4,{v:.8,up:.8,size:.2,a:.5})
       else if(e==='bounce'&&v>3)fx.puff(b.x,.04,b.z,3+v*.4,{v:.5+v*.06,up:.5,size:.16,a:.4})
       else if(e==='wall'&&v>4)fx.shave(b.x,b.y,b.z,Math.min(7,v*.4)|0,{v:1.4,up:1,life:1})
-      else if(['take','trick','slide','block','fall'].includes(e))fx.puff(p.x,.05,p.z,10,{v:1.4,up:.9,size:.24,a:.5})
+      else if(e==='slide'||e==='lunge'||e==='take')fx.puff(p.x,.05,p.z,10,{v:1.4,up:.9,size:.24,a:.5})
       else if(e==='save')fx.puff(b.x,b.y,b.z,9,{cols:['#fff8e6'],v:1.4,up:.6,size:.15})
     },
     reset(){fx.clear();for(const g of world.goals)g.reset()},dispose(){arena.dispose()}}
