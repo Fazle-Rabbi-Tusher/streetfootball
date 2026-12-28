@@ -303,7 +303,7 @@ export class AudioFX{
     }
     for(let i=0;i<7;i++)if(at+i*.48>=0&&at+i*.48<length)this.dhol(at+i*.48,i%2===0,.42)
   }
-  // ---- Duels: the world as if under water, a heart beating, and a rush of air that is loudest at the perfect moment.
+  // ---- Duels: the world as if under water, a heart beating, a wheel that ticks, and a rush of air that is loudest at the perfect moment.
   muffle(on){
     if(!this.ctx)return
     const t=this.ctx.currentTime;this.dull.frequency.cancelScheduledValues(t);this.dull.frequency.setTargetAtTime(on?340:2e4,t,on?.05:.16);this.world.gain.setTargetAtTime(on?.6:1,t,.08)
@@ -313,12 +313,13 @@ export class AudioFX{
   heart(seconds){for(let at=.05;at<seconds;at+=.5){this.tone(74,38,.17,1.5,at);this.tone(66,34,.2,1.05,at+.16)}}
   /** seconds: how long there is nothing to do yet but wait. */
   duelStart(seconds){this.muffle(true);this.near(()=>this.heart(seconds))}
-  /** The ring is on its way. seconds: from now to the perfect moment. All of it stops with the press. */
-  duelRing(seconds){
+  /** seconds: from now to the perfect moment. clicks: when the hand of the wheel passes a spoke. All of it stops with the press. */
+  duelWheel(seconds,clicks){
     if(!this.on||!this.ctx)return
     const turn=this.turn=this.ctx.createGain();turn.connect(this.master)
     this.near(()=>{
-      const l=Math.min(.95,seconds);this.heart(seconds);this.hiss(l+.06,260,.34,seconds-l,{q:1.1,rise:l,to:3400});this.tone(150,620,l,.1,seconds-l,'triangle');this.hiss(.05,5200,.12,seconds,{type:'highpass',rise:.001})
+      const l=Math.min(.95,seconds);this.heart(seconds);this.hiss(l+.06,260,.34,seconds-l,{q:1.1,rise:l,to:3400});this.tone(150,620,l,.1,seconds-l,'triangle')
+      for(const at of clicks){this.hiss(.018,3100,.42,at,{q:2.2,rise:.001});this.tone(1250,900,.02,.12,at,'triangle')}
     },turn)
   }
   duelPress(grade){

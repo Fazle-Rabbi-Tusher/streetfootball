@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {Match,X,Z,R,MOUTH,SLIDE} from './match.mjs'
 import {grade,guess,left,PERFECT,GOOD,POOR,EVEN,HOLD,REACT,TRUCE,SETTLE,PATIENCE,SKIP,BOOST,WIDE} from './duel.mjs'
-import {size,bands} from './ring.mjs'
+import {wheel,field,clicks,TRICKS} from './wheel.mjs'
 import {encode,decode,tick,tap,predict,remember,settle,stick,Link,VERSION} from './net.mjs'
 const still={x:0,z:0},dt=1/120,wire=o=>JSON.parse(JSON.stringify(o)),ok=assert.ok,eq=assert.equal
 const apart=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -115,23 +115,28 @@ for(const [x,z] of [[X-1,Z-1],[1-X,1-Z],[0,Z-.5],[X-.9,4],[2,1]])for(const mine 
 }
 // ---- Nobody can learn the moment by heart, and an error is measured in real seconds all the same.
 {
-  const waits=[],say={}
+  const waits=[],seeds=new Set(),say={}
   for(const kind of ['tackle','slide','shot'])for(const soon of [false,true])for(let i=0;i<40;i++){
     let s;do s=kind==='shot'?shot({ago:soon?1:99,luck:true}):tackle();while(kind==='shot'&&!s.m.duel);const {m}=s;if(kind==='tackle'&&soon)m.duelled=m.elapsed-SETTLE-.1
     if(kind==='slide'){m.slide(s.d,{x:-s.a.dir,z:0});if(soon)m.duelled=m.elapsed-SETTLE-.1;m.engage('slide',s.d,s.a)}else if(kind==='tackle')m.engage('tackle',s.d,s.a)
-    const u=m.duel;u.plan=[9,9];const said=left(u,0);let real=0,at=null,last=u.t,strike=0
-    while(u.t<u.beat[0]){m.update(dt,still);real+=dt;if(u.t<u.beat[0]){ok(Math.abs(left(u,0)-(said-real))<.012,'the ring knows how long it takes '+[left(u,0),said-real]);if(u.beat[0]-last<=EVEN-.01)ok(Math.abs(u.t-last-dt)<1e-9,'real seconds at the end')}last=u.t}
+    const u=m.duel;u.plan=[9,9];seeds.add(u.seed);const said=left(u,0);let real=0,at=null,last=u.t,strike=0
+    while(u.t<u.beat[0]){m.update(dt,still);real+=dt;if(u.t<u.beat[0]){ok(Math.abs(left(u,0)-(said-real))<.012,'the wheel knows how long it takes '+[left(u,0),said-real]);if(u.beat[0]-last<=EVEN-.01)ok(Math.abs(u.t-last-dt)<1e-9,'real seconds at the end')}last=u.t}
     waits.push(real-(u.beat[0]-u.from));(say[kind+(soon?' again':'')]??=[]).push(real)
     if(kind==='shot'){strike=0;let was=left(u,1),t=0;while(u.t<u.beat[1]){m.update(dt,still);strike+=dt;t+=dt;if(u.sure){at??=[left(u,1),t];ok(Math.abs(left(u,1)-(at[0]-(t-at[1])))<.02,'so does that of the goalkeeper')}}(say.save??=[]).push(strike);ok(was>.5)}
   }
+  ok(seeds.size>235,'every wheel is another one: '+seeds.size)
   for(const [k,list] of Object.entries(say)){const lo=Math.min(...list),hi=Math.max(...list);ok(hi-lo>.3&&lo>.85&&hi<2.1,k+' takes '+lo.toFixed(2)+' to '+hi.toFixed(2)+' s')}
   ok(Math.min(...waits)>=HOLD[0][0]-.01&&Math.max(...waits)<=HOLD[0][1]+.02);ok(Math.min(...say.save)>=1.05&&Math.max(...say.save)<=1.45+REACT[1],'the save '+[Math.min(...say.save),Math.max(...say.save)])
-  // What he sees is what counts: the ring is on the yellow or on the green for as long as a press is worth that, also on the wider green.
-  for(const gate of [1,WIDE]){
-    const [good,best]=bands(gate);ok(best<good)
-    for(let e=-1.5;e<.4;e+=.00173){const off=Math.abs(size(e)-1),g=grade(e,gate);eq(off<=best?'perfect':off<=good?'good':'none',g==='poor'||g==='miss'?'none':g,'the ring at '+e)}
+  // The wheels themselves: the hand is in the green only when it is time, and every kind of wheel comes up.
+  const kinds={}
+  for(let i=0;i<9000;i++){
+    const room=.9+i%23*.05,plain=i%9===0,w=wheel(i*7919%1e6,room,plain),f=field(w,i%5?1:WIDE);kinds[w.trick]=(kinds[w.trick]||0)+1
+    ok(f[0]<f[1]&&f[1]<0&&f[2]>0&&f[3]>f[2]&&w.run<room-.09,'in order '+[i,f]);ok(!plain||w.trick==='steady')
+    for(let t=-w.run-.2;t<-GOOD-.002;t+=.008){const off=w.edge(t);ok(off<f[0]&&off+2*Math.PI>f[3],'not before its time '+[i,w.trick,t])}
+    ok(Math.abs(w.edge(-GOOD)-f[0])<1e-9&&Math.abs(w.edge(GOOD)-f[3])<1e-9,'what he sees is what counts');ok(clicks(w).every(t=>t<0)&&clicks(w).length>2)
+    if(!i)eq(JSON.stringify([wheel(5).at,wheel(5).trick]),JSON.stringify([wheel(5).at,wheel(5).trick]),'the same number, the same wheel')
   }
-  ok(size(-1)>size(-.9)&&Math.abs(size(-1)-size(-.9)-size(-.2)+size(-.1))<1e-9,'it closes at an even pace');eq(size(0),1)
+  ok(Object.keys(TRICKS).every(k=>kinds[k]>200),JSON.stringify(kinds))
 }
 // A person's perfect press beats the computer's, however near that one was. Between two persons the nearer one wins.
 for(const mine of [true,false])for(const [me,cpu,win] of [[.028,.004,true],[-.034,0,true],[.05,.02,false],[.05,.09,true]]){

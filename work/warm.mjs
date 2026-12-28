@@ -1,5 +1,5 @@
 // The first picture of a pitch takes long: every shader is built, and every picture sheet goes to the graphics chip. So it is drawn behind the
-// curtain, and nothing of that is left for the middle of a match. Both stages do it here (chuti/stage.mjs, engine/render/stage.mjs).
+// curtain, and nothing of that is left for the middle of a match. The stage calls it (engine/render/stage.mjs).
 //
 // Before a match all of it is done in one go. Behind the menu (menu-scene.mjs) somebody may press a button at any moment. There it goes a few
 // materials at a time, and rest() says when it may go on.

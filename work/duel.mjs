@@ -1,5 +1,5 @@
 // Duels. A tackle on the ball carrier and a shot at the goalkeeper turn into a short scene in slow motion. Each side has one press at the
-// perfect moment, when a ring that closes meets a circle (duel-hud.mjs); whoever is nearer to it wins. The same windows for both, and nobody
+// perfect moment, which a wheel shows him (wheel.mjs, duel-hud.mjs); whoever is nearer to it wins. The same windows for both, and nobody
 // sees how the other one does. A person who presses perfectly always beats the computer, and is paid for it (see finish).
 // The match runs slower while a duel lasts (game.speed), so everything that depends on the match slows down by itself.
 // The scene also moves the two players and the ball: smoothly to their places for the beat, and out of it as the winner deserves.
@@ -37,6 +37,7 @@ export const begin=(id,kind,a,d,human,x,z,from=0)=>({
   a,d,                     // numbers of the players: a has the ball or shoots, d tackles or keeps goal
   human,                   // [a,d]: whether a person plays that side
   wait:[0,0],              // real seconds added before the beat of a tackle or shot, and before the goalkeeper's: the clock runs slower for them
+  seed:0,                  // the wheel follows from this number, the same one on both screens (wheel.mjs)
   x,z,                     // where it happens on the pitch
   from,                    // the clock starts here: above 0 when a scene is shortened, and at the strike for a first-time shot
   t:from,                  // the clock of the scene: real seconds, this does not slow down
@@ -87,7 +88,7 @@ export function start(game,kind,a,d,err=null){
   const often=++game.scenes[kind]>FULL,soon=!late&&(often||game.elapsed-game.duelled<AGAIN)
   const u=game.duel=begin(++game.duelCount,kind,a,d,[person(p),person(q)],(p.x+q.x)/2,(p.z+q.z)/2,late?1:soon?SKIP[kind]:0)
   if(late)u.err[0]=err
-  u.wait=[late?0:between(HOLD[+soon]),between(REACT)]
+  u.seed=Math.floor(Math.random()*1e6);u.wait=[late?0:between(HOLD[+soon]),between(REACT)]
   u.pace=1;u.since=game.elapsed-game.duelled;u.S=passed(u.beat[0]-u.from)
   game.idle();game.receiver=null;game.air=null;game.volley=null
   if(kind==='shot'){if(late)join(game,u);else approach(game,u,p)}else{game.pending=null;meet(game,u,p,q)}

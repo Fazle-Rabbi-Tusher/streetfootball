@@ -48,7 +48,7 @@ try{
   for(const pitch of [7,-1,'river',null]){p=await make({prefs:{pitch}});assert.match(await name(p),/old dhaka/i,'saved '+pitch);await p.context().close()}
   // ---- A match on the field by day and by night, then on the other two pitches and back.
   for(const time of [0,1]){
-    p=await make({prefs:{pitch:2,time,sound:0,theme:0}});await p.click('#play');await ready(p)
+    p=await make({prefs:{pitch:2,time,sound:0}});await p.click('#play');await ready(p)
     for(let i=0;i<4;i++){await p.keyboard.press('b');await p.waitForTimeout(250)}
     // A pass, a slide and running feet throw up grass, never mud.
     await p.keyboard.down('ArrowRight');await p.waitForTimeout(500);await p.keyboard.up('ArrowRight')

@@ -3,9 +3,6 @@ import {View} from './view.mjs'
 import {Match,SIZE,X,clamp} from './match.mjs'
 import {lettering,AudioFX} from './menu.mjs'
 import {dressUp} from './ink.mjs'
-import {dressChuti,sign} from './chuti/skin.mjs'
-import {dressHud,tellTime} from './chuti/hud.mjs'
-import {inPieces} from './pieces.mjs'
 import {Link,encode,decode,tick,tap,pack,predict,remember,settle,hold,stick as push} from './net.mjs'
 import {line} from './shouts.mjs'
 import {venue} from './physics.mjs'
@@ -19,10 +16,12 @@ import {t,num,who,lang,setLang,isLang,languages,dress} from './lang.mjs'
 const $=id=>document.getElementById(id), all=sel=>document.querySelectorAll(sel)
 const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
 // voice: which shouts the bubbles show, see shouts.mjs.
-const fx=new AudioFX(SOUND_CLIPS),prefs={pitch:2,level:1,minutes:3,wide:3,sound:1,server:'',voice:2,lay:0,hand:0,padSize:1,duels:1,theme:1,gfx:0,keys:{}}
+const fx=new AudioFX(SOUND_CLIPS),prefs={pitch:2,level:1,minutes:3,wide:3,sound:1,server:'',voice:2,lay:0,hand:0,padSize:1,duels:1,gfx:0,keys:{}}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('goli-prefs-1')||'{}'))}catch{}
-// Every match is 4 v 4 now. Forget the team size an earlier version saved.
-delete prefs.size;delete prefs.look;delete prefs.cast
+// Every match is 4 v 4, and there is one look. Forget what earlier versions saved about that. The ones with two looks (theme) had no wheel in
+// their duels, so whoever comes from there is shown how it works.
+if('theme' in prefs)delete prefs.taught
+for(const old of ['size','look','cast','theme'])delete prefs[old]
 // The Live camera came later than the others: a player who chose before it existed starts on it once. A choice made since is kept.
 if(!prefs.cam){prefs.cam=1;prefs.wide=3}
 // Language: ?lang=bn or ?lang=en in the address comes first, then the player's saved choice, then the browser's own.
@@ -140,20 +139,17 @@ const names=[['Old Dhaka','পুরান ঢাকা'],['Riverbank','নদ�
 // Anything else that was saved, by hand or by another version, starts in Old Dhaka.
 prefs.pitch=venue(prefs.pitch)
 $('pitches').innerHTML=names.map((_,i)=>'<button class="pitch" data-pitch="'+i+'"><i></i><span></span></button>').join('')
-const fonts=Promise.all([document.fonts.load('400 120px Anton'),document.fonts.load('700 42px Hind','বাংলাদেশ'),document.fonts.load('700 20px Condensed'),
-  // The Chuti look paints its signboards, posters and name plates with these.
-  ...['700 40px Alkatra','700 40px Atma','500 40px "Baloo Da 2"','700 40px "Baloo Da 2"','800 40px "Baloo Da 2"','700 40px Kalam','400 40px Kalam'].map(f=>document.fonts.load(f,'ছুটি Goal'))]).catch(()=>{})
+const fonts=Promise.all([document.fonts.load('400 120px Anton'),document.fonts.load('700 42px Hind','বাংলাদেশ'),document.fonts.load('700 20px Condensed')]).catch(()=>{})
 // The name of the game is painted when the title page needs another one. In a match nobody sees it.
-let named='',drawn
+let named=''
 function drawLogo(){
-  const want=prefs.theme+lang();if(screen!=='home'||named===want)return
-  named=want;(prefs.theme?sign:lettering)(lang()==='bn')
+  if(screen!=='home'||named===lang())return
+  named=lang();lettering(named==='bn')
 }
 const pitchName=i=>names[i][lang()==='bn'?1:0]
 // Day or night, by the player's choice or by his clock. Only this player sees it, online too.
 function isNight(){return darkAt(prefs.time)}
-// Puts the choices into effect and saves them. Resolves when the papers of the look are there.
-let wish,turning
+// Puts the choices into effect and saves them.
 function sync(){
   for(const el of all('.pitch')){const i=+el.dataset.pitch,on=i===prefs.pitch;el.classList.toggle('on',on);el.setAttribute('aria-pressed',on);el.lastChild.textContent=pitchName(i)}
   $('length').textContent=t('{n} MIN',{n:prefs.minutes})
@@ -162,10 +158,6 @@ function sync(){
   prefs.lay=[0,1,2,3].includes(prefs.lay)?prefs.lay:0
   for(let i=0;i<4;i++)cl.toggle('lay-'+i,prefs.lay===i)
   cl.toggle('lefty',prefs.hand===1);cl.toggle('pad-s',prefs.padSize===0);cl.toggle('pad-l',prefs.padSize===2)
-  // The look of the street pitches, the menus and the score: 1 Chuti, 0 the painted one. For this player's screen only.
-  prefs.theme=prefs.theme===0?0:1;cl.toggle('chuti',!!prefs.theme);const dressed=prefs.theme?dressChuti(drawn!==1):dressUp()
-  if(drawn!==prefs.theme){drawn=prefs.theme;fonts.then(drawLogo)}
-  view?.setTheme(prefs.theme?'chuti':'painted')
   // The picture: 0 as good as this device can keep up with, 1 low, 2 medium, 3 high. Seen at once, also behind the pause menu.
   prefs.gfx=[1,2,3].includes(prefs.gfx)?prefs.gfx:0;if(view&&view.graphics!==prefs.gfx){view.setGraphics(prefs.gfx);repaint()}
   fx.on=!!prefs.sound
@@ -176,11 +168,10 @@ function sync(){
   $('sound').innerHTML=icon(fx.on?'vol':'mute')
   $('sound').title=t(fx.on?'Mute sound':'Enable sound')
   try{localStorage.setItem('goli-prefs-1',JSON.stringify(prefs))}catch{}
-  return dressed
 }
 // What moves behind the title: a film that is playing already, then the living picture and the still one in turn (menu-scene.mjs).
-const scene=new MenuScene({canvas:$('game'),cover:$('cover'),film:window.openingFilm,view:()=>view||=new View($('game'),prefs.gfx),want:()=>({pitch:prefs.pitch,night:isNight(),look:prefs.theme?'chuti':'painted'}),
-  free:()=>screen==='home'&&!dialog&&$('loading').hidden,ready:fonts,dress:()=>{if(prefs.theme)return dressHud()}})
+const scene=new MenuScene({canvas:$('game'),cover:$('cover'),film:window.openingFilm,view:()=>view||=new View($('game'),prefs.gfx),want:()=>({pitch:prefs.pitch,night:isNight()}),
+  free:()=>screen==='home'&&!dialog&&$('loading').hidden,ready:fonts})
 // The title picture: the chosen pitch at the chosen hour, laid over the one before, which goes when it is covered.
 // The style sheet knows the pictures by these two classes. Upright, the picture ends where the page of buttons begins.
 function paintTitle(){
@@ -195,7 +186,8 @@ function paintTitle(){
 // The lines above the page's edge grow and shrink with the language, the letters and the Install button.
 const grown=new ResizeObserver(paintTitle);for(const el of all('.meta,.row,#pitches'))grown.observe(el)
 // The page shows itself when its letters and papers are ready and the film can be seen, and in any case soon.
-Promise.race([Promise.all([sync(),fonts,scene.film?.ready]),new Promise(r=>setTimeout(r,2500))]).then(()=>{$('boot').remove();document.body.classList.remove('wait')})
+sync();fonts.then(drawLogo)
+Promise.race([Promise.all([dressUp(),fonts,scene.film?.ready]),new Promise(r=>setTimeout(r,2500))]).then(()=>{$('boot').remove();document.body.classList.remove('wait')})
 padHint(false,true)
 function press(){fx.wake();fx.play('tick')}
 // Phones allow sound only after a touch. The match buttons do not go through press(), so every
@@ -335,7 +327,7 @@ function open(id){
     // What the keys are good for: short, each under a title of its own.
     content+='<div class="tips">'+[
       ['Shoot','Hold <strong>{shoot}</strong>, aim up or down, and let go. Inside the <strong>green band</strong> it is a <strong>perfect shot</strong>: harder, more accurate and difficult to save.'],
-      ['Slow-motion duels',touch?'A big ring closes round a circle, sometimes sooner, sometimes later. Tap once, anywhere on the screen, just as the two meet. In the <strong>green</strong> you always beat the computer, and your whole team gets its energy back.':'A big ring closes round a circle, sometimes sooner, sometimes later. Press any action key once, just as the two meet. In the <strong>green</strong> you always beat the computer, and your whole team gets its energy back.'],
+      ['Slow-motion duels',touch?'A needle runs round your wheel, and no two wheels are the same. Tap once, anywhere on the screen, when it is in the <strong>green</strong>. The <strong>gold</strong> always beats the computer and gives your whole team its energy back.':'A needle runs round your wheel, and no two wheels are the same. Press any action key once when it is in the <strong>green</strong>. The <strong>gold</strong> always beats the computer and gives your whole team its energy back.'],
       ['First touch','Press <strong>{pass}</strong> or <strong>{lob}</strong> just before the ball reaches you, and he plays it on at once.'],
       ['Lob','A tap on <strong>{lob}</strong> finds the nearest teammate in that direction, a full hold the furthest.'],
       ['Tackle','Without the ball <strong>{shoot}</strong> tackles. Press it <strong>twice</strong> for a slide tackle.'],
@@ -354,7 +346,7 @@ function open(id){
       choice('Button size','padSize',[[0,'Small'],[1,'Normal'],[2,'Large']])+choice('Buttons on the','hand',[[0,'Right'],[1,'Left']])+'</div></div>'+btn('okay',t('Done'),true)
   }
   if(id==='settings'){
-    content='<div class="sheetGrid"><div>'+choice('Match length','minutes',[1,3,5].map(n=>[n,'{n} min']))+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+choice('Slow-motion duels','duels',[[1,'On'],[0,'Off']])+graphicsChoice()+'</div><div>'+choice('Look','theme',[[1,'Chuti'],[0,'Painted']])+cameraChoice()+choice('Time','time',[[0,'Day'],[1,'Night']],isNight()?1:0)+choice('Shouts','voice',[[0,'Off'],[1,'Clean'],[2,'Street#shout']])+langChoice()+'</div></div><div class="buttons">'+btn('okay',t('Done'),true)+layoutBtn()+'</div>'
+    content='<div class="sheetGrid"><div>'+choice('Match length','minutes',[1,3,5].map(n=>[n,'{n} min']))+choice('Difficulty','level',[[0,'Easy'],[1,'Normal'],[2,'Hard']])+choice('Slow-motion duels','duels',[[1,'On'],[0,'Off']])+graphicsChoice()+'</div><div>'+cameraChoice()+choice('Time','time',[[0,'Day'],[1,'Night']],isNight()?1:0)+choice('Shouts','voice',[[0,'Off'],[1,'Clean'],[2,'Street#shout']])+langChoice()+'</div></div><div class="buttons">'+btn('okay',t('Done'),true)+layoutBtn()+'</div>'
   }
   if(id==='online'){
     content='<p id="netStatus">'+t('Play a friend, each on your own device. One of you creates a room and shares the four-letter code.')+'</p>'+
@@ -387,10 +379,7 @@ function open(id){
   const hooks={okay:id==='gone'?goHome:back,instructions:()=>open('controls'),layout:()=>{const pause=fromPause;open('touch');fromPause=pause},resetKeys:()=>{press();prefs.keys={};rebind();sync();padHint(pad.active,true);open('controls')},again:()=>net.role==='host'?start('host',net.agreed):start(),homeBtn:goHome,quick:()=>seek({t:'quick'}),makeRoom:()=>seek({t:'host'}),join:()=>seek({t:'join',code:$('code').value})}
   for(const [name,fn] of Object.entries(hooks))if($(name))$(name).onclick=fn
   for(const el of all('[data-opt]'))el.onclick=()=>{
-    const key=el.dataset.opt,v=+el.dataset.val,take=()=>{prefs[key]=v;sync()}
-    press()
-    // The page changes to the other look when the papers of that look are ready. Of two quick taps the last one counts, and a match waits for it.
-    if(key==='theme'){wish=v;turning=(v?dressChuti():dressUp()).then(()=>{if(wish===v)take()})}else take()
+    const key=el.dataset.opt;press();prefs[key]=+el.dataset.val;sync()
     if(key==='duels'&&game&&!net.role)game.duels=!!prefs.duels
     for(const b of el.parentElement.children)b.classList.toggle('on',b===el)
     if($('layNote'))$('layNote').textContent=t(layNotes[prefs.lay])
@@ -551,7 +540,7 @@ function hearJoy(){
   const tune=MUSIC[p.cel];if(tune&&!joy.music&&!dialog){joy.music=tune;fx.tune(tune,Math.max(0,p.celT-.05),8)}
   for(const [at,what] of CUES[p.cel])if(at>joy.at&&at<=p.celT){
     if(what[0]==='+')shout(what.slice(1),p);else fx.play(what)
-    if(what==='snap'){$('photo').hidden=true;$('photo').offsetWidth;$('photo').hidden=false}
+    if(what==='snap'){$('snap').hidden=true;$('snap').offsetWidth;$('snap').hidden=false}
   }
   joy.at=Math.max(joy.at,p.celT)
 }
@@ -567,22 +556,22 @@ let lesson=0
 const dueling=()=>!!game?.duel&&!dialog&&$('loading').hidden,buzz=v=>{try{navigator.vibrate?.(v)}catch{}}
 const duelHud=new DuelHud($('duel'),{
   start(u,me){
-    // The goalkeeper hears a heart until the ball is struck; from then on, as everybody else from the start, his ring.
+    // The goalkeeper hears a heart until the ball is struck; from then on, as everybody else from the start, his wheel.
     document.body.classList.add('dueling');fx.duelStart(me&&u.kind==='shot'&&!u.struck?left(u,0):0);buzz(18)
     // A kick that was being held is given up.
     if(game.net)game.net.hold=null
     if(!game.mirror){game.charging=false;game.charge=0}
-    // taught: up to 5 he has not seen this ring yet, only what other versions had. With his first three a line says what to do.
-    lesson=0;duelHud.lesson=!(prefs.taught>7)
+    // taught: up to 2 he has not seen a wheel yet, only what was there before it. With his first three a line says what to do, and they are simple ones.
+    lesson=0;duelHud.lesson=!(prefs.taught>4);duelHud.plain=duelHud.lesson&&!net.role
   },
-  // His ring comes up. The first time ever the match waits while he reads what to do. Nobody can wait for one player online, or for a test.
+  // His wheel comes up. The first time ever the match waits while he reads what to do. Nobody can wait for one player online, or for a test.
   shown(){
-    const seen=Math.max(5,prefs.taught||0);if(seen>7)return
-    if(seen<6&&!net.role&&!navigator.webdriver)lesson=-1
+    const seen=Math.max(2,prefs.taught||0);if(seen>4)return
+    if(seen<3&&!net.role&&!navigator.webdriver)lesson=-1
     prefs.taught=seen+1;sync()
   },
   waits:()=>!!lesson,
-  comes(seconds){fx.duelRing(seconds)},
+  turn(seconds,clicks){fx.duelWheel(seconds,clicks)},
   press(g){fx.duelPress(g);buzz(g==='perfect'?[30,30,45]:g==='good'?28:12)},
   done(won){fx.duelDone(won);buzz(won?[40,40,90]:70)},
   end(){fx.muffle(false)}
@@ -591,7 +580,7 @@ function duelPress(){
   const u=game.duel;if(!u||halted())return
   if(lesson>0){lesson=0;return}
   const i=sideOf(game,u);if(u.err[i]!==null)return
-  // The guest is judged by the ring on his own screen; the host is told by how much he missed the perfect moment.
+  // The guest is judged by the wheel on his own screen; the host is told by how much he missed the middle of the gold.
   const m=tap(game);if(m)net.send(m)
   if(u.err[i]!==null)duelHud.hear.press(grade(u.err[i],u.gate[i]))
 }
@@ -776,14 +765,12 @@ async function start(mode='',cfg=null){
   cancelAnimationFrame(anim);close();clearKeys();fx.wake()
   // Phones go full screen and sideways when a match starts.
   if(isTouch()&&canFull&&!isFull()&&!installed()&&Math.min(innerWidth,innerHeight)<700)fullscreen(true)
-  // The snapshot of the pitch on the loading page of the Chuti look.
-  const going=venue(cfg?cfg.pitch:prefs.pitch);$('snap').className='pic p'+going+' '+(isNight()?'dark':'light');$('snap').textContent=pitchName(going)
   $('loading').hidden=false
   document.activeElement?.blur()
-  await fonts;await turning?.catch(()=>{});await scene.stop(k=>$('loading').style.setProperty('--k',k*.66));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));if(prefs.theme)await inPieces(dressHud,LOADING)
+  await fonts;await scene.stop(k=>$('loading').style.setProperty('--k',k*.66));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
   try{
     if(!view)view=new View($('game'),prefs.gfx)
-    view.setNight(isNight());view.setTheme(prefs.theme?'chuti':'painted')
+    view.setNight(isNight())
     const pitch=venue(cfg?cfg.pitch:prefs.pitch),minutes=cfg?cfg.minutes:prefs.minutes
     Object.assign(halt,{until:0,mine:false,left:2,theirs:2});bubble.until=ace.until=kept.until=ripe.until=0
     game=null
@@ -792,7 +779,7 @@ async function start(mode='',cfg=null){
     // The host decides whether there are duels.
     game=match;match.duels=mode!=='guest'&&prefs.duels!==0;net.ev=[];net.steps=0
     if(mode==='host')net.send({t:'cfg',pitch,minutes,names:match.names})
-    // Building the pitch is two thirds of the way. In the Chuti look only the first visit has to.
+    // Building the pitch is two thirds of the way.
     const road=n=>$('loading').style.setProperty('--k',n);let from=0;road(0)
     await view.prepare(match,pitch,{...LOADING,say:n=>road(from=n*.66)})
     if(game!==match)return
@@ -819,7 +806,7 @@ function hud(now=performance.now()/1000){
   const bars=duelHud.draw(game,view,now);document.body.classList.toggle('dueling',bars&&!!game.duel);if(!bars)duelHud.warm()
   const {user,b,time,phase,owner,points,kickoff}=game
   const secs=Math.ceil(time)
-  set('clock',num(Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')));tellTime(time);set('our',num(points[0]));set('their',num(points[1]))
+  set('clock',num(Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')));set('our',num(points[0]));set('their',num(points[1]))
   if(net.role)set('ping',t(net.direct?'Direct':'Via server')+(net.rtt?' · '+num(Math.round(net.rtt))+' '+t('ms'):''))
   hide('ping',!net.role)
   // After a goal and after the match there is nobody to control.

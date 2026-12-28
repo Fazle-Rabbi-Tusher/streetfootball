@@ -226,9 +226,9 @@ kbd,#dialog .key{border:2px solid var(--ink);border-bottom-width:4px;border-radi
 #celebrate button:nth-child(4){border-image-source:var(--p-sun,linear-gradient(var(--yellow),var(--yellow)));color:var(--ink);text-shadow:none;rotate:.8deg}#celebrate button:nth-child(5){border-image-source:var(--p-night,linear-gradient(var(--ink),var(--ink)));rotate:-.7deg}
 #celebrate kbd{text-shadow:none;font-size:.86em}
 /* Somebody takes a photo of them. */
-#photo{position:absolute;inset:0;background:#fffdf2;opacity:0;pointer-events:none;animation:photo .45s ease-out}
-@keyframes photo{from{opacity:.62}}
-@media(prefers-reduced-motion:reduce){#photo{animation:none}}
+#snap{position:absolute;inset:0;background:#fffdf2;opacity:0;pointer-events:none;animation:snap .45s ease-out}
+@keyframes snap{from{opacity:.62}}
+@media(prefers-reduced-motion:reduce){#snap{animation:none}}
 
 /* ---- Touch: a stick under the left thumb, stickers under the right one. Each layout gives every button a place (--x, --y)
    and a size (--s) in units, measured from the bottom corner on the side of the playing hand. No button is under 44px. */

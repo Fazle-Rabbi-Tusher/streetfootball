@@ -135,10 +135,19 @@ export class Director{
     // A goalkeeper at full stretch is wider than two who stand face to face.
     if(u.kind==='shot')this.shot(u,game,a,d,b,me,part,cut,see<1&&part?wide*1.16:wide,dt)
     else this.tackle(u,a,d,b,me,part,cut,wide,dt)
+    if(u.done<0&&(u.kind!=='shot'||part===me))this.beside(u,a,d,b,me,cut)
     // Never through the ground, the wall behind or the stands in front.
     const p=this.at,r=this.room;p.x=clamp(p.x,-r.x,r.x);p.z=clamp(p.z,-r.far,r.near);p.y=max(.22,p.y);this.over()
     // Sharp is what the scene is about: the one with the ball, then the glove and the ball, or the player's own goalkeeper.
     const q=u.kind!=='shot'?this.to:part===0?a:me?d:this.to;this.sharpAt=hypot(p.x-q.x,p.y-.8,p.z-q.z)
+  }
+  // While the player has to press his wheel stands beside his own man, away from the other one or from the ball that comes (wheel: -1 on the
+  // left of the picture, 1 on the right). The picture makes room for it there.
+  beside(u,a,d,b,me,cut){
+    const s=this.scene,p=this.at,q=this.to,dx=q.x-p.x,dz=q.z-p.z,l=hypot(dx,dz)||1,rx=-dz/l,rz=dx/l
+    if(cut||!s.wheel){const m=me?d:a,o=u.kind==='shot'&&me?b:me?a:d;s.wheel=sign((m.x-o.x)*rx+(m.z-o.z)*rz)||-1}
+    this.wheel=s.wheel;if(this.camera.aspect<1)return
+    const k=s.wheel*l*.07;p.x+=rx*k;p.z+=rz*k;q.x+=rx*k;q.z+=rz*k
   }
   /** How far outside of its room the camera would be at this place, in metres. */
   outside(x,z){const r=this.room;return max(0,abs(x)-r.x)+max(0,-r.far-z)+max(0,z-r.near)}

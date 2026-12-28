@@ -14,11 +14,9 @@ const server=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT},st
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
 const IPHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
 const FACEBOOK=IPHONE.replace(/Version.*/,'Mobile/15E148 [FBAN/FBIOS;FBAV/465.0.0.38.103]')
-// LOOK=painted node lang-test.mjs: the pages of the painted look, not those of the Chuti look, which a new player gets.
 const shown=p=>p.waitForSelector('#boot',{state:'detached'})
-const inLook=ctx=>process.env.LOOK==='painted'?ctx.addInitScript(()=>{const p=JSON.parse(localStorage['goli-prefs-1']||'{}');p.theme??=0;localStorage['goli-prefs-1']=JSON.stringify(p)}):null
 async function make(w,h,{touch=false,query='?lang=bn',...more}={}){
-  const ctx=await browser.newContext({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch,...more});await inLook(ctx);const p=await ctx.newPage()
+  const ctx=await browser.newContext({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch,...more}),p=await ctx.newPage()
   p.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message)})
   await p.goto(url+query);await shown(p);await p.waitForTimeout(150)
   return p
