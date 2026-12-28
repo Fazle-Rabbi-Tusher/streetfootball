@@ -16,7 +16,7 @@ export function lettering(bangla=false){
 // The sounds of the match: short public-domain recordings (assets/sounds/), with a little synthesized weight under the
 // kicks. Until the recordings are ready, or if a device cannot read them, every sound is made from noise and tones.
 export class AudioFX{
-  constructor(clips={}){this.on=true;this.last={};this.loud=.3;this.clips=clips;this.takes={};this.raw={};this.work=this.unpack();this.timer=0}
+  constructor(clips={}){this.on=true;this.drag=1;this.slowed=0;this.last={};this.loud=.3;this.clips=clips;this.takes={};this.raw={};this.work=this.unpack();this.timer=0}
   // What takes time and can be done before anybody has touched the page, piece by piece: noise, applause and the recordings as plain bytes.
   *unpack(){
     const rate=48000,arr=this.hush=new Float32Array(rate*3);for(let i=0;i<arr.length;i++)arr[i]=Math.random()*2-1
@@ -70,7 +70,7 @@ export class AudioFX{
     const list=this.takes[name];if(!list)return false
     let i=Math.floor(Math.random()*list.length);if(list.length>1&&i===this.last['take '+name])i=(i+1)%list.length
     this.last['take '+name]=i
-    const {buffer,at,peak}=list[i],a=this.ctx,t=a.currentTime+offset,n=a.createBufferSource(),v=a.createGain(),speed=rate*(1-vary+Math.random()*vary*2)
+    const {buffer,at,peak}=list[i],a=this.ctx,t=a.currentTime+offset,n=a.createBufferSource(),v=a.createGain(),speed=rate*(1-vary+Math.random()*vary*2)*this.drag
     const end=Math.min(length,(buffer.duration-at-from)/speed),g=amp/peak
     n.buffer=buffer;n.playbackRate.value=speed;n.connect(v);v.connect(this.out)
     v.gain.setValueAtTime(rise?.0001:g,t);if(rise)v.gain.linearRampToValueAtTime(g,t+rise)
@@ -82,8 +82,7 @@ export class AudioFX{
     if(!this.ctx){
       const a=this.ctx=ctx||new AudioContext()
       this.master=a.createGain();this.master.gain.value=this.loud
-      // Everything on the pitch goes through this filter, which closes in slow motion. The sounds of a duel go past it.
-      this.world=a.createGain();this.dull=a.createBiquadFilter();this.dull.type='lowpass';this.dull.frequency.value=2e4;this.world.connect(this.dull);this.dull.connect(this.master);this.out=this.world
+      this.world=a.createGain();this.lid=a.createBiquadFilter();this.lid.type='lowpass';this.lid.Q.value=.5;this.lid.frequency.value=2e4;this.world.connect(this.lid);this.lid.connect(this.master);this.out=this.world
       // Holds the loudest moments together, so a goal never crackles.
       const c=a.createWaveShaper(),n=1025;c.curve=Float32Array.from({length:n},(_,i)=>{const x=i/(n-1)*2-1,v=Math.abs(x);return Math.sign(x)*(v<.5?v:.5+.4*Math.tanh((v-.5)/.4))})
       this.master.connect(c);c.connect(a.destination)
@@ -179,15 +178,10 @@ export class AudioFX{
     const boot=(name,amp,rate,thump,offset=0)=>{this.take(name,amp,{rate,offset});this.tone(150+Math.random()*20,46,.08+.07*thump,thump*1.3,offset)}
     switch(e){
       case 'shot':{if(!has('kick'))return false;const f=Math.min(1,speed/28);boot(f>.72?'hard':'kick',.9+.9*f,1.05-.2*f,.25+.75*f);return true}
-      case 'volley':if(!has('hard'))return false;boot('hard',1.9,.88,1);return true
-      case 'bicycle':
-        if(!has('hard'))return false
-        this.hiss(.2,700,.5,0,{to:2600});boot('hard',1.9,.84,1);this.take('react',.7,{offset:.05,rise:.1,length:1.6,tail:.7})
-        // His back on the grass.
-        this.hiss(.09,260,1.2,.42,{type:'lowpass',rise:.004});this.tone(92,44,.14,.9,.42);return true
+      // Struck out of the air: the leg through the air first, and people who see it coming.
+      case 'volley':if(!has('hard'))return false;this.hiss(.2,700,.5,0,{to:2600});boot('hard',1.9,.86,1);this.take('react',.6,{offset:.05,rise:.1,length:1.6,tail:.7});return true
       case 'pass':return has('pass')?(boot('pass',.55+Math.min(.5,speed/30),1.05,.16),true):false
       case 'lob':if(!has('pass'))return false;boot('pass',.95,.9,.35);this.hiss(.24,900,.14,.03,{to:2200});return true
-      case 'flick':return this.take('touch',.6,{rate:1.1})
       case 'touch':return this.take('touch',.55)
       case 'tap':return this.take('touch',.3,{rate:1.08,vary:.1})
       case 'take':return this.take('pass',.6,{rate:.95})
@@ -198,7 +192,7 @@ export class AudioFX{
       case 'net':if(!has('net'))return false;this.take('net',1,{rate:.85,tail:.15});this.hiss(.34,3300,.3,0,{rise:.02,to:1500});return true
       // The goals are bamboo: the knock, and the rest of the frame rattling after it.
       case 'post':if(!has('post'))return false;this.take('post',1.5,{rate:.8,tail:.2});this.take('post',.25,{offset:.09,rate:1.05,tail:.2});this.take('miss',.75,{offset:.12,rise:.08,length:2,tail:.9});return true
-      case 'miss':return this.take('miss',.8,{offset:.08,rise:.06,length:2.4,vary:.03,tail:1.2})
+      case 'over':case 'miss':return this.take('miss',.8,{offset:.08,rise:.06,length:2.4,vary:.03,tail:1.2})
       case 'save':
         if(!has('react'))return false
         this.hiss(.05,1500,1.5,0,{rise:.001,to:700});this.tone(182,66,.13,1.1);this.take('react',.85,{offset:.08,rise:.12,vary:.03,tail:.9});return true
@@ -206,6 +200,8 @@ export class AudioFX{
       case 'cheer':return this.take('cheer',1.05,{rise:.1,vary:.03,tail:1})
       case 'ooh':return this.take('react',.75,{rise:.06,length:1.9,vary:.03,tail:.9})
       case 'ready':return this.take('whistle',.75,{vary:.01,length:.55,tail:.12})
+      case 'throwin':case 'corner':case 'goalkick':return this.take('whistle',.42,{vary:.01,length:e==='corner'?.3:.2,tail:.07})
+      case 'catch':return this.take('touch',.42,{rate:.9})
       case 'end':if(!has('whistle'))return false;for(const [t,l] of [[0,.24],[.34,.24],[.68,.95]])this.take('whistle',.75,{offset:t,length:l,vary:.005,tail:.08});return true
       case 'goal':
         if(!has('goal'))return false
@@ -220,13 +216,41 @@ export class AudioFX{
     const now=this.ctx.currentTime;if(now-(this.last[e]??-1)<.03)return
     this.last[e]=now
     const speed=at.speed??10
+    // A goal in slow motion: everybody shouts at full speed.
+    if(e==='goal')this.slow(0)
+    // A shot sounds as good as it is. A perfect one has weight and rings, one that he held too long is only a thud.
+    if(e==='struck'||e==='late'||e==='perfect'){
+      const air={head:'head',volley:'volley',bicycle:'volley'}[at.air]
+      if(e==='perfect'){
+        if(!this.take('hard',1.9,{rate:.86}))this.kick(1.3)
+        this.tone(132,34,.36,1.7);this.hiss(.5,380,.5,.02,{rise:.04,to:1900});for(const [f,a,d] of [[1318,.3,0],[1976,.24,.045],[2637,.12,.09]])this.tone(f,f*.997,.5,a,d)
+        if(at.hot)this.hiss(1.1,420,.85,.04,{rise:.06,to:2500})
+        // A bicycle kick: the leg through the air, a drum, and everybody on his feet.
+        if(at.bike){this.hiss(.34,320,1.1,0,{rise:.1,to:3400});this.dhol(.02,true,1);this.dhol(.16,false,.7);for(const [f,d] of [[784,.1],[988,.16],[1318,.22],[1568,.28]])this.tone(f,f*.998,.6,.22,d,'triangle');this.take('cheer',.9,{offset:.12,rise:.12,length:2.2,tail:.9})}
+      }else if(e==='late'){this.tone(120,46,.2,.9);this.hiss(.12,500,.5,0,{type:'lowpass',rise:.004})}
+      if(e==='perfect'&&!air)return
+      e=air||'shot'
+    }
+    // An opponent makes up his mind to go in: two short low notes.
+    if(e==='warn'){for(const d of [0,.11])this.tone(311,294,.09,.34,d,'triangle');return}
+    // The right moment for a street move or a tackle: through the air, a drum and a chord.
+    if(e==='prime'){
+      this.aside(()=>{this.hiss(.3,520,.8,0,{rise:.08,to:3000});this.dhol(0,true,.95);this.dhol(.13,false,.6);for(const [f,d] of [[659,.02],[988,.08],[1318,.14],[1976,.2]])this.tone(f,f*.998,.5,.26,d,'triangle')})
+      this.take('react',.8,{offset:.1,rise:.12,length:1.7,tail:.8});return
+    }
+    if(e==='poke'){this.hiss(.1,900,.3,0,{rise:.03,to:2200});return}
+    // Two arms and the ball through the air.
+    if(e==='throw'){this.hiss(.22,620,.42,0,{rise:.09,to:2300});return}
+    // Off he goes: two quick steps, and the air behind him.
+    if(e==='dash'){this.hiss(.3,480,.36,0,{rise:.05,to:2400});for(const d of [0,.09])this.tone(104,50,.08,.55,d);return}
     if(this.recorded(e,speed))return
     if(e==='shot')this.kick(.45+speed/32)
     if(e==='pass')this.kick(.18+speed/60)
-    if(e==='volley')this.kick(1.25)
-    if(e==='bicycle'){this.hiss(.2,700,.5,0,{to:2600});this.kick(1.3);this.voices(210,300,.8,1.3,.06);this.hiss(.09,260,1.2,.42,{type:'lowpass',rise:.004});this.tone(92,44,.14,.9,.42)}
+    if(e==='volley'){this.hiss(.2,700,.5,0,{to:2600});this.kick(1.3);this.voices(210,300,.8,1.3,.06)}
+    // Somebody lands on his back or his chest.
+    if(e==='fall'){this.hiss(.09,260,1.2,0,{type:'lowpass',rise:.004});this.tone(92,44,.14,.9);this.hiss(.2,900,.2,.02,{to:400})}
     if(e==='head'){this.tone(345,165,.075,1.15,0,'triangle');this.tone(150,82,.09,.8);this.hiss(.03,760,.75,0,{rise:.001})}
-    if(e==='lob'||e==='flick'){this.kick(e==='lob'?.42:.16);this.hiss(.24,900,.16,.03,{to:2200})}
+    if(e==='lob'){this.kick(.42);this.hiss(.24,900,.16,.03,{to:2200})}
     if(e==='touch'||e==='take')this.kick(e==='touch'?.16:.3)
     if(e==='tap'){this.tone(196,84,.06,.42);this.hiss(.022,950,.26,0,{rise:.001})}
     if(e==='bounce'){this.tone(236,104,.085,.55);this.tone(472,300,.05,.14,0,'triangle');this.hiss(.03,640,.25,0,{rise:.001})}
@@ -243,15 +267,17 @@ export class AudioFX{
     if(e==='save'){this.hiss(.05,1500,1.5,0,{rise:.001,to:700});this.tone(182,66,.13,1.2);this.voices(230,330,.75,1,.05);this.claps(1.2,.4,.2)}
     if(e==='dive'||e==='spread'){this.hiss(.22,480,.4,0,{to:1300});this.tone(86,46,.13,.7,.3);this.hiss(.16,420,.5,.3,{type:'lowpass',rise:.008})}
     if(e==='drop')this.tone(150,80,.08,.4)
-    if(e==='miss'){this.voices(330,170,1.15,1.7,.12,0);this.hiss(1,600,.22,.1,{rise:.25})}
+    // Somebody slides over the ground: cloth and soles scrape along it.
+    if(e==='slide'){this.tone(120,58,.1,.55);this.hiss(.75,1500,.5,0,{rise:.05,to:420});this.hiss(.6,3600,.16,.04,{rise:.1,to:1500})}
+    if(e==='miss'||e==='over'){this.voices(330,170,1.15,1.7,.12,0);this.hiss(1,600,.22,.1,{rise:.25})}
     if(e==='tick')this.tone(560,745,.107,.17)
-    // On top of the sound of the kick: a deep thump and a short bright ring.
-    if(e==='perfect'){this.tone(112,34,.3,1.9);this.tone(988,1480,.24,.2,.03,'triangle')}
-    if(e==='lunge')this.hiss(.2,1500,.42,0,{to:600})
-    // The sole brushing over the ball, twice.
-    if(e==='skill'){this.hiss(.11,1900,.32,0,{to:900});this.hiss(.13,1300,.26,.13,{to:2400})}
+    // The sole brushing over the ball, twice, and the leg after it.
+    if(e==='trick'){this.hiss(.11,1900,.36,.05,{to:900});this.hiss(.13,1300,.3,.2,{to:2400});this.hiss(.3,520,.4,.3,{rise:.14,to:1900})}
+    // A draw: the next goal wins.
+    if(e==='golden'){this.whistle(0,.3);this.whistle(.42,.7);for(const [i,deep] of [1,0,0,1,0,1].entries())this.dhol(.7+i*.19,deep,.9);this.voices(240,370,1.2,1.4,.6)}
     if(e==='beaten'){this.hiss(.26,700,.45,0,{to:2800});this.voices(240,370,.85,1.5,.05);this.claps(.9,.35,.25)}
-    if(e==='slide'){this.hiss(.55,1250,.5,0,{rise:.04,to:380});this.hiss(.3,3400,.14)}
+    if(e==='throwin'||e==='corner'||e==='goalkick')this.whistle(0,e==='corner'?.26:.16)
+    if(e==='catch'){this.tone(182,92,.06,.4);this.hiss(.03,900,.3,0,{rise:.001})}
     if(e==='ready'||e==='end')for(const [at,len] of e==='end'?[[0,.2],[.3,.2],[.6,.75]]:[[0,.42]])this.whistle(at,len)
     // Celebrations: an arm or a body through the air, feet that land, a bat on a tennis ball, an oar on dry ground, the bell of a rickshaw, a camera.
     if(e==='cheer'){this.voices(260,360,1.2,1.7);this.claps(1.7,.55)}
@@ -303,41 +329,36 @@ export class AudioFX{
     }
     for(let i=0;i<7;i++)if(at+i*.48>=0&&at+i*.48<length)this.dhol(at+i*.48,i%2===0,.42)
   }
-  // ---- Duels: the world as if under water, a heart beating, a wheel that ticks, and a rush of air that is loudest at the perfect moment.
-  muffle(on){
-    if(!this.ctx)return
-    const t=this.ctx.currentTime;this.dull.frequency.cancelScheduledValues(t);this.dull.frequency.setTargetAtTime(on?340:2e4,t,on?.05:.16);this.world.gain.setTargetAtTime(on?.6:1,t,.08)
+  // ---- The bar of a shot (live-hud.mjs)
+  /** It fills: a note that climbs and swells, so that the gold can be heard coming. seconds: how long that takes. 0: he has let go, or lost the ball. */
+  fill(seconds){
+    const was=this.bar;if(was){this.bar=null;was.gain.cancelScheduledValues(0);was.gain.setTargetAtTime(0,this.ctx.currentTime,.015);setTimeout(()=>was.disconnect(),250)}
+    if(!(seconds>.03)||!this.on||!this.ctx)return
+    const a=this.ctx,t=a.currentTime,v=this.bar=a.createGain(),n=a.createOscillator();n.type='triangle';n.frequency.setValueAtTime(220,t);n.frequency.exponentialRampToValueAtTime(587,t+seconds)
+    v.gain.setValueAtTime(.015,t);v.gain.linearRampToValueAtTime(.17,t+seconds);v.gain.linearRampToValueAtTime(0,t+seconds+.03);n.connect(v);v.connect(this.world);n.start(t);n.stop(t+seconds+.05)
   }
-  // Runs f with its sounds sent past the filter. to: through this gain.
-  near(f,to=this.master){if(!this.on||!this.ctx)return;this.out=to;try{f()}finally{this.out=this.world}}
-  heart(seconds){for(let at=.05;at<seconds;at+=.5){this.tone(74,38,.17,1.5,at);this.tone(66,34,.2,1.05,at+.16)}}
-  /** seconds: how long there is nothing to do yet but wait. */
-  duelStart(seconds){this.muffle(true);this.near(()=>this.heart(seconds))}
-  /** seconds: from now to the perfect moment. clicks: when the hand of the wheel passes a spoke. All of it stops with the press. */
-  duelWheel(seconds,clicks){
-    if(!this.on||!this.ctx)return
-    const turn=this.turn=this.ctx.createGain();turn.connect(this.master)
-    this.near(()=>{
-      const l=Math.min(.95,seconds);this.heart(seconds);this.hiss(l+.06,260,.34,seconds-l,{q:1.1,rise:l,to:3400});this.tone(150,620,l,.1,seconds-l,'triangle')
-      for(const at of clicks){this.hiss(.018,3100,.42,at,{q:2.2,rise:.001});this.tone(1250,900,.02,.12,at,'triangle')}
-    },turn)
+  /** It is in the gold: now. */
+  ding(){this.tone(988,988,.22,.5);this.tone(1976,1970,.3,.24,.005)}
+  /** The replay of a goal: 'on', 'hit' when its ball is struck, 'off'. */
+  again(what){
+    if(what==='hit'){this.tone(120,38,.3,.8);this.hiss(.05,900,.6,0,{rise:.002,to:300});this.hiss(.5,700,.3,.04,{rise:.12,to:2600})}
+    else{this.hiss(.34,380,.5,0,{rise:.09,to:2900});this.hiss(.2,3200,.16,.05,{rise:.05,to:900})}
   }
-  duelPress(grade){
-    if(this.turn){const t=this.ctx.currentTime;this.turn.gain.setTargetAtTime(0,t,.02);this.turn=null}
-    this.near(()=>{
-      if(grade==='perfect')for(const [f,a,at] of [[1318,.62,0],[1976,.5,.045],[2637,.24,.09]])this.tone(f,f*.997,.62,a,at)
-      else if(grade==='good'){this.tone(880,874,.3,.5);this.tone(1318,1310,.22,.2,.03)}
-      else{this.tone(233,150,.16,.8,0,'triangle');this.hiss(.04,700,.5,0,{rise:.001})}
+  /** A montage in slow motion. 1: it begins, time drops. 2: the best moment, two beats of a heart. 0: time comes rushing back. The world sounds dull and low meanwhile, but not this. */
+  slow(n){
+    if(n===this.slowed)return
+    this.slowed=n;this.drag=n?.62:1;if(!this.on||!this.ctx)return
+    const t=this.ctx.currentTime,f=this.lid.frequency;f.cancelScheduledValues(t);f.setTargetAtTime([2e4,850,480][n],t,n?.05:.13)
+    this.aside(()=>{
+      if(n===1){this.tone(158,30,.85,1.5);this.hiss(.8,2200,.55,0,{type:'lowpass',rise:.02,to:130})}
+      else if(n===2)for(const [d,g] of [[.1,1.5],[.34,1.15]]){this.tone(74,40,.2,g,d);this.tone(148,60,.09,g*.35,d)}
+      else{this.hiss(.4,300,.55,0,{rise:.32,to:5200});this.tone(104,46,.16,.8,.36)}
     })
   }
-  duelDone(won){
-    this.muffle(false)
-    this.near(()=>{
-      this.tone(104,34,.34,1.9);this.hiss(.07,420,1.1,0,{type:'lowpass',rise:.002})
-      if(won){for(const [at,deep] of [[.1,1],[.22,0],[.34,1]])this.dhol(at,deep,.6);if(!this.take('react',.6,{offset:.08,rise:.1,length:1.5,tail:.7}))this.voices(240,370,.8,1.1,.08)}
-      else{this.tone(294,247,.2,.36,.08,'triangle');this.tone(220,147,.42,.4,.26,'triangle')}
-    })
-  }
+  // Sounds that are not of this world: they do not get dull in slow motion.
+  aside(f){const was=this.out;this.out=this.master;try{f()}finally{this.out=was}}
+  /** One note for each star of a skill move, higher every time, just as its name comes up. */
+  stars(n){if(this.ctx)this.aside(()=>{for(let i=0;i<n;i++){const f=[784,880,988,1175,1568][i],at=.12+i*.08;this.tone(f,f,.2,.3,at,'triangle');this.tone(f*2,f*2,.12,.1,at)}})}
   // The pea inside is what makes a whistle shake.
   whistle(offset,length){
     if(!this.on||!this.ctx)return

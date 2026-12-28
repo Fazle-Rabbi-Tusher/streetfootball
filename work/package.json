@@ -5,7 +5,7 @@
   "roomServer": "wss://goli-football-rooms.onrender.com",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node verify.mjs",
+    "test": "node verify.mjs && node lag-test.mjs",
     "serve": "node server.mjs"
   },
   "dependencies": {

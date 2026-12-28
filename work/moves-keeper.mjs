@@ -1,4 +1,4 @@
-// How a goalkeeper moves: set, shuffle, dives, catches, blocks, throws and rolls, in play and in a duel.
+// How a goalkeeper moves: set, shuffle, dives, catches, blocks, throws and rolls.
 // MOVES are clips in the form of engine/doll/clips.mjs. choose() is asked once a frame, before the general moves:
 //   undefined   nothing to say, the next one is asked
 //   null        in charge, whatever plays goes on
@@ -8,6 +8,7 @@ import {P,DIM} from './engine/doll/skeleton.mjs'
 import {SIZE as S} from './engine/config.mjs'
 import {giveWay,offBody} from './moves-clear.mjs'
 import {clamp,smooth} from './engine/core/math.mjs'
+import {MOVES as SAVE_MOVES,SAVES} from './moves-saves.mjs'
 
 // All dives go to his left; the other side is the mirror. They run on the clock of p.dive: full stretch at STRETCH, on his feet at DIVE.
 const DIVE=1.3,BLOCK=.85,SET=.36,BEATEN=1.9,STRETCH=.4,TAKE=.3
@@ -20,32 +21,29 @@ const down=(t,y)=>[
   [1.1,{py:-.33,roll:.28,pitch:.34,sp:.36,sr:-.05,hr:0,hp:-.35,aLf:.45,aLo:.75,eL:.45,aRf:.7,aRo:.45,eR:.8,lLf:.35,kL:1.95,fL:.7,lRf:1.4,lRo:.18,kR:1.62,fR:0}],
   [DIVE,{...crouch,py:-.1,kL:.7,kR:.7,lLf:.42,lRf:.42}]]
 const UPRIGHT={py:-.1,pitch:.06,sp:.16,hp:-.1,lLf:.35,lRf:.3,kL:.6,kR:.55,lLo:.1,lRo:.1,roll:0,yaw:0,sy:0,px:0,pz:0}
-export const MOVES={
+export const MOVES={...SAVE_MOVES,
   // Both feet land at once as the shot is struck, weight forward, hands open.
   gkSet:{dur:SET,keys:[[0,{...crouch,py:-.1,kL:.75,kR:.75,lLf:.45,lRf:.45}],[.08,{...crouch,py:-.01,kL:.5,kR:.5,lLf:.4,lRf:.4,fL:.6,fR:.6,aLo:.8,aRo:.8}],[.17,{...crouch,py:-.24,kL:1.25,kR:1.25,lLf:.78,lRf:.78,lLo:.34,lRo:.34,sp:.42}],[SET,crouch]]},
-  // Waiting for the shot in a duel: up and down on his toes, fingers spread, and down lower and lower.
-  gkWait:{dur:4,keys:[[0,crouch],[.22,{py:-.13,kL:.9,kR:.9,lLf:.55,lRf:.55,fL:.35,fR:.35,aLo:.72,aRo:.72}],[.44,{py:-.2,kL:1.1,kR:1.1,lLf:.68,lRf:.68,fL:.1,fR:.1,aLo:.6,aRo:.6}],[.66,{py:-.14,kL:.92,kR:.92,lLf:.56,lRf:.56,fL:.35,fR:.35,aLo:.75,aRo:.75}],[.92,{py:-.22,kL:1.18,kR:1.18,lLf:.72,lRf:.72,fL:.1,fR:.1}],
-    [1.05,{py:-.05,kL:.62,kR:.62,lLf:.42,lRf:.42,fL:.7,fR:.7,aLo:.9,aRo:.9,sp:.24}],[1.24,{py:-.28,kL:1.38,kR:1.38,lLf:.86,lRf:.86,lLo:.36,lRo:.36,fL:.1,fR:.1,sp:.46,hp:-.45,aLf:.75,aRf:.75,aLo:.85,aRo:.85,eL:.7,eR:.7}],[1.5,{py:-.24,kL:1.25,kR:1.25,lLf:.8,lRf:.8}],[4,{py:-.24,kL:1.25,kR:1.25,lLf:.8,lRf:.8,lLo:.36,lRo:.36}]]},
-  gkHigh:{dur:DIVE+.05,hit:STRETCH,air:1,keys:[
+  gkHigh:{dur:DIVE+.05,hit:STRETCH,keys:[
     [0,crouch],[.09,{px:.06,py:-.27,roll:.34,sr:-.1,hr:-.12,pitch:.1,sp:.3,yaw:.12,aLf:.2,aRf:.5,aLo:.75,aRo:.4,eL:.6,eR:.9,lLf:.72,lLo:.42,kL:1.3,fL:.1,lRf:.2,lRo:.42,kR:.62,fR:.45}],
     [.21,{px:.02,py:-.03,roll:.72,sr:.1,hr:-.1,hp:-.2,pitch:0,sp:.1,yaw:.1,aLf:1.75,aRf:2,aLo:.35,aRo:.3,eL:.65,eR:.8,lLf:.02,lLo:.1,kL:.12,fL:.75,lRf:.95,lRo:.25,kR:1.35,fR:.4}],
     [.31,{py:.08,roll:1.02,sr:.18,aLf:2.55,aRf:2.65,aLo:.12,aRo:.28,eL:.2,eR:.3,lLf:-.12,kL:.2,lRf:.85,kR:1.3}],
     [STRETCH,{py:.1,roll:1.2,sr:.22,hr:-.5,hp:-.28,sp:-.08,aLf:2.85,aRf:2.8,aLo:.05,aRo:.3,eL:.02,eR:.05,lLf:-.16,lLo:.02,kL:.32,fL:.7,lRf:.5,lRo:.28,kR:1.05,fR:.6}],
     [.5,{py:-.08,roll:1.38,sr:.18,aLf:2.8,aRf:2.6,eL:.05,eR:.12,lLf:.05,kL:.6,lRf:.25,kR:.75}],...down(.61,.06)]},
-  gkMid:{dur:DIVE+.05,hit:STRETCH,air:1,keys:[
+  gkMid:{dur:DIVE+.05,hit:STRETCH,keys:[
     [0,crouch],[.09,{px:.06,py:-.29,roll:.42,sr:-.08,hr:-.14,pitch:.1,sp:.3,yaw:.12,aLf:.4,aRf:.6,aLo:.7,aRo:.35,eL:.5,eR:.8,lLf:.78,lLo:.42,kL:1.38,fL:.1,lRf:.15,lRo:.44,kR:.55,fR:.45}],
     [.21,{px:.02,py:-.2,roll:.95,sr:.06,hr:-.15,hp:-.2,pitch:0,sp:.12,yaw:.08,aLf:1.8,aRf:2,aLo:.25,aRo:.25,eL:.45,eR:.6,lLf:.1,lLo:.08,kL:.3,fL:.7,lRf:.85,lRo:.25,kR:1.2,fR:.4}],
     [.31,{py:-.17,roll:1.25,sr:.1,aLf:2.45,aRf:2.5,aLo:.08,aRo:.2,eL:.12,eR:.2,lLf:-.08,kL:.3,lRf:.7,kR:1.1}],
     [STRETCH,{py:-.2,roll:1.42,sr:.12,hr:-.55,hp:-.25,sp:-.05,aLf:2.75,aRf:2.7,aLo:.02,aRo:.2,eL:.02,eR:.05,lLf:-.1,lLo:0,kL:.4,fL:.7,lRf:.42,lRo:.26,kR:.9,fR:.6}],
     [.48,{py:-.36,roll:1.5,sr:.1,aLf:2.7,aRf:2.55,eL:.05,eR:.12,lLf:.1,kL:.65,lRf:.25,kR:.7}],...down(.56,.05)]},
-  gkLow:{dur:DIVE+.05,hit:STRETCH,air:1,keys:[
+  gkLow:{dur:DIVE+.05,hit:STRETCH,keys:[
     [0,crouch],[.09,{px:.05,py:-.36,roll:.4,sr:.1,hr:-.2,pitch:.2,sp:.4,yaw:.1,aLf:.6,aRf:.8,aLo:.75,aRo:.2,eL:.35,eR:.6,lLf:.95,lLo:.5,kL:1.75,fL:.2,lRf:.2,lRo:.5,kR:.5,fR:.4}],
     [.2,{px:.05,py:-.45,roll:1,sr:.12,hr:-.35,hp:-.2,pitch:.12,sp:.25,yaw:.05,aLf:1.6,aRf:1.7,aLo:.25,aRo:.15,eL:.25,eR:.35,lLf:.8,lLo:.15,kL:1.5,lRf:.3,lRo:.35,kR:.45,fR:.6}],
     [.3,{py:-.53,roll:1.4,sr:.04,sp:.1,aLf:2.2,aRf:2.25,aLo:.05,aRo:.15,eL:.1,eR:.15,lLf:.35,kL:1,lRf:.35,kR:.6}],
     [STRETCH,{py:-.56,roll:1.52,sr:-.02,hr:-.6,hp:-.2,sp:.05,aLf:2.6,aRf:2.55,aLo:.02,aRo:.18,eL:.02,eR:.06,lLf:.1,lLo:0,kL:.6,fL:.7,lRf:.45,lRo:.22,kR:.85,fR:.6}],
     [.52,{py:-.565,roll:1.52,aLf:2.5,aRf:2.4,lLf:.3,kL:.8,lRf:.3,kR:.7}],...down(.6,.02)]},
   // Straight at him: above the head off one foot, against the chest, and low with a knee down behind the ball.
-  gkTake:{dur:1.05,hit:TAKE,air:1,keys:[[0,crouch],[.12,{py:-.28,sp:.4,aLf:.2,aRf:.2,aLo:.5,aRo:.5,eL:.9,eR:.9,kL:1.35,kR:1.35,lLf:.85,lRf:.85}],[.21,{py:.02,pitch:0,sp:.02,hp:-.35,aLf:1.9,aRf:1.9,aLo:.25,aRo:.25,eL:.8,eR:.8,lLf:.1,kL:.2,fL:.7,lRf:.8,kR:1.2,lLo:.08,lRo:.08}],
+  gkTake:{dur:1.05,hit:TAKE,keys:[[0,crouch],[.12,{py:-.28,sp:.4,aLf:.2,aRf:.2,aLo:.5,aRo:.5,eL:.9,eR:.9,kL:1.35,kR:1.35,lLf:.85,lRf:.85}],[.21,{py:.02,pitch:0,sp:.02,hp:-.35,aLf:1.9,aRf:1.9,aLo:.25,aRo:.25,eL:.8,eR:.8,lLf:.1,kL:.2,fL:.7,lRf:.8,kR:1.2,lLo:.08,lRo:.08}],
     [TAKE,{py:.16,sp:-.1,hp:-.45,aLf:2.75,aRf:2.75,aLo:.1,aRo:.1,eL:.12,eR:.12,lLf:-.08,kL:.25,fL:.7,lRf:1,kR:1.45,fR:.3}],[.42,{py:.06,aLf:2.3,aRf:2.3,eL:.7,eR:.7,sp:0,hp:-.2,lRf:.6,kR:1}],[.58,{py:-.2,sp:.4,hp:0,aLf:1,aRf:1,eL:1.6,eR:1.6,aLo:.15,aRo:.15,lLf:.7,kL:1.1,fL:0,lRf:.65,kR:1.1,fR:0,lLo:.18,lRo:.18}],[.8,{py:-.09,sp:.26,aLf:.75,aRf:.75,eL:1.65,eR:1.65,kL:.6,kR:.6,lLf:.36,lRf:.36}],[1.05,{...UPRIGHT,aLf:.7,aRf:.7,eL:1.6,eR:1.6}]]},
   gkChest:{dur:1,hit:TAKE,keys:[[0,crouch],[.16,{py:-.15,sp:.25,aLf:1.05,aRf:1.05,aLo:.3,aRo:.3,eL:.5,eR:.5}],[TAKE,{py:-.13,pitch:.06,sp:.22,hp:-.1,aLf:1.25,aRf:1.25,aLo:.05,aRo:.05,eL:.55,eR:.55}],[.4,{py:-.22,pz:-.1,pitch:-.04,sp:.5,hp:.25,aLf:.85,aRf:.85,aLo:.1,aRo:.1,eL:1.6,eR:1.6,aLt:.45,aRt:.45,kL:1.15,kR:1.15,lLf:.72,lRf:.72}],[.58,{py:-.16,pz:-.06,sp:.45,hp:.1}],[1,{...UPRIGHT,aLf:.7,aRf:.7,eL:1.6,eR:1.6,aLt:.4,aRt:.4}]]},
   gkScoop:{dur:1.1,hit:TAKE,keys:[[0,crouch],[.15,{py:-.3,pitch:.3,sp:.5,hp:-.5,aLf:.9,aRf:.9,aLo:.2,aRo:.2,eL:.2,eR:.2,lLf:1.1,kL:1.6,lRf:.45,lRo:.3,lRt:.4,kR:1.6}],[TAKE,{py:-.42,pz:-.12,pitch:.2,sp:.48,hp:-.4,aLf:.95,aRf:.95,aLo:.02,aRo:.02,eL:.1,eR:.1,lLf:1.5,lLo:.22,kL:1.8,lRf:.55,lRo:.28,lRt:.5,kR:2.05,fR:.7}],[TAKE+.1,{py:-.2,pitch:0,sp:.12,hp:-.1,kL:1.3,lLf:.95,kR:1.35,lRf:.3,fR:.4,aLf:.9,aRf:.9,eL:1.4,eR:1.4,aLt:.4,aRt:.4}],[.6,{py:-.13,pitch:.02,sp:.1,hp:-.15,kL:.85,lLf:.5,kR:1,eL:1.6,eR:1.6,aLf:.85,aRf:.85}],[1.1,{...UPRIGHT,aLf:.7,aRf:.7,eL:1.6,eR:1.6,lRt:0,fR:0}]]},
@@ -64,7 +62,9 @@ export const MOVES={
   gkFloored:{dur:BEATEN,keys:[[0,{py:-.565,roll:1.5,sr:0,hr:-.25,sp:.15,pitch:.08,aLf:2.3,aRf:1.9,aLo:.1,aRo:.1,eL:.4,eR:.6,lLf:.6,kL:1.1,lRf:.4,lRo:.1,kR:.9,fL:.5,fR:.5}],[.45,{py:-.56,roll:1.2,pitch:.35,sp:.25,sr:-.35,sy:.3,hr:-.4,hy:.5,aLf:.8,aLo:1.15,eL:1.1,aRf:.9,aRo:.2,eR:.7,lLf:.8,kL:1.5,lRf:.9,kR:1.3}],[.8,{sy:.45,hy:.9,aRf:1.5,eR:1.2}],[.92,{aRf:1,eR:.3,hy:.3,hp:.3}],[1.2,{py:-.5,roll:1,hp:.3}],[1.5,{py:-.33,roll:.25,pitch:.34,sp:.4,sr:0,sy:0,hr:0,hy:0,hp:.1,aLf:.5,aLo:.7,eL:.45,aRf:1,aRo:.4,eR:.8,lLf:.35,kL:1.95,fL:.7,lRf:1.4,lRo:.18,kR:1.62,fR:0}],[BEATEN,{...UPRIGHT,py:-.06,aLf:.1,aRf:.1,aLo:.2,aRo:.2,eL:.3,eR:.3,sp:.3,hp:.3,fL:0,fR:0}]]}
 }
 
-const DOWNED=new Set(['gkHigh','gkMid','gkLow'])
+// One hand is enough, and it is the upper one: it reaches higher, and nothing hides his face. The lower arm looks for the ground already.
+for(const h of ['High','Mid'])MOVES['gkTip'+h]={...MOVES['gk'+h],keys:MOVES['gk'+h].keys.map(([t,k])=>t>.15&&t<.55?[t,{...k,aLf:1.15,aLo:.35,eL:.55}]:[t,k])}
+const DOWNED=new Set(['gkHigh','gkMid','gkLow','gkTipHigh','gkTipMid','gkKick','gkSplit','gkScorpion'])
 const byHeight=y=>y>1.08?'gkHigh':y>.55?'gkMid':'gkLow',standing=y=>y>1.3?'gkTake':y>.52?'gkChest':'gkScoop'
 const vec={x:0,y:0,z:0}
 const move=(rig,x,y,z)=>{for(let i=0;i<45;i+=3){rig.p[i]+=x;rig.p[i+1]+=y;rig.p[i+2]+=z}}
@@ -72,11 +72,13 @@ const move=(rig,x,y,z)=>{for(let i=0;i<45;i+=3){rig.p[i]+=x;rig.p[i+1]+=y;rig.p[
 // way: the direction from his shoulders to the ball at full stretch; the body is moved until it fits. Without way the hands take the ball from both sides, in front of him.
 // Knees and elbows of somebody who lies or gets up press on the ground, not into it.
 const floor=rig=>{let y=.05;for(const i of [P.shL,P.shR,P.faL,P.faR])y=Math.min(y,rig.p[i*3+1]);if(y<.05)move(rig,0,.05-y,0)}
-function reach(rig,m,yaw,x,y,z,w,short=0,far=0,way=null){
+// only: one arm alone, stretched out straight from its shoulder.
+function reach(rig,m,yaw,x,y,z,w,short=0,far=0,way=null,only=0){
   const p=rig.p,off=(way?.137/S+.1:.05)+short
   let cx=(p[P.uaL*3]+p[P.uaR*3])/2,cy=(p[P.uaL*3+1]+p[P.uaR*3+1])/2,cz=(p[P.uaL*3+2]+p[P.uaR*3+2])/2
+  if(only){cx=p[only*3];cy=p[only*3+1];cz=p[only*3+2]}
   if(way){
-    const l=(DIM.uarm+DIM.farm)*.94+off;let ex=x-way[0]*l-cx,ey=y-way[1]*l-cy,ez=z-way[2]*l-cz;const e=Math.hypot(ex,ey,ez),k=w*Math.min(1,far/(e||1));ex*=k;ey*=k;ez*=k
+    const l=(DIM.uarm+DIM.farm)*(only?.985:.94)+off;let ex=x-way[0]*l-cx,ey=y-way[1]*l-cy,ez=z-way[2]*l-cz;const e=Math.hypot(ex,ey,ez),k=w*Math.min(1,far/(e||1));ex*=k;ey*=k;ez*=k
     // The hips stay off the ground.
     ey=Math.max(ey,Math.min(0,.125-p[1]));move(rig,ex,ey,ez);cx+=ex;cy+=ey;cz+=ez
   }
@@ -87,9 +89,10 @@ function reach(rig,m,yaw,x,y,z,w,short=0,far=0,way=null){
   // On his feet the elbows point out and down, lying they are tucked in towards the hips, in a dive they stay out beside the head.
   const lie=way?1:1-smooth(.35,.6,cy),hx=way?0:(p[0]-cx)*3,hy=way?.1:(p[1]-cy)*3+.3,hz=way?0:(p[2]-cz)*3
   for(const [u,s] of [[P.uaL,1],[P.uaR,-1]]){
+    if(only&&u!==only)continue
     const out=way?s/n:0,bx=hx+ax*out,by=hy+ay*out,bz=hz+az*out
     // The place of each hand on the ball glides from one grip to the next.
-    const e=r*s,i=s>0?0:3,g=m.grip||=[0,0,0,0,0,0],k=m.gripped>0?.22:1;g[i]+=(ax*e-dx*off-g[i])*k;g[i+1]+=(ay*e-dy*off-g[i+1])*k;g[i+2]+=(az*e-dz*off-g[i+2])*k
+    const e=only?0:r*s,i=s>0?0:3,g=m.grip||=[0,0,0,0,0,0],k=m.gripped>0?.22:1;g[i]+=(ax*e-dx*off-g[i])*k;g[i+1]+=(ay*e-dy*off-g[i+1])*k;g[i+2]+=(az*e-dz*off-g[i+2])*k
     // The elbows do not swing round at once either.
     const o=m.elbow||=[0,0,0,0,0,0],c=k<1?.16:1
     o[i]+=((ax*s/n-fx*.4)*(1-lie*.8)+bx*lie-o[i])*c;o[i+1]+=(-.5*(1-lie)+by*lie-o[i+1])*c;o[i+2]+=((az*s/n-fz*.4)*(1-lie*.8)+bz*lie-o[i+2])*c
@@ -97,7 +100,21 @@ function reach(rig,m,yaw,x,y,z,w,short=0,far=0,way=null){
     rig.ik(u,x+g[i],Math.max(.05,y+g[i+1]),z+g[i+2],o[i],o[i+1],o[i+2],w,-1)
   }
 }
-const WAY={gkHigh:[.3,.62,.72],gkMid:[.55,.25,.8],gkLow:[.62,.05,.78]}
+// The sole of one foot against the ball, the leg stretched out to it: the body comes along as far as it has to.
+function sole(rig,m,p,x,y,z,w,short){
+  const i=m.mirror?P.thR:P.thL,h=i*3,q=rig.p,near=.137/S+.06+short;let dx=x-q[h],dy=y-q[h+1],dz=z-q[h+2];const d=Math.hypot(dx,dy,dz)||1;dx/=d;dy/=d;dz/=d
+  const e=clamp(d-near-(DIM.thigh+DIM.shin)*.97,-.4,.4)*w;move(rig,dx*e,Math.max(dy*e,Math.min(0,.14-q[1])),dz*e)
+  rig.ik(i,x-dx*near,Math.max(.05,y-dy*near),z-dz*near,p.dir*.9,.45,0,w)
+  // The toes point up, or as nearly up as the leg lets them.
+  const l=Math.hypot(dx*dy,1-dy*dy,dz*dy)||1;rig.face(i+2,-dx*dy/l,(1-dy*dy)/l,-dz*dy/l,-dx,-dy,-dz,w)
+}
+// Both heels come up over his back and under the ball.
+function heels(rig,m,p,x,y,z,w,short){
+  const q=rig.p,L=P.ftL*3,R=P.ftR*3,c=.7071,near=.137/S+.065,tx=x-p.dir*c*near,ty=y-c*near-short,far=v=>clamp(v,-.45,.45)*w
+  move(rig,far(tx-(q[L]+q[R])/2),Math.max(far(ty-(q[L+1]+q[R+1])/2),Math.min(0,.3-q[1])),far(z-(q[L+2]+q[R+2])/2))
+  for(const [i,s] of [[P.thL,1],[P.thR,-1]]){rig.ik(i,tx,ty,z-s*p.dir*.075,-p.dir,.25,0,w);rig.face(i+2,-p.dir*c,c,0,-p.dir*c,-c,0,w)}
+}
+const WAY={gkHigh:[.3,.62,.72],gkMid:[.55,.25,.8],gkLow:[.62,.05,.78],gkTipHigh:[.2,.66,.72],gkTipMid:[.35,.5,.79],gkPunch:[.72,.69,0]}
 // The same with the side and the goal of this keeper put in.
 const to=[0,0,0],wayTo=(clip,p,z)=>{const w=WAY[clip];if(!w)return null;to[0]=w[0]*p.dir;to[1]=w[1];to[2]=w[2]*(Math.sign(z-p.z)||1);return to}
 // Small steps that never cross: the feet stay under the hips and shuffle, whichever way he goes. When something else begins they are let go within a tenth of a second.
@@ -117,7 +134,6 @@ function coming(game,p){
   const b=game.b,x=p.x+p.dir*.2,t=(x-b.x)/(b.vx||1e-6);if(!b.shot||b.vx*p.dir>-1.5||t<0||t>1.2||b.last?.team===p.team)return null
   vec.x=x;vec.y=Math.max(.137,b.y+b.vy*t-4.905*t*t);vec.z=b.z+b.vz*t;vec.t=t;return vec
 }
-const yell={gkHigh:'effort',gkMid:'effort',gkLow:'effort'}
 
 // What he does standing. When he goes somewhere meanwhile, his legs walk.
 const UP=new Set(['gkSet','gkTake','gkChest','gkScoop','gkHold','gkBowl','gkSling'])
@@ -130,29 +146,13 @@ export function choose(game,p,began,actor){
   return o
 }
 function decide(game,p,began,actor,m){
-  const u=game.duel,b=game.b,T=DIVE-p.dive;m.gripped--
-  if(u&&u.kind==='shot'&&p.i===u.d){const o=scene(game,p,actor,m,u);if(o!==undefined)return o}
-  else if(m.id!==undefined){
-    // The scene is over in the middle of a dive or a catch: from here the clip runs so that it ends together with the dive of the match.
-    const a=actor.anim.act;if(m.id!==u?.id&&!m.lost)m.k0=0;m.tail=m.on&&a&&a.name===m.clip?{t:a.t,span:p.dive,end:a.c.dur-.05}:null;m.id=undefined
-  }
-  if(p.cel){m.tail=null;return undefined}
-  if(m.tail){
-    const q=m.tail
-    if(actor.anim.playing!==m.clip||began('kick')||began('dive')||began('block')||q.span&&!p.dive)m.tail=null
-    else if(p.beaten&&m.lost)return floored(game,p,m,actor)
-    else return {still:true,mood:m.mood,hands:null,fix:rig=>{if(p.hands)carry(rig,game,p,m)},...(q.span?{clip:m.clip,mirror:m.mirror,scrub:q.t+(q.end-q.t)*(1-p.dive/q.span)}:{})}
-  }
+  const b=game.b,T=DIVE-p.dive;m.gripped--
+  if(p.cel)return undefined
   if(p.beaten)return floored(game,p,m,actor)
-  if(p.dive){
-    if(began('dive')||m.on!=='dive'){m.on='dive';m.clip=byHeight(p.diveY);m.mirror=(p.diveZ||1)*p.dir>0;m.w=0;m.saved=0}
-    // Until the ball is there the hands follow the place where it will be; then they stay with it, or close on nothing.
-    const at=coming(game,p);if(at&&T<.6){m.x=at.x;m.y=at.y;m.z=at.z;m.w=1-smooth(.02,.24,at.t);m.gone=T}
-    const w=p.hands?0:m.w*(1-smooth(0,.16,T-(m.gone||0))),lost=b.beat===p
-    return {clip:m.clip,mirror:m.mirror,scrub:T,blend:.07,still:true,mood:p.hands?'proud':T<.6?'effort':lost?'sad':'focus',
-      fix:rig=>{floor(rig);if(w>.01)reach(rig,m,p.angle,m.x/S,m.y/S,m.z/S,w,lost?.07:0,.4,wayTo(m.clip,p,m.z));if(!p.hands)offBody(rig,null,m.kept||=new Float64Array(6));if(p.hands)carry(rig,game,p,m)},hands:null}
-  }
-  if(m.on==='dive')m.on=''
+  // The next goal finds him on his feet again.
+  if(m.on==='beaten')m.on=''
+  if(p.dive||p.block&&p.save===86)return save(game,p,actor,m,began)
+  if(m.on==='dive'||m.on==='punch')m.on=''
   if(p.block){
     if(began('block')){m.on='block';m.mirror=(p.diveZ||1)*p.dir>0;m.gap=9}
     // Foot or hand goes a part of the way to the ball, coming and leaving softly.
@@ -212,36 +212,41 @@ function carry(rig,game,p,m){
   }
   reach(rig,m,p.angle,at.x,at.y,at.z,1);offBody(rig,null,m.kept||=new Float64Array(6))
 }
+// ---- A save. He has made up his mind what to do for it (p.save, see moves-saves.mjs), and his pose is set so that it meets the ball when that gets there.
+// Which second of the clip it is, T seconds after he began. all: how long the match has him in it.
+function time(p,m,T,all){
+  const c=MOVES[m.clip],hit=c.hit,k=clamp(T/m.need);return T<m.need?hit*(1-Math.pow(1-k,1.35)):hit+(T-m.need)*(c.dur-.03-hit)/(all-m.need)
+}
+function save(game,p,actor,m,began){
+  const b=game.b,dive=p.dive>0,all=dive?DIVE:BLOCK,T=all-(dive?p.dive:p.block),on=dive?'dive':'punch',how=SAVES.get(p.save),by=how?.by||'hands',at=coming(game,p)
+  if(began(dive?'dive':'block')||m.on!==on){
+    m.on=on;m.clip=typeof how?.clip==='function'?how.clip(p.diveY):how?.clip||byHeight(p.diveY);m.mirror=(p.diveZ||1)*p.dir>0;m.w=0;m.gone=0;m.kept=null;m.need=clamp(T+(at?at.t:.3),.12,.5)
+  }
+  // Until the ball is there the hands follow the place where it will be; then they stay with it, or close on nothing.
+  if(at&&T<.6){m.x=at.x;m.y=at.y;m.z=at.z;m.w=1-smooth(.02,.24,at.t);m.gone=T}
+  const w=p.hands?0:m.w*(1-smooth(0,.16,T-m.gone)),lost=b.beat===p,short=lost?.07:0
+  return {clip:m.clip,mirror:m.mirror,scrub:time(p,m,T,all),blend:.07,still:true,mood:p.hands?'proud':T<.6?'effort':lost?'sad':'focus',hands:null,fix:rig=>{
+    if(dive)floor(rig)
+    if(w>.01){
+      const x=m.x/S,y=m.y/S,z=m.z/S;if(by==='foot')sole(rig,m,p,x,y,z,w,short);else if(by==='heels')heels(rig,m,p,x,y,z,w,short)
+      else reach(rig,m,p.angle,x,y,z,w,short,.4,wayTo(m.clip,p,m.z),by==='hand'?m.mirror?P.uaL:P.uaR:0)
+    }
+    if(p.hands)carry(rig,game,p,m);else if(dive)offBody(rig,null,m.kept||=new Float64Array(6))
+  }}
+}
 const at={x:0,y:0,z:0}
 function floored(game,p,m,actor){
-  const t=BEATEN-p.beaten,lying=DOWNED.has(actor.anim.playing)||m.fell
-  if(m.on!=='beaten'){m.on='beaten';m.fell=lying&&(p.dive||m.tail)?1:0;m.air=m.fell&&!m.tail;m.t0=t;m.clip=m.fell?'':'gkBeaten';m.tail=null}
-  if(m.air&&p.dive>DIVE-.7){m.t0=t;return {clip:actor.anim.playing,mirror:m.mirror,scrub:DIVE-p.dive,still:true,mood:'sad'}}
-  const k0=m.fell?0:m.k0||0,k=k0+clamp((t-m.t0)/Math.max(.3,BEATEN-m.t0))*(BEATEN-k0);m.lost=0
-  return {clip:m.fell?'gkFloored':'gkBeaten',mirror:m.fell?m.mirror:false,scrub:k,blend:.14,still:k<1.5,mood:k<.5?'ouch':'sad'}
-}
-
-// ---- The duel: he waits, reads it, pushes off and is stretched out full length on the beat.
-const PUSH=.62,RISE=.5
-function scene(game,p,actor,m,u){
-  const beat=u.beat[1],left=beat-u.t
-  if(m.id!==u.id){m.id=u.id;m.on='';m.tail=null;m.lost=0;m.k0=0;m.lean=0;m.mood='focus'}
-  if(!u.at||left>(u.hand?PUSH:RISE)&&u.done<0)return {clip:'gkWait',scrub:Math.max(0,u.t),blend:.2,ready:0,still:true,mood:u.t>u.beat[0]?'focus':u.t%1<.5?'focus':'calm'}
-  if(!m.on){m.on='scene';m.clip=u.hand?byHeight(u.at.y):standing(u.at.y);m.mirror=u.hand?u.hand>0:(u.at.z-p.z)*p.dir>0}
-  m.x=u.at.x;m.y=u.at.y;m.z=u.at.z
-  const dive=!!u.hand,hit=dive?STRETCH:TAKE,L=Math.max(.6,u.end-u.done),e=u.done<0?0:u.t-u.done,back=u.done<0?0:e*.22+(e>.12?(e-.12)*.32:0)
-  // Nearly there well before the ball is: he hangs in the air and it comes to him.
-  const run=dive?PUSH:RISE,t=left>0?hit*(1-Math.pow(Math.max(0,left-.06)/(run-.06),1.5)):hit+back
-  // Who presses better is known a moment before the ball is there: the hands arrive, or stay a few centimetres short.
-  const e0=u.err[0]===null?9:Math.abs(u.err[0]),e1=u.err[1]===null?9:Math.abs(u.err[1]),lost=u.done<0?e1>=e0:!u.win
-  m.short=(m.short||0)+((lost?.13:0)-(m.short||0))*.2;m.lost=u.done>=0&&!u.win?1:0
-  const w=smooth(.42,.1,left)*(u.done<0?1:1-smooth(.06,.3,e)),held=!!p.hands
-  m.mood=u.done<0?left<.35?'effort':'focus':u.win?u.out==='hold'?'proud':'shout':e<.35?'shout':'sad'
-  // He shifts his weight behind a ball he takes. One that gets through goes past him, not through him: he is on the wrong foot and reaches back for it.
-  const off=m.z-p.z,aim=dive?0:lost?-Math.sign(off||1)*.26:clamp(off*.75,-.34,.34);m.lean=(m.lean||0)+(aim*smooth(.42,.08,left)/S-(m.lean||0))*.12;const lean=m.lean
-  const past=!dive&&u.done>=0&&!u.win&&e>.14
-  // Beaten on his feet: the arms sink and his knees give way, the rest follows after the scene.
-  if(past)m.k0=(e-.14)*.6
-  return {clip:past?'gkBeaten':m.clip,mirror:m.mirror,scrub:past?m.k0:t,blend:past?.22:.12,still:true,mood:m.mood,hands:null,look:u.done>=0&&!u.win&&e>.2?{x:-p.dir*21/S,y:.3,z:m.z/S}:undefined,
-    fix:rig=>{if(lean)move(rig,0,0,lean);if(w>.01)reach(rig,m,p.angle,m.x/S,m.y/S,m.z/S,w,m.short,.45,wayTo(m.clip,p,m.z));if(dive&&!held)offBody(rig,null,m.kept||=new Float64Array(6));if(held)carry(rig,game,p,m);if(dive)floor(rig)}}
+  const t=BEATEN-p.beaten,lying=DOWNED.has(actor.anim.playing)
+  if(m.on!=='beaten'){
+    m.on='beaten';m.fell=lying&&p.dive?1:0;m.air=m.fell;m.t0=t;m.soft=0
+    // He stays the way he fell: after a kick at the ball his head is on the other side than after a dive. Out of the splits, or from his
+    // belly, he only gets up on his knees.
+    m.k0=0;m.clip=m.fell?actor.anim.playing:'gkBeaten'
+  }
+  if(m.air&&p.dive>DIVE-.7){m.t0=t;return {clip:m.clip,mirror:m.mirror,scrub:time(p,m,DIVE-p.dive,DIVE),still:true,mood:'sad'}}
+  if(m.air){
+    m.air=0;const q=actor.rig.p,h=P.head*3,side=(q[h+2]-q[2])*p.dir;if(Math.abs(side)<.2){m.fell=0;m.k0=.75;m.soft=.2}else m.mirror=side>0
+  }
+  const k0=m.fell?0:m.k0||0,k=k0+clamp((t-m.t0)/Math.max(.3,BEATEN-m.t0))*(BEATEN-k0)
+  return {clip:m.fell?'gkFloored':'gkBeaten',mirror:m.fell?m.mirror:false,scrub:k,blend:.14+m.soft,still:k<1.5,mood:k<.5?'ouch':'sad'}
 }

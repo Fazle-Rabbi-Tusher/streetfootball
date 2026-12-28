@@ -64,27 +64,28 @@ html{background:#081e1b}
  <button id="pause" class="round" hidden title="Pause (Esc)" aria-label="Pause">@pause</button>
 </header>
 <div id="hud" hidden>
+ <div id="bands"></div>
  <div id="score"><span class="green">Shobuj</span><b id="our">0</b><time id="clock">3:00</time><b id="their">0</b><span class="red">Lal</span></div>
  <div id="marker"><span id="name"></span><div class="meter"><div id="energy"></div></div><div class="tip"></div></div>
- <div id="power" hidden><div></div><i></i><b id="powerWord"></b></div>
  <div id="chance" hidden><kbd id="chanceKey"></kbd><span id="chanceWord"></span></div>
- <div id="perfect" hidden></div>
+ <div id="pop" hidden></div>
  <div id="shout" hidden></div>
+ <div id="feat" hidden><b></b><i></i></div>
  <div id="ping" hidden></div>
- <div id="airHint" hidden></div>
  <div id="keeperHint" hidden></div>
  <div id="announce" hidden></div>
  <div id="snap" hidden></div>
  <div id="celebrate" role="group" aria-label="Celebrate" hidden></div>
+ <div id="coach" hidden></div>
  <div id="prompt" hidden>Attack right @arrow</div>
- <div id="help"><span>Move <kbd>↑ ← ↓ →</kbd></span> <span><kbd>Shift</kbd> Sprint</span><span><kbd>A</kbd> <span id="passLabel">Pass</span></span><span><kbd>S</kbd> <span id="kickLabel">Shoot</span></span><span id="slideHint" hidden><kbd id="slideKey">F</kbd> <span id="slideLabel">Slide tackle</span></span><span id="feintHint"><kbd>D</kbd> <span id="skillLabel">Feint</span></span><span id="lobHint"><kbd>Q</kbd> <span id="lobLabel">Lob</span></span><span id="flickHint"><kbd>W</kbd> Flick</span><span id="rollHint"><kbd>E</kbd> Roll</span></div>
+ <div id="help"><span>Move <kbd>↑ ← ↓ →</kbd></span> <span><kbd>Space</kbd> Dash</span><span><kbd>A</kbd> <span id="passLabel">Pass</span></span><span><kbd>S</kbd> <span id="kickLabel">Shoot</span></span><span id="skillHint"><kbd>D</kbd> <span id="skillLabel">Skill</span></span><span id="lobHint"><kbd>Q</kbd> <span id="lobLabel">Lob</span></span><span id="throughHint"><kbd>W</kbd> Through</span></div>
+ <canvas id="over" hidden></canvas>
  <div id="mobile">
   <div id="zone"></div>
   <div id="stick"><div></div></div>
-  <button data-key="sprint">Run</button><button data-key="skill">Feint</button><button data-key="flick">Flick</button><button data-key="roll">Roll</button>
-  <button data-key="lob">Lob</button><button data-key="pass">Pass</button><button data-key="shoot">Shoot</button>
+  <button data-key="dash">Dash</button><button data-key="skill">Skill</button>
+  <button data-key="through">Through</button><button data-key="lob">Lob</button><button data-key="pass">Pass</button><button data-key="shoot">Shoot</button>
  </div>
- <canvas id="duel" hidden></canvas>
 </div>
 <div id="overlay" hidden><section id="dialog" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
 <!--INSTALL_BODY-->

@@ -15,12 +15,12 @@ const sit={...stand,py:-.56,pitch:-.12,sp:.5,hp:.35,...both(1.15,.22,.75),...leg
 const kneel={...stand,py:-.42,pitch:.05,sp:.55,hp:.45,...both(.95,.18,.3),lLf:.5,lRf:.35,kL:2.05,kR:2.05,fL:.75,fR:.75,lLo:.15,lRo:.15,lLt:0,lRt:0}
 export const MOVES={
   // Team-mates: jumping with both arms up, one fist after the other, and clapping above the head.
-  partyJump:{dur:.72,loop:1,air:1,keys:[[0,{...stand,...both(1.6,.6,.8),py:-.2,sp:.24,hp:-.2,...legs(.68,1.15)}],[.14,{py:-.02,sp:0,...up,...legs(.1,.2,.7)}],[.3,{py:.21,sp:-.1,hp:-.3,...both(2.9,.4,.1),lLf:.1,lRf:-.1,kL:.9,kR:.6}],[.46,{py:.05,...both(2.8,.45,.2),...legs(.1,.2,.5)}],[.58,{py:-.15,sp:.16,...both(2.2,.6,.5),...legs(.55,.95)}],[.72,{py:-.2,sp:.24,hp:-.2,...both(1.6,.6,.8),...legs(.68,1.15)}]]},
+  partyJump:{dur:.72,loop:1,keys:[[0,{...stand,...both(1.6,.6,.8),py:-.2,sp:.24,hp:-.2,...legs(.68,1.15)}],[.14,{py:-.02,sp:0,...up,...legs(.1,.2,.7)}],[.3,{py:.21,sp:-.1,hp:-.3,...both(2.9,.4,.1),lLf:.1,lRf:-.1,kL:.9,kR:.6}],[.46,{py:.05,...both(2.8,.45,.2),...legs(.1,.2,.5)}],[.58,{py:-.15,sp:.16,...both(2.2,.6,.5),...legs(.55,.95)}],[.72,{py:-.2,sp:.24,hp:-.2,...both(1.6,.6,.8),...legs(.68,1.15)}]]},
   partyFist:{dur:1.1,loop:1,keys:[[0,{...stand,aRf:1,aRo:.3,eR:2.1,aLf:.5,aLo:.5,eL:1.4,sy:-.3,py:-.14,...legs(.46,.8)}],[.13,{py:-.02,sp:-.06,sy:.25,aRf:2.8,aRo:.15,eR:.15,hp:-.25,...legs(.2,.3,.25)}],[.3,{aRf:2.65,eR:.3}],[.42,{aRf:1,eR:2,sy:-.2,py:-.12,...legs(.4,.7)}],[.55,{py:-.14,sy:.3,sp:.1,aLf:1,aLo:.3,eL:2.1,aRf:.5,aRo:.5,eR:1.4,...legs(.46,.8)}],[.68,{py:-.02,sp:-.06,sy:-.25,aLf:2.8,aLo:.15,eL:.15,...legs(.2,.3,.25)}],[.85,{aLf:2.65,eL:.3}],[.97,{aLf:1,eL:2,sy:.1,py:-.12,...legs(.4,.7)}],[1.1,{aRf:1,aRo:.3,eR:2.1,aLf:.5,aLo:.5,eL:1.4,sy:-.3,sp:.08,py:-.14,...legs(.46,.8)}]]},
   partyClap:{dur:.44,loop:1,keys:[[0,{...stand,...both(2.45,.75,.6),py:-.05,sp:-.04,hp:-.25}],[.12,{...both(2.5,.12,.5),py:-.12,sp:.05,...legs(.38,.66)}],[.2,{...both(2.5,.2,.5)}],[.44,{...both(2.45,.75,.6),py:-.05,sp:-.04,...legs(.16,.34)}]]},
   // On the way to him, arms in the air; the legs run by themselves. Then hopping at his side, a hand on his shoulder.
   partyRun:{dur:.84,loop:1,keys:[[0,{sp:-.02,hp:-.12,sr:.08,aLf:2.75,aLo:.5,eL:.25,aRf:2.45,aRo:.7,eR:.75}],[.42,{sr:-.08,aLf:2.45,aLo:.7,eL:.75,aRf:2.75,aRo:.5,eR:.25}],[.84,{sr:.08,aLf:2.75,aLo:.5,eL:.25,aRf:2.45,aRo:.7,eR:.75}]]},
-  partyHug:{dur:.64,loop:1,air:1,keys:[[0,{...stand,...both(1.5,.4,.5),py:-.15,sp:.16,...legs(.5,.9)}],[.16,{py:-.01,sp:.04,...legs(.1,.2,.6)}],[.3,{py:.12,...legs(.2,.6,.6)}],[.46,{py:-.02,sp:.08,...legs(.12,.25,.4)}],[.64,{py:-.15,sp:.16,...legs(.5,.9)}]]},
+  partyHug:{dur:.64,loop:1,keys:[[0,{...stand,...both(1.5,.4,.5),py:-.15,sp:.16,...legs(.5,.9)}],[.16,{py:-.01,sp:.04,...legs(.1,.2,.6)}],[.3,{py:.12,...legs(.2,.6,.6)}],[.46,{py:-.02,sp:.08,...legs(.12,.25,.4)}],[.64,{py:-.15,sp:.16,...legs(.5,.9)}]]},
   // Under somebody who pulls a rickshaw or hangs on behind: only the back is bent, his arms are placed by moves-joy.mjs.
   partyRide:{dur:1.6,loop:1,keys:[[0,{sp:.34,hp:-.26,hy:.2,sr:.05,...both(.9,.2,.8)}],[.8,{hy:-.2,sr:-.05}],[1.6,{hy:.2,sr:.05}]]},
   // The beaten side trudges off, the legs by themselves; its goalkeeper stays sitting on the ground or on his knees until it goes on.
@@ -74,7 +74,7 @@ function others(game,p,began,actor){
   const seen=goal(game),since=seen.t
   const m=actor.party||={clip:'',yaw:0}
   const over=game.phase==='end',side=over?Math.sign(game.points[0]-game.points[1])*(p.team?-1:1):game.phase==='goal'?p.team===game.goalTeam?1:-1:0
-  // A dive, a fall and the end of a duel are finished first. Nobody takes notice at the same moment.
+  // A dive, a fall and the end of a street move are finished first. Nobody takes notice at the same moment.
   // The beaten goalkeeper does not get up again before it goes on.
   if(side<0&&!over&&p.gk){
     const a=actor.anim,down=m.clip==='partySit'||m.clip==='partyKneel',from=a.playing==='gkFloored'?'partySit':a.playing==='gkBeaten'?'partyKneel':''
@@ -82,7 +82,7 @@ function others(game,p,began,actor){
     if(down&&game.delay<.75){m.clip='partyUp';m.turn=turn(p.angle,m.face);return {clip:'partyUp',blend:.6,still:true,mood:'sad',yaw:m.turn}}
     if(down||m.clip==='partyUp')return {still:true,mood:'sad',look:null,yaw:m.clip==='partyUp'?m.turn*=.93:turn(p.angle,m.face)}
   }
-  const busy=!side||p.beaten||p.dive||p.stun||p.slide||p.bike||p.hands||game.duel&&(p.i===game.duel.a||p.i===game.duel.d)||actor.duel||(over?1:since)<.22+(p.i*5%7)*.07
+  const busy=!side||p.beaten||p.dive||p.stun||p.slide||p.bike||p.hands||game.trick&&(p.i===game.trick.a||p.i===game.trick.d)||actor.live||(over?1:since)<.22+(p.i*5%7)*.07
   if(busy){
     if(m.clip){if(actor.anim.playing===m.clip)actor.anim.stop();m.clip='';m.yaw=0}
     return undefined

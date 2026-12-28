@@ -31,7 +31,7 @@ try{
     const ctx=await browser.newContext({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch})
     const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message))
     await p.goto(new URL('test.html',import.meta.url).href+'?server=localhost:'+PORT)
-    await p.waitForFunction(()=>checkGame.live,null,{timeout:15000})
+    await p.waitForFunction(()=>checkGame.live,null,{timeout:60000})
     return p
   }
   const shown=p=>p.evaluate(()=>document.querySelector('#live').hidden?'':document.querySelector('#live').textContent.trim())

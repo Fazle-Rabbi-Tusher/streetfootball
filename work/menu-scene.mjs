@@ -9,7 +9,7 @@
 // The canvas and the view are those of the match. stop() hands them back as if nothing had been here.
 import {Match,SIZE as SIDE} from './match.mjs'
 import {X,R} from './physics.mjs'
-import {script,leave,count,feet,WALKER,FRIEND,KEEPER,BALL_AT} from './moves-menu.mjs'
+import {script,leave,count,feet,WALKER,FRIEND,KEEPER,NAMES,BALL_AT} from './moves-menu.mjs'
 import {title} from './menu-film.mjs'
 import {places} from './menu-words.mjs'
 import {phone} from './engine/core/device.mjs'
@@ -183,7 +183,8 @@ export class MenuScene{
     await this.ready;if(await rest())return
     const v=this.view();v.setNight(night);if(await rest())return
     // The match first: it says how large the pitch is that is built then.
-    const game=this.game=new Match(1,60,()=>{},pitch,false,SIDE);await v.prepare(game,pitch,{rest,say:k=>this.say?.(k)});if(await rest())return
+    const game=this.game=new Match(1,60,()=>{},pitch,false,SIDE);for(const p of game.players)p.name=NAMES[p.i]||p.name
+    await v.prepare(game,pitch,{rest,say:k=>this.say?.(k)});if(await rest())return
     v.load(game,pitch);await v.warm({rest});if(await rest())return
     this.stage(game,pitch);this.times.build=performance.now()-clock
     this.lag=this.at=0;this.state='live'

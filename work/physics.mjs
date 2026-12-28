@@ -25,6 +25,9 @@ export function wet(x,z,rural){
 // is left of it between the houses of Old Dhaka. Use simulation time, so trajectory previews and the
 // host integrate the same gust.
 export const BREEZE=[.4,1,1,0]
+// How fast the way of a ball turns that spins once round itself in 2 PI seconds: radians a second, in the air.
+export const CURL=.022
+/** One step of a ball. b.heavy: so many times as hard as usual it falls, until it has touched the ground: a lob is up and down again sooner than a real one. */
 export function integrate(b,dt,rural,emit,time=0){
   const ground=b.y<=R+.0001&&b.vy<=0
   const wind=b.y>1?(BREEZE[+rural]||0)*clamp((b.y-1)*.7,0,1)*(1.8+.74*Math.sin(3.15*time-1.46*b.x/K+.84*b.z/K)):0
@@ -33,17 +36,20 @@ export function integrate(b,dt,rural,emit,time=0){
   // Rolling resistance is speed dependent. Air drag is proportional to speed squared.
   const loss=ground?1.22+.34*soft(rural)+.37*v+mud*(2.34+.43*v):.0108*v*v
   const scale=v>0?Math.max(0,1-dt*loss/v):0
-  const curl=b.spin*dt*(ground?.007:.022)
+  const curl=b.spin*dt*(ground?.007:CURL)
   const nx=b.vx-b.vz*curl,nz=b.vz+b.vx*curl
   b.vx=(nx-wind)*scale+wind;b.vz=nz*scale
   b.spin*=Math.exp(-(ground?2.37:.54)*dt)
   b.x+=b.vx*dt;b.z+=b.vz*dt
   if(!ground){
-    b.y+=dt*(b.vy-G*dt*.5)
-    b.vy-=G*dt
+    const g=G*(b.heavy||1)
+    b.y+=dt*(b.vy-g*dt*.5)
+    b.vy-=g*dt
     if(b.y<=R){
       const w=wet(b.x,b.z,rural)
       b.y=R
+      // It comes up again as if it had fallen like any other.
+      if(b.heavy>1){b.vy/=Math.sqrt(b.heavy);b.heavy=1}
       if(b.vy<-.94)emit('bounce',b)
       b.vy=b.vy<-.94?-b.vy*(.56-.28*w-.064*soft(rural)):0
       b.vx*=.926-.18*w;b.vz*=.926-.18*w
@@ -65,34 +71,24 @@ function strikePipe(b,x,y,z,emit){
   if(normal<-.65)emit('post',b)
   return true
 }
-export function boundaries(b,emit){
-  if(Math.abs(b.z)>Z-R){
-    const side=Math.sign(b.z)
-    b.z=side*(Z-R)
-    if(side*b.vz>0){
-      if(Math.abs(b.vz)>1.2)emit('wall',b)
-      b.vz*=-.68;b.vx*=.93;b.spin*=-.63
-    }
-  }
-  const s=Math.sign(b.x)
+/** Where the ball is. Returns 1 for a goal of the left side and 2 for one of the right side; when it is out, 3 and 4 for the left and the right goal line, 5 and 6 for the far and
+ *  the near touchline; -1 when it has come back off the goal; and otherwise 0. held: somebody has it at his foot, and there it stays in. out: how far over a line it is out. */
+export function boundaries(b,emit,held=false,out=R){
+  const s=Math.sign(b.x)||1,side=Math.sign(b.z)||1,mouth=Math.abs(b.z)<MOUTH&&b.y<BAR
+  if(held){
+    // One that he has only just got back from the line comes in smoothly.
+    if(Math.abs(b.z)>Z-R){b.z=side*Math.max(Z-R,Math.abs(b.z)-.012);if(side*b.vz>0)b.vz=0}
+    if(Math.abs(b.x)>X-R&&!mouth){b.x=s*Math.max(X-R,Math.abs(b.x)-.012);if(s*b.vx>0)b.vx=0}
+  }else if(Math.abs(b.z)>Z+out)return side<0?5:6
   if(Math.abs(b.x)<X-R-POST-.005)return 0
-  const post=strikePipe(b,X*s,clamp(b.y,0,BAR),Math.sign(b.z||1)*MOUTH,emit)
+  const post=strikePipe(b,X*s,clamp(b.y,0,BAR),side*MOUTH,emit)
   const bar=strikePipe(b,X*s,BAR,clamp(b.z,-MOUTH,MOUTH),emit)
   if(post||bar){b.shot=false;return -1}
-  if(Math.abs(b.z)<MOUTH&&b.y<BAR){
-    if(Math.abs(b.x)>X+R)return s>0?1:2
-  }else if(Math.abs(b.x)>X-R){
-    b.x=s*(X-R)
-    if(b.vx*s>0){
-      if(Math.abs(b.vx)>1.3)emit('wall',b)
-      b.vx*=-.67;b.vz*=.92;b.spin*=-.54
-      b.shot=false
-      return -1
-    }
-  }
-  return 0
+  if(mouth)return Math.abs(b.x)>X+R?s>0?1:2:0
+  return Math.abs(b.x)>X+out&&!held?s>0?4:3:0
 }
 export const netDepth=y=>1.32-.47*y/BAR
+/** The ball in the goal. */
 export function netStep(b,dt,rural,emit){
   integrate(b,dt,rural,emit)
   const s=Math.sign(b.x),depth=netDepth(b.y)

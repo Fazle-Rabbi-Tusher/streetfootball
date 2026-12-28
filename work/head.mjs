@@ -10,23 +10,11 @@ import {hair} from './hair.mjs'
 export const HY=.195 // the middle of the head above its joint
 const {PI,sin,cos,abs,min,max,exp,sign,hypot,round,floor}=Math
 export const smooth=(a,b,x)=>{x=max(0,min(1,(x-a)/(b-a)));return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t
-// What a surface is; the shader paints each in its own way.
-export const SKIN=0,FACE=1,CLOTH=2,HAIR=3,CHECKS=4
+// What a surface is; the shader paints each in its own way. HARD: glasses and the like.
+export const SKIN=0,FACE=1,CLOTH=2,HAIR=3,CHECKS=4,HARD=5
 
-// ---- Who they are: the shape of the head and the drawing of the face, by hair style (see STYLES in hair.mjs).
-//  hair: [deep, middle, light]      wide jaw cheek nose ear: shape, 1 is the usual one      eye: [size, slant, brow thickness, brow angle]
-//  lip: how full, gap: a gap between the front teeth, mole: [x,y], fuzz: first moustache, plaster: [x,y,turn], freckles
-const DARK=['#231b23','#362b33','#5b4a52'],BROWN=['#33201a','#543429','#85573f'],BLUE=['#1c2136','#2e3650','#4f6186']
-const FACEOF={
-  mop:{hair:BROWN,wide:1,jaw:1,cheek:1,nose:1,ear:1.05,eye:[1,.02,.0042,.02],iris:'#54301a',lip:.5,plaster:[.056,-.046,.35]},
-  parting:{hair:DARK,wide:.96,jaw:1.15,cheek:.6,nose:1.1,ear:1.12,eye:[.95,-.05,.0036,-.06],iris:'#3a2012',lip:.45,mole:[.047,-.082]},
-  tuft:{hair:DARK,wide:1,jaw:.95,cheek:.9,nose:.95,ear:1,eye:[1,.12,.0044,.16],iris:'#46260f',lip:.5,gap:.35,cut:true},
-  band:{hair:BROWN,wide:.98,jaw:1.1,cheek:.7,nose:1.1,ear:.95,eye:[.96,.1,.0048,.2],iris:'#3f210f',lip:.55,fuzz:.5},
-  cap:{hair:BROWN,wide:1.07,jaw:.55,cheek:1.7,nose:1.05,ear:1,eye:[.95,-.02,.0042,-.04],iris:'#5b331b',lip:.5,freckles:1},
-  curls:{hair:DARK,wide:.98,jaw:1,cheek:1,nose:1.18,ear:.95,eye:[1.05,.03,.004,0],iris:'#2e170b',lip:.75,gap:-.4},
-  fringe:{hair:BLUE,wide:1.03,jaw:.85,cheek:1.1,nose:1,ear:.9,eye:[.98,.05,.0046,.06],iris:'#46260f',lip:.5},
-  knot:{hair:DARK,wide:.97,jaw:1.15,cheek:.7,nose:1.08,ear:1.05,eye:[.96,.09,.0046,.14],iris:'#3a1f10',lip:.6,plaster:[-.03,.052,.3]}
-}
+// ---- The shape of a head and the drawing of a face, where somebody in cast.mjs says nothing else (what the words mean is written there)
+const FACE_OF={wide:1,jaw:1,cheek:1,nose:1,ear:1,long:1,chin:1,eye:[1,0,.0042,0],apart:0,iris:'#46260f',lip:.5,lash:0}
 
 // ---- Building
 export class Form{
@@ -96,7 +84,7 @@ function skull(f,h){
         const u=1-j%S/S*2,a=PI*(u*.5+.5*u*u*u),s=sin(a),c=cos(a);let x=half*s,z=mid+deep*(c>0?c**.82:c)
         const ax=abs(x);
         if(c>0){
-          const wn=mix(.0095,.0136,smooth(-.03,-.066,y))*h.nose;z+=along(NOSE,y)*exp(-((x/wn)**2))+along(LIPS,y)*exp(-((x/.021)**2))
+          const wn=mix(.0095,.0136,smooth(-.03,-.066,y))*h.nose;z+=along(NOSE,y)*exp(-((x/wn)**2))+along(LIPS,y)*(y<-.116?h.chin:1)*exp(-((x/.021)**2))
           z-=.0045*exp(-(((ax-.043)/.021)**2)-((y+.012)/.0135)**2)
           const g=h.cheek*exp(-(((ax-.066)/.03)**2)-((y+.056)/.032)**2);x+=sign(x)*.0052*g;z+=.0045*g
         }
@@ -112,9 +100,21 @@ function skull(f,h){
     f.lump(x+s*.0045,y,-.012,.0085*e,.032*e,.021*e,{rows:9,seg:14,turn:[-.2,s*.38,-s*.12],col:h.skin})
     f.lump(x+s*.0105*e,y+.002,-.0075,.0052*e,.021*e,.0118*e,{rows:6,seg:9,turn:[-.2,s*.42,-s*.12],col:h.skin,shade:1})
   }
+  if(h.studs)for(const s of [1,-1])f.lump(s*(.1115*h.wide+.0075),HY-.026-.027*h.ear,-.004,.0048,.0048,.0048,{rows:4,seg:7,kind:HARD,col:h.studs})
   // The neck. Under the jaw it is always in the shade.
   const N=[[-.1,.051,.047,-.014],[-.05,.0465,.0445,-.013],[-.005,.0445,.0435,-.012],[.035,.0445,.0455,-.01],[.075,.048,.052,-.008],[.105,.05,.055,-.006]],M=f.n(22,9)
   f.skin(N.toReversed().map(([y,X,Z,z])=>Array.from({length:M+1},(_,j)=>{const a=PI-j%M/M*PI*2;return [sin(a)*X,y,z+cos(a)*Z]})),{col:h.skin,shade:(x,y,z)=>smooth(-.03,.012,y-z*.25)})
+}
+
+/** Round glasses: two rings a little in front of the face, the bridge over the nose and the bows to the ears. */
+function glasses(f,h){
+  const N=f.n(22,10),o={seg:5,kind:HARD,col:h.glasses},at=.0462+h.apart,z=x=>.1215-.0215*smooth(.012,.08,x)
+  for(const s of [1,-1]){
+    const p=[],d=[];for(let i=0;i<=N;i++){const g=i/N*PI*2,x=at+cos(g)*.0318;p.push([s*x,HY-.0150+sin(g)*.0285,z(x)]);d.push([cos(g)*s,sin(g),0])}
+    f.tube(p,d,()=>.0026,()=>.0034,o)
+    const side=.1115*h.wide+.004;f.tube([[s*(at+.031),HY-.010,z(at+.031)],[s*mix(at+.034,side,.62),HY-.0085,.077],[s*side*.985,HY-.007,.042],[s*(side+.003),HY-.005,.004],[s*(side+.004),HY-.012,-.022]],[[0,1,0]],()=>.0030,()=>.0022,o)
+  }
+  f.tube([-1,-.5,0,.5,1].map(k=>[k*(at-.0305),HY-.0105+.0045*(1-k*k),z(.012)+.0035*(1-k*k)]),[[0,1,0]],()=>.0027,()=>.0026,o)
 }
 
 // ---- The light on people
@@ -153,14 +153,15 @@ export const FACES={
 FACES.smile=FACES.proud
 const BINS=24
 const DRAW=`
-uniform vec4 uF[5],uEye,uMarks,uPlaster;uniform vec3 uIris,uBrow;uniform vec2 uGaze;uniform float uGap,uFuzz,uFreckles,uCut,uLip,uSunSide;uniform float uFringe[${BINS}];
+uniform vec4 uF[5],uEye,uMarks,uPlaster;uniform vec3 uIris,uBrow;uniform vec2 uGaze;uniform float uGap,uFuzz,uFreckles,uCut,uLip,uSunSide,uGlass;uniform vec4 uMore;uniform vec3 uTip;uniform float uFringe[${BINS}];
 float over(float d,float a){return 1.-smoothstep(-a,a,d);}
 float stick(vec2 p,vec2 a,vec2 b,float r,float R){vec2 d=b-a,q=p-a;float t=clamp(dot(q,d)/dot(d,d),0.,1.);return length(q-d*t)-mix(r,R,t);}
 float dots(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float locks(float x){float t=clamp((x+.12)/.24,0.,1.)*${(BINS-1).toFixed(1)};int i=int(t);return mix(uFringe[i],uFringe[min(i+1,${BINS-1})],fract(t));}
 // p: in the frame of the head. Draws on "c"; "glow" lifts eyes and teeth out of the shade, "force" puts the brow in the shade of the hair.
 void face(vec3 p,inout vec3 c,inout float glow,inout float force){
-  vec2 q=vec2(atan(p.x,max(p.z+.004,.001))*.112,p.y-${HY.toFixed(3)});float s=q.x<0.?-1.:1.,a=clamp(length(vec2(length(dFdx(q)),length(dFdy(q))))*.6,1e-5,.004);
+  // uMore: length of the lashes, how far the eyes stand apart, a brace, and how long the face is.
+  vec2 q=vec2(atan(p.x,max(p.z+.004,.001))*.112,(p.y-${HY.toFixed(3)})/uMore.w);float s=q.x<0.?-1.:1.,a=clamp(length(vec2(length(dFdx(q)),length(dFdy(q))))*.6,1e-5,.004);
   if(p.z<.0)return;
   vec3 ink=c*vec3(.15,.085,.095);
   force=max(force,over(locks(q.x+.012*uSunSide)-.0135-q.y,max(a,.0008)));
@@ -170,7 +171,7 @@ void face(vec3 p,inout vec3 c,inout float glow,inout float force){
   c*=1.-.09*(1.-smoothstep(.012,.034,length((vec2(abs(q.x),q.y)-vec2(.043,-.010))*vec2(.9,1.25))));
   // Eyes. x runs outwards from the nose on both sides.
   float z=uEye.x,w=.0252*z,h=.0170*z,wink=uF[1].w>.7&&s<0.?1.:0.,open=mix(uF[0].x,.0,wink),low=uF[0].y;
-  vec2 e=vec2(abs(q.x)-.0452,q.y+.0145);e.y-=(uF[0].w+uEye.y)*e.x;
+  vec2 e=vec2(abs(q.x)-.0452-uMore.y,q.y+.0145);e.y-=(uF[0].w+uEye.y)*e.x;
   float u=e.x/w,k=sqrt(clamp(1.-u*u,0.,1.)),arch=h*(1.04*pow(k,.82)+.14*u),shutY=h*(-.36*k+.10*u),base=h*(-.80*pow(k,1.15)+.05*u);
   float top=mix(shutY,arch,open),bot=mix(base,mix(shutY,arch,.4),low),side=(abs(u)-1.)*w,d=max(max(e.y-top,bot-e.y),side),shut=1.-smoothstep(.05,.16,open);
   if(shut<1.){
@@ -184,8 +185,10 @@ void face(vec3 p,inout vec3 c,inout float glow,inout float force){
     if(uF[4].y>.5){float m=length(e),sp=sin(m*900.-atan(e.y,e.x*s)-uClock*7.);eye=mix(vec3(.95,.92,.86),ink,smoothstep(.0,.5,sp)*over(m-.016*z,a));}
     float in1=over(d,a)*(1.-shut);c=mix(c,eye,in1);glow=max(glow,in1);
     // The upper lid is one thick stroke that runs out in a lash; the lower one is hardly there.
-    float th=z*(.0016+.0036*smoothstep(-1.05,.25,u)),lash=max(max(e.y-top-th,top-.0008-e.y),(abs(u)-1.02)*w);
-    lash=min(lash,stick(e,vec2(w*.86,mix(shutY,arch,open)+th*.45),vec2(w*1.24,h*(.30+.18*open)),.0024*z,.0003));
+    float th=z*(.0016+(.0036+.0010*uMore.x)*smoothstep(-1.05,.25,u)),lash=max(max(e.y-top-th,top-.0008-e.y),(abs(u)-1.02)*w);
+    lash=min(lash,stick(e,vec2(w*.86,mix(shutY,arch,open)+th*.45),vec2(w*(1.24+.13*uMore.x),h*(.30+.18*open+.16*uMore.x)),.0024*z,.0003));
+    // Longer ones have a second stroke above the first.
+    if(uMore.x>.1)lash=min(lash,stick(e,vec2(w*.66,h*(-.2+1.14*open)),vec2(w*(.84+.26*uMore.x),h*(.02+(1.08+.24*uMore.x)*open)),.0020*z,.0003));
     c=mix(c,ink,over(lash,a)*(1.-shut));glow*=1.-over(lash,a);
     c=mix(c,ink,.55*over(max(abs(e.y-bot+.0004)-.0007,max(-.25-u,u-.98)*w),a)*(1.-shut));
     c=mix(c,ink,.42*over(max(abs(e.y-top-th-.0048*z+u*u*.0016)-.0006,max(-.7-u,u-.96)*w),a)*step(.4,open)*(1.-shut));
@@ -193,15 +196,18 @@ void face(vec3 p,inout vec3 c,inout float glow,inout float force){
   if(shut>0.){
     float b=mix(uF[0].z,.9,wink),l,y;
     if(b<-.8)l=max(abs(abs(e.y)-(w*.55-e.x)*.42)-.0022*z,max(abs(e.x)-w*.72,-e.x-w*.72)); // squeezed shut
-    else{y=mix(shutY,h*(1.0*k-.42),step(0.,b));l=max(abs(e.y-y)-.0026*z*(1.-.45*u*u),(abs(u)-1.)*w);}
+    else{y=mix(shutY,h*(1.0*k-.42),step(0.,b));l=max(abs(e.y-y)-.0026*z*(1.-.45*u*u),(abs(u)-1.)*w);
+      if(uMore.x>.1){float o=step(0.,b);l=min(l,min(stick(e,vec2(w*.90,mix(-.05,.02,o)*h),vec2(w*(1.06+.22*uMore.x),mix(-.42,.16,o)*h),.0021*z,.0003),stick(e,vec2(w*.66,mix(-.19,.33,o)*h),vec2(w*(.80+.20*uMore.x),mix(-.72,.60,o)*h),.0019*z,.0003)));}}
     c=mix(c,ink,over(l,a)*shut);
   }
   // Brows: thick at the nose, running out to the temple.
-  float lone=uF[1].w*(s>0.?1.:-.4);vec2 b=vec2(abs(q.x)-.0455,q.y-.0225-uF[1].x-lone*.0065);
+  float lone=uF[1].w*(s>0.?1.:-.4);vec2 b=vec2(abs(q.x)-.0455-uMore.y,q.y-.0225-uF[1].x-lone*.0065);
   b.y-=(b.x+.004)*(uF[1].y*(.8-lone*.4)+uEye.w);b.y+=(uF[1].z*9.+3.5)*b.x*b.x-.0028;
   float bt=uEye.z*smoothstep(-.031,-.018,b.x)*mix(1.,.16,smoothstep(.002,.030,b.x));
   float brow=max(abs(b.y)-bt,abs(b.x)-.030);if(uCut>.5&&s<0.)brow=max(brow,.0011-abs(b.x-.010+b.y*.5));
   c=mix(c,uBrow,over(brow,a));
+  // The dot between the brows.
+  if(uTip.x>=0.)c=mix(c,uTip,over(length((q-vec2(0.,.0265))*vec2(1.,.96))-.0052,a));
   // The nose: a stroke under its tip, the nostrils only when one is close.
   c=mix(c,ink,.62*over(max(abs(q.y+.0722-.0042*(q.x*q.x)/7.2e-5)-.0009,abs(q.x)-.0088),a));
   c=mix(c,ink,.55*over(length((vec2(abs(q.x),q.y)-vec2(.0062,-.0692))*vec2(1.,1.9))-.0021,a)*smoothstep(.0012,.0006,a));
@@ -216,6 +222,7 @@ void face(vec3 p,inout vec3 c,inout float glow,inout float force){
     float ty=yL+deep*.36*(1.-.6*v*v);m=mix(m,vec3(.72,.18,.18),uF[3].z*over(my-ty,A)*step(.25,deep/.05));
     float teeth=max(uF[3].x*over(yU-.0115*kk-.002-my,A),uF[3].y);
     vec3 tc=vec3(.95,.92,.84);tc*=1.-.42*uF[3].y*over(abs(my-(yU+yL)*.5)-.0009,A);
+    if(uMore.z>.5&&uF[3].x>.3){float wire=yU-.0064*kk-.0012;tc=mix(tc,vec3(.50,.57,.68),over(abs(my-wire)-.0007,A));tc=mix(tc,vec3(.36,.43,.56),over(max(abs(fract(mx/.0068+.5)-.5)*.0068-.0014,abs(my-wire)-.0016),A));}
     if(abs(uGap)>.01)teeth*=1.-over(abs(mx-uGap*.006)-.0014,A)*step((yU+yL)*.5,my)*step(uF[3].y,.5);
     m=mix(m,tc,teeth);float in2=over(dm,A);c=mix(c,m,in2);glow=max(glow,in2*teeth*.8);
   }
@@ -231,15 +238,23 @@ void face(vec3 p,inout vec3 c,inout float glow,inout float force){
     vec2 t=q-uPlaster.xy;float co2=cos(uPlaster.z),si=sin(uPlaster.z);t=vec2(t.x*co2+t.y*si,t.y*co2-t.x*si);float l=length(max(abs(t)-vec2(.0108,.0014),0.))-.0044;
     vec3 pc=vec3(.80,.52,.32);pc=mix(pc,vec3(.95,.79,.58),over(max(abs(t.x)-.0042,abs(t.y)-.0042),a));c=mix(c,pc,over(l,a));c=mix(c,ink,.8*over(abs(l)-.0006,a));
   }
+  // Behind glass it is a little lighter, and two streaks of sky lie on it.
+  if(uGlass>.5){vec2 g=vec2(abs(q.x)-.0462-uMore.y,q.y+.0150);float in4=over(length(g*vec2(.0285/.0318,1.))-.0275,a),d=q.x*.8+g.y-(s>0.?.0370:-.0370);c=mix(c,c*1.05+vec3(.030,.036,.044),in4);
+    c=mix(c,vec3(1.),.26*in4*max(over(abs(d-.0145)-.0032,a),over(abs(d-.0225)-.0012,a)));}
 }`
 
 // ---- The finished head
 const v3=(...a)=>new T.Vector3(...a),v4=(...a)=>new T.Vector4(...a),of=c=>new T.Color(c)
 const WAVE=`
-attribute vec3 extra;attribute vec2 lock;uniform vec3 uSwing;uniform vec2 uWind;uniform float uJaw;varying vec3 vL,vX;varying vec2 vK;
+attribute vec3 extra;attribute vec2 lock;uniform vec3 uSwing,uDown;uniform vec2 uWind;uniform float uJaw;varying vec3 vL,vX;varying vec2 vK;
 vec3 loose(vec3 p){
   if(extra.x>.5&&extra.x<1.5)p.y-=uJaw*.011*smoothstep(${(HY-.085).toFixed(3)},${(HY-.125).toFixed(3)},p.y)*smoothstep(0.,.07,p.z);
   float s=extra.y;if(s>0.)p+=uSwing*s*s+uWind.y*s*vec3(sin(uWind.x*23.+p.y*41.+p.x*23.),.4*sin(uWind.x*29.+p.z*47.),sin(uWind.x*19.+p.y*37.+p.z*29.))*.007;
+  // Below 0 it hangs free: so many metres of it below the point that holds it. It swings, falls the way the earth pulls it, and lies down on the ground.
+  if(s<0.){
+    p+=(uDown+vec3(0.,1.,0.))*-s+uSwing*min(-s*8.5,1.7)+uWind.y*vec3(sin(uWind.x*11.+s*17.),0.,sin(uWind.x*13.+s*21.+1.))*-s*.055;
+    vec3 up=vec3(modelMatrix[0][1],modelMatrix[1][1],modelMatrix[2][1]);float y=(modelMatrix*vec4(p,1.)).y-.016;if(y<0.)p-=up*y/dot(up,up);
+  }
   return p;
 }`
 const LOOK=`
@@ -256,7 +271,7 @@ void head(inout vec3 c){
     float line=0.;for(int i=0;i<3;i++){float f=float(i),o=(f-1.)*.46+(r-.5)*.34,wd=(.050+.05*dots(vec2(id,f)))*smoothstep(.0,.18,k-.10-.12*r2)*smoothstep(.0,.2,.52+.22*dots(vec2(id,f+4.))-k);line=max(line,over(abs(x-o+.10*sin(k*5.+r*6.))-wd,aw));}
     c=mix(c,c*2.3+vec3(.026,.019,.016),line*up*step(.25,r2)*.9);
     c*=1.-.30*over(abs(x-.18+r*.3)-.022,aw)*smoothstep(.25,.5,k);
-  }else if(kind>3.5){
+  }else if(kind>3.5&&kind<4.5){
     vec2 u=vec2(atan(vL.x,vL.z+.012)*.13,vL.y)/.0125,f=abs(fract(u)-.5),a=fwidth(u)*.75+1e-4;float far=smoothstep(1.2,.3,max(a.x,a.y));
     vec2 l=1.-smoothstep(vec2(.14)-a,vec2(.14)+a,f);c=mix(c,uChecks,mix(.38,max(l.x,l.y)*.72+.28*l.x*l.y,far));
   }
@@ -270,7 +285,7 @@ vec3 headLight(vec3 alb,vec3 wp,vec3 n,vec3 v,float sh){
 function fringe(f){
   const e=new Float32Array(BINS).fill(.2),{pos,ex,idx}=f,at=i=>{const x=pos[i*3],z=pos[i*3+2];return [(Math.atan2(x,max(z+.004,.001))*.112+.12)/.24*(BINS-1),pos[i*3+1]-HY,z]}
   for(let t=0;t<idx.length;t+=3){
-    if(ex[idx[t]*3]<1.5)continue
+    if(ex[idx[t]*3]<1.5||ex[idx[t]*3]>4.5)continue
     const q=[at(idx[t]),at(idx[t+1]),at(idx[t+2])];if(q.some(a=>a[2]<.045))continue
     for(let k=0;k<3;k++){const a=q[k],b=q[(k+1)%3],lo=max(0,Math.ceil(min(a[0],b[0]))),hi=min(BINS-1,floor(max(a[0],b[0])));for(let i=lo;i<=hi;i++){const y=abs(b[0]-a[0])<1e-6?min(a[1],b[1]):mix(a[1],b[1],(i-a[0])/(b[0]-a[0]));if(y<e[i])e[i]=y}}
   }
@@ -278,20 +293,22 @@ function fringe(f){
   for(let i=1;i<BINS;i++)e[i]=min(e[i],e[i-1]+.013);for(let i=BINS-2;i>=0;i--)e[i]=min(e[i],e[i+1]+.013)
   return e
 }
+// A longer or shorter face: everything is drawn out from the middle of the head.
+const stretch=(f,k)=>{for(let i=1;i<f.pos.length;i+=3)f.pos[i]=HY+(f.pos[i]-HY)*k;return f}
 /**
- * who: {style, skin, seed, gamcha:[cloth,checks], cap:{base,trim}, band}; style is one of FACEOF, the rest of the head comes from there.
+ * who: somebody as in cast.mjs, dressed (kids.mjs): {style, hair, skin, seed, face, glasses, studs, and what hair.mjs wants to know}.
  * Gives {mesh, express(mood,dt,x,y), night(k), dispose()}. Set mesh.matrix (or its parent) from the head joint before express().
  */
-const NAMES={gamcha:'band',bowl:'fringe'}
 export function makeHead(who){
-  const {skin='#b57a54',seed=3,gamcha,cap,band}=who,style=NAMES[who.style]||who.style||'mop',c={...FACEOF[style],style,skin,seed,gamcha,cap,band},make=fine=>{const f=new Form(fine);skull(f,c);hair(f,c);return f}
+  const c={...FACE_OF,...who.face,...who},shade=[],make=fine=>{const f=new Form(fine);skull(f,c);hair(f,c);shade.push(fringe(f));if(c.glasses)glasses(f,c);return stretch(f,c.long)}
   const fine=make(1),plain=make(.5),P=[],join=k=>[...fine[k],...plain[k]],n=fine.pos.length/3,geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(join('pos'),3));geo.setAttribute('normal',new T.Float32BufferAttribute(join('nor'),3));geo.setAttribute('color',new T.Float32BufferAttribute(join('col'),3))
   geo.setAttribute('extra',new T.Float32BufferAttribute(join('ex'),3));geo.setAttribute('lock',new T.Float32BufferAttribute(join('lk'),2));geo.setIndex([...fine.idx,...plain.idx.map(i=>i+n)])
   P.push([0,fine.idx.length],[fine.idx.length,plain.idx.length])
   const face=Float32Array.from(FACES.calm),F=Array.from({length:5},()=>v4()),gaze=new T.Vector2(),jaw={value:0},swing=v3(),wind=new T.Vector2(),sunSide={value:-1},toSun=v3(0,1,0),e=c.eye,m=c.mole,p=c.plaster
-  const shape={uSwing:{value:swing},uWind:{value:wind},uJaw:jaw},look={...shape,uF:{value:F},uGaze:{value:gaze},uEye:{value:v4(...e)},uIris:{value:of(c.iris)},uBrow:{value:of(c.hair[0]).lerp(of(c.skin),.12)},uChecks:{value:of(c.gamcha?.[1]||'#fff')},
-    uMarks:{value:m?v4(m[0],m[1],1,0):v4()},uPlaster:{value:p?v4(...p,1):v4(0,0,0,0)},uGap:{value:c.gap||0},uFuzz:{value:c.fuzz||0},uFreckles:{value:c.freckles||0},uCut:{value:c.cut?1:0},uLip:{value:c.lip},uSunSide:sunSide,uToSun:{value:toSun},uFringe:{value:fringe(fine)}}
+  const down=v3(0,-1,0),fall=v3(0,-1,0),shape={uSwing:{value:swing},uDown:{value:down},uWind:{value:wind},uJaw:jaw},look={...shape,uF:{value:F},uGaze:{value:gaze},uEye:{value:v4(...e)},uIris:{value:of(c.iris)},uBrow:{value:of(c.hair[0]).lerp(of(c.skin),.12)},uChecks:{value:of(c.gamcha?.[1]||'#fff')},
+    uMarks:{value:m?v4(m[0],m[1],1,0):v4()},uPlaster:{value:p?v4(...p,1):v4(0,0,0,0)},uGap:{value:c.gap||0},uFuzz:{value:c.fuzz||0},uFreckles:{value:c.freckles||0},uCut:{value:c.cut?1:0},uLip:{value:c.lip},uSunSide:sunSide,uToSun:{value:toSun},uFringe:{value:shade[0]},
+    uMore:{value:v4(c.lash,c.apart,c.brace?1:0,c.long)},uTip:{value:c.tip?v3(...of(c.tip).toArray()):v3(-1,0,0)},uGlass:{value:c.glasses?1:0}}
   const material=paint({vertexColors:true,more:{key:'head',uniforms:look,vertPars:WAVE,vert:'vL=position;vX=extra;vK=lock;transformed=loose(position);',fragPars:LOOK,albedo:'head(diffuseColor.rgb);',lit:'headLight(diffuseColor.rgb,vPW,inverseTransformDirection(normal,viewMatrix),toEye,sunShade)'}})
   const mesh=new T.Mesh(geo,material);mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false
   // The drawn outline: the same head, a little fatter and inside out.
@@ -313,9 +330,10 @@ export function makeHead(who){
     pull.copy(tmp).sub(was).divideScalar(dt).clampScalar(-60,60).multiplyScalar(-.42).addScaledVector(tmp,-1.9);const n=Math.ceil(dt/.012),h=dt/n
     for(let i=0;i<n;i++){speed.addScaledVector(pull,h).addScaledVector(off,-190*h).addScaledVector(speed,-13*h);off.addScaledVector(speed,h)}
     if(off.length()>.07)off.setLength(.07);was.copy(tmp);last.copy(at);fresh=false
-    gust+=(min(9,hypot(tmp.x,tmp.z))/6-gust)*(1-exp(-dt*7));time+=dt;wind.set(time,.10+gust);swing.copy(off).applyQuaternion(turn)
+    gust+=(min(9,hypot(tmp.x,tmp.z))/6-gust)*(1-exp(-dt*7));time+=dt;wind.set(time,.10+gust);swing.copy(off).applyQuaternion(turn);down.copy(fall).applyQuaternion(turn)
   }
-  const head={mesh,tris:P.map(q=>q[1]/3),
+  // hang: which way loose hair falls, in the world. Whoever puts the head on a body says when the back is in the way (kids.mjs).
+  const head={mesh,hang:fall,tris:P.map(q=>q[1]/3),
     /** mood: one of FACES. x, y: where he looks, -1 to 1 (+x is his left). */
     express(mood,dt,x=0,y=0){
       step(dt);const to=FACES[mood]||FACES.calm,k=1-exp(-dt*17);for(let i=0;i<20;i++)face[i]+=(to[i]-face[i])*k

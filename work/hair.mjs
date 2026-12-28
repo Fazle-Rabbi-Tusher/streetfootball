@@ -1,55 +1,57 @@
-// Hair, and what is worn on it. A close cap covers the skull; over it lie big loose locks, like cut and folded paper.
-// A lock is described by where it starts and where its tip ends, as directions from the middle of the head: azimuth (0 is
-// the nose, + his left) and elevation (0 is level with the eyes' top, past PI/2 it goes over the crown), and by how far it
-// stands off the skull at its root, half way and at the tip. So a fringe ends exactly where it is told to.
+// Hair, and what is worn on it: how everybody is cut. What the words mean is in hair-kit.mjs.
 import * as T from 'three'
-const {PI,sin,cos,abs,min,max,hypot}=Math,TAU=PI*2,CY=.203,CZ=-.0115,RX=.1165,RY=.1495,RZ=.1265
-const CLOTH=2,HAIR=3,CHECKS=4
-const smooth=(a,b,x)=>{x=max(0,min(1,(x-a)/(b-a)));return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t
-const dice=seed=>()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+import {Hair,line,tiles,smooth,mix,TAU,CLOTH,HAIR,CHECKS} from './hair-kit.mjs'
+import * as long from './hair-long.mjs'
+import * as worn from './hair-worn.mjs'
+const {PI,sin,cos,abs,min,max}=Math
 
-class Hair{
-  constructor(f,c){this.f=f;this.c=c;this.w=c.wide||1;this.r=dice(c.seed*57+11);this.id=0;this.tones=c.hair.map(x=>new T.Color(x))}
-  /** A point of the skull in a direction, `out` metres above it. */
-  at(az,el,out=0){
-    const k=cos(el),x=sin(az)*k,y=sin(el),z=cos(az)*k,r=1/hypot(x/(RX*this.w),y/RY,z/RZ)+out;return [x*r,CY+y*r,CZ+z*r]
-  }
-  tone(k){const [a,b,c]=this.tones,t=new T.Color();return k<0?t.copy(b).lerp(a,min(1,-k)):t.copy(b).lerp(c,min(1,k))}
-  round(v,x,y,z,much){const l=hypot(x/this.w,y-CY,z-CZ)||1;v.x=mix(v.x,x/this.w/l,much);v.y=mix(v.y,(y-CY)/l,much);v.z=mix(v.z,(z-CZ)/l,much)}
-  /** The close cap under the locks. line(az): how far down it reaches. */
-  cap(line,{out=.007,tone=-.6}={}){
-    const {f}=this,S=f.n(34,14),R=f.n(9,5),rows=[],col=this.tone(tone),id=this.id++
-    for(let i=0;i<=R;i++){const row=[];for(let j=0;j<=S;j++){const a=PI-j%S/S*TAU,e=mix(PI/2,line(a),(i/R)**.8);row.push(i?this.at(a,e,i<R?out:-.004):this.at(0,PI/2,out))}rows.push(row)}
-    f.skin(rows,{kind:HAIR,col,lock:(t,u)=>[((u*9)%1-.5)*2,id+.98*t]})
-  }
-  /**
-   * One lock from (a0,e0) to (a1,e1). o: how far off the skull at the root, half way and at the tip. w: half width. t: thickness in widths.
-   * bend: swings sideways on its way. tip: above 1 rounder, below pointed. tone: -1 dark to 1 light. flat: lies like combed hair.
-   */
-  lock(a0,e0,a1,e1,{o=[.004,.026,.02],w=.027,t=.46,bend=0,tip=1.25,tone=this.r()*1.5-.8,steps=7,sway=.55,root=.62,flat=.5,wide=.38}={}){
-    const {f}=this,N=f.fine>.7?steps:max(4,steps-3),pts=[],sides=[],id=this.id++,ctl=2*o[1]-(o[0]+o[2])/2,p=k=>this.at(mix(a0,a1,k)+bend*sin(PI*k),mix(e0,e1,k),(1-k)*(1-k)*o[0]+2*k*(1-k)*ctl+k*k*o[2])
-    for(let i=0;i<=N;i++){
-      const k=i/N,q=p(k),a=p(max(0,k-.02)),b=p(min(1,k+.02)),d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],n=[q[0]/this.w,q[1]-CY,q[2]-CZ];pts.push(q)
-      const s=[d[1]*n[2]-d[2]*n[1],d[2]*n[0]-d[0]*n[2],d[0]*n[1]-d[1]*n[0]];sides.push(hypot(...s)<1e-9?sides.at(-1)||[1,0,0]:s)
-    }
-    const shape=k=>k<wide?root+(1-root)*smooth(0,wide,k):max(.03,1-((k-wide)/(1-wide))**tip)
-    f.tube(pts,sides,k=>w*shape(k),k=>w*t*shape(k),{seg:6,kind:HAIR,col:this.tone(tone),sway:(x,y,z,k)=>sway*k*k,lock:(k,u)=>[cos(u*TAU),id+.98*k],nor:(v,x,y,z)=>this.round(v,x,y,z,flat)})
-  }
-  // The same lock on both sides of the head.
-  pair(a0,e0,a1,e1,o={}){for(const s of [1,-1])this.lock(s*a0,e0,s*a1,e1,{...o,bend:s*(o.bend||0)})}
-  /** A curl: a small ring of hair that winds in on itself. */
-  curl(az,el,r,{out=.012,turn=this.r()*TAU,tone=this.r()*1.6-.9,thick=.0098,sway=.12}={}){
-    const {f}=this,c=this.at(az,el,out),n=new T.Vector3(c[0]/this.w,c[1]-CY,c[2]-CZ).normalize(),u=new T.Vector3(0,1,.13).cross(n).normalize(),v=new T.Vector3().crossVectors(n,u),pts=[],sides=[],N=f.fine>.7?9:5,id=this.id++,way=this.r()<.5?-1:1
-    for(let i=0;i<=N;i++){const k=i/N,g=turn+way*k*TAU*.92,q=r*(1-.86*k),x=cos(g)*q,y=sin(g)*q,h=.016*k-.006;pts.push([c[0]+u.x*x+v.x*y+n.x*h,c[1]+u.y*x+v.y*y+n.y*h,c[2]+u.z*x+v.z*y+n.z*h]);sides.push([n.x,n.y,n.z])}
-    f.tube(pts,sides,k=>thick*(.5+.75*smooth(0,.3,k)-.45*k*k),k=>thick*(.7+.55*smooth(0,.3,k)-.5*k*k),{seg:f.fine>.7?6:4,kind:HAIR,col:this.tone(tone),sway,lock:(k,s)=>[cos(s*TAU)*1.4,id+.98*k],nor:(m,x,y,z)=>this.round(m,x,y,z,.45)})
-  }
-}
-// Where the hair begins: over the brow, at the temples, over the ears, in the neck (elevations).
-const line=(brow,temple,ear,nape)=>a=>{const f=abs(a);return f<.55?brow:f<1.05?mix(brow,temple,smooth(.55,1.05,f)):f<1.5?mix(temple,ear,smooth(1.05,1.42,f)):mix(ear,nape,smooth(1.72,2.45,f))}
-// Locks round the back and the sides, like tiles: from (el) to (tip), n of them between the azimuths a and TAU-a.
-function tiles(h,n,a,el,tip,o,jit=.5){for(let i=0;i<n;i++){const k=n>1?i/(n-1):.5,az=mix(a,TAU-a,k),j=(h.r()-.5)*jit,q=typeof o==='function'?o(k,i,az):o;h.lock(az,el+(h.r()-.5)*.1,az+j*.5+(q.sweep||0),(typeof tip==='function'?tip(az,k,i):tip)+(h.r()-.5)*.12,{...q,bend:(q.bend||0)+j*.18})}}
-
-const STYLES={
+const STYLES={...long.STYLES,...worn.STYLES,
+  // Cropped so short that the scalp shines through at the sides; a little longer on top, with a clean edge over the brow.
+  buzz(h){
+    const r=h.r,{c}=h,skin=new T.Color(c.skin),thin=h.tone(.1).lerp(skin,.30);h.cap(line(.47,.30,.02,-.46),{out:.0062,col:thin});h.cap(a=>line(.50,.52,.44,.16)(a)+.018*sin(a*11),{out:.0092,tone:.15})
+    // Short bristles that all lie the same way, forward from the crown.
+    for(const [e,n,far] of [[.66,9,1.30],[.86,9,1.75],[1.08,8,2.3],[1.32,6,PI]])for(let i=0;i<n;i++){const x=n>1?i/(n-1)*2-1:0,g=x*far+(r()-.5)*.12;h.lock(g,e+.14,g*.985,e-.12,{o:[.006,.0135,.0105],w:.034,t:.16,tip:1.5,root:.85,flat:.85,sway:0,steps:4,tone:.1+(r()-.5)*.55})}
+    for(let i=0;i<8;i++){const x=(i-3.5)/3.5;h.lock(x*.58,.62,x*.60,.485-.012*(i%2),{o:[.006,.012,.0085],w:.020,t:.2,tip:1.3,flat:.8,sway:0,steps:4,tone:.1+(i%2-.5)*.4})}
+  },
+  // Spikes made of too much gel, with yellow tips.
+  spikes(h){
+    const r=h.r,tipped=new T.Color(h.c.hair[3]||'#e9b23c');h.cap(line(.54,.34,.0,-.5),{out:.008})
+    tiles(h,9,1.9,.16,-.60,()=>({o:[.003,.018,.030+.012*r()],w:.031,tip:1.05,sway:.35}),.3)
+    // The sides stand off a little; on top everything stands up, leans forward and to his left.
+    for(let i=0;i<12;i++){const k=i/11,g=mix(1.18,TAU-1.18,k);h.lock(g,.74,g+(r()-.5)*.3,.20+.12*r()+(i%2)*.12,{o:[.006,.036,.052+.018*r()],w:.034,t:.44,tip:.95,sway:.4,tone:(r()-.5)*1.2})}
+    ;[[1.92,1.50,2.5,5,.040,.088],[1.58,1.22,2.2,5,.050,.108],[1.26,1.02,1.75,6,.054,.112],[.98,.90,1.35,6,.050,.096]].forEach(([e0,e1,far,n,mid,end],row)=>{for(let i=0;i<n;i++){const x=(i-(n-1)/2)/((n-1)/2),j=(r()-.5)*.24;h.lock(x*far*.5,e0,x*far*.62+.10+j,e1+(r()-.5)*.18,{o:[.004,mid*(1-.25*x*x),(end+.026*(r()-.5))*(1-.30*x*x)],w:.036,t:.52,tip:.92,wide:.22,root:.85,sway:.3,flat:.4,tone:((i+row)%3-1)*.6,tipped:(i+row)%4?tipped:undefined})}})
+    ;[[-.66,.50,-.92,.42,.054],[-.40,.56,-.56,.60,.066],[-.12,.58,-.16,.66,.074],[.16,.58,.24,.62,.072],[.42,.55,.62,.54,.062],[.66,.50,.96,.38,.050]].forEach(([g,e,q,u,l],i)=>h.lock(g,e+.10,q,u,{o:[.004,.030,l],w:.029,t:.5,tip:.95,wide:.25,root:.8,sway:.3,tone:(i%3-1)*.5,tipped:i%3===1?undefined:tipped}))
+    h.pair(1.16,.36,1.20,-.14,{o:[.004,.012,.010],w:.015,t:.4,tip:1.2,sway:.2})
+  },
+  // Long waves to the neck, kept off his face by a thin white band.
+  waves(h){
+    const r=h.r,{f,c}=h;h.cap(line(.60,.36,.0,-.6),{out:.010,tone:-.4})
+    // The lowest rows fall loose to the collar.
+    tiles(h,9,1.75,.10,-.86,(k,i)=>({o:[.006,.030,.040+.014*r()],w:.036,t:.44,tip:1.35,steps:9,sway:.75,bend:(i%2-.5)*.30}),.25)
+    tiles(h,11,1.38,.48,az=>-.40-.18*smooth(1.6,2.6,min(az,TAU-az)),(k,i)=>({o:[.010,.036,.036+.012*r()],w:.037,t:.44,tip:1.4,steps:9,sway:.6,bend:(i%2-.5)*-.32}),.3)
+    // From the brow back over the crown, in broad waves.
+    for(let i=0;i<9;i++){const x=(i-4)/4;h.lock(x*1.0,.70-.13*x*x,x*1.30,1.80-.66*abs(x),{o:[.010,.042-.010*abs(x),.030],w:.035,t:.42,tip:1.6,steps:9,flat:.42,sway:.18,bend:.07*(i%2?1:-1),tone:(i%3-1)*.6})}
+    for(let i=0;i<9;i++){const g=mix(.98,TAU-.98,i/8);h.lock(g,1.20,g+(r()-.5)*.16,.22-.12*smooth(1.6,2.6,min(g,TAU-g)),{o:[.012,.042,.040+.010*r()],w:.038,t:.42,tip:1.45,steps:9,sway:.4,bend:(i%2-.5)*.24})}
+    // The band lies along the edge of the hair, and all of it falls back from there.
+    const B=[],D=[],S=f.n(24,10);for(let j=0;j<=S;j++){const g=mix(1.62,-1.62,j/S),q=abs(g)/1.62;B.push(h.at(g,mix(.665,.16,q**2.2),mix(.0125,.010,q)));D.push([0,1,-.45])}f.tube(B,D,()=>.0088,()=>.0040,{seg:6,kind:CLOTH,col:c.band||'#f3ece0'})
+    h.lock(.36,.72,.62,.14,{o:[.014,.040,.024],w:.011,t:.6,tip:1.1,sway:.9,bend:.10});h.pair(1.10,.40,1.16,-.42,{o:[.010,.024,.024],w:.018,t:.5,sway:.7})
+  },
+  // A flat top, cut with a ruler, and shorn sides.
+  flat(h){
+    const r=h.r,{f,c}=h,fine=f.fine>.7,thin=h.tone(.1).lerp(new T.Color(c.skin),.34);h.cap(line(.48,.30,.02,-.46),{out:.0062,col:thin});h.cap(a=>line(.52,.40,.30,.02)(a),{out:.0085,tone:.05})
+    // The block: walls as wide as his head, an even top with a round edge, a little higher in front.
+    const S=f.n(38,16),R=fine?10:7,rows=[],id=h.id++,X=.1055,Z=.110,z0=-.016,top=z=>.3655+.05*(z-z0),box=a=>[Math.sign(sin(a))*abs(sin(a))**.86*X,Math.sign(cos(a))*abs(cos(a))**.90*Z]
+    for(let i=0;i<=R;i++){const row=[],k=i/R;for(let j=0;j<=S;j++){
+      const g=PI-j%S/S*TAU,b=h.at(g,.50+.04*smooth(.7,1.5,abs(g))-.12*smooth(1.7,2.9,abs(g)),.0085),[x,z]=box(g),e=.033
+      if(k<.5){const u=smooth(0,1,k/.5);row.push([mix(b[0],x,u),mix(b[1],top(z)-e,k/.5),mix(b[2],z0+z,u)])}
+      else if(k<.8){const u=(k-.5)/.3*PI/2,q=1-(1-cos(u))*e/X;row.push([x*q,top(z)-e+e*sin(u),z0+z*q])}
+      else{const q=(1-(k-.8)/.2)*(1-e/X);row.push([x*q,top(z*q)+.002*(1-q),z0+z*q])}
+    }rows.push(row)}
+    f.skin(rows.toReversed(),{kind:HAIR,col:(x,y,z)=>h.tone(mix(-.1,.42,smooth(.27,.37,y))),lock:(t,u)=>[((u*15)%1-.5)*2,id+.96*min(1,.35+(1-t)*1.4)]})
+    // Some broad locks that show in the walls, none quite as high as the next.
+    const n=fine?13:9;for(let i=0;i<n;i++){const g=(i+.3+.4*r())/n*TAU,s=abs(Math.atan2(sin(g),cos(g))),[x,z]=box(g),b=h.at(g,.52+.04*smooth(.7,1.5,s)-.12*smooth(1.7,2.9,s),.007),y=top(z)-.010+.009*r(),q=h.id++;f.tube([b,[mix(b[0],x*1.02,.6),mix(b[1],y,.45),mix(b[2],z0+z*1.02,.6)],[x*1.01,mix(b[1],y,.8),z0+z*1.01],[x*.93,y,z0+z*.93]],[[cos(g),0,-sin(g)]],k=>.027*(.6+.4*smooth(0,.4,k))*(1-.7*k**4),k=>.0046*(.2+.8*smooth(0,.4,k))*(1-.7*k**4),{seg:6,kind:HAIR,col:h.tone(-.1+r()*.75),lock:(k,u)=>[cos(u*TAU),q+.98*k],nor:(v,x,y,z)=>h.round(v,x,y,z,.3)})}
+    for(let i=0;i<7;i++){const x=(i-3)/3;h.lock(x*.56,.62,x*.58,.488-.010*(i%2),{o:[.007,.012,.0085],w:.022,t:.2,tip:1.3,flat:.8,sway:0,steps:4,tone:(i%2-.5)*.4})}
+  },
   // A mop that has not met a comb this week: big locks every way, a fringe that falls to one side.
   mop(h){
     const r=h.r;h.cap(line(.56,.34,.02,-.5))
@@ -80,7 +82,7 @@ const STYLES={
     for(let i=0;i<6;i++)h.lock((i-2.5)*.27,.60+.02*(i%2),(i-2.5)*.27+.20,.96+.06*(i%2),{o:[.002,.040*(1-.045*(i-2.5)**2),(.068+.012*(i%2))*(1-.075*(i-2.5)**2)],w:.027,t:.5,tip:1.2,bend:-.07,tone:i%2?.6:-.2,sway:.6})
   },
   // A folded gamcha round the brow, hair falling over it, its two ends flying behind.
-  band(h){
+  gamcha(h){
     const r=h.r,{f,c}=h;h.cap(line(.52,.30,-.02,-.55))
     tiles(h,9,1.85,.10,-.66,()=>({o:[.002,.018,.034+.014*r()],w:.031,tip:1.1}))
     const S=f.n(34,14),rim=a=>mix(.36,.02,smooth(.5,2.9,abs(Math.atan2(sin(a),cos(a))))),rows=[]

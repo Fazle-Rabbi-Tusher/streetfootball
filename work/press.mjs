@@ -22,7 +22,7 @@ export function quickButtons(){
     spent=false;finger=e.pointerType==='touch';const b=e.button?null:button(e);if(!b)return
     down.set(e.pointerId,b);b.classList.add('press');if(finger)touched.set(b,{x:e.clientX,y:e.clientY,done:false})
   },{capture:true})
-  // It comes right after the pointerdown. That one may have gone to somebody else, as during a duel; then the button does nothing.
+  // It comes right after the pointerdown. That one may have gone to somebody else; then the button does nothing.
   addEventListener('touchstart',e=>{
     for(const q of e.changedTouches){const b=q.target.closest?.('button'),at=touched.get(b);if(at&&!at.done&&b.matches(AT_ONCE)){at.done=spent=true;b.click()}}
   },{capture:true,passive:true})

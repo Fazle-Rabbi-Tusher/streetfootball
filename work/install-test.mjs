@@ -22,7 +22,7 @@ files['/']=['text/html;charset=utf-8',()=>`<!DOCTYPE html><html lang="en"><meta 
 <div class="row"><button id="play" class="big primary">Kick off</button><button id="online" class="outline">Online</button><button id="how" class="outline">Controls</button>${part1}</div><div id="pitches">${[0,1,2,3].map(i=>`<button class="pitch${i?'':' on'}"><i></i><span>Old Dhaka</span></button>`).join('')}</div></div></main>
 <header id="tools"><button class="round">1</button><button class="round">2</button><button class="round">3</button></header>
 <div id="hud" class="lay-0" hidden><div id="score"><span class="green">Shobuj</span><b>0</b><time>3:00</time><b>0</b><span class="red">Lal</span></div>
-<div id="mobile"><div id="zone"></div><div id="stick"><div></div></div>${['sprint','skill','flick','roll','lob','pass','shoot'].map(k=>`<button data-key="${k}">${k}</button>`).join('')}</div></div>
+<div id="mobile"><div id="zone"></div><div id="stick"><div></div></div>${['dash','skill','through','lob','pass','shoot'].map(k=>`<button data-key="${k}">${k}</button>`).join('')}</div></div>
 <div id="overlay" hidden></div><div id="loading" hidden></div>${part2}
 <script type="module">
 import {setupInstall} from '/install.mjs'

@@ -117,7 +117,7 @@ function shafts(parent){
 }
 
 // A branch in an upper corner of the picture, 3.2 m before whatever camera looks. It drifts a little as the camera
-// moves along, and draws itself up out of sight when the camera goes down low, as it does for a duel.
+// moves along, and draws itself up out of sight when the camera goes down low, as it does after a goal.
 const CORNER=new T.Matrix4()
 function* corner(parent,side,w,seed){
   const own=new Garden(parent);own.bough({x:0,y:0,z:0,w,seed});const m=(yield* own.done()).leaves;m.matrixWorldAutoUpdate=false
