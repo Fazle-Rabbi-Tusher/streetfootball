@@ -27,35 +27,38 @@ if(mode!=='menu')for(const a of rest){
 if(!['still','strip','video','menu'].includes(mode)||mode!=='menu'&&!out)throw Error('node film.mjs still|strip|video file [option=value ...]   or   node film.mjs menu [name ...]')
 const [w,h]=o.size.split('x').map(Number),fps=30
 
-// Plays for the person at the keyboard: runs at the goal, shows street moves, passes and lobs, and holds Shoot until it is in the gold, not always exactly. Without
-// the ball he goes after it with Shoot held down.
+// Plays for the person at the keyboard: runs at the goal, passes and lobs, and holds Shoot until it is in the gold, not always exactly. Without the ball he goes after it
+// with Shoot held down. He presses Skill a moment after he has seen that it is time for it.
 function autopilot(g){
   // While the match runs Math.random is its own (see play), so it is asked for anew every time.
   const old=g.update.bind(g),X=18.2,{hypot,abs,sign}=Math,random=()=>Math.random(),off=()=>(random()+random()+random()-1.5)*.1
   const to=(x,z,sprint)=>{const m=hypot(x,z)||1;return {x:x/m,z:z/m,sprint}}
-  let k={x:0,z:0},held=0,late=0,aim=0,i=0
+  let k={x:0,z:0},held=0,late=0,aim=0,i=0,gold=0,wait=0,back=false
   if(g.phase==='ready')g.action('pass',{x:0,z:1})
-  const shoot=()=>{held=1;late=off();aim=(g.keeper(1).z>0?-1:1)*1.4;g.action('shoot',k)},go=()=>{held=0;g.action('strike',k)}
+  const shoot=()=>{held=1;late=off();back=!!g.air&&random()<.6;aim=(g.keeper(1).z>0?-1:1)*1.4;g.action('shoot',k)},go=()=>{held=0;g.action('strike',k)}
   g.update=dt=>{
     const p=g.user,b=g.b,w=g.down[0],fast=i%600<360
+    if(!['skill','steal'].includes(g.chance(p)))gold=0
+    else{if(!gold)wait=22+random()*20|0;if(++gold===wait)g.action('skill',k)}
     if(g.phase!=='play')held=0
     else if(held){
       if(w?.c>0&&!w.used){
         // The bar runs. Up and down move the mark on the goal.
         k={x:k.x,z:w.z!==null&&abs(aim-w.z)>.12?sign(aim-w.z):0};if(w.c>=(w.gold[0]+w.gold[1])/2+late)go()
       }else if(!w||w.used||++held>200)go()
-      else k=to(b.x+b.vx*.1-p.x,b.z+b.vz*.1-p.z)
+      // With his back to the goal it is a bicycle kick.
+      else k=back?{x:-1,z:0}:to(b.x+b.vx*.1-p.x,b.z+b.vz*.1-p.z)
     }else if(i%18===0){
       const r=random()
       if(g.owner===p){
         const foe=g.closest(g.team(1),p),near=hypot(foe.x-p.x,foe.z-p.z),ahead=foe.x>p.x-.4
         k=to(X-p.x,-p.z*.5+(near<2.6&&ahead?(p.z>foe.z?1:-1)*6:0),fast)
         if(X-b.x<10&&abs(p.z)<6&&(near>1.5||!ahead)&&r<.4)shoot()
-        else if(near<2.1&&ahead&&r<.45)g.action('skill',k)
+        else if(near<2.1&&ahead&&r<.05)g.action('skill',k)
         else if(p.x>0&&abs(p.z)>3.5&&r<.2)g.action('lob',{x:1,z:-sign(p.z)})
         else if(near<2.6&&r<.3||p.held>2.5&&r<.14)g.action('pass',{x:1,z:random()*2-1})
         else if(near>2&&r>.97)g.action('dash',k)
-      }else if(g.receiver===p){k=to(1,0);if(X-b.x<9&&r<.25)shoot()}
+      }else if(g.receiver===p){k=to(1,0);if(X-b.x<9&&r<(g.air?.6:.25))shoot()}
       else{
         k=to(b.x+b.vx*.2-p.x,b.z+b.vz*.2-p.z,fast)
         if(g.owner?.team===1&&!g.owner.gk&&hypot(b.x-p.x,b.z-p.z)<7){if(r<.25)shoot();else if(r>.97)g.action('skill',k)}
@@ -92,7 +95,7 @@ async function play(o,take){
   page.on('pageerror',e=>errors.push(String(e.stack||e)))
   await page.addInitScript(([p,seed])=>{
     localStorage.setItem('goli-prefs-1',p);let s=seed*7919;Math.random=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)
-  },[JSON.stringify({pitch:+o.pitch,time:+o.night,lang:o.lang,level:1,minutes:3,wide:3,cam:1,sound:0,learnt:{shoot:9,press:9,skill:9,pass:9}}),+o.seed])
+  },[JSON.stringify({pitch:+o.pitch,time:+o.night,lang:o.lang,level:1,minutes:3,wide:3,cam:1,sound:0,learnt:{shoot:9,press:9,beat:9,tackle:9,pass:9}}),+o.seed])
   await page.goto(new URL('test.html',import.meta.url).href+(+o.menu?'?scene=1':''))
   if(+o.menu){
     await page.waitForFunction(()=>document.body.classList.contains('alive'),null,{timeout:120000});await page.waitForTimeout(1000)

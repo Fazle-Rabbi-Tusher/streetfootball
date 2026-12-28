@@ -180,13 +180,15 @@ kbd,#dialog .key{border:2px solid var(--ink);border-bottom-width:4px;border-radi
 @keyframes flow{to{background-position:10.36px 0}}
 .tip{width:24px;height:16px;margin-top:3px;background:var(--ink);clip-path:polygon(0 0,100% 8%,52% 100%)}
 .tip:after{content:'';display:block;height:100%;background:var(--yellow);clip-path:polygon(17% 13%,82% 18%,52% 79%)}
-/* Somebody to beat stands right in front of him. */
+/* Now is the moment for Skill: somebody goes in on him, or the ring round the ball is gold. */
 #chance{display:flex;align-items:center;gap:.4em;padding:0 .4em 2px;white-space:nowrap;font:400 clamp(16px,1.4vw,29px)/1.4 var(--poster);border-image-source:var(--p-sun,linear-gradient(var(--yellow),var(--yellow)));animation:beckon .3s infinite alternate ease-in-out}
 .touch #hud #chance kbd{display:none}
 @keyframes beckon{to{scale:1.1}}
 #chance kbd{text-shadow:none}
-:is([data-ripe=shoot],[data-ripe=tackle]) #kickLabel,[data-ripe=skill] #skillLabel{padding:0 .3em;background:var(--yellow)}
-:is([data-ripe=shoot],[data-ripe=tackle]) #mobile [data-key=shoot],[data-ripe=skill] #mobile [data-key=skill]{animation:beckon .3s infinite alternate ease-in-out}
+:is([data-ripe=shoot],[data-ripe=tackle]) #kickLabel,[data-ripe=skill] #skillLabel,[data-ripe=steal] #skillLabel{padding:0 .3em;background:var(--yellow)}
+:is([data-ripe=shoot],[data-ripe=tackle]) #mobile [data-key=shoot],[data-ripe=skill] #mobile [data-key=skill],[data-ripe=steal] #mobile [data-key=skill]{animation:beckon .3s infinite alternate ease-in-out}
+/* On a phone the button is gold for as long as the moment lasts. */
+:is([data-ripe=skill],[data-ripe=steal]) #mobile [data-key=skill]{background:var(--yellow);color:var(--ink);text-shadow:none;box-shadow:inset 0 0 0 2.5px #fff3d6,0 0 0 5px var(--yellow),0 0 0 8px var(--ink);opacity:1;transition:none}
 @media(prefers-reduced-motion:reduce){#chance,[data-ripe] #mobile [data-key],#marker.fast .meter div,#marker.spent .meter{animation:none}}
 /* Lettering over the pitch: paint, a paper edge would hide too much */
 #pop{position:absolute;transform:translate(-50%,-100%) rotate(-6deg);font:400 clamp(27px,3.2vw,56px)/1.1 var(--poster);white-space:nowrap;color:var(--yellow);-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill;filter:drop-shadow(.07em .09em 0 var(--red));animation:pop 1.1s ease-out both;will-change:transform,opacity}

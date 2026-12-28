@@ -1,10 +1,11 @@
 // The ground plane uses metres. Green attacks along +X, the near touchline is +Z.
 // The match runs live from one whistle to the other: nothing stops for a tackle, a shot or a save. What needs the most thought has files of its own:
-// strike.mjs how somebody shoots, tricks.mjs the street moves, celebrate.mjs what comes after a goal.
+// strike.mjs how somebody shoots, tricks.mjs the street moves, cue.mjs the right moment for them, celebrate.mjs what comes after a goal.
 import {X,Z,K,BAR,MOUTH,R,G,clamp,integrate,boundaries,netStep,wet,setField,venue} from './physics.mjs'
 import * as joys from './celebrate.mjs'
 import * as strikes from './strike.mjs'
 import * as tricks from './tricks.mjs'
+import * as cue from './cue.mjs'
 import * as saves from './moves-saves.mjs'
 import {lineup,PLACES} from './cast.mjs'
 export {lineup}
@@ -67,20 +68,22 @@ const CUT=[.34,.44,.54]
 // often they strike a cross out of the air. BOLD: how many seconds at least and at most between two attempts to take the ball off a person; the last pair is
 // for the friends of a person, who leave most of it to him. NERVES: how many of their shots are perfect, good, and too early; the rest goes over.
 const PACE=[.84,.94,1.03],TRY=[9.5,11.5,13.5],SURE=[.25,.4,.55],QUICK=[1.9,2.6,3.3],DODGE=[.1,.22,.34],FLAIR=[.16,.24,.34],REST=[26,17,11],FIRST=[.35,.6,.8]
-const BOLD=[[2.2,3.8],[1.2,2.2],[.6,1.2],[2.6,4.6]],NERVES=[[.08,.34,.42],[.21,.42,.28],[.34,.44,.15]]
+// COMES: how fast he is when he goes in on a person.
+const COMES=[6.6,7.2,7.8]
+const BOLD=[[2.2,3.8],[1.2,2.2],[.6,1.2],[2.6,4.6]],NERVES=[[.12,.34,.4],[.32,.4,.2],[.46,.38,.12]]
 // How often a goalkeeper gets the better of a shot that he reaches, on Easy, Normal and Hard, by how good the shot was. A perfect one he hardly ever stops with
-// his hands; only his body in the way of it can.
-const HANDS={perfect:[.02,.06,.17],good:[.42,.51,.6],early:[.6,.73,.84],late:[.54,.66,.76]}
+// his hands; only his body in the way of it can. Most of the others he has.
+const HANDS={perfect:[.02,.06,.17],good:[.45,.55,.65],early:[.84,.91,.96],late:[.84,.91,.96]}
 // How near it has to come to a man in the field to be stopped by him: a perfect one finds a gap where another one hits a leg.
-const PAST={perfect:.62,good:.84}
+const PAST={perfect:.45,good:.8}
 // How often a goalkeeper holds a shot that he has stopped, however hard it is. The others he can only parry, and they stay in play.
-const GRIPS={tap:.8,early:.7,good:.2}
+const GRIPS={tap:.85,early:.75,good:.25}
 // ---- After a goal: for NET seconds everybody watches the ball in the net, which happens SLOW times as fast. A goal of a person is shown once more then, for REPLAY
 // seconds. A ball that has flown over the bar is out of sight for AWAY seconds.
 export const NET=.95,REPLAY=2.4,SLOW=.36
 const AWAY=1.05
 // The clocks of a player that run down to nothing.
-export const CLOCKS=['kick','safe','wait','stun','rethink','touchWait','tap','scoop','dive','bike','grab','slide','set','block','beaten','call','burst','go','poke','lunge','rue']
+export const CLOCKS=['kick','safe','wait','stun','rethink','touchWait','tap','scoop','dive','bike','grab','slide','set','block','beaten','call','burst','go','poke','lunge','due','rue']
 const idle={x:0,z:0},stop={x:0,z:0},SAVES=saves.SAVES,s1=v=>Math.sign(v)||1
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)},between=([a,b])=>a+(b-a)*Math.random()
 // So fast a ball has to leave the foot to roll d metres over dry ground in t seconds (see integrate).
@@ -157,8 +160,8 @@ export class Match {
     this.inputs=[idle,idle]
     this.pending=null;this.volleys=[0,0];this.lobs=[0,0];this.headers=[0,0];this.bikes=[0,0];this.saves=[0,0]
     this.event=event; this.level=difficulty; this.time=seconds; this.elapsed=0; this.points=[0,0]
-    // hold: seconds with the ball. won: balls taken off the others. perfect: perfect shots. tricks: street moves.
-    this.stats=[0,1].map(()=>({shots:0,passes:0,hold:0,won:0,perfect:0,tricks:0}))
+    // hold: seconds with the ball. won: balls taken off the others. perfect: perfect shots. tricks: street moves. prime: moves and tackles at the right moment.
+    this.stats=[0,1].map(()=>({shots:0,passes:0,hold:0,won:0,perfect:0,tricks:0,prime:0}))
     // The outfield players of both teams come first, then one goalkeeper for each team.
     // "look" picks one of the eight modelled kits and faces, so extra players reuse them.
     // Online, the guest is given the host's list so both screens show the same names.
@@ -177,6 +180,7 @@ export class Match {
     this.strike=null                   // the shot somebody is doing, unless it is a plain one, see strike.mjs
     this.down=[null,null]              // the bar of each person who holds Shoot, see strike.mjs
     this.sight=[null,null]             // the friend each person's pass would go to now
+    this.ring=[null,null];this.lull=[0,0] // the moment for a tackle of each person, see cue.mjs
     this.gone=null                     // the ball has flown out over a goal line: {t, side}, and whose goalkeeper gets it
     this.restart(0)
   }
@@ -190,11 +194,15 @@ export class Match {
   busy(p){const u=this.trick;return !!u&&(p.i===u.a||p.i===u.d)||this.strike?.p===p.i||this.pending?.p===p||p.stun>0||p.bike>0||p.slide>0}
   // The goalkeeper who has the ball in his hands, or null.
   get holder(){const o=this.owner;return o?.gk&&o.hands?o:null}
-  /** What is worth pressing for p right now: 'shoot', 'skill' or 'tackle', or ''. The display points it out. */
+  /** What is worth pressing for p right now: 'shoot', 'skill' (somebody goes in on him: now!), 'steal' (the moment for a perfect tackle: now!), 'tackle', or ''. The
+   *  display points it out. */
   chance(p){
     const o=this.owner,b=this.b
-    if(!p||!o||this.phase!=='play'||this.down[p.team]||this.busy(p))return ''
-    if(o===p){const r=tricks.rival(this,p);return r&&p.energy>=tricks.COST.skill&&tricks.timing(this,p,r)>1?'skill':X-b.x*p.dir<NEAR&&Math.abs(b.z)<NEAR*.6?'shoot':''}
+    if(!p||!o||this.phase!=='play'||this.trick)return ''
+    if(this.ring[p.team]?.now)return 'steal'
+    if(o===p&&cue.attacker(this,p)?.now)return 'skill'
+    if(this.down[p.team]||this.busy(p))return ''
+    if(o===p)return X-b.x*p.dir<NEAR&&Math.abs(b.z)<NEAR*.6?'shoot':''
     return o.team!==p.team&&!o.gk&&!(o.safe>0)&&gap(p,b)<1.6?'tackle':''
   }
   // The human on the side this screen follows. In an online match the guest follows side 1.
@@ -204,7 +212,7 @@ export class Match {
   keeper(side){return this.players[2*this.n+side]}
   squad(side){return [...this.team(side),this.keeper(side)]}
   restart(side){
-    this.trick=this.strike=this.gone=null;this.down=[null,null];this.sight=[null,null];this.speed=1;this.still=0;this.nerve=[1.6,1.6]
+    this.trick=this.strike=this.gone=null;this.down=[null,null];this.sight=[null,null];this.ring=[null,null];this.lull=[0,0];this.speed=1;this.still=0;this.nerve=[1.6,1.6]
     this.phase='ready';this.delay=side?1.1:this.versus?3.4:this.elapsed===0?Infinity:1.4;this.kickoff=side
     this.pending=null;this.air=null;this.lead=null;this.ripple=null;this.receiver=null;this.lock=0;this.opening=true
     this.scorer=this.huddle=this.show=null;this.party=this.want='';this.since=0;this.joy=0;this.replay=0
@@ -216,7 +224,7 @@ export class Match {
       const attack=p.team===side
       Object.assign(p,{x:p.dir*(p.gk?.75-X:(attack?f.ax:f.dx)[p.role]*(p.role?K:1)),z:p.gk?0:(attack?f.az:f.dz)[p.role]*p.dir*K,
         vx:0,vz:0,fx:p.dir,fz:0,dx:0,dz:0,angle:p.dir*Math.PI/2,kick:0,stun:0,
-        wait:0,tap:0,touchWait:0,stepSide:0,foot:1,strikeFoot:1,contact:.48,kind:'',phase:p.i*.79,scoop:0,burst:0,safe:0,held:0,rethink:0,dive:0,diveZ:0,diveV:0,diveY:0,diveLeft:0,grab:0,hands:0,slide:0,sx:0,sz:0,poke:0,lunge:0,rue:0,save:0,bike:0,hold:0,cel:'',celT:0,part:0,partT:0,turn:1,set:0,block:0,beaten:0,call:0,go:0,aside:0,square:0,step:0,asked:null,next:null,rt:0,rx:0,rz:0,energy:Math.min(1,p.energy+.4)})
+        wait:0,tap:0,touchWait:0,stepSide:0,foot:1,strikeFoot:1,contact:.48,kind:'',phase:p.i*.79,scoop:0,burst:0,safe:0,held:0,rethink:0,dive:0,diveZ:0,diveV:0,diveY:0,diveLeft:0,grab:0,hands:0,slide:0,sx:0,sz:0,poke:0,lunge:0,low:false,due:0,rue:0,save:0,bike:0,hold:0,cel:'',celT:0,part:0,partT:0,turn:1,set:0,block:0,beaten:0,call:0,go:0,aside:0,square:0,step:0,asked:null,next:null,rt:0,rx:0,rz:0,energy:Math.min(1,p.energy+.4)})
     }
     this.owner=this.hit=this.players[side*this.n];this.owner.safe=.65
     Object.assign(this.b,{x:0,z:0,y:R,vx:0,vz:0,vy:0,last:this.owner,shot:false,sent:false,perfect:false,hot:false,grade:'',bend:null,aim:null,heavy:1,beat:null,brush:false,spin:0,free:0})
@@ -234,7 +242,7 @@ export class Match {
   }
   gain(p){
     const b=this.b,k=this.inputs[p.team],w=this.down[p.team]
-    b.sent=false;p.lunge=p.poke=0
+    b.sent=false;p.poke=0;for(const q of this.players)q.lunge=0
     // Whoever has won the ball by holding the button does not shoot with it by accident: he has to let go first.
     if(w&&!w.c)w.used=true
     // First touch: take the ball where the stick points, otherwise open up toward goal. A man who gets it from behind that way stays
@@ -517,7 +525,12 @@ export class Match {
     if(a==='dash'){this.dash(p,k);return}
     const gk=this.keeper(side),o=this.owner,keep=ttl=>{p.next={a,x:k.x,z:k.z,ttl}}
     if(o===gk&&a!=='skill'){this.release(gk,a==='through'?'lob':a,k);return}
-    if(a==='shoot'){this.down[side]=strikes.wind(this,side,k);if(o!==p&&!this.aiming(p))this.stab(p);return}
+    if(a==='shoot'){
+      const w=this.down[side]=strikes.wind(this,side,k);if(o===p||this.aiming(p))return
+      // In the right moment it is as good as Skill. What he goes on holding is not a shot then.
+      if(cue.golden(this,p,k)&&tricks.steal(this,p,k))w.used=true;else this.stab(p)
+      return
+    }
     if(o===p){
       // While he shows something, is not on his feet yet or a kick is on its way, he keeps it in mind.
       if(this.busy(p)||this.trick)keep(this.trick?3:KEEP)
@@ -651,7 +664,7 @@ export class Match {
     p.rt-=dt
     if(this.owner===p){
       const enemy=this.squad(1-p.team).filter(o=>!o.stun&&!o.bike),near=this.closest(enemy,p)||this.keeper(1-p.team),pressure=gap(near,p),ahead=(near.x-p.x)*dir>-.3
-      const distance=X-p.x*dir,open=this.lane(p,{x:dir*X,z:0})
+      const distance=X-p.x*dir,open=this.lane(p,{x:dir*X,z:0}),ring=this.ring[1-p.team],duel=!!ring&&(ring.now||ring.firm)
       tx=dir*(X+.4);tz=p.z*.48+Math.sin(this.elapsed*2+p.i)*1.45
       if(pressure<2.8&&ahead)tz=clamp(p.z+(p.z>near.z?1:-1)*3.4,-Z+.8,Z-.8)
       if(Math.abs(p.z)>4.8*K)tz=0
@@ -662,32 +675,35 @@ export class Match {
         const calm=m=>this.lane(p,m)+.3*gap(this.closest(enemy,m),m),to=mates.filter(m=>m!==p).sort((u,v)=>calm(v)-calm(u))[0]
         tx=p.x;tz=p.z;if(p.held>.1&&!this.pending)this.request(p,'pass',{x:0,z:0,chosen:to})
       }
-      if(p.rethink<=0&&p.held>.3&&d<.89&&!this.pending&&!this.opening&&!this.busy(p)){
+      if(p.rethink<=0&&p.held>.3&&d<.89&&!this.pending&&!this.opening&&!this.busy(p)&&!ring?.now){
         p.rethink=.2+Math.random()*.14
         // The nearer to the goal, and the freer the way, the sooner he shoots.
         const far=dist(distance,p.z),reach=TRY[this.level]
         if(far<reach&&Math.abs(p.z)<distance+2.2&&(open>.6||p.held>1)&&Math.random()<clamp(1.3-far/reach,.16,.9)){this.fire(p,this.luck(p));return}
         // Somebody comes at him: a quick step past him.
-        if(pressure<2.3&&ahead&&!near.gk&&p.energy>.3&&Math.random()<DODGE[this.level]){
+        if(pressure<2.3&&ahead&&!near.gk&&p.energy>.3&&Math.random()<DODGE[this.level]*(ring?1.6:1)){
           if(this.elapsed>this.streets[p.team]&&Math.random()<FLAIR[this.level]&&tricks.skillful(this,p,{x:dir,z:clamp(-p.z*.12,-.6,.6)})){this.streets[p.team]=this.elapsed+REST[this.level]*(1+Math.random());return}
           const s=p.z>near.z?1:-1,side=Math.abs(p.z+s*2)>Z-1?-s:s,[x,z]=unit(dir*1.1,side);p.fx=x;p.fz=z;this.dash(p,{x,z});return
         }
         // With room round him he shows one of his own moves.
         if(pressure>4.2&&distance>9&&Math.random()<.06&&tricks.flaunt(this,p,{x:dir,z:clamp(-p.z*.1,-.5,.5)}))return
-        // From the wing he looks for a head in the middle.
-        const head=distance<11&&Math.abs(p.z)>3.4&&mates.find(m=>m!==p&&X-m.x*dir<8&&Math.abs(m.z)<4&&gap(p,m)>3.5)
-        if(head&&Math.random()<.45){this.request(p,'lob',{x:0,z:0,chosen:head});return}
-        // With somebody at his heels near his own goal he clears it: a long ball to whoever is furthest up the pitch.
-        if(pressure<2.8&&distance>18&&Math.random()<.3){
-          const up=mates.filter(m=>m!==p).sort((u,v)=>(v.x-u.x)*dir)[0];if(gap(p,up)>7){this.request(p,'lob',{x:0,z:0,chosen:up});return}
-        }
-        // A man who can run through on goal gets it into his way.
-        if(distance>7&&Math.random()<.1+.05*this.level){
-          const s=this.space(p,{x:0,z:0});if(s&&(s.x-p.x)*dir>4&&this.lane(p,s)>1){this.request(p,'through',{x:0,z:0});return}
-        }
-        const free=m=>m.x*dir+1.5*Math.min(4,gap(this.closest(enemy,m),m)),opts=mates.filter(m=>m!==p&&this.lane(p,m)>.86).sort((u,v)=>free(v)-free(u))
-        if(opts.length&&(pressure<QUICK[this.level]&&p.held>.45||p.held>2.6||p.role===this.n-1&&distance>15*K)&&((opts[0].x-p.x)*dir>-6||pressure<1.35)){
-          this.request(p,gap(p,opts[0])>7&&Math.random()<.25?'lob':'pass',{x:0,z:0,chosen:opts[0]});return
+        // With a person at him he may take him on, instead of getting rid of the ball (see ring in cue.mjs).
+        if(!duel){
+          // From the wing he looks for a head in the middle.
+          const head=distance<11&&Math.abs(p.z)>3.4&&mates.find(m=>m!==p&&X-m.x*dir<8&&Math.abs(m.z)<4&&gap(p,m)>3.5)
+          if(head&&Math.random()<.45){this.request(p,'lob',{x:0,z:0,chosen:head});return}
+          // With somebody at his heels near his own goal he clears it: a long ball to whoever is furthest up the pitch.
+          if(pressure<2.8&&distance>18&&Math.random()<.3){
+            const up=mates.filter(m=>m!==p).sort((u,v)=>(v.x-u.x)*dir)[0];if(gap(p,up)>7){this.request(p,'lob',{x:0,z:0,chosen:up});return}
+          }
+          // A man who can run through on goal gets it into his way.
+          if(distance>7&&Math.random()<.1+.05*this.level){
+            const s=this.space(p,{x:0,z:0});if(s&&(s.x-p.x)*dir>4&&this.lane(p,s)>1){this.request(p,'through',{x:0,z:0});return}
+          }
+          const free=m=>m.x*dir+1.5*Math.min(4,gap(this.closest(enemy,m),m)),opts=mates.filter(m=>m!==p&&this.lane(p,m)>.86).sort((u,v)=>free(v)-free(u))
+          if(opts.length&&(pressure<QUICK[this.level]&&p.held>.45||p.held>2.6||p.role===this.n-1&&distance>15*K)&&((opts[0].x-p.x)*dir>-6||pressure<1.35)){
+            this.request(p,gap(p,opts[0])>7&&Math.random()<.25?'lob':'pass',{x:0,z:0,chosen:opts[0]});return
+          }
         }
       }
     }else if(this.receiver===p){
@@ -716,8 +732,9 @@ export class Match {
     }else{
       const candidates=mates.filter(q=>!this.human(q)&&q.stun<=0&&!q.bike),human=this.users[p.team],o=this.owner
       const deepest=candidates.slice().sort((a,b)=>(a.x-b.x)*dir)[0]
-      const chase=this.closest(candidates.filter(q=>q!==deepest||candidates.length===1||b.x*dir<3.8-X||(!o&&gap(q,b)<2)),b)
-      if(p!==chase)p.lunge=0
+      // Whoever has made up his mind to go in stays with it.
+      const chase=o&&candidates.find(q=>q.lunge>0&&gap(q,b)<4.4)||this.closest(candidates.filter(q=>q!==deepest||candidates.length===1||b.x*dir<3.8-X||(!o&&gap(q,b)<2)),b)
+      if(p!==chase||!o)p.lunge=0
       if(p===deepest&&b.shot&&b.vx*dir<-2&&p.x*dir<7-X){
         const crossing=clamp((p.x-b.x)/b.vx,0,.66)
         const alert=b.free>(ours?.14:[.24,.16,.09][this.level])
@@ -725,9 +742,11 @@ export class Match {
         pace=alert?5.5*factor:0
       }else if(p===chase&&!(p===deepest&&o&&human&&gap(human,b)<2.0&&d>2.2)){
         tx=b.x+(o?-.23*dir:b.vx*.15);tz=b.z+(o?0:b.vz*.15);pace=5.6*factor
-        if(o&&this.played)pace=this.close(p,o,d,factor);if(p.lunge>0){tx=b.x+b.vx*.1;tz=b.z+b.vz*.1}else if(o&&this.played){
-          // A step or two off him, on the line to his own goal, until he goes in.
-          const [ux,uz]=unit(-dir*X-o.x,-o.z),off=ours?1.6:[2.2,1.85,1.55][this.level];tx=o.x+o.vx*.2+ux*off;tz=o.z+o.vz*.2+uz*off
+        if(o&&this.played){
+          pace=this.close(p,o,d,factor);if(p.slide>0)return
+          if(p.lunge>0){this.goIn(p,o,d,factor);return}
+          // A step or two off him until he goes in.
+          const [ux,uz]=this.before(p,o),off=ours?1.6:[2.2,1.85,1.55][this.level];tx=o.x+o.vx*.2+ux*off;tz=o.z+o.vz*.2+uz*off
         }
       }else if(p===deepest){
         // The last man holds the middle of the goal, and leans toward the attacker who has got furthest.
@@ -755,18 +774,42 @@ export class Match {
     const [x,z]=unit(dx,dz)
     p.dx=x*speed;p.dz=z*speed
   }
-  // The nearest man goes at o, who has the ball. He only shows him the way until he has made up his mind (see BOLD); then he runs in and stabs at the ball, and
-  // now and then he slides. Whoever has the ball can see it coming, and get out of the way. Returns how fast he runs.
+  // On which side of o, who has the ball, one of the computer keeps: on the way to his own goal. When o stands there with his back to him he goes round him.
+  before(p,o){
+    const goal=unit(-p.dir*X-o.x,-o.z);if(goal[0]*o.fx+goal[1]*o.fz>-.2||dist(o.vx,o.vz)>2)return goal
+    // On the side where he is already, unless there is no room for him.
+    const s=(p.x-o.x)*o.fz>(p.z-o.z)*o.fx?1:-1,round=s=>unit(o.fx*.4+o.fz*s,o.fz*.4-o.fx*s);return [round(s),round(-s)].find(([x,z])=>Math.abs(o.x+x*1.5)<X&&Math.abs(o.z+z*1.5)<Z)||goal
+  }
+  // The nearest man goes at o, who has the ball. He only shows him the way until it is time (see BOLD). Then he makes up his mind, which a person can see (see cue.mjs),
+  // and then he comes: he runs in and stabs at the ball, and now and then he slides. Returns how fast he runs.
   close(p,o,d,factor){
-    const side=p.team,ours=!!this.users[side],free=!(o.safe>0)&&!this.trick&&!o.hands&&!this.busy(p)&&p.wait<=0
-    if(!free)p.lunge=0
+    const side=p.team,ours=!!this.users[side],x=p.x-o.x,z=p.z-o.z,gone=d>1.6&&x*o.fx+z*o.fz<-.35*dist(x,z)
+    if(o.safe>0||this.trick||o.hands||this.busy(p)||p.wait>0)p.lunge=0
     else if(p.lunge>0){
-      if(p.poke<=0){
-        const v=dist(o.vx,o.vz);if(d>2.5&&d<4.2&&v>4.6&&p.rethink<=0){p.rethink=.4;if(Math.random()<.22){this.tackle(p,idle);this.calm(side);return 0}}
-        if(d<1.32)this.stab(p)
+      // Whoever has left him behind has got away.
+      const left=cue.notice(this,o)+p.lunge-cue.COME
+      if(gone&&p.poke<=0)p.lunge=0
+      else if(p.poke<=0&&p.lunge<=cue.COME){
+        // The one who has the ball may be running into it.
+        const meet=GLIDE+Math.max(0,(o.vx*(p.x-o.x)+o.vz*(p.z-o.z))/(d||1))
+        if(p.low&&left<Math.max(.05,(d-.55)/meet)&&d<4.2){if(this.tackle(p,idle))p.due=left;this.calm(side);return 0}
+        if(d<1.32&&left<=JAB[0])this.stab(p)
       }
-    }else if(this.nerve[side]<=0&&d<3.4){p.lunge=1;this.nerve[side]=.6}
-    return (p.lunge>0?6.6:6)*(ours?.96:factor)
+    }else if(this.nerve[side]<=0&&d<3.4&&!gone){
+      p.lunge=cue.COME+(this.human(o)?between(cue.MIND):0);this.calm(side);this.nerve[side]+=p.lunge
+      // At somebody who runs he slides now and then.
+      p.low=dist(o.vx,o.vz)>4.6&&Math.random()<.25
+    }
+    return 6*(ours?.96:factor)
+  }
+  // How he goes in. He moves along with the one who has the ball: while he makes up his mind he keeps two steps away from him, and then he comes
+  // closer, so that he is there as soon as he may be. In the last moment he cannot turn any more: whoever does it then has got rid of him.
+  goIn(p,o,d,factor){
+    const b=this.b,left=cue.notice(this,o)+p.lunge-cue.COME,seen=this.human(o),most=seen?COMES[this.versus?1:this.level]:6.6*factor;let x=o.vx,z=o.vz
+    if(p.lunge>cue.COME){const [gx,gz]=this.before(p,o),far=p.low?3.3:2.1;x+=(b.x+gx*far-p.x)*5;z+=(b.z+gz*far-p.z)*5}
+    else if(seen&&left<.12&&left>-.1)return
+    else{const [ux,uz]=unit(b.x-p.x,b.z-p.z),go=p.low?0:left>.27?1:(d-.9)/Math.max(left,.12);x+=ux*go;z+=uz*go}
+    const k=Math.min(1,most/(dist(x,z)||1));p.dx=x*k;p.dz=z*k
   }
   // Somebody of the computer's has tried it: the next one waits a while.
   calm(side){this.nerve[side]=between(BOLD[this.users[side]?3:this.level])}
@@ -860,7 +903,7 @@ export class Match {
     for(const key of CLOCKS)p[key]=Math.max(0,p[key]-dt)
     p.held+=dt
     // His foot has found nothing: he needs a moment, and so do his friends.
-    if(stabbed&&!p.poke&&p!==this.owner){p.wait=Math.max(p.wait,this.human(p)?.2:.45);if(p.lunge){p.lunge=0;this.calm(p.team)}}
+    if(stabbed&&!p.poke&&p!==this.owner){p.wait=Math.max(p.wait,this.human(p)?.2:.45);if(p.lunge&&!this.human(p)){p.lunge=0;this.calm(p.team)}}
     if(this.trick&&tricks.drive(this,p,dt))return
     if(this.strike?.p===p.i){strikes.drive(this,p,dt);return}
     const seat=this.users.indexOf(p),own=p===this.owner,b=this.b
@@ -920,7 +963,7 @@ export class Match {
       p.vx+=((p.stun?0:p.dx)-p.vx)*rate;p.vz+=((p.stun?0:p.dz)-p.vz)*rate
       if(p.kick<.125&&!p.bike&&this.pending?.p!==p){
         if(p.gk&&!own)[p.fx,p.fz]=unit(b.x-p.x,b.z-p.z)
-        else if(this.watching(p)||p.poke>0)[p.fx,p.fz]=unit(b.x-p.x,b.z-p.z)
+        else if(this.watching(p)||p.poke>0||p.lunge>0&&seat<0)[p.fx,p.fz]=unit(b.x-p.x,b.z-p.z)
         else if(dist(p.dx,p.dz)>.3)[p.fx,p.fz]=unit(p.dx,p.dz)
         else if(!own&&!p.rue)[p.fx,p.fz]=unit(b.x-p.x,b.z-p.z)
       }
@@ -971,6 +1014,8 @@ export class Match {
       else{this.phase='end';this.event('end');return}
     }
     this.assist(dt);this.shout(dt);this.winding(dt);this.look()
+    // The moment for a tackle, for each person; and whoever has the ball can see an opponent coming who is a person as well.
+    for(const s of [0,1])if(this.users[s]){cue.ring(this,s,dt);if(this.versus)this.users[s].lunge=cue.hunting(this,this.users[s])}
     if(this.owner)this.stats[this.owner.team].hold+=dt
     this.lock-=dt
     if(this.pending&&(this.pending.ttl-=dt)<=0)this.pending=null
@@ -1024,7 +1069,7 @@ export class Match {
   // The ball is in: side has scored.
   scored(side){
     this.goalTeam=side;this.points[side]++
-    this.phase='goal';this.delay=2.3;this.owner=this.trick=this.pending=this.air=this.receiver=null;if(!this.strike?.hit)this.strike=null;this.down=[null,null];this.sight=[null,null]
+    this.phase='goal';this.delay=2.3;this.owner=this.trick=this.pending=this.air=this.receiver=null;if(!this.strike?.hit)this.strike=null;this.down=[null,null];this.sight=[null,null];this.ring=[null,null]
     this.keeper(1-side).beaten=BEATEN
     // Whoever has scored may choose how he celebrates. When nobody does, one begins by itself; the computer's teams do not wait so long.
     this.since=this.replay=0;this.scorer=this.author();this.show=null;this.party=this.want='';this.cram=this.scorer.outing=0;this.stage=null;this.joy=this.users[side]?joys.ALONE:joys.THEIRS
@@ -1199,8 +1244,10 @@ export class Match {
     if(p.stun>0||p.wait>0||p.dive||p.bike||b.y>.88||o.safe>0&&(d<=.98||o.gk))return 0
     // The carrier's body shields the ball: from behind nobody gets it, unless he has let it run too far.
     const far=gap(p,b),front=(p.x-o.x)*Math.sin(o.angle)+(p.z-o.z)*Math.cos(o.angle)>-.12||d>1.05
+    const S=POKE-p.poke,jab=p.poke>0&&S>=JAB[0]&&S<=JAB[1]
+    // Nobody of the computer has it off a person before that one could have seen him coming.
+    if(!p.gk&&this.human(o)&&!this.human(p)&&(p.slide>0?p.due>0:!jab&&!(p.lunge>0&&cue.COME-p.lunge>=cue.notice(this,o))))return 0
     if(p.slide>0){const T=SLIDE-p.slide;return T>BOOT[0]&&T<BOOT[1]&&(far<.5||dist(p.x+p.sx*.6-b.x,p.z+p.sz*.6-b.z)<.46)?2:0}
-    const T=POKE-p.poke,jab=p.poke>0&&T>=JAB[0]&&T<=JAB[1]
     return far<(jab?front?1.12:.55:!front?0:p.gk?.62:this.hunts(p)?.64:p.lunge>0?.56:this.played?.42:.6)?1:0
   }
   dribble(dt){

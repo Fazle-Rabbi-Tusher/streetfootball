@@ -14,6 +14,10 @@ import {build} from './worlds.mjs'
 import {Director,roomy} from './director.mjs'
 import {Trail} from './trail.mjs'
 import {Burst} from './burst.mjs'
+import {Wonder} from './wonder.mjs'
+import {Hoop} from './hoop.mjs'
+import {skill} from './skills.mjs'
+import {PACE} from './tricks.mjs'
 import {Replay} from './replay.mjs'
 import {phone} from './engine/core/device.mjs'
 import {atOnce,inPieces} from './pieces.mjs'
@@ -72,7 +76,7 @@ export class View{
       let n=0;const scene=this.stage.scene=new T.Scene(),job=build(venue,{scene,stage:this.stage,renderer:this.renderer,venue})
       for(let v=job.next();;v=job.next()){if(v.done){this.world=v.value;break}yield .9*++n/(n+30)}
       this.contacts=new Contacts(96);scene.add(this.contacts.mesh)
-      this.ball=football(scene);this.trail=new Trail(scene);this.burst=new Burst(scene);this.wake=new Trail(scene);this.trick=null;this.mark={shot:true,perfect:true}
+      this.ball=football(scene);this.trail=new Trail(scene);this.burst=new Burst(scene);this.wake=new Trail(scene);this.wonder=new Wonder(scene);this.hoop=new Hoop(scene);this.trick=null;this.mark={shot:true,perfect:true}
       this.sel=new T.Group();this.sel.add(ring(.42,.58,0x2b1320,.018),ring(.45,.55,0xffd21f,.024));scene.add(this.sel)
       this.target=new T.Group();this.target.add(ring(.33,.45,0xffe95d,.032));scene.add(this.target)
       // The friend a pass goes to: a white ring with a dark edge that opens and closes. Whom Pass would take when the others have the ball: only a thin one.
@@ -103,13 +107,23 @@ export class View{
   }
   reset(){
     this.roll=new T.Vector3();this.bx=this.bz=0;this.flying=false
-    this.director.reset();this.world?.reset?.();this.trail?.clear();this.wake?.clear();this.burst?.clear();this.replay.clear(this.actors.length||undefined);for(const a of this.actors)a.reset()
+    this.director.reset();this.world?.reset?.();this.trail?.clear();this.wake?.clear();this.burst?.clear();this.wonder?.clear();this.hoop?.clear();this.upside=null;this.replay.clear(this.actors.length||undefined);for(const a of this.actors)a.reset()
   }
   flash(e,p){
     const b=this.game?.b;if(!this.world||!b)return
-    if(e==='perfect'||e==='struck'||e==='late'){const power=b.hot?3:e==='perfect'?2:b.grade==='good'?1:0;this.replay.strike(p.i,p.dir,power,b);this.burst.strike(power)}
+    if(e==='perfect'||e==='struck'||e==='late'){
+      // A bicycle kick is drawn as soon as he is (see draw).
+      const power=b.hot?3:e==='perfect'?2:b.grade==='good'?1:0,u=this.game.strike,way=power&&u?.p===p.i&&u.style===71?[u.nx,u.nz]:null;this.upside=way&&{i:p.i,way,power}
+      this.replay.strike(p.i,p.dir,power,b,way);this.burst.strike(power)
+    }
+    if(e==='prime')this.prime(this.game.trick)
     if(e==='goal')this.replay.goal(b)
     this.world.flash(e,p,b);this.director.flash?.(e,p,b,this.game)
+  }
+  // A person has hit the right moment for a street move or a tackle (u).
+  prime(u){
+    if(!u)return
+    const s=skill(u),long=s.long/PACE,wait=long*.45,w=this.wonder;w.open(u.bx,u.bz,2.35,long);w.throw(u.bx,.25,u.bz,46,1.1);w.daze(u.win?u.a:u.d,Math.max(s.down,s.long)/PACE+.7-wait,wait)
   }
   setNight(on){this.dark=on?1:0}
   project(x,y,z){const p=this.tmp.set(x,y,z).project(this.camera);return [(1+p.x)*this.w/2,(1-p.y)*this.h/2]}
@@ -137,9 +151,11 @@ export class View{
     // First the camera, then who stands in its way: after a cut that is somebody else.
     this.director.update(dt,t,game,wide);for(const [i,p] of game.players.entries())if(!p.away&&this.director.blocks(A?A.rigs[i]:p,i))this.bodies[i].mesh.visible=false
     this.marks(t,game,user,b);this.shade();world.update(dt,t,seen,this.camera);this.trail.update(g,b,this.camera);this.burst.update(g,b,this.ball)
-    // A dash draws strokes behind the heels of whoever makes it, and the ball does in a street move that a person has begun at the best moment.
-    const u=game.trick,trick=!A&&!!u&&u.human[u.win]&&u.tier>2,q=[user,game.owner].find(p=>p?.burst>0),fast=!A&&!!q&&Math.hypot(q.vx,q.vz)>3,w=this.wake
-    if(trick!==this.trick){this.trick=trick;w.clear();w.life=trick?.62:.34;w.wide=trick?.145:.2}
+    if(this.upside&&!A){const {i,way,power}=this.upside;this.upside=null;this.wonder.bicycle(this.rig(i),...way,power)}
+    this.wonder.update(g,this.posed||=i=>this.rig(i),this.camera,1-.3*this.hour);this.hoop.update(dt,t,A||game.phase!=='play'?null:game.ring[game.side],b)
+    // A dash draws strokes behind the heels of whoever makes it, and the ball does in a street move that a person has begun at the right moment.
+    const u=game.trick,trick=!A&&!!u?.prime,q=[user,game.owner].find(p=>p?.burst>0),fast=!A&&!!q&&Math.hypot(q.vx,q.vz)>3,w=this.wake
+    if(trick!==this.trick){this.trick=trick;w.clear();w.life=trick?.62:.34;w.wide=trick?.145:.2;if(trick){w.age=0;w.star.position.set(b.x,b.y+.2,b.z)}}
     w.update(g,trick||fast?Object.assign(this.mark,trick?{x:b.x,y:b.y,z:b.z}:{x:q.x,y:.24,z:q.z}):NONE,this.camera)
     stage.render(dt,t)
     if(!this.seen&&!stage.plain&&dt){this.seen=true;if(stage.dark())try{localStorage.setItem('goli-plain','1');location.reload()}catch{}}
@@ -150,11 +166,11 @@ export class View{
     const A=this.replay,on=!!game.replay&&game.phase==='goal'&&game.since>=game.replay-REPLAY&&game.since<game.replay&&!game.show&&(A.on||A.ready)
     if(on!==A.on){
       // From one thing to the next: nothing that was in the air stays there.
-      for(const b of this.bodies)b.still?.();this.trail.clear();this.trail.lit=false;this.wake.clear();this.burst.clear();this.director.rerun=on?A:null
+      for(const b of this.bodies)b.still?.();this.trail.clear();this.trail.lit=false;this.wake.clear();this.burst.clear();this.wonder.clear();this.director.rerun=on?A:null
       if(on)A.play(game.replay-game.since);else{A.on=false;A.in=null}
       this.director.cut=true;this.director.tell?.(on)
     }else if(on)A.step(dt)
-    if(on&&!A.hit&&A.t>=A.shot.t){A.hit=true;this.burst.strike(A.shot.power);this.director.shake(.35);this.director.tell?.('hit')}
+    if(on&&!A.hit&&A.t>=A.shot.t){A.hit=true;this.burst.strike(A.shot.power);if(A.shot.way)this.wonder.bicycle(this.rig(A.shot.by),...A.shot.way,A.shot.power);this.director.shake(.35);this.director.tell?.('hit')}
     return on?A:null
   }
   lens(l){

@@ -19,7 +19,7 @@ You control Shobuj, the green team. Who plays is dealt out at random for every m
 | Pass. Without the ball: another player | A or X | A |
 | Through ball | W or E | LB or RB |
 | Lob | Q | Y |
-| Skill: a street move. Without the ball: slide, or pick it off the other one's foot | D or F | X |
+| Skill: a street move, perfect when the **!** over an opponent is gold. Without the ball: tackle, perfect when the ring round it is gold | D or F | X |
 | Go on from the replay of a goal | Any key or a click | Any button |
 | Celebrate after your goal: one of the five on offer | 1 to 5 | X, Y, B, LB, RB |
 | Change camera | B | Pause menu |
@@ -42,24 +42,30 @@ Live never turns more than about 14 degrees, so up, down, left and right on the 
 | Let go | What comes of it |
 | --- | --- |
 | Within 0.13 s, a tap | A quick, low shot |
-| Before the gold | Weak, and not so exact. The goalkeeper often holds it |
+| Before the gold | Weak, and off the mark. The goalkeeper holds most of them |
 | In the gold | Perfect: hard, exactly on the mark, and round an opponent who stands in the way. On Easy the gold is 0.3 s long, on Normal 0.25 s, on Hard 0.2 s |
-| Up to 0.08 s after it | Good: a hard shot, a little less exact |
+| Up to 0.08 s after it | Good: a hard shot, but not exactly where you want it |
 | Later | Over the bar. If you hold on until the end of the red, the ball leaves by itself |
+
+It pays to wait for the gold. In matches on Normal nearly every second perfect shot goes in, a good one about once in eight, and any other about once in thirty (`simulate.mjs`).
 
 The gold begins between 0.45 and 0.6 seconds after the press, not always at the same moment, so it cannot be learned by heart. Near a post the mark is worth the most and may miss the goal: then it turns red. When the goal is out of the picture, a small panel at the edge of the screen shows it with the mark. After the strike Up and Down bend the ball a little in the air. An opponent in the way blocks most shots that are not perfect, and one at your heels makes them less exact.
 
 **First-time shots and crosses.** Hold Shoot while a pass or a lob is on its way to you, and your player strikes the ball without taking it down first: along the ground, or out of the air with a volley, a header, a diving header, a scissors kick or a scorpion kick. If you steer away from the goal, it is a bicycle kick. The bar works in the same way, and in the air nobody is too late, only not perfect. A lob shows a broken yellow ring where it comes down: run down the wing and cross.
 
-**Skill.** With an opponent within 2.5 metres in front of you, your player gets past with a street move. What counts is the moment: the nearer the other one is to the ball, the better the move, and just before a sliding boot arrives is the best moment of all. With nobody near he shows one for the fun of it. A move against an opponent costs about a quarter of his breath, a show hardly any.
+**Orange means get ready, gold means now.** These two colours tell you when to press Skill, with the ball and without it. The time it takes is never the same, so it has to be watched and cannot be learned by heart. It is your own moment only; nothing shows what an opponent has to press.
 
-**Win the ball.** Hold Shoot without the ball: your player runs after it by himself and takes it when he gets there, with a stab of the foot on the way. **Skill** slides; the slide finds a ball within about four metres by itself, and he is up again after 1.3 seconds. Within 1.45 metres and in front of the opponent, Skill picks his pocket instead, with a street move of its own. **Pass** takes the player nearest to the ball; a thin ring shows which one that would be. The computer's players come at you in the same ways.
+**Skill.** An opponent who is about to go in on you has an orange **!** over his head. He makes up his mind for 0.4 to 0.95 seconds, then he comes, and the **!** turns into a golden star. Press Skill now and your player gets past him with one of the great street moves. After the gold you have at least 0.55 seconds on Easy, 0.46 on Normal and 0.38 on Hard before he can have the ball, and no outfield player of the computer takes it off your foot without this sign. At any other moment Skill gets you past an opponent within 2.5 metres in front of you as well, but the move is the plainer the further he is from the ball, and it costs about a quarter of your breath. With nobody near your player shows one for the fun of it.
+
+**Win the ball.** Hold Shoot without the ball: your player runs after it by himself and takes it when he gets there, with a stab of the foot on the way. Near the ball an orange ring with four arrows closes in on it. When it has got there it is a golden sun: press **Skill** now for a perfect tackle, from up to 3.4 metres. It is gold for about half a second, and whoever misses it gets another one a little later. Letting go of Shoot and pressing it again does the same. At any other time Skill is only a slide, which finds a ball within about four metres by itself and takes him 1.3 seconds to get up from, or, within 1.45 metres and in front of the opponent, a simple steal. From behind there is no ring.
+
+**The right moment** pays, for a move and for a tackle alike. An alpana, the painting on the ground before a house on a feast day, opens under the two, petals of marigold and krishnachura fly, and the one who was beaten sits there with stars round his head for longer than otherwise. It costs no breath but gives all of it back, and your player runs away faster. The match goes on all the while. **Pass** takes the player nearest to the ball; a thin ring shows which one that would be. The computer's players come at you in the same ways.
 
 **Passes.** The friend with the pulsing white ring gets the ball; if he is outside the picture, an arrow at the edge points at him. Steer to choose another one. You control the one who gets it from the moment of the kick. To somebody behind or beside him your player passes with the heel, with the outside of the boot or without looking. A **through ball** goes into the space ahead of a friend who runs. A **lob** goes over everybody's head, rather to a friend in front of the goal. Whoever gets a pass lets it come to his feet before he takes it. In wet patches the ball loses speed and bounce, and a high ball drifts with the wind.
 
 **The replay.** Your own goal is shown once more, for about two and a half seconds, slowly where the ball is struck. Any key, a click or a tap goes on. Online there is no replay: the other one would have to wait for it.
 
-**Signs.** When the moment for a street move is good, **Skill!** stands over your player's head with the key for it. The button that is worth pressing lights up: Skill then, Shoot near the goal, Press when the ball is within reach. In the first matches a line under the score explains shooting, winning the ball, street moves and passing, each until you have done it three times.
+**Signs.** As soon as the **!** or the ring is gold a bell rings, and **Skill!** or **Tackle!** stands over your player's head with the key for it. The button that is worth pressing lights up: Skill then, Shoot near the goal, Press when the ball is within reach. On a phone the Skill button itself is gold for as long as the moment lasts. In the first matches a line under the score explains shooting, winning the ball, the **!**, the ring and passing, each until you have done it three times.
 
 **Skill moves.** There are 36: rainbow flick, panna, roulette, sombrero, seal dribble, leapfrog, around the world, elastico, croqueta, V-pull, a scoop and cartwheel over a sliding boot, or, for the one who goes in, a pickpocket spin, a flick over the shoulder, a scissor steal. The best moment brings one of the great ones, a good one quick feet, and a lucky one something clumsy. They are dealt like a pack of cards, so the same one never comes twice running. The one who was beaten falls for each of them in his own way.
 
@@ -67,7 +73,7 @@ The gold begins between 0.45 and 0.6 seconds after the press, not always at the 
 
 **The collection.** When you do a street move, or a perfect shot that is one of the fifteen, its name comes up in the lower corner with one to five stars and with how many of the 51 you have done so far. The browser remembers them.
 
-**What a perfect shot looks like.** The ball draws a golden ribbon behind it, or painted flames when it was struck out of the air. Rings of paint spread on its way, and the people round the pitch jump up.
+**What a perfect shot looks like.** The ball draws a golden ribbon behind it, or painted flames when it was struck out of the air. Rings of paint spread on its way, and the people round the pitch jump up. A bicycle kick has more to show: the boot draws a golden arc with the stripes of a tiger, an alpana opens on the ground and petals fly, and the replay shows it once more. A good one, let go just after the gold, gets a smaller, paler arc.
 
 **Pressing a moment early.** A press does not have to wait. One that comes while the ball is still on its way is done with the first touch, to where the stick points then. One that comes while your player still stumbles or kicks is kept for half a second, and one during a street move until the move is over.
 
@@ -83,7 +89,7 @@ The gold begins between 0.45 and 0.6 seconds after the press, not always at the 
 
 The celebrations come from ছুটি (Chuti), a street football game by the same author, with thanks: the moves, who stands where and the shouts were first made there.
 
-**On a phone.** Hold the phone sideways. Put your left thumb anywhere on the left half of the screen and the stick appears under it. The right thumb has six round buttons: Shoot, Pass, Skill, Lob, Through and Dash. Each acts as soon as it is touched; Shoot is held and let go like the key, while the left thumb goes on running and moves the mark. Without the ball Shoot becomes Press, Skill becomes Slide and Pass becomes Switch.
+**On a phone.** Hold the phone sideways. Put your left thumb anywhere on the left half of the screen and the stick appears under it. The right thumb has six round buttons: Shoot, Pass, Skill, Lob, Through and Dash. Each acts as soon as it is touched; Shoot is held and let go like the key, while the left thumb goes on running and moves the mark. Without the ball Shoot becomes Press, Skill becomes Tackle and Pass becomes Switch.
 
 **Behind the menu.** On the title screen the kids measure their goal the way it is done before every street match: one walks heel to toe along the line from post to post and counts the feet, a friend leans on the far post, and the goalkeeper sits on the ball until they have finished. They are always the same three (`NAMES` in `moves-menu.mjs`), so that nobody sees where the film ends. First comes a film of it on Para Field, which starts with the first lines of the page, long before the game has loaded. Then the same scene is drawn live on the pitch you have chosen, by day or night, and takes the film's place at a change of the camera, or at the latest after the title picture has had its turn. After each round the title picture shows for eight seconds, then the kids begin again. Where the live scene would be a burden (on a phone for the painted pitches and the Workbench, and on slow devices) the film comes back in its place. People who asked their device for less motion see only the title picture.
 
@@ -111,7 +117,7 @@ All the texts are in `lang.mjs`: the code is written in English, and `t('Kick of
 
 Run `node server.mjs` in this folder and open `http://localhost:8787` on two devices on the same network, or host the server and use its address. Choose **Online**, then **Quick match**, or **Create room** and give the four-letter code to your friend. The host plays green and the guest plays red, attacking left. The faster device hosts: a computer before a phone, and more processor cores on a tie. The pitch and match length are those of the player who made the room.
 
-The match runs in the host's browser, which sends 30 updates a second. The guest sends its controls and draws a smoothed copy. The guest's own player moves at once from the local controls and is then corrected against the host, so running and turning do not wait for the connection; passes and street moves still do. Everybody sees the bar of his own shot run without delay, and never the other one's. What counts is where the ball was on his own screen when he let go, so a slow connection spoils nobody's timing. The match stops for both if either player leaves, and it stalls while the host's tab is hidden.
+The match runs in the host's browser, which sends 30 updates a second. The guest sends its controls and draws a smoothed copy. The guest's own player moves at once from the local controls and is then corrected against the host, so running and turning do not wait for the connection; passes and street moves still do. Everybody sees the bar of his own shot, his own ring and the **!** over an opponent who goes in on him, without delay, and never the other one's. What counts is what was gold on his own screen when he pressed, so a slow connection spoils nobody's timing. The match stops for both if either player leaves, and it stalls while the host's tab is hidden.
 
 Once paired, the two browsers try to connect to each other directly (WebRTC), which is usually much quicker than going through the server. If their networks do not allow it, as on many mobile data connections, the match stays on the server. The label at the top left of the match shows **Direct** or **Via server** and the delay in milliseconds. Two players can only meet with the same version of the game: after an update whoever still has the old page is asked to reload it. A direct link shows each player's network address to the other, as in any peer-to-peer game, and uses public STUN servers to find a route. A link ending in `?direct=0` keeps everything on the server.
 
@@ -169,7 +175,8 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | --- | --- |
 | match.mjs | What each button does, movement, touches, passes, lobs, tackles, goalkeepers and the computer's play. The distances and times are at the top |
 | strike.mjs | Shots: the bar, how long the gold is and when it begins, the mark on the goal, how hard and how exact each shot is, first-time shots |
-| tricks.mjs | Street moves in the running match: from how near, what makes a moment a good one, what they cost |
+| cue.mjs | The moment for Skill: when an opponent goes in and how long he makes up his mind, how the ring closes, and how long both are gold |
+| tricks.mjs | Street moves in the running match: from how near, how good each moment is, what they cost and what a perfect one brings |
 | skills.mjs, footwork.mjs, poses.mjs | The skill moves: which there are and which one comes next; where the feet go; poses that several of them share |
 | moves-air.mjs, moves-basic.mjs, moves-flair.mjs, moves-ground.mjs, moves-quick.mjs, moves-slide.mjs, moves-steal.mjs, moves-floor.mjs, moves-grab.mjs, moves-falls.mjs | The 36 moves themselves, and how the beaten one falls |
 | moves-shots.mjs, moves-leaps.mjs, moves-saves.mjs | The ways to shoot from the ground, to strike a ball on its way, and to save |
@@ -177,7 +184,8 @@ Open `dist/Goli Football.html`. The build step embeds the scripts, artwork, font
 | net.mjs, server.mjs | Online snapshots, guest smoothing and the connection; the room server |
 | main.mjs | Input, settings, pause, scoreboard and match flow |
 | index.html, ui.css, ink.mjs | Menus and layout; the paper, ink and lettering of the interface, drawn in code |
-| live-hud.mjs | What is drawn over the match: the bar, the mark on the goal, the words, the arrow to a friend outside the picture |
+| live-hud.mjs | What is drawn over the match: the bar, the mark on the goal, the **!** over an opponent, the words, the arrow to a friend outside the picture |
+| hoop.mjs, wonder.mjs | The ring that closes in on the ball; what a perfect moment looks like: the alpana, the petals, the stars, the arc of a bicycle kick |
 | replay.mjs | The replay of a goal |
 | menu-scene.mjs, moves-menu.mjs | The scene behind the menu: what shows when, its camera and words; how the kids measure the goal |
 | first.mjs, menu-film.mjs, menu-words.mjs | The film that opens the title screen: what starts it with the first lines of the page; the film itself; where its words belong, written by film.mjs |

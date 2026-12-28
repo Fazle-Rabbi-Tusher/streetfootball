@@ -6,9 +6,13 @@ Everything in it looks painted by hand: soft brushwork in warm light, a thin lin
 
 It is fast, and it is live from one whistle to the other. The kids start, turn and stop in a moment, the ball stays close to their feet, and nothing stands still for a tackle, a shot or a save.
 
-**Shooting is the heart of it.** Hold Shoot while you run: a bar fills under your player, and a mark on the goal shows where the ball is going to go. The stick moves the mark into the corner, and the longer you hold, the higher it climbs. Let go in the gold and the shot is perfect: it bends round a defender and beats most goalkeepers. Too early and it is weak, too late and it flies over the bar. Hold Shoot while a pass or a cross is on its way to you, and your player strikes it first time, along the ground or out of the air, with a volley, a diving header, a scorpion kick or a bicycle kick.
+**Shooting is the heart of it.** Hold Shoot while you run: a bar fills under your player, and a mark on the goal shows where the ball is going to go. The stick moves the mark into the corner, and the longer you hold, the higher it climbs. Let go in the gold and the shot is perfect: it bends round a defender and beats most goalkeepers. Any other shot is easy for him: too early and it is weak and misses the corner, too late and it flies over the bar. Hold Shoot while a pass or a cross is on its way to you, and your player strikes it first time, along the ground or out of the air, with a volley, a diving header, a scorpion kick or a bicycle kick. For a well-timed bicycle kick the boot draws a golden arc with tiger stripes in the air.
 
-**With somebody in front of you, press Skill.** Your player gets past with a street skill move, never the same one twice in a row: a rainbow flick, a panna, a roulette, a seal dribble, an elastico, a jump over a sliding leg and thirty more. The better the moment, the greater the move. All 51 moves and shots have a name and one to five stars, and the game keeps count of the ones you have done.
+**Watch for the !** An opponent who is about to tackle has an orange exclamation mark over his head. When it turns gold, press Skill: your player gets past with a street skill move, never the same one twice in a row: a rainbow flick, a panna, a roulette, a seal dribble, an elastico, a jump over a sliding leg and thirty more. An alpana opens on the ground, petals fly, and the other one sees stars.
+
+**Winning the ball works the same way.** Hold Shoot and your player runs after it. Near the ball an orange ring closes in on it, and when the ring is gold, Skill is a perfect tackle.
+
+The moment is never quite the same, so nobody learns it by heart, and the game only ever shows you your own. All 51 moves and shots have a name and one to five stars, and the game keeps count of the ones you have done.
 
 Nobody goes home with a draw: the next goal wins.
 
@@ -26,7 +30,7 @@ Attack to the right and move with the **arrow keys**. The left hand does the res
 | --- | --- | --- |
 | **S** | Hold to shoot, let go in the gold. A quick tap is a low, quick shot | Hold to run at the ball and win it |
 | **A** | Pass to the friend with the white ring | Take another player |
-| **D** | Beat the opponent in front of you; with nobody near, show a street move | Slide; close to the ball, pick it off the other one's foot |
+| **D** | Beat an opponent, best when the **!** over his head is gold; with nobody near, show a street move | Tackle, best when the ring round the ball is gold |
 | **W** | Through ball, ahead of a friend who runs | |
 | **Q** | Lob, over everybody's head | |
 | **Space** | Dash, with the ball or after it. Hold it (or **Shift**) to run faster | The same |

@@ -221,9 +221,18 @@ export class AudioFX{
         if(!this.take('hard',1.9,{rate:.86}))this.kick(1.3)
         this.tone(132,34,.36,1.7);this.hiss(.5,380,.5,.02,{rise:.04,to:1900});for(const [f,a,d] of [[1318,.3,0],[1976,.24,.045],[2637,.12,.09]])this.tone(f,f*.997,.5,a,d)
         if(at.hot)this.hiss(1.1,420,.85,.04,{rise:.06,to:2500})
+        // A bicycle kick: the leg through the air, a drum, and everybody on his feet.
+        if(at.bike){this.hiss(.34,320,1.1,0,{rise:.1,to:3400});this.dhol(.02,true,1);this.dhol(.16,false,.7);for(const [f,d] of [[784,.1],[988,.16],[1318,.22],[1568,.28]])this.tone(f,f*.998,.6,.22,d,'triangle');this.take('cheer',.9,{offset:.12,rise:.12,length:2.2,tail:.9})}
       }else if(e==='late'){this.tone(120,46,.2,.9);this.hiss(.12,500,.5,0,{type:'lowpass',rise:.004})}
       if(e==='perfect'&&!air)return
       e=air||'shot'
+    }
+    // An opponent makes up his mind to go in: two short low notes.
+    if(e==='warn'){for(const d of [0,.11])this.tone(311,294,.09,.34,d,'triangle');return}
+    // The right moment for a street move or a tackle: through the air, a drum and a chord.
+    if(e==='prime'){
+      this.hiss(.3,520,.8,0,{rise:.08,to:3000});this.dhol(0,true,.95);this.dhol(.13,false,.6);for(const [f,d] of [[659,.02],[988,.08],[1318,.14],[1976,.2]])this.tone(f,f*.998,.5,.26,d,'triangle')
+      this.take('react',.8,{offset:.1,rise:.12,length:1.7,tail:.8});return
     }
     if(e==='poke'){this.hiss(.1,900,.3,0,{rise:.03,to:2200});return}
     // Off he goes: two quick steps, and the air behind him.

@@ -24,8 +24,8 @@ export class Replay{
     for(const [i,a] of actors.entries()){d.set(a.rig.p,o);d.set(a.rig.q,o+P3);const l=looks[i];d[o+P3+Q4]=l?l[1]:0;d[o+P3+Q4+1]=l?l[2]:0;this.moods[s*this.count+i]=l?l[0]:'calm';o+=ONE}
     const p=ball.position,q=ball.quaternion;d[o]=p.x;d[o+1]=p.y;d[o+2]=p.z;d[o+3]=q.x;d[o+4]=q.y;d[o+5]=q.z;d[o+6]=q.w;d[o+7]=b.vx;d[o+8]=b.vy;d[o+9]=b.vz;d[o+10]=b.x;d[o+11]=b.y;d[o+12]=b.z
   }
-  /** Somebody has just struck the ball at the goal. by: his number, dir: the way he plays. power: 0 to 2, how good it was. */
-  strike(by,dir,power,b){this.last={t:this.now,by,dir,power,x:b.x,y:b.y,z:b.z}}
+  /** Somebody has just struck the ball at the goal. by: his number, dir: the way he plays. power: 0 to 3, how good it was. way: of a bicycle kick, the way to the goal. */
+  strike(by,dir,power,b,way=null){this.last={t:this.now,by,dir,power,way,x:b.x,y:b.y,z:b.z}}
   /** The ball is in. */
   goal(b){this.in={t:this.now,x:b.x,y:b.y,z:b.z}}
   /** Whether there is something to show. */

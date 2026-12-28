@@ -42,7 +42,7 @@ export const wide=z=>Math.abs(z)>MOUTH-R-POST*.5
 
 // ---- The ball
 // How fast it is, and by how many metres at most it misses the mark from ten metres.
-const SPEED={tap:16.5,early:17.5,good:21,perfect:24.5,late:23},MISS={tap:.42,early:.62,good:.2,perfect:0,late:.5}
+const SPEED={tap:16.5,early:17.5,good:21,perfect:24.5,late:23},MISS={tap:.5,early:.72,good:.21,perfect:0,late:.5}
 const quiet=()=>{},fly={},met={t:0,x:0,y:0,z:0,in:false,post:false}
 /** The flight ahead of the ball: when and where it meets the plane x, and whether it goes in. Nothing in the match changes. */
 export function ahead(game,b,x,walls=true){

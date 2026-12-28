@@ -173,18 +173,22 @@ try{
       await p.waitForTimeout(60);await check(p,at('defending, layout '+l+' size '+s))
     }
     await p.evaluate(()=>{const c=document.body.classList;for(let i=0;i<4;i++)c.toggle('lay-'+i,!i);c.remove('pad-s','pad-l')});await shot(p,name+'-defend')
-    // The signs over the player's head and the hints, one after the other: when a street move is worth it, what his move was called, a goal of the others, and
-    // that the next goal wins.
+    // The signs over the player's head and the hints, one after the other: when to press Skill with the ball and without it, that this was perfect, what his move was
+    // called, a goal of the others, and that the next goal wins. comes: somebody goes in on him. gold: the ring round the ball is.
     await freeze(p,false)
-    const sign=o=>p.evaluate(({mine,x,foe,slide})=>{
+    const sign=o=>p.evaluate(({mine,x,foe,slide,comes,gold})=>{
       const g=checkGame.game,u=g.players[0],q=g.players[g.n];if(g.phase!=='play')g.restart(0);Object.assign(g,{phase:'play',trick:null,strike:null,pending:null,air:null,receiver:null,lead:null,gone:null,down:[null,null],nerve:[99,99],opening:false});g.users[0]=u
-      for(const o of g.team(0).concat(g.team(1)))if(o!==u&&o!==q)Object.assign(o,{x:-12,z:o.i-3,stun:60});Object.assign(u,{x,z:1,vx:0,vz:0,stun:0,bike:0,slide:0,poke:0,energy:1,next:null});Object.assign(q,{rethink:9,x:foe?x+foe:-12,z:1,vx:0,vz:0,stun:foe?0:60,slide:0,poke:0,safe:0});const w=mine?u:q
+      for(const o of g.team(0).concat(g.team(1)))if(o!==u&&o!==q)Object.assign(o,{x:-12,z:o.i-3,stun:60});Object.assign(u,{x,z:1,vx:0,vz:0,stun:0,bike:0,slide:0,poke:0,energy:1,next:null,safe:0,wait:0});Object.assign(q,{rethink:9,x:foe?x+foe:-12,z:1,vx:0,vz:0,fx:-1,fz:0,angle:-Math.PI/2,stun:foe?0:60,slide:0,poke:0,safe:0,wait:0,low:false,lunge:comes?1.15:0});const w=mine?u:q
+      g.lull=[0,0];g.ring=[gold?{o:q.i,k:1,s:1,t:0,T:1,now:true,firm:true}:null,null]
       g.owner=g.hit=w;Object.assign(g.b,{x:w.x+(mine?.45:-.45),z:1,y:.137,vx:0,vy:0,vz:0,shot:false});if(slide)Object.assign(q,{slide:1.2,sx:-1,sz:0})
-    },{mine:true,x:0,foe:0,slide:false,...o})
+    },{mine:true,x:0,foe:0,slide:false,comes:false,gold:false,...o})
     // The word is there for a moment only, or the match goes on: so it stands still as soon as the word shows.
     const size=name,still=async(sel,name)=>{await p.waitForFunction(s=>{const e=document.querySelector(s);if(e.hidden)return false;checkGame.game.update=()=>{};return true},sel,{timeout:6000,polling:'raf'});await check(p,at(name));await apart(p,HUD,at(name));await shot(p,size+'-'+name);await freeze(p,false)}
-    await sign({foe:1.5});await p.waitForTimeout(320);await sign({foe:1.5});await still('#chance','sign-skill')
-    for(const id of [0,1,2,5]){await p.waitForFunction(()=>document.querySelector('#pop').hidden);await sign({foe:id===1?1.5:0});await p.evaluate(()=>checkGame.game.action('skill',{x:1,z:0}));await still('#pop','move-'+id)}
+    const comes={foe:1.5,comes:true},gold={mine:false,foe:1.3,gold:true},rest=()=>p.waitForFunction(()=>document.querySelector('#pop').hidden)
+    for(const [name,o] of [['skill',comes],['tackle',gold]]){
+      await sign(o);await still('#chance','sign-'+name);await sign({});await rest();await sign(o);await p.evaluate(()=>checkGame.game.action('skill',{x:1,z:0}));assert.ok(await p.evaluate(()=>checkGame.game.trick?.prime),at('a perfect '+name));await still('#pop','perfect-'+name);await sign({})
+    }
+    for(const id of [0,1,2,5]){await rest();await sign({foe:id===1?1.5:0});await p.evaluate(()=>checkGame.game.action('skill',{x:1,z:0}));await still('#pop','move-'+id)}
     await sign({});await p.evaluate(()=>checkGame.game.event('golden'));await still('#announce','next-goal')
     // Every hint of the coach, as the page shows it to somebody who has never played.
     for(const l of await p.evaluate(()=>checkGame.lessons)){await sign({});await p.evaluate(l=>checkGame.teach(l),l);await p.waitForTimeout(80);await still('#coach','hint-'+l)}

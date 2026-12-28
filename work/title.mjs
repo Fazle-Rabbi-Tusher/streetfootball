@@ -40,7 +40,7 @@ const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chr
 try{
   for(const [pitch,s] of SCENES.entries())if(!only||+only===pitch)for(const night of look?[+dark||0]:[0,1]){
     const page=await browser.newPage({viewport:{width:W,height:H}}),errors=[];page.on('pageerror',e=>errors.push(String(e.stack||e)))
-    await page.addInitScript(p=>{localStorage.setItem('goli-prefs-1',p);let k=77;Math.random=()=>((k=Math.imul(k,1664525)+1013904223>>>0)/4294967296)},JSON.stringify({pitch,time:night,lang:'en',level:1,minutes:3,wide:3,cam:1,sound:0,learnt:{shoot:9,press:9,skill:9,pass:9}}))
+    await page.addInitScript(p=>{localStorage.setItem('goli-prefs-1',p);let k=77;Math.random=()=>((k=Math.imul(k,1664525)+1013904223>>>0)/4294967296)},JSON.stringify({pitch,time:night,lang:'en',level:1,minutes:3,wide:3,cam:1,sound:0,learnt:{shoot:9,press:9,beat:9,tackle:9,pass:9}}))
     await page.goto(new URL('test.html',import.meta.url).href);await page.click('#play')
     await page.waitForFunction(()=>window.checkGame?.game&&document.getElementById('loading').hidden,null,{polling:50,timeout:90000})
     await page.evaluate(stage,s)

@@ -54,8 +54,8 @@ export class Director{
   /** The lens in a film: softer behind, darker at the edges, a little less colour, and it opens where they are in the shade, more than in the play. Called after the pitch has set its own. */
   lensed(s){const k=this.k;s.aperture+=k*(this.soft-s.aperture);s.vignette+=.5*k;s.sat*=1-.1*k;s.open=1+(s.open-1)*(.3+.7*k);s.lines=this.calm?0:this.lines}
   /** Hits and strikes are felt in the camera, but in play never so much that the ball is lost from sight. */
-  flash(e){
-    if(e==='perfect'){this.shake(.42);this.punch=.55;this.lines=.75}else if(e==='struck'||e==='late')this.shake(.2)
+  flash(e,p,b,game){
+    if(e==='perfect'){const u=game?.strike,up=u?.style===71;this.shake(up?.6:.42);this.punch=up?.95:.55;this.lines=up?1:.75}else if(e==='prime'){this.shake(.4);this.punch=.75;this.lines=.85}else if(e==='struck'||e==='late')this.shake(.2)
     else if(e==='post')this.shake(.55);else if(e==='goal')this.shake(.6);else if(e==='block'||e==='save')this.shake(.3);else if(e==='take'||e==='beaten')this.shake(.26)
   }
   shake(k){this.trauma=min(1,this.trauma+k)}

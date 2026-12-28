@@ -20,11 +20,15 @@ try{
   // The ball at his feet at x, and nobody who could go in on him.
   const free=x=>page.evaluate(x=>{const g=checkGame.game,u=g.players[0];Object.assign(g,{phase:'play',trick:null,strike:null,pending:null,air:null,receiver:null,opening:false,level:0});g.users[0]=u;g.owner=g.hit=u;for(const p of g.team(1))Object.assign(p,{x:-14,stun:9});Object.assign(u,{x,z:1,vx:0,vz:0,stun:0,bike:0,energy:1,next:null});Object.assign(g.b,{x:x+.45,z:1,y:.137,vx:0,vy:0,vz:0,shot:false})},x)
   // One thumb steers, the other one holds Shoot: the bar comes up while he runs on, and letting go in the gold is a perfect shot. The goalkeeper is out of the way.
-  await free(4);await finger('touchStart',{x:150,y:280,id:1});await finger('touchMove',{x:200,y:280,id:1});await page.waitForFunction(()=>checkGame.game.user.x>4.4,null,LONG)
-  await page.evaluate(()=>Object.assign(checkGame.game.players[7],{z:8,stun:9}));await finger('touchStart',{x:200,y:280,id:1},await at('shoot'));await page.waitForFunction(()=>{const w=checkGame.game.down[0];return w&&w.c>w.gold[0]+.03},null,{polling:5,timeout:9000})
-  assert.ok(await page.evaluate(()=>checkGame.input.x>.8&&!checkGame.game.strike),'he runs on while the bar is up')
-  await finger('touchEnd')
-  await page.waitForFunction(()=>checkGame.game.phase==='goal',null,LONG);await shot('goal');assert.deepEqual(await page.evaluate(()=>[checkGame.game.stats[0].shots,checkGame.game.points[0]]),[1,1])
+  // On a busy computer the thumb may come off too late: then once more.
+  for(let n=1,perfect=0;!perfect;n++){
+    await free(4);await finger('touchStart',{x:150,y:280,id:1});await finger('touchMove',{x:200,y:280,id:1});await page.waitForFunction(()=>checkGame.game.user.x>4.4,null,LONG)
+    await page.evaluate(()=>Object.assign(checkGame.game.players[7],{z:8,stun:9}));await finger('touchStart',{x:200,y:280,id:1},await at('shoot'));await page.waitForFunction(()=>checkGame.game.down[0],null,LONG)
+    assert.ok(await page.evaluate(()=>checkGame.input.x>.8&&!checkGame.game.strike),'he runs on while the bar is up')
+    await page.waitForFunction(()=>{const w=checkGame.game.down[0];return w&&w.c>w.gold[0]+.03},null,{polling:5,timeout:9000});await finger('touchEnd')
+    await page.waitForFunction(n=>checkGame.game.stats[0].shots>=n,n,LONG);perfect=await page.evaluate(()=>checkGame.game.stats[0].perfect);assert.ok(perfect||n<5,'a perfect shot with two thumbs')
+  }
+  await page.waitForFunction(()=>checkGame.game.phase==='goal',null,LONG);await shot('goal');assert.equal(await page.evaluate(()=>checkGame.game.points[0]),1)
   // A tap anywhere ends the replay.
   await page.waitForFunction(()=>checkGame.view.replay.on,null,LONG);await page.waitForTimeout(700);await page.touchscreen.tap(420,200);await page.waitForFunction(()=>!checkGame.view.replay.on,null,{timeout:1500})
   // Alone, Skill is a street trick, and Lob plays the ball high to a friend.

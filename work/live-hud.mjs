@@ -1,8 +1,10 @@
-// What is drawn over the running match, on a canvas of its own: the bar of a shot under the player's man, the mark on the goal that shows where the ball will go, short
-// words over somebody's head, and an arrow to a friend who is out of the picture. It is his own shot only: nothing here ever shows what the opponent is doing.
+// What is drawn over the running match, on a canvas of its own: the bar of a shot under the player's man, the mark on the goal that shows where the ball will go, a "!" over
+// an opponent who goes in on him, short words over somebody's head, and an arrow to a friend who is out of the picture. The bar is that of his own shot only: nothing here
+// ever shows how the opponent times what he does.
 // How the bar works is in strike.mjs. This file reads the match and never changes it.
 import {SHOW,full,grade,height,wide} from './strike.mjs'
 import {X,MOUTH,BAR} from './physics.mjs'
+import {attacker} from './cue.mjs'
 import {C,board,sticker,dice} from './ink.mjs'
 import {t,lang} from './lang.mjs'
 const TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v,ease=(a,b,v)=>{const k=clamp((v-a)/(b-a),0,1);return k*k*(3-2*k)}
@@ -14,7 +16,7 @@ export const VERDICT={perfect:['Perfect!',C.sun],good:['Good!',GREEN],early:['To
 // The mark while the bar fills: pale before the gold, golden in it, red when the ball would go over or beside the goal.
 const TONE={tap:C.paper,early:C.paper,perfect:C.sun,good:ORANGE,late:C.red}
 export class LiveHud{
-  constructor(canvas){Object.assign(this,{canvas,c:canvas.getContext('2d'),made:new Map(),words:[],shot:null,blank:true,lesson:'',tag:null});this.resize()}
+  constructor(canvas){Object.assign(this,{canvas,c:canvas.getContext('2d'),made:new Map(),words:[],shot:null,bang:null,blank:true,lesson:'',tag:null,call:null});this.resize()}
   resize(){
     const s=getComputedStyle(document.documentElement),px=k=>parseFloat(s.getPropertyValue(k))||0
     const w=this.w=innerWidth,h=this.h=innerHeight,ratio=this.ratio=Math.min(devicePixelRatio||1,w*h>5e5?1.5:2)
@@ -23,11 +25,11 @@ export class LiveHud{
     this.L=Math.round(clamp(Math.min(w*.4,h*.27),136,270));this.H=Math.round(clamp(this.L*.125,18,32));this.made.clear();this.blank=true
   }
   /** What is needed in a match can be drawn before it: a piece with every call of warm(). */
-  prepare(){this.stop();this.todo=[()=>this.ball(),()=>this.rail([.45,.7]),...Object.values(VERDICT).map(([text,color])=>()=>this.word(t(text),this.loud,color,-.05))]}
+  prepare(){this.stop();this.todo=[()=>this.ball(),()=>this.sign(false),()=>this.sign(true),()=>this.burst(),()=>this.rail([.45,.7]),...Object.values(VERDICT).map(([text,color])=>()=>this.word(t(text),this.loud,color,-.05))]}
   warm(){this.todo?.shift()?.()}
   get loud(){return Math.round(clamp(this.h*.052,24,46))}
   /** Off the screen at once: the match was left, or it begins anew. */
-  stop(){this.words.length=0;this.shot=null;if(!this.blank){this.c.setTransform(1,0,0,1,0,0);this.c.clearRect(0,0,this.canvas.width,this.canvas.height);this.blank=true}this.canvas.hidden=true}
+  stop(){this.words.length=0;this.shot=this.bang=null;if(!this.blank){this.c.setTransform(1,0,0,1,0,0);this.c.clearRect(0,0,this.canvas.width,this.canvas.height);this.blank=true}this.canvas.hidden=true}
   /** Says something over the head of player p for a moment. size: 1 is as large as the verdict on a shot. */
   say(text,color,p,size=1,long=1){this.words=this.words.filter(w=>w.p!==p);this.words.push({text,color,p,size,long,at:null});if(this.words.length>4)this.words.shift()}
   /** Called with every picture of the match. now: seconds on the clock of the pictures. */
@@ -43,11 +45,13 @@ export class LiveHud{
     this.words=this.words.filter(q=>(q.at??=now)+q.long>now)
     // Two heads can be close together: then the newer word stays.
     if(this.words.length>1){const lies=[];this.words=this.words.reduceRight((stay,q)=>{const b=this.box(view,q);if(b&&lies.some(o=>cross(o,b)))return stay;if(b)lies.push(b);return [q,...stay]},[])}
-    const far=live&&this.away(game,view),any=this.shot||this.words.length||far;this.canvas.hidden=!any&&this.blank
+    this.warned(live?attacker(game,game.user):null,now)
+    const far=live&&this.away(game,view),any=this.shot||this.words.length||far||this.bang;this.canvas.hidden=!any&&this.blank
     if(!any){if(!this.blank){const c=this.c;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,this.canvas.width,this.canvas.height);this.blank=true;this.canvas.hidden=true}return}
     const c=this.c;this.canvas.hidden=this.blank=false;c.setTransform(this.ratio,0,0,this.ratio,0,0);c.clearRect(0,0,this.w,this.h);c.lineCap=c.lineJoin='round'
     if(far)this.arrow(far,now)
     if(this.shot){if(this.shot.end===null)this.mark(game,view,w,now);this.track(game,view,this.shot,now)}
+    if(this.bang)this.alarm(view,now)
     for(const q of this.words)this.over(view,q,now)
   }
   // On a phone: the part of the screen that lies under the round buttons, [left, top, right].
@@ -140,6 +144,40 @@ export class LiveHud{
     const {c,safe}=this,r=clamp(this.h*.03,15,25),e=r*1.7,px=clamp(x,safe[3]+e,this.w-safe[1]-e),py=clamp(y,safe[0]+e+46,this.h-safe[2]-e-40),a=Math.atan2(y-py,x-px),k=1+.07*Math.sin(now*7)
     c.save();c.translate(px,py);c.scale(k,k);for(const [q,color] of [[r*.2,C.ink],[0,'#fff']]){c.fillStyle=color;c.beginPath();c.arc(0,0,r*.72+q,0,TAU);c.fill();c.save();c.rotate(a);c.beginPath();c.moveTo(r*1.35+q*1.4,0);c.lineTo(r*.62,-r*.62-q);c.lineTo(r*.62,r*.62+q);c.closePath();c.fill();c.restore()}
     const ball=this.ball(),s=r*1.05/ball.h*1.15;c.drawImage(ball,-ball.w*s/2,-ball.h*s/2,ball.w*s,ball.h*s);c.restore()
+  }
+  // ---- The "!" over whoever goes in on his man (see cue.mjs). It trembles while he makes up his mind, and is black on gold as he comes: now is the moment for Skill.
+  // a: who it is, and whether it is time, or null.
+  warned(a,now){
+    const q=this.bang;if(a){if(q?.p===a.o&&now-(q.end??now)<.12)q.end=null;else this.bang={p:a.o,at:now,gold:null,end:null};if(a.now)this.bang.gold??=now}
+    else if(q){q.end??=now;if(now-q.end>.16)this.bang=null}
+  }
+  alarm(view,now){
+    const q=this.bang,head=view.crown(q.p);if(!head||!view.ahead(head.x,head.y,head.z))return
+    const {c}=this,[x,y]=view.project(head.x,head.y,head.z),S=this.tall,gold=q.gold!==null,age=now-(gold?q.gold:q.at),out=q.end===null?0:clamp((now-q.end)/.16,0,1)
+    const pop=gold?1.02+.5*(1-ease(0,.12,age))+.05*Math.sin(now*32):.35+.65*ease(0,.1,age)+.28*Math.sin(Math.PI*clamp((age-.04)/.16,0,1)),k=pop*(1+.35*out)
+    // Beside the tag of his own man, and beside the word that says what to press, never on them.
+    const w=S*(gold?.95:.34)*k,h=S*(gold?1.8:1.12)*k;let cx=x,low=y-S*.05;for(const o of [this.tag,this.call])if(o&&cross([cx-w,low-h,cx+w,low],o))cx=x>=(o[0]+o[2])/2?o[2]+w+4:o[0]-w-4
+    cx=clamp(cx,this.safe[3]+w+4,this.w-this.safe[1]-w-4);low=clamp(low,this.safe[0]+h+4,this.h-6);q.box=[cx-w,low-h,cx+w,low]
+    const shake=gold?0:.07*Math.sin(now*46)*Math.min(1,age*2.5);c.save();c.globalAlpha=1-out;c.translate(cx+(gold?0:Math.sin(now*61)*S*.02),low-h/2);c.scale(k,k)
+    if(gold){const b=this.burst();c.save();c.rotate(now*1.6);c.drawImage(b,-b.w/2,-b.h/2,b.w,b.h);c.restore()}
+    c.rotate(shake+.09);const img=this.sign(gold);c.drawImage(img,-img.w/2,-img.h/2,img.w,img.h);c.restore()
+  }
+  get tall(){return Math.round(clamp(this.h*.098,50,92))}
+  // A fat "!" as a sign painter does it.
+  sign(gold){
+    const S=this.tall;return this.make('sign'+gold,S*.9,S*1.3,c=>{
+      const s=S*(gold?.86:.98),body=()=>{c.beginPath();c.moveTo(-s*.17,-s*.44);c.quadraticCurveTo(0,-s*.54,s*.17,-s*.44);c.lineTo(s*.085,s*.13);c.quadraticCurveTo(0,s*.19,-s*.085,s*.13);c.closePath()},dot=()=>{c.beginPath();c.arc(0,s*.35,s*.115,0,TAU)}
+      const lay=gold?[[0,C.ink]]:[[s*.27,C.ink],[s*.13,C.paper],[0,'#ff5a1f']];for(const [q,color] of lay)for(const f of [body,dot]){f();c.fillStyle=c.strokeStyle=color;if(q){c.lineWidth=q;c.stroke()}c.fill()}
+      if(!gold){c.save();body();c.clip();c.fillStyle='#ffb02e';c.beginPath();c.moveTo(-s*.2,-s*.6);c.lineTo(s*.01,-s*.6);c.lineTo(-s*.03,s*.2);c.lineTo(-s*.2,s*.2);c.fill();c.restore()}
+    })
+  }
+  // The golden star behind it.
+  burst(){
+    const S=this.tall;return this.make('burst',S*2.1,S*2.1,c=>{
+      const star=e=>{const r=dice(9);c.beginPath();for(let i=0;i<26;i++){const a=i/26*TAU,q=(i%2?S*.55:S*(.78+.2*r()))+e;c.lineTo(Math.cos(a)*q,Math.sin(a)*q)}c.closePath()}
+      for(const [e,color] of [[S*.075,C.ink],[S*.03,'#fff3d6'],[0,C.sun]]){star(e);c.fillStyle=color;c.lineJoin='round';c.fill()}
+      c.fillStyle='#ffe27a';c.beginPath();c.arc(-S*.05,-S*.07,S*.42,0,TAU);c.fill()
+    })
   }
   // ---- Words
   over(view,q,now){

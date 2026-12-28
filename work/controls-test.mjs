@@ -138,11 +138,11 @@ try{
       await p.waitForTimeout(500)
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
       assert.ok(await p.evaluate(()=>checkGame.game.user.x)>before+.8,'left-handed stick steers')
-      // Back to the classic layout on the right. The words on the buttons say what they do now: Shoot is Tackle without the ball, and Skill slides.
+      // Back to the classic layout on the right. The words on the buttons say what they do now: without the ball Shoot is Press, and Skill is Tackle.
       await p.tap('#pause');await p.tap('#layout');await p.tap('[data-opt="lay"][data-val="0"]');await p.tap('[data-opt="hand"][data-val="0"]');await p.tap('#okay');await p.tap('#okay')
       const text=k=>p.textContent('[data-key='+k+']'),words=async l=>Object.fromEntries(await Promise.all(l.map(async k=>[k,await text(k)])))
       await scene(p,{x:-9,mine:true});await p.waitForTimeout(150);assert.deepEqual(await words(['pass','shoot','skill','lob','through','dash']),{pass:'Pass',shoot:'Shoot',skill:'Skill',lob:'Lob',through:'Through',dash:'Dash'})
-      await scene(p);await p.waitForTimeout(150);assert.deepEqual(await words(['pass','shoot','skill','dash']),{pass:'Switch',shoot:'Press',skill:'Slide',dash:'Dash'})
+      await scene(p);await p.waitForTimeout(150);assert.deepEqual(await words(['pass','shoot','skill','dash']),{pass:'Switch',shoot:'Press',skill:'Tackle',dash:'Dash'})
       // The match stands still until his thumb is there: the man with the ball comes nearer, and from near he would pick the ball off him instead.
       await scene(p,{near:2.2});await p.evaluate(()=>{checkGame.manual=true;window.said=[];const g=checkGame.game,say=g.event.bind(g);g.event=(e,q)=>{said.push(e);return say(e,q)}});await p.tap('[data-key=skill]');await p.waitForFunction(()=>said.includes('slide'),null,LONG);await p.evaluate(()=>{checkGame.manual=false})
       await p.waitForTimeout(300);await p.screenshot({path:'snapshots/slide-phone.jpg',type:'jpeg',quality:85})

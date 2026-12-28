@@ -3,7 +3,8 @@
 // player, which it moves at once and then corrects against the host.
 // The two browsers talk directly (WebRTC) when their networks allow it, and through the room server
 // otherwise. The faster device is made the host.
-// Nobody sees the bar of the other one: a guest fills his own on his own screen, and tells the host how long he has held it (see press).
+// Nobody sees the bar of the other one: a guest fills his own on his own screen, and tells the host how long he has held it. The same with the ring round the ball that
+// says when to tackle (see press).
 import {X,Z,R,wet,clamp,venue} from './physics.mjs'
 import {CELEBRATIONS,keyOf} from './celebrate.mjs'
 import {RUN,FAST,DASH,BURST,GRIP,HALT,SWING,LOW,stride} from './match.mjs'
@@ -12,7 +13,7 @@ import * as tricks from './tricks.mjs'
 import {skill} from './skills.mjs'
 import {SHOTS} from './moves-shots.mjs'
 // Both players need the same version of the game: older ones know other rules, and other numbers in the messages.
-export const VERSION=4
+export const VERSION=5
 const PF=['x','z','vx','vz','angle','phase','kick','strikeFoot','contact','scoop','burst','safe','stun','tap','foot','touchZ','touchX','energy','dive','diveZ','bike','diveY','grab','hands','slide','set','block','beaten','call','poke','rue','lunge','save','aside','tired']
 const kinds=['','shot','pass','lob','heel','out','look'],GRADES=['','tap','early','good','perfect','late']
 // How a player celebrates, as one number: that of the celebration, or 100 and his part in the one of a friend; below zero the other way round.
@@ -36,7 +37,7 @@ export function encode(g,ev){
     lead:g.lead?[r(g.lead.x),r(g.lead.z)]:0,
     pend:w?[w.p.i,r(w.prep),w.a,w.flair||'',idx(w.chosen)]:0,
     // A street move and a shot: which one, how far it has got, and from where and how it began. Both run by themselves on both screens.
-    ...(k?{tr:[k.id,k.a,k.d,k.win,k.move,k.tier,+(k.kind==='slide'),r(k.t),+k.flip,r(k.turn),+k.human[0],+k.human[1],...[k.bx,k.bz,k.yaw,k.y,...k.off,...k.ea,...k.eb,...k.ed||[]].map(r)]}:{}),
+    ...(k?{tr:[k.id,k.a,k.d,k.win,k.move,k.tier,+(k.kind==='slide')+2*k.prime,r(k.t),+k.flip,r(k.turn),+k.human[0],+k.human[1],...[k.bx,k.bz,k.yaw,k.y,...k.off,...k.ea,...k.eb,...k.ed||[]].map(r)]}:{}),
     ...(u?{sk:[u.id,u.p,u.style,r(u.t),r(u.T),r(u.from),+u.hit,+u.miss,u.foot,GRADES.indexOf(u.grade||''),+(!!u.s&&u.s===g.down[1]),...[u.nx,u.nz,u.x1,u.y1,u.z1,...WAY.map(k=>u.way[k])].map(r)]}:{}),
     rip:g.ripple?[g.ripple.x,g.ripple.y,g.ripple.z,g.ripple.time,g.ripple.power].map(r):0,
     st:g.phase==='end'?[g.stats,g.volleys,g.lobs,g.headers,g.bikes,g.saves]:0,
@@ -48,7 +49,7 @@ function follow(g,s){
   const n=g.net;if(!Array.isArray(s)){g.trick=null;return}
   const [id,a,d,win,move,tier,slide,t,flip,turn,h0,h1,bx,bz,yaw,y,o0,o1,...e]=s;if(g.trick?.id===id){g.trick.t=Math.max(g.trick.t,t);return}
   if(n.shown===id||!g.players[a]||d>=0&&!g.players[d])return
-  const u=g.trick={id,kind:slide?'slide':'tackle',a,d,win,move,t,tier,x:bx,z:bz,bx,bz,nx:Math.sin(yaw),nz:Math.cos(yaw),yaw,flip:!!flip,turn,human:[!!h0,!!h1],y,off:[o0,o1],ea:e.slice(0,4),eb:e.slice(4,8),ed:e.slice(8,12)}
+  const u=g.trick={id,kind:slide&1?'slide':'tackle',prime:!!(slide&2),a,d,win,move,t,tier,x:bx,z:bz,bx,bz,nx:Math.sin(yaw),nz:Math.cos(yaw),yaw,flip:!!flip,turn,human:[!!h0,!!h1],y,off:[o0,o1],ea:e.slice(0,4),eb:e.slice(4,8),ed:e.slice(8,12)}
   if(!skill(u))g.trick=null
 }
 function strike(g,s){
@@ -212,6 +213,8 @@ const ACTIONS=['pass','through','lob','skill','dash','shoot','strike','cancel']
 export function press(g,a,k,lag=0){
   const p=g.user,n=g.net,side=g.side,m={t:'a',a,k:[r(k.x),r(k.z)]}
   if(a==='shoot'&&p&&(g.phase==='play'||g.phase==='ready')&&g.owner!==g.keeper(side)){const w=g.down[side]=strikes.wind(g,side);m.g=r(w.gold[0]);m.l=r(lag)}
+  // Whether something was gold for him when he pressed.
+  if(a==='skill'||a==='shoot')m.n=+['skill','steal'].includes(g.chance(p))
   if(a==='strike'){
     const w=g.down[side];g.down[side]=null
     // In the same steps as it is sent, so that a shot at the very edge of the gold is the same on both screens.
@@ -223,12 +226,14 @@ export function press(g,a,k,lag=0){
   }
   return m
 }
-/** Host: a button of the guest. Returns his controls, with what he knows better himself: when his bar turns golden, how long he has held it, and where his mark is.
+/** Host: a button of the guest. Returns his controls, with what he knows better himself: when his bar turns golden, how long he has held it, where his mark is, and
+ *  whether it was the moment for Skill on his screen (now, see cue.mjs).
  *  Null for anything that is not a button. */
 export function heard(m){
   if(!ACTIONS.includes(m?.a))return null
   const [x,z]=Array.isArray(m.k)?m.k:[0,0],k=stick(x,z),num=v=>Number.isFinite(+v)?+v:0
   if(m.a==='shoot'){k.from=num(m.g);k.lag=clamp(num(m.l),0,.3)}
+  if(m.a==='skill'||m.a==='shoot')k.now=m.n===1
   if(m.a==='strike'&&num(m.h)>0){k.held=num(m.h);k.mark=clamp(num(m.m),-3,3)}
   return k
 }

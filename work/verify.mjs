@@ -6,6 +6,7 @@ import {Match,X,Z,R,SPAN,SLIDE,RUN,BREATH,clamp} from './match.mjs'
 import {BAR,MOUTH,POST,integrate} from './physics.mjs'
 import * as strikes from './strike.mjs'
 import * as tricks from './tricks.mjs'
+import * as cue from './cue.mjs'
 import {SKILLS} from './skills.mjs'
 import {SHOTS} from './moves-shots.mjs'
 import {Link} from './net.mjs'
@@ -214,9 +215,10 @@ const wait=(m,t)=>{for(let i=0;i<300&&m.arrival(m.players[1])>t;i++)advance(m,1)
 {
   // What is worth pressing now, for the display. It says what then happens.
   const own=(x,o,o2={})=>m=>{give(m,m.user,x,0);if(o)put(m.players[3],x+.45+o,.3,{vx:-3,...o2})},foe=(d,o={})=>m=>{give(m,m.players[3],0,0);Object.assign(m.players[3],{stun:0,...o});put(m.players[0],-.45-d,0);m.users[0]=m.players[0]}
-  for(const [f,want] of [[own(X-8),'shoot'],[own(0),''],[own(0,1),'skill'],[own(X-8,1),'skill'],[own(0,-2.4),''],[foe(1.2),'tackle'],[foe(4.5),''],[foe(1.2,{safe:1}),''],[m=>{own(X-8)(m);m.user.stun=1},''],[m=>{own(X-8)(m);m.phase='goal'},''],[m=>{own(X-8)(m);m.action('pass',right)},''],[m=>{own(X-8)(m);m.action('shoot',right)},'']]){
+  const comes={lunge:cue.COME-.1},gold=d=>m=>{foe(d)(m);m.ring[0]={o:3,k:1,s:1,t:0,T:1,now:true,firm:true}}
+  for(const [f,want] of [[own(X-8),'shoot'],[own(0),''],[own(0,1),''],[own(0,1,{lunge:cue.COME+.3}),''],[own(0,1,comes),'skill'],[own(X-8,1,comes),'skill'],[own(X-8,1),'shoot'],[own(0,5,comes),''],[gold(1.2),'steal'],[gold(2.8),'steal'],[foe(1.2),'tackle'],[foe(4.5),''],[foe(1.2,{safe:1}),''],[m=>{own(X-8)(m);m.user.stun=1},''],[m=>{own(X-8)(m);m.phase='goal'},''],[m=>{own(X-8)(m);m.action('pass',right)},''],[m=>{own(X-8)(m);m.action('shoot',right)},'']]){
     const m=isolation();f(m);const p=m.users[0],got=m.chance(p);assert.equal(got,want,String(f)+' '+want);if(!got)continue
-    m.action(got==='skill'?'skill':'shoot',right);if(got==='skill')assert.equal(m.trick?.d,3);else if(got==='shoot')assert.ok(m.down[0]);else assert.ok(m.events.includes('poke'))
+    m.action(got==='skill'||got==='steal'?'skill':'shoot',right);if(got==='skill')assert.ok(m.trick?.d===3&&m.trick.prime);else if(got==='steal')assert.ok(m.trick?.a===3&&m.trick.win===1&&m.trick.prime);else if(got==='shoot')assert.ok(m.down[0]);else assert.ok(m.events.includes('poke'))
   }
   assert.equal(new Match(1,60).chance(null),'')
 }
@@ -383,20 +385,63 @@ const face=(gap,o={})=>{
   }
 }
 {
-  // The computer goes in on a person by itself: later on Easy than on Hard, never twice in the same moment, and he gets away when he sees it coming.
+  // The computer goes in on a person by itself: less often on Easy than on Hard, and never one attempt right after the other.
   const after=level=>{
-    const waits=[];for(let i=0;i<16;i++){const m=new Match(level,60),u=m.user;let last=0;m.event=e=>{if(e==='poke'||e==='slide'){waits.push(m.elapsed-last);last=m.elapsed}};for(const p of m.team(0))if(p!==u)p.stun=99
-      for(let n=0;n<1800;n++){if(m.owner!==u){give(m,u,clamp(u.x,-9,3),clamp(u.z,-5,5));u.safe=1;m.phase='play'}u.energy=1;m.update(dt,{x:Math.cos(n*.012),z:Math.sin(n*.012)})}}
-    return mean(waits.filter(w=>w>.05))
+    let tries=0,secs=0;for(let i=0;i<24;i++){const m=new Match(level,60),u=m.user;let was=false;for(const p of m.team(0))if(p!==u)p.stun=99
+      for(let n=0;n<2400;n++){if(m.owner!==u||m.phase!=='play'){give(m,u,clamp(u.x,-9,3),clamp(u.z,-5,5));u.safe=1}m.update(dt,neutral);secs+=dt;const now=!!cue.attacker(m,u);if(now&&!was)tries++;was=now}}
+    return secs/tries
   }
-  const [easy,normal,hard]=[0,1,2].map(after);console.log('  the computer tries for the ball every '+[easy,normal,hard].map(v=>v.toFixed(1)).join(', ')+' s (Easy, Normal, Hard)');assert.ok(easy>normal&&normal>hard&&hard>.5,[easy,normal,hard].join())
+  const [easy,normal,hard]=[0,1,2].map(after);console.log('  the computer tries for the ball every '+[easy,normal,hard].map(v=>v.toFixed(1)).join(', ')+' s (Easy, Normal, Hard)');assert.ok(easy>normal&&normal>hard&&hard>2,[easy,normal,hard].join())
+}
+{
+  // The ring round the ball (cue.mjs): it closes in as he comes near, never in the same time twice, and when it is gold Skill is a perfect tackle, from close by and from further off.
+  // So is a fresh press of Shoot. The computer's man stands still for this.
+  const still=(gap,o)=>{const f=face(gap,o);f.m.aimAI=p=>{p.dx=p.dz=0};return f},times=[],moves=[new Set(),new Set()]
+  for(let i=0;i<60;i++){
+    const far=i%3===2,{m,u,c}=still([1.2,1.5,2.4][i%3]),t=until(m,()=>m.ring[0]?.now,neutral,200)*dt;times.push(t);assert.equal(m.ring[0].o,3);assert.equal(m.chance(u),'steal')
+    const by=i%5===4?'shoot':'skill';m.action(by,neutral);const k=m.trick;assert.ok(k?.win===1&&k.a===3&&k.prime&&k.tier===3&&SKILLS.get(k.move).tier===3,by+' at '+i);assert.equal(k.kind,far?'slide':'tackle');moves[+far].add(k.move)
+    assert.ok(m.owner===u&&u.energy===1&&m.stats[0].prime===1&&m.stats[0].won===1);assert.deepEqual(m.events.filter(e=>e==='take'||e==='prime'),['take','prime']);if(by==='shoot')assert.ok(m.down[0].used)
+    until(m,()=>!m.trick,right);assert.ok(c.stun>.7&&m.owner===u&&!m.ring[0],'the other one is out of it for longer')
+  }
+  assert.ok(Math.min(...times)>=cue.CLOSE[0]-.02&&Math.max(...times)<cue.CLOSE[1]+.06&&Math.max(...times)-Math.min(...times)>.2,times.map(t=>t.toFixed(2)).join());assert.ok(moves[0].size>=4&&moves[1].size>=3,'many different ones')
+  // Whoever is not there in time gets another one a little later, and at any other moment it is only a simple tackle.
+  {const {m}=still(1.6);until(m,()=>m.ring[0]?.now);const on=until(m,()=>!m.ring[0])*dt;assert.ok(on>=cue.GLOW[1]-.02&&on<=cue.GLOW[1]*2+.02,'gold for '+on);const off=until(m,()=>m.ring[0])*dt;assert.ok(off>=cue.AWAY[0]-.02&&off<=cue.AWAY[1]+.02,'away for '+off)}
+  for(const gap of [1.1,2.2]){const {m,u}=still(gap);until(m,()=>m.ring[0]?.k>.3);assert.ok(!m.ring[0].now);m.action('skill',neutral);if(gap<1.5)assert.ok(m.trick.win===1&&!m.trick.prime&&m.trick.tier<3&&u.energy<1);else assert.ok(u.slide>0&&!m.trick);assert.ok(!m.events.includes('prime'))}
+  // Running at him with Shoot held it is gold just before he gets there, and for a moment after it.
+  for(let i=0;i<20;i++){const {m,u,c}=face(4.5);m.action('shoot',neutral);until(m,()=>m.ring[0]?.now,neutral,200);if(i%2){assert.ok(m.owner===c);until(m,()=>m.owner===u,neutral,120);advance(m,4)}m.action('skill',neutral);assert.ok(m.trick?.win===1&&m.trick.a===3&&m.trick.prime,'run '+i);assert.equal(m.stats[0].won,1);assert.equal(m.owner,u)}
+  // Not from behind, not against a goalkeeper, not when he is about to pass, and nothing is left of it when the match goes on elsewhere.
+  {const {m,u}=still(1);put(u,1.9,.5,{fx:-1,angle:-Math.PI/2});for(let i=0;i<200;i++){m.update(dt,neutral);assert.ok(!m.ring[0])}}
+  {const {m}=still(1.6),k=m.keeper(1);put(k,.6,.5);m.gain(k);for(let i=0;i<120;i++){m.update(dt,neutral);assert.ok(!m.ring[0])}}
+  {const {m,c}=still(1.6);until(m,()=>m.ring[0]);put(m.players[4],5,-3);m.request(c,'pass',{x:0,z:0,chosen:m.players[4]});advance(m,2);assert.ok(!m.ring[0]);m.restart(0);assert.ok(!m.ring[0]&&!m.ring[1])}
+  // Two people: each has his own, and what a guest saw on his own screen counts, unless there is nothing to be had there.
+  {const {m,u,c}=still(1.6,{versus:true});put(m.players[4],9,5);m.users[1]=m.players[4];until(m,()=>m.ring[0]?.now);assert.ok(!m.ring[1]);give(m,m.players[0],0,0);const g=m.players[4];put(g,1.9,0);m.users[1]=g;c.stun=99;advance(m,2);assert.ok(!m.ring[1]?.now);m.action('skill',{x:0,z:0,now:true},1);assert.ok(m.trick?.win===1&&m.trick.a===0&&m.trick.prime&&m.stats[1].prime===1)}
+  {const {m,c}=still(1.6,{versus:true});c.stun=99;give(m,m.players[0],0,0);const g=m.players[4];put(g,8,0);m.users[1]=g;m.action('skill',{x:0,z:0,now:true},1);assert.ok(!m.trick,'not from eight metres')}
+}
+{
+  // The "!" (cue.mjs): an opponent who is going to go in makes up his mind first, never in the same time twice. Then he comes, and it takes a while until he can have the ball.
+  const see=(m,u)=>cue.attacker(m,u)
+  for(const level of [0,1,2]){
+    const minds=[],grace=[];for(let i=0;i<30;i++){
+      const m=isolation(level),u=m.user,o=m.players[3];give(m,u,0,0);put(o,3,.4*(i%3));m.nerve=[0,0];until(m,()=>see(m,u),neutral,200);assert.ok(see(m,u).o===o&&!see(m,u).now&&!m.chance(u));minds.push(until(m,()=>see(m,u)?.now,neutral,200)*dt)
+      if(i%2){grace.push(until(m,()=>m.owner!==u,neutral,400)*dt);assert.equal(m.owner,o);continue}
+      // Skill now is a move with everything that belongs to it, and costs no breath.
+      assert.equal(m.chance(u),'skill');m.action('skill',right);const k=m.trick;assert.ok(k.a===0&&k.d===3&&!k.win&&k.prime&&k.tier===3&&u.energy===1&&m.stats[0].prime===1);assert.deepEqual(m.events.filter(e=>e==='beaten'||e==='prime'),['beaten','prime']);until(m,()=>!m.trick,right);assert.ok(m.owner===u&&o.stun>.7&&u.burst>0&&!see(m,u))
+    }
+    assert.ok(Math.min(...minds)>=cue.MIND[0]-.02&&Math.max(...minds)<=cue.MIND[1]+.02&&Math.max(...minds)-Math.min(...minds)>.25,minds.map(t=>t.toFixed(2)).join());assert.ok(Math.min(...grace)>=cue.NOTICE[level]-.02,'level '+level+': '+grace.map(t=>t.toFixed(2)).join())
+  }
+  // Too early it is a move like any other.
+  {const m=isolation(),u=m.user,o=m.players[3];give(m,u,0,0);put(o,2,0);m.nerve=[0,0];until(m,()=>see(m,u));assert.ok(!see(m,u).now);m.action('skill',right);assert.ok(m.trick.d===3&&!m.trick.prime&&u.energy<1&&!m.events.includes('prime'))}
+  // In a whole match nobody of the computer has the ball off a person's foot before that one could have seen him coming.
+  let lost=0;for(let i=0;i<9;i++){const level=i%3,m=new Match(level,60);let since=null;m.event=(e,p)=>{if(e==='take'&&p.team===1&&!p.gk){lost++;assert.ok(since!==null&&m.elapsed-since>=cue.NOTICE[level]-.03,'level '+level+' after '+(since===null?'nothing':m.elapsed-since))}}
+    for(let n=0;n<7200&&m.phase!=='end';n++){if(m.phase==='ready'||n%400===0)m.action('pass',right);if(m.owner?.team===1&&n%200===0)m.action('shoot',neutral);if(n%200===150)m.action('strike',neutral);const own=m.owner===m.user&&m.phase==='play';m.update(dt,{x:Math.cos(n*.007+i),z:Math.sin(n*.011)});since=own&&see(m,m.user)?.now?since??m.elapsed:null}}
+  assert.ok(lost>12,'he loses it now and then: '+lost)
 }
 {
   // Pass takes the next man, and when the ball is much nearer to another one he is taken by himself. Never while he is on the ground or in the middle of something.
   const m=isolation(),[u,a,b]=m.players;give(m,m.players[3],0,0);m.players[3].stun=99;put(u,8,0);put(a,-2,1);put(b,-7,0);m.users[0]=u;m.switchWait=[0,0];advance(m,3);assert.equal(m.user,a);assert.ok(m.events.includes('switch'))
   const n=isolation(),[v,c]=n.players;give(n,n.players[3],0,0);n.players[3].stun=99;put(v,8,0);put(c,-2,1);n.users[0]=v;n.action('shoot',neutral);n.switchWait=[0,0];advance(n,20);assert.equal(n.user,v,'not while he holds the button')
 }
-console.log('Pressing, stabs, picked pockets, slides, the computer\'s attempts and changing players passed.')
+console.log('Pressing, stabs, picked pockets, slides, the ring and perfect tackles, the computer\'s attempts and their sign, and changing players passed.')
 }
 if(on('moves')){
 const PACE=tricks.PACE
@@ -415,16 +460,18 @@ const PACE=tricks.PACE
   // The moment counts: the nearer the other one is to the ball, the better the move, and a poor moment gives a simple one.
   const tiers=[[],[],[],[]];for(let i=0;i<400;i++){const m=isolation(),o=m.players[3];give(m,m.user,0,0);put(o,.75+i%16*.11,0,{vx:-(i%4)*2,rethink:9});const t=tricks.timing(m,m.user,o);m.action('skill',right);assert.equal(m.trick.tier,t);tiers[t].push(SKILLS.get(m.trick.move).tier)}
   assert.ok(tiers.slice(1).every(l=>l.length>20),tiers.map(l=>l.length).join());assert.ok(mean(tiers[3])>mean(tiers[2])+.3&&mean(tiers[2])>mean(tiers[1])+.3,tiers.slice(1).map(mean).join())
-  // Another one every time: never the same twice running, and many different ones.
+  // Another one every time: never the same twice running, and many different ones. A pocket that is picked at any moment has fewer of them than a perfect tackle (see above).
   for(const steal of [false,true]){
     const seen=[];for(let i=0;i<60;i++){const m=isolation(),u=m.user,o=m.players[3];if(steal){give(m,o,0,0);put(u,-1.2,0,{fx:1,angle:Math.PI/2});m.users[0]=u}else{give(m,u,0,0);put(o,1+i%3*.5,0,{rethink:9})}m.action('skill',steal?neutral:right);assert.equal(m.trick.win,+steal);seen.push(m.trick.move)}
-    for(let i=1;i<seen.length;i++)assert.notEqual(seen[i],seen[i-1]);assert.ok(new Set(seen).size>=(steal?4:12),'many different ones: '+new Set(seen).size)
+    for(let i=1;i<seen.length;i++)assert.notEqual(seen[i],seen[i-1]);assert.ok(new Set(seen).size>=(steal?2:12),'many different ones: '+new Set(seen).size)
   }
 }
 {
-  // Somebody slides at him: he jumps over it, flicks the ball over it, or drags it away. The nearer he lets it come, the better.
-  const seen=new Set();for(let i=0;i<60;i++){
-    const m=isolation(),u=m.user,o=m.players[3];give(m,u,0,0);put(o,3.6,0);o.slide=SLIDE;o.sx=-1;o.sz=0;until(m,()=>far(o,m.b)<[1.4,2,2.4][i%3],neutral,60);m.action('skill',right);assert.equal(m.trick?.kind,'slide');assert.equal(m.trick.tier,3-i%3);assert.equal(m.trick.d,3);seen.add(m.trick.move);until(m,()=>!m.trick,right);assert.equal(m.owner,u);assert.ok(o.stun>0)
+  // Somebody slides at him: he jumps over it, flicks the ball over it, or drags it away. For a person that is always the right moment. For the computer it is the better the
+  // nearer it lets it come.
+  const seen=new Set();for(let i=0;i<90;i++){
+    const his=i%4===3,m=isolation(),[c,o]=his?[m.user,m.players[3]]:[m.players[3],m.user],k={x:c.dir,z:0};give(m,c,0,0);c.rethink=9;put(o,3.6*c.dir,0);o.slide=SLIDE;o.sx=-c.dir;o.sz=0;until(m,()=>far(o,m.b)<[1.4,2,2.4][i%3],neutral,60)
+    if(his)m.action('skill',k);else assert.ok(tricks.skillful(m,c,k));assert.equal(m.trick?.kind,'slide');assert.equal(m.trick.tier,his?3:3-i%3);assert.equal(m.trick.prime,his);assert.equal(m.trick.d,o.i);seen.add(m.trick.move);until(m,()=>!m.trick,k);assert.equal(m.owner,c);assert.ok(o.stun>0)
   }
   assert.equal(seen.size,[...SKILLS.values()].filter(s=>s.kind==='slide'&&!s.win).length,'every one of them: '+[...seen])
 }
@@ -493,13 +540,13 @@ if(on('keeper')){
 }
 {
   // He dives, blocks, tips and catches on his own, and it stays in play: what he only parries can be shot again. He never leaves his goal for it.
-  const ways={},end={goal:0,held:0,parried:0},weak={held:0,all:0},hard={held:0,all:0};let furthest=0
+  const ways={},end={goal:0,held:0,parried:0},goals={perfect:0,good:0,early:0,tap:0},weak={held:0,all:0},hard={held:0,all:0};let furthest=0
   for(let i=0;i<400;i++){
     const m=isolation(i%3),k=m.keeper(1);give(m,m.user,X-5-i%5*1.6,i%7-3);advance(m,10,right);const grade=['perfect','good','early','tap'][i%4],l=i%4>1?weak:hard;m.fire(m.user,{grade,z:(i%2?1:-1)*(.2+i%9*.17),y:grade==='tap'?.2:.2+i%6*.22});let first=''
     for(let j=0;j<240&&m.phase==='play'&&!m.gone;j++){advance(m,1);if(k.save)ways[k.save]=1;furthest=Math.max(furthest,X-Math.abs(k.x));if(!first&&m.owner===k){first='held';assert.ok(k.hands)}else if(!first&&m.events.includes('save')){first='parried';assert.ok(m.phase==='play'&&!m.b.shot)}}
-    if(m.phase==='goal')end.goal++;if(first){end[first]++;l.all++;l.held+=first==='held'}
+    if(m.phase==='goal'){end.goal++;goals[grade]++}if(first){end[first]++;l.all++;l.held+=first==='held'}
   }
-  console.log('  '+end.goal+' goals of 400 shots, '+end.held+' held, '+end.parried+' parried, saves '+Object.keys(ways).join(' '));assert.ok(end.goal>50&&end.held>60&&end.parried>60,JSON.stringify(end));assert.ok(weak.held/weak.all>.5&&hard.held/hard.all<.35,'he holds the weak ones: '+JSON.stringify([weak,hard]));assert.ok(Object.keys(ways).length>=6,'many different saves: '+Object.keys(ways));assert.ok(furthest<4,'near his goal '+furthest)
+  console.log('  '+end.goal+' goals of 400 shots ('+Object.entries(goals).map(([g,n])=>n+' '+g).join(', ')+'), '+end.held+' held, '+end.parried+' parried, saves '+Object.keys(ways).join(' '));assert.ok(end.goal>30&&end.held>60&&end.parried>60,JSON.stringify(end));assert.ok(goals.perfect>25&&goals.perfect>goals.good*1.5&&goals.perfect+goals.good>(goals.early+goals.tap)*1.5,'above all the perfect ones go in: '+JSON.stringify(goals));assert.ok(weak.held/weak.all>.5&&hard.held/hard.all<.35,'he holds the weak ones: '+JSON.stringify([weak,hard]));assert.ok(Object.keys(ways).length>=6,'many different saves: '+Object.keys(ways));assert.ok(furthest<4,'near his goal '+furthest)
 }
 {
   // The goalkeeper's other moves, and an arm raised for the ball.

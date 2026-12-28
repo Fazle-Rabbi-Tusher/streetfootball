@@ -15,6 +15,7 @@ import {C} from './ink.mjs'
 import {SKILLS} from './skills.mjs'
 import {SHOTS} from './moves-shots.mjs'
 import {SHOW} from './strike.mjs'
+import {attacker,ring as closing} from './cue.mjs'
 import {deal} from './cast.mjs'
 import {setAir} from './paint.mjs'
 import {t,num,who,lang,setLang,isLang,languages,dress} from './lang.mjs'
@@ -323,19 +324,21 @@ function open(id){
     }
     const buttons=['pass','shoot','skill','lob','through','dash'],shown=touch?['Pass','Shoot','Skill','Lob','Through','Dash'].map(a=>t(a)):pad.active?['A','B','X','Y','RB','RT']:buttons.map(a=>keyOf(a))
     const names={...Object.fromEntries(buttons.map((a,i)=>[a,shown[i]])),up:touch||pad.active?'↑':keyOf('up'),down:touch||pad.active?'↓':keyOf('down'),keys:t(pad.active?'X, Y, B, LB or RB':'1 to 5')}
+    // On a phone some buttons have other names while the others have the ball.
+    const off=touch?{...names,shoot:t('Press'),skill:t('Tackle'),pass:t('Switch')}:names
     // What the keys are good for: short, each under a title of its own.
     content+='<div class="tips">'+[
       ['Shoot','Hold <strong>{shoot}</strong>: a football rolls along the bar under your player. Let go when it is in the <strong>gold</strong>, and the shot is perfect: it even bends round a defender. Hold on too long, and it goes over the goal. A quick tap is a low shot.'],
       ['Aim','While you hold <strong>{shoot}</strong>, <strong>{up}</strong> and <strong>{down}</strong> move the mark on the goal from post to post. After the shot they bend the ball in the air.'],
       ['Out of the air','Hold <strong>{shoot}</strong> while a pass or a lob is on its way, and your player strikes it without taking it down first: a volley, a header, or a bicycle kick when you steer away from the goal.'],
-      ['Skill','<strong>{skill}</strong> beats an opponent with a street move, a different one every time. The closer they are, the better the move. With nobody near you show a trick.'],
+      ['Skill','A <strong>!</strong> over an opponent means that a tackle is coming. When it turns <strong>gold</strong>, press <strong>{skill}</strong>: your player gets past with a perfect street move, a different one every time. With nobody near you show a trick.'],
       ['Pass','<strong>{pass}</strong> goes to the friend with the white ring. Steer to choose another one. <strong>{through}</strong> plays the ball ahead of a runner, <strong>{lob}</strong> sends it through the air.'],
-      ['Win the ball','Hold <strong>{shoot}</strong>: your player runs after the ball and takes it. <strong>{skill}</strong> slides, or picks a pocket from close by. <strong>{pass}</strong> takes another player.'],
+      ['Win the ball','Hold <strong>{shoot}</strong>: your player runs after the ball and takes it. Near the ball a ring closes in on it. When the ring is <strong>gold</strong>, press <strong>{skill}</strong> for a perfect tackle. At any other time it is only a slide. <strong>{pass}</strong> takes another player.'],
       ['Dash','Tap <strong>{dash}</strong> for a quick dash, hold it to run faster. Both cost breath: that is the bar over your player.'],
       ['Even at the end?','Then the next goal wins.'],
       ['Goalkeeper','With the ball in the goalkeeper’s hands <strong>{pass}</strong> throws it, <strong>{shoot}</strong> puts it down and <strong>{lob}</strong> kicks it long.'],
       ['After a goal',touch?'Choose one of five celebrations, or go on to another one. There are fourteen: every goal brings other ones.':'Choose one of five celebrations with <strong>{keys}</strong>, or go on to another one. There are fourteen: every goal brings other ones.']
-    ].map(([title,text])=>'<section><h3>'+t(title)+'</h3><p>'+t(text,names)+'</p></section>').join('')+'</div>'+
+    ].map(([title,text])=>'<section><h3>'+t(title)+'</h3><p>'+t(text,title==='Win the ball'?off:names)+'</p></section>').join('')+'</div>'+
       btn('okay',t('Got it'),true)+(typing?btn('resetKeys',t('Default keys')):'')+(touch?btn('layout',t('Button layout')):'')
   }
   if(id==='touch'){
@@ -492,7 +495,7 @@ function input(){
   return {x:x/d,z:z/d,sprint:!!down('dash')||touchKeys.has('dash')||!!pad.buttons[7]||!!pad.buttons[6]}
 }
 // What a press would be good for right now (see chance in match.mjs).
-const ripe={what:'',until:0}
+const ripe={what:'',until:0,rung:'',foe:null}
 // Shoot is held: by which key, finger or gamepad.
 const held=new Set()
 /** A button goes down. by: what holds it, for the one that counts how long. */
@@ -565,19 +568,23 @@ function shown(id,p){
   if(tricks.game!==game)Object.assign(tricks,{game,stars:0,best:null})
   tricks.stars+=s.stars;if(!(tricks.best?.stars>s.stars))tricks.best=s
 }
-// The first matches: a line under the score says what to press, when there is occasion for it, until he has done it a few times.
+// The first matches: a line under the score says what to press, when there is occasion for it, until he has done it a few times. How often is kept in his browser under
+// these names: when a rule has changed its line gets a new one, and everybody sees it again.
 const LESSONS={
   shoot:['Hold {shoot} to shoot. Let go in the gold!',g=>g.owner===g.user&&X-g.b.x*g.user.dir<13],
   press:['Hold {shoot} to win the ball',g=>g.owner&&g.owner.team!==g.side&&!g.owner.hands],
-  skill:['{skill} beats the one in front of you',g=>g.chance(g.user)==='skill'],
+  beat:['A golden ! means: press {skill} now!',g=>!!attacker(g,g.user)],
+  tackle:['When the ring is gold: {skill}!',g=>!!g.ring[g.side]],
   pass:['{pass} passes to the white ring',g=>g.owner===g.user&&g.user.held>.5]}
 const coach={id:'',until:0,rest:0}
 function learnt(id){const have=prefs.learnt=prefs.learnt&&typeof prefs.learnt==='object'?prefs.learnt:{};have[id]=(have[id]|0)+1;if(coach.id===id)coach.until=0;if(have[id]<5)sync()}
 function teach(ms){
   const on=game.phase==='play'&&!dialog;if(coach.id&&(!on||ms>coach.until||!LESSONS[coach.id][1](game)&&ms>coach.until-3600)){coach.id='';coach.rest=ms+1500}
+  // What has to be pressed at the right moment comes before anything else.
+  if(on)for(const id of ['beat','tackle'])if(coach.id!==id&&(prefs.learnt?.[id]|0)<3&&LESSONS[id][1](game)){coach.id=id;coach.until=ms+4500}
   if(!coach.id&&on&&ms>coach.rest)for(const [id,[,when]] of Object.entries(LESSONS))if((prefs.learnt?.[id]|0)<3&&when(game)){coach.id=id;coach.until=ms+4500;break}
   hide('coach',!coach.id);if(!coach.id)return
-  const touch=isTouch(),names=touch?{pass:t('Pass'),shoot:t('Shoot'),skill:t('Skill')}:pad.active?{pass:'A',shoot:'B',skill:'X'}:{pass:keyOf('pass'),shoot:keyOf('shoot'),skill:keyOf('skill')},text=t(LESSONS[coach.id][0],Object.fromEntries(Object.entries(names).map(([k,v])=>[k,'<kbd>'+v+'</kbd>'])))
+  const touch=isTouch(),off=coach.id==='press'||coach.id==='tackle',names=touch?{pass:t('Pass'),shoot:t(off?'Press':'Shoot'),skill:t(off?'Tackle':'Skill')}:pad.active?{pass:'A',shoot:'B',skill:'X'}:{pass:keyOf('pass'),shoot:keyOf('shoot'),skill:keyOf('skill')},text=t(LESSONS[coach.id][0],Object.fromEntries(Object.entries(names).map(([k,v])=>[k,'<kbd>'+v+'</kbd>'])))
   if(coach.text!==text){coach.text=text;$('coach').innerHTML=text}
 }
 function handleKey(e){
@@ -732,17 +739,18 @@ function events(e,p){
   if(net.role==='host'&&game)net.ev.push([e,...pack(game,p)])
   const me=game?.side||0,b=game?.b,mine=p?.team===me
   // A shot sounds as good as it is. The first of its two events is that of every ball that is kicked.
-  if(e!=='shot')fx.play(e,{speed:b?Math.hypot(b.vx,b.vy,b.vz):10,air:SHOTS.get(game?.strike?.style)?.air,hot:b?.hot})
+  if(e!=='shot')fx.play(e,{speed:b?Math.hypot(b.vx,b.vy,b.vz):10,air:SHOTS.get(game?.strike?.style)?.air,hot:b?.hot,bike:SHOTS.get(game?.strike?.style)?.air==='bicycle'})
   if(game&&calls[e]){if(mine)shout(calls[e],p)}
   else if(game&&e==='miss'){if(mine)shout('miss',friend(p)||p)}
   else if(game&&e==='save')shout(mine?'keeper':game.owner===p||!game.mirror&&b.last!==p?'saved':'parried',friend(p))
   view?.flash(e,p)
   if(!game)return
-  if(mine&&SAID[e]&&(e!=='take'||p===game.user)){const [text,color,size]=SAID[e];liveHud.say(t(text),color,p,size,.9)}
+  if(mine&&e==='prime'){liveHud.say(t('Perfect!'),C.sun,p,1,.72);buzz([25,25,60]);learnt(game.trick?.win?'tackle':'beat')}
+  if(mine&&SAID[e]&&(e!=='take'||p===game.user&&!game.trick?.prime)){const [text,color,size]=SAID[e];liveHud.say(t(text),color,p,size,.9)}
   if(mine&&p===game.user&&(e==='perfect'||e==='struck'||e==='late')){buzz(e==='perfect'?[25,25,60]:25);learnt('shoot')}
   if(mine&&e==='take'){buzz(35);learnt('press')}
   if(mine&&e==='pass')learnt('pass')
-  if(mine&&e==='beaten'){buzz([20,30,40]);learnt('skill')}
+  if(mine&&e==='beaten'&&!game.trick?.prime)buzz([20,30,40])
   if(e==='golden'){plate=performance.now()+2400;announceText()}
   if(e==='end')open('end')
   if(e==='goal'){scorer=p;seen=false;bubble.until=0;announceText();buzz(p===me?[60,50,60,50,140]:90)}
@@ -818,21 +826,23 @@ function hud(now=performance.now()/1000){
   // Faster for a while: his bar runs with gold. Out of breath: it is red until he has got it back.
   $('marker').classList.toggle('fast',user.burst>0);$('marker').classList.toggle('spent',!!user.tired)
   // A street move of ours, or a shot out of the ordinary, gets its name as soon as it is seen here.
-  const show=game.trick,kick=game.strike;if(show&&show.id!==pop.trick){pop.trick=show.id;const p=game.players[show.win?show.d:show.a];if(p.team===game.side)shown(show.move,p)}
+  const show=game.trick,kick=game.strike;if(show&&show.id!==pop.trick){pop.trick=show.id;const p=game.players[show.win?show.d:show.a];if(p.team===game.side){if(show.prime)pop.next={style:show.move,p,at:ms+640};else shown(show.move,p)}}
   if(kick&&kick.id!==pop.strike&&kick.hit){pop.strike=kick.id;const p=game.players[kick.p];if(p.team===game.side&&kick.grade==='perfect')pop.next={style:kick.style,p,at:ms+780}}
-  // The name of a shot waits until "Perfect!" has been read, also that of the next one.
+  // The name of it waits until "Perfect!" has been read, also that of the next one.
   if(pop.next?.at<=ms&&!said(pop.next.p)){const {style,p}=pop.next;pop.next=null;if(phase!=='ready')shown(style,p)}
-  // Somebody stands before him: the word over his head and the button say so. What else a press is good for only the button says. It stays a little so that it does not flicker.
-  const can=game.chance(user)
-  if(can)Object.assign(ripe,{what:can,until:ms+240});else if(ms>ripe.until||game.trick||game.pending||phase!=='play')ripe.what=''
-  const what=ripe.what,flash=pop.until>ms&&!film,call=what==='skill'&&!flash&&!game.trick;hide('chance',!call);hide('pop',!flash)
+  // It is the moment for Skill: a bell, the word over his head and the button say so. What else a press is good for only the button says, a little longer so that it does
+  // not flicker.
+  const can=game.chance(user),call=can==='skill'||can==='steal'
+  if(can)Object.assign(ripe,{what:can,until:call?0:ms+240});else if(ms>ripe.until||game.trick||game.pending||phase!=='play')ripe.what=''
+  if(call&&ripe.rung!==can){fx.ding();buzz(12)}ripe.rung=call?can:''
+  const what=ripe.what,flash=pop.until>ms&&!film&&!call;hide('chance',!call);hide('pop',!flash)
   if(what!==body.dataset.ripe)body.dataset.ripe=what
   // lies: where the name of a move, or this word, is on the screen.
   let lies=null
   if(call){
     // It takes the place of any other word over his head.
     if(said(user))liveHud.words=liveHud.words.filter(w=>w.p!==user)
-    set('chanceKey',pad.active?'X':keyOf('skill'));set('chanceWord',t('Skill!'))
+    set('chanceKey',pad.active?'X':keyOf('skill'));set('chanceWord',t(what==='steal'?'Tackle!':'Skill!'))
     // It stays on the screen even when the player is at the edge of the picture.
     const e=$('chance'),half=e.offsetWidth/2+6,cx=clamp(x,half,innerWidth-half),cy=Math.max(e.offsetHeight+4,top-5);place('chance',cx,cy);lies=[cx-half,cy-e.offsetHeight,cx+half,cy]
   }
@@ -845,18 +855,20 @@ function hud(now=performance.now()/1000){
     lies=[wx-half,wy-h-half*.12,wx+half,wy+half*.12];liveHud.words=liveHud.words.filter(w=>{const b=liveHud.box(view,w);if(!b||!cross(b,lies))return true;if(pop.old.includes(w))return false;pop.until=0;return true})
     if(!pop.until){lies=null;hide('pop',true)}
   }
-  // A bubble comes when no word lies in its place, over the same head or one beside it. If that takes too long there is no point in it any more.
+  // A bubble comes when no word and no "!" lies in its place, over the same head or one beside it. If that takes too long there is no point in it any more.
   let talking=bubble.until>ms&&(phase==='play'||phase==='goal')
   if(talking){
     // Whoever celebrates is seen from near, sits, lies or stands on his hands: there the bubble keeps to his head, and on the screen.
     const {p,w,h,on}=bubble,near=phase==='goal'&&view.crown(p),[sx,sy]=near?view.project(near.x,near.y,near.z):view.project(p.x,2.12+view.tall,p.z),half=w/2+8,bx=near?clamp(sx,half,innerWidth-half):sx,by=near?Math.max(h+12,sy):meets(sx-w/2,sy-h,sx+w/2,sy+12)?top-12:sy
-    const box=[bx-w/2,by-h-10,bx+w/2,by],full=said(p)||lies&&cross(lies,box)||liveHud.words.some(q=>{const b=liveHud.box(view,q);return b&&cross(b,box)})
+    const box=[bx-w/2,by-h-10,bx+w/2,by],full=said(p)||[lies,liveHud.bang?.box].some(b=>b&&cross(b,box))||liveHud.words.some(q=>{const b=liveHud.box(view,q);return b&&cross(b,box)})
     // It does not come back when a word has taken its place.
     if(full){talking=false;bubble.until=on||ms-bubble.from>1900?0:Math.max(bubble.until,ms+1100)}else{bubble.on=true;place('shout',bx,by)}
   }
-  hide('shout',!talking)
+  hide('shout',!talking);liveHud.call=call?lies:null
   // The canvas comes last: by now it is known where the tag is, and which words had to go.
   liveHud.lesson=(prefs.learnt?.shoot|0)<6;liveHud.draw(game,view,now);if(liveHud.blank)liveHud.warm()
+  // An opponent makes up his mind to go in: that can be heard as well.
+  const foe=liveHud.bang;if(foe&&foe!==ripe.foe&&foe.gold===null)fx.play('warn');ripe.foe=foe
   teach(ms)
   // It is gone before the replay shows the shooter's face, and does not come back after it.
   if(phase==='goal'&&(film||game.replay>0&&view.replay.ready&&game.since>game.replay-REPLAY-.22))seen=true
@@ -883,7 +895,7 @@ function hud(now=performance.now()/1000){
   const touch=body.classList.contains('touch'),mine=game.players[2*game.n+game.side],keeper=owner===mine&&phase==='play'?mine.hands?2:1:0
   // A ball on its way to him is as good as his: what he presses he does with his first touch.
   const has=owner===user||game.receiver===user,defending=!has&&!keeper
-  const labels=keeper?{pass:keeper===2?'Throw':'Pass',shoot:keeper===2?'Drop':'Kick',lob:'Kick',skill:'Skill',through:'Through',dash:'Dash'}:{pass:has?'Pass':'Switch',shoot:has?'Shoot':'Press',lob:'Lob',skill:has?'Skill':'Slide',through:'Through',dash:'Dash'}
+  const labels=keeper?{pass:keeper===2?'Throw':'Pass',shoot:keeper===2?'Drop':'Kick',lob:'Kick',skill:'Skill',through:'Through',dash:'Dash'}:{pass:has?'Pass':'Switch',shoot:has?'Shoot':'Press',lob:'Lob',skill:has?'Skill':'Tackle',through:'Through',dash:'Dash'}
   for(const k in labels)labels[k]=t(labels[k])
   hide('keeperHint',!keeper)
   if(keeper){
@@ -933,7 +945,7 @@ function frame(ts){
     const k=input()
     if(game.mirror){
       // Guest: follow the host's match and send this player's controls 30 times a second.
-      if(!stop){tick(game,run);predict(game,run,dialog?idleKeys:k,net.rtt/1000);game.inputs[1]=dialog?idleKeys:k;if(game.phase==='play'){game.winding(run);game.look()}}
+      if(!stop){tick(game,run);predict(game,run,dialog?idleKeys:k,net.rtt/1000);game.inputs[1]=dialog?idleKeys:k;if(game.phase==='play'){closing(game,1,run);game.winding(run);game.look()}}
       acc=0;netClock+=dt
       if(netClock>=1/30&&!stop){netClock=0;remember(game,net.input(k))}
     }else if(stop)acc=0
