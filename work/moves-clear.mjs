@@ -12,24 +12,26 @@ function near(x,y,z){
 // Moves the end of a leg or an arm by a vector; knee and elbow keep pointing where they did.
 function shift(rig,root,x,y,z,low){
   const p=rig.p,r=root*3,m=r+3,e=r+6,leg=root>=P.thL
-  rig.ik(root,p[e]+x,Math.max(low,p[e+1]+y),p[e+2]+z,p[m]-(p[r]+p[e])/2,leg?Math.max(.02,p[m+1]-(p[r+1]+p[e+1])/2):p[m+1]-(p[r+1]+p[e+1])/2-.02,p[m+2]-(p[r+2]+p[e+2])/2,1,leg?1:-1)
+  rig.ik(root,p[e]+x,Math.max(low,p[e+1]+y),p[e+2]+z,p[m]-(p[r]+p[e])/2,p[m+1]-(p[r+1]+p[e+1])/2-(leg?0:.02),p[m+2]-(p[r+2]+p[e+2])/2,1,leg?1:-1)
 }
-/** Boots and shins stay outside of the ball b. kept: six numbers that belong to this player. */
-export function offBall(rig,b,kept){
+/** Boots and shins stay outside of the ball b. kept: six numbers that belong to this player. busy: feet that are on the ball as they should be. most: how
+ * far a foot is moved in one picture; it never jumps. */
+export function offBall(rig,b,kept,busy,most=.05){
   for(let i=0;i<2;i++){
     const root=i?P.thR:P.thL,ft=root+2,o=i*3;let x=kept[o]*.82,y=kept[o+1]*.82,z=kept[o+2]*.82
     if(Math.abs(x)+Math.abs(y)+Math.abs(z)>.002)shift(rig,root,x,y,z,DIM.ankle);else x=y=z=0
-    for(let n=0;n<5;n++){
+    for(let n=busy?.[i]?5:0;n<5;n++){
       // The boot, from the heel to the toes; then the shin with its sock.
       rig.point(ft,0,-.02,-.035,A);rig.point(ft,0,-.03,.125,B);near(b.x,b.y,b.z);let need=BALL+.042,s=1
       if(Q.d>=need){rig.point(root+1,0,-.06,0,A);rig.point(root+1,0,-DIM.shin,0,B);near(b.x,b.y,b.z);need=BALL+.04;s=Math.max(.45,Q.k)}
       if(Q.d>=need)break
       let dx=Q.x-b.x,dy=Q.y-b.y,dz=Q.z-b.z;const l=Math.hypot(dx,dz)||1e-6
       let k=(need-Q.d)/Q.d/s
-      // Not into the ground: beside the ball instead, or over it when he is over it already.
-      if(dy<l*.9){k=(Math.sqrt(Math.max(0,need*need-dy*dy))-l)/l/s;dy=0}
+      // Not into the ground: beside the ball instead, or over it when he is over it already. Under a ball in the air there is room.
+      if(dy<l*.9&&b.y<BALL+.14){k=(Math.sqrt(Math.max(0,need*need-dy*dy))-l)/l/s;dy=0}
       shift(rig,root,dx*k,dy*k,dz*k,DIM.ankle);x+=dx*k;y+=dy*k;z+=dz*k
     }
+    const mx=x-kept[o],my=y-kept[o+1],mz=z-kept[o+2],far=Math.hypot(mx,my,mz);if(far>most&&!busy?.[i]){const k=1-most/far;shift(rig,root,-mx*k,-my*k,-mz*k,DIM.ankle);x-=mx*k;y-=my*k;z-=mz*k}
     kept[o]=x;kept[o+1]=y;kept[o+2]=z
   }
 }

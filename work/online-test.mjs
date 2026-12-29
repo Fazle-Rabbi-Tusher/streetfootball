@@ -101,7 +101,7 @@ try{
   await host.waitForFunction(()=>checkGame.game.lobs[1]===1,null,LONG)
   // The guest's perfect shot: his own meter runs at once on his own screen, the host counts the charge he saw, and "Perfect!" shows on both.
   // The word stays for a second only, so each page notes it when it appears.
-  for(const p of [host,guest])await p.evaluate(()=>{const e=document.querySelector('#perfect');new MutationObserver(()=>{if(!e.hidden)window.flashed=e.textContent}).observe(e,{attributes:true,childList:true})})
+  for(const p of [host,guest])await p.evaluate(()=>{const e=document.querySelector('#pop');new MutationObserver(()=>{if(!e.hidden)window.flashed=e.textContent}).observe(e,{attributes:true,childList:true})})
   let perfect=false
   for(let i=0;i<8&&!perfect;i++){
     await host.evaluate(()=>{const g=checkGame.game,u=g.players[g.n],x=5.45-Math.abs(g.keeper(0).x);g.restart(1);g.phase='play';g.users[1]=u;for(const q of g.players)if(q!==u)q.stun=9;Object.assign(u,{x:x+.45,z:0});Object.assign(g.b,{x,z:0,vx:0,vy:0,vz:0});g.owner=u;window.perfects=0;g.eventWas??=g.event;g.event=(e,p)=>{if(e==='perfect')perfects++;g.eventWas(e,p)}})

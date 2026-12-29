@@ -120,7 +120,7 @@ const jobs={
     // It stands still while a menu is open.
     await p.click('#settings');await p.waitForTimeout(120);const a=await t();await p.waitForTimeout(400);assert.equal(await t(),a,'stands still')
     // Another graphics level empties the canvas. The picture of this moment is there again at once, behind the menu.
-    const drawn=()=>p.evaluate(()=>[checkGame.view.renderer.info.render.frame,checkGame.view.level,checkGame.scene.state]),f=await drawn();await p.click('[data-opt="gfx"][data-val="1"]');const g=await drawn();assert.ok(g[0]>f[0]);assert.deepEqual(g.slice(1),[2,'live']);await p.click('[data-opt="gfx"][data-val="0"]');await p.click('#okay');await p.waitForTimeout(400);assert.notEqual(await t(),a,'goes on')
+    const drawn=()=>p.evaluate(()=>[checkGame.view.renderer.info.render.frame,checkGame.view.level,checkGame.scene.state]),f=await drawn();await p.click('[data-opt="gfx"][data-val="1"]');const g=await drawn();assert.ok(g[0]>f[0]);assert.deepEqual(g.slice(1),[2,'live']);await p.click('[data-opt="gfx"][data-val="0"]');await p.click('#okay');await p.waitForFunction(a=>checkGame.scene.m.t!==a,a,{timeout:8000})
     // Night falls over the living picture, another pitch brings the still one back at once.
     await p.click('#time');assert.equal(await alive(),true);await p.waitForTimeout(1700);assert.ok(await p.evaluate(()=>checkGame.view.hour)>.95,'night');await p.click('#time')
     await p.evaluate(()=>seen(false));await p.click('[data-pitch="3"]');assert.equal(await alive(),false,'another pitch');assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#cover .pic:last-child')).visibility),'visible');await p.evaluate(()=>seen(true));await live(p,3);await p.click('[data-pitch="1"]');await live(p,1)

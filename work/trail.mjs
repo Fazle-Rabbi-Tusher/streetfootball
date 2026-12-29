@@ -1,12 +1,13 @@
-// The mark of a perfect shot: strands of light drawn out behind the ball, and a flash where it was struck.
+// The mark of a perfect shot, and of a perfect skill move: strands of light drawn out behind the ball, and a flash where it was struck.
 import * as T from 'three'
-const N=26,LIFE=.34
+const N=26
 const NOISE=`
 float dice(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(dice(i),dice(i+vec2(1,0)),f.x),mix(dice(i+vec2(0,1)),dice(i+vec2(1,1)),f.x),f.y);}`
 export class Trail{
   constructor(scene){
-    // The ribbon is two rows of points along the last LIFE seconds of the ball's flight, turned to the camera.
+    // The ribbon is two rows of points along the last `life` seconds of the ball's flight, turned to the camera.
+    this.life=.34
     this.pos=new T.BufferAttribute(new Float32Array(N*6),3);this.info=new T.BufferAttribute(new Float32Array(N*4),2)
     const geo=new T.BufferGeometry(),index=[]
     for(let i=0;i<N-1;i++){const a=i*2;index.push(a,a+1,a+2,a+1,a+3,a+2)}
@@ -14,14 +15,16 @@ export class Trail{
     // Dry brush: loose strands that run along the path, white at the ball, then gold, then orange, and torn at the end.
     this.wide=.125
     this.ribbon=new T.Mesh(geo,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{turn:{value:0}},
-      vertexShader:'attribute vec2 info;varying vec2 v;void main(){v=info;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:NOISE+`varying vec2 v;uniform float turn;void main(){
+      vertexShader:'attribute vec2 info;varying vec2 v;varying float far;void main(){v=info;vec4 p=modelViewMatrix*vec4(position,1.);far=-p.z;gl_Position=projectionMatrix*p;}',
+      fragmentShader:NOISE+`varying vec2 v;varying float far;uniform float turn;
+      // Next to the lens it fades, so that it hides nobody.
+      void main(){
         float t=v.x,d=abs(v.y),strand=smoothstep(.12,.88,.58*soft(vec2(v.y*3.6+turn*7.,t*1.3-turn))+.42*soft(vec2(v.y*10.+turn*3.,t*2.4-turn*2.)));
         float a=smoothstep(.0,.07,1.-d*(1.15-.25*t)-strand*(1.1-.55*t))*smoothstep(0.,.10,t*1.45-strand*(1.2-t));
         if(a<.01)discard;
         float heat=clamp(t*1.05-d*.85-strand*.35+.18,0.,1.);
         vec3 c=mix(vec3(1.,.20,.03),vec3(1.,.55,.05),smoothstep(.15,.5,heat));c=mix(c,vec3(1.25,1.12,.80),smoothstep(.55,.9,heat));
-        gl_FragColor=vec4(c,a*(.25+.70*t));
+        gl_FragColor=vec4(c,a*(.25+.70*t)*smoothstep(.35,1.5,far));
         #include <colorspace_fragment>
       }`}))
     // The flash: strokes of different length around a white heart, open in the middle as it grows.
@@ -42,16 +45,19 @@ export class Trail{
   }
   clear(){for(const p of this.path)p.t=9;this.age=1;this.ribbon.visible=this.star.visible=false}
   // The trail starts at the foot, so the first pictures have no gap behind the ball.
-  strike(b){this.clear();this.age=0;const t=this.star.material.uniforms.turn.value=Math.random()*9;this.ribbon.material.uniforms.turn.value=t;this.star.position.set(b.x,b.y+.05,b.z);Object.assign(this.path[0],{x:b.x,y:b.y,z:b.z,t:0})}
-  update(dt,b,camera){
-    const {path,pos,info,d,side,eye}=this
+  strike(b){this.clear();this.age=0;this.life=.34;this.wide=.125;const t=this.star.material.uniforms.turn.value=Math.random()*9;this.ribbon.material.uniforms.turn.value=t;this.star.position.set(b.x,b.y+.05,b.z);Object.assign(this.path[0],{x:b.x,y:b.y,z:b.z,t:0})}
+  /** more: seconds that it ages besides those of the match. */
+  update(dt,b,camera,more=0){
+    const lit=!!(b.shot&&b.perfect);if(lit&&!this.lit&&b.vx!==undefined)this.strike(b);this.lit=lit
+    const {path,pos,info,d,side,eye,life:LIFE}=this
     this.age=Math.min(1,this.age+dt/.32)
     this.star.visible=this.age<1
     if(this.star.visible){this.star.material.uniforms.age.value=this.age;this.star.scale.setScalar(.9+1.3*this.age);this.star.quaternion.copy(camera.quaternion)}
-    for(const p of path)p.t+=dt
-    if(dt&&b.shot&&b.perfect){
-      // A shot that comes to this screen a little late starts its trail where it is first seen.
-      const p=path.pop();p.x=b.x;p.y=b.y;p.z=b.z;p.t=0;path.unshift(p)
+    for(const p of path)p.t+=dt+more
+    if(dt&&lit){
+      // A shot that comes to this screen a little late starts its trail where it is first seen. There are no more points than it has room for: until the
+      // next one is due the first one goes along with the ball.
+      const p=path[1].t>LIFE/(N-4)||path[0].t>LIFE?path.pop():path.shift();p.x=b.x;p.y=b.y;p.z=b.z;p.t=0;path.unshift(p)
     }
     this.ribbon.visible=path[1].t<LIFE
     if(!this.ribbon.visible)return

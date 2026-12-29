@@ -135,6 +135,8 @@ export class Kid{
     mesh.renderOrder=1;ink.renderOrder=2
     const [fine,plain]=parts,at=this.at=v3(),pick=(g,r,cam)=>{const p=1.56*SIZE/Math.max(.1,cam.position.distanceTo(at))*cam.projectionMatrix.elements[5]*.5*r.domElement.height>400?fine:plain;g.setDrawRange(p[0],p[1])}
     mesh.onBeforeRender=(r,s,cam)=>pick(geo,r,cam);ink.onBeforeRender=(r,s,cam)=>pick(rim,r,cam);mesh.onBeforeShadow=()=>geo.setDrawRange(plain[0],plain[1])
+    // How much further up his head is than the moves know: all eight have the size that they are made for (view.mjs).
+    this.rise={x:0,y:0,z:0}
     this.head=makeHead(c);this.mesh=new T.Group();this.mesh.add(mesh,this.head.mesh);this.free=()=>{geo.dispose();rim.dispose();ink.material.dispose()}
   }
   /** Follows the finished rig of an actor. */
@@ -153,6 +155,8 @@ export class Kid{
     this.wind+=(v/6-this.wind)*(1-Math.exp(-dt*7));this.t+=dt;this.flap.set(this.t,0,0,.12+this.wind)
     this.cloth.step(p[c],p[c+1],p[c+2],dt)
   }
+  /** After a cut nothing of him goes on swinging from where he was before it. */
+  still(){this.cloth.fresh=true;this.head.reset()}
   /** mood: one of FACES in head.mjs. x, y: where he looks, -1 to 1 (+x is his left). */
   express(mood,dt,x=0,y=0){this.head.express(mood,dt,x,y)}
   // The hour comes to the body with the light of the pitch.

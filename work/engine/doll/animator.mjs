@@ -8,7 +8,7 @@ import { BALL as FOOTBALL, PHY, SIZE } from '../config.mjs';
 import { TAU, clamp, damp, lerp, smooth, wrapPi } from '../core/math.mjs';
 
 const pose = new Float32Array(NC), out = { x: 0, y: 0, z: 0 }, TMP = new Rig(), LEG = 0.6895, SOLE = DIM.ankle - 0.003, TOE = 0.135, HEEL = -0.055, UNIT = DIM.scale, BALL = FOOTBALL.r / SIZE, G = PHY.g / SIZE;
-const LEGS = ['l#f', 'l#o', 'l#t', 'k#', 'f#'].map((n) => ['L', 'R'].map((s) => C[n.replace('#', s)])), LEFT = LEGS.map((a) => a[0]), RIGHT = LEGS.map((a) => a[1]);
+const WHOLE = [C.pitch, C.yaw, C.roll], LEGS = ['l#f', 'l#o', 'l#t', 'k#', 'f#'].map((n) => ['L', 'R'].map((s) => C[n.replace('#', s)])), LEFT = LEGS.map((a) => a[0]), RIGHT = LEGS.map((a) => a[1]);
 // Standing still, walking, jogging, running, sprinting. Metres and metres per second. A jog takes steps of a metre, a sprint of 1.6 m.
 //   len, duty      metres in one stride (two steps), and the part of it a foot is on the ground: over a half is a walk
 //   ahead          how far in front of the hips a foot lands at most
@@ -51,7 +51,7 @@ const FOOT = 0.042, HEADN = [0.62, 0.785], HEADR = DIM.headR, HEADY = DIM.headY,
 export class Animator {
   constructor() {
     this.rig = new Rig(); this.phase = Math.random(); this.t = Math.random() * 9; this.act = null; this.g = gait(0, {}); this.v = 0; this.lean = 0; this.bank = 0; this.lead = 0; this.turn = 0; this.lookYaw = 0; this.lookPitch = 0; this.ready = 0;
-    this.run = 0; this.hands = null; this.handW = 0; this.handAt = { x: 0, y: 0, z: 0, r: 0 };
+    this.run = 0; this.hands = null; this.handW = 0; this.handAt = { x: 0, y: 0, z: 0, r: 0 }; this.planned = [0, 0];
     this.last = new Float32Array(NC); this.off = new Float32Array(NC); this.offT = 1; this.offDur = 1; this.cut = 0; this.lw = [0, 0]; this.ox = 0; this.oz = 0; this.svx = 0; this.svz = 0; this.charge = 0; this.push = 0; this.crouch = 0; this.up = false; this.sink = 0; this.rate = 0; this.fwd = 1; this.side = 0; this.legs = false; this.kx = 0; this.kz = 0; this.wasYaw = 0;
     // A foot: on the ground at x,z or in the air on the way from fx,fy,fz, u of the way done. tilt: pitch of the sole.
     this.feet = [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, on: true, u: 0, fx: 0, fy: 0, fz: 0, ft: 0, fyaw: 0, y: DIM.ankle, tilt: 0, goal: false, gx: 0, gz: 0, ax: 0, az: 0, at: 0, rx: 0, rz: 0, lx: 0, lz: 0, wx: 0, wz: 0, aimed: false, early: false }));
@@ -110,7 +110,8 @@ export class Animator {
     if (A) sample(A.c, Math.min(A.t, A.c.dur), p);
     // One move into the next: what is left of the pose before fades out, so nothing jumps whenever a move starts.
     if (this.fresh) { this.cut = 0; this.offT = 1; }
-    if (this.cut) { for (let i = 0; i < NC; i++) this.off[i] = this.last[i] - p[i]; for (let i = 0; i < 2; i++) if (this.lw[i] < 0.02) for (const c of LEGS) this.off[c[i]] = 0; this.offT = 0; this.offDur = this.cut; this.cut = 0; }
+    if (this.cut) { for (let i = 0; i < NC; i++) this.off[i] = this.last[i] - p[i]; for (const i of WHOLE) this.off[i] = wrapPi(this.off[i]); // after a somersault he stands as he stood before, not one turn further
+      for (let i = 0; i < 2; i++) if (this.lw[i] < 0.02) for (const c of LEGS) this.off[c[i]] = 0; this.offT = 0; this.offDur = this.cut; this.cut = 0; }
     if (this.offT < this.offDur) { this.offT += this.tick; const w = 1 - smooth(0, this.offDur, this.offT); for (let i = 0; i < NC; i++) p[i] += this.off[i] * w; }
     this.last.set(p);
     // ---- where the hips go: to the ball for a kick, up for a jump
@@ -267,9 +268,9 @@ export class Animator {
     const w = T.w * T.w * (3 - 2 * T.w); if (w <= 0.001) return;
     const i = T.on, sg = i ? -1 : 1, th = i ? P.thR : P.thL, a = this.ankle(T.kind, sg, T.x, T.y, T.z, T.dx, T.dz);
     R.ik(th, a.x, Math.max(DIM.ankle, a.y), a.z, Math.sin(s.yaw), 0.25, Math.cos(s.yaw), w); this.aim(th + 2, T.kind, sg, T.dx, T.dz, w);
-    // The step ends with the touch: the foot goes straight down from there.
+    // The step ends with the touch: the foot goes straight down from there. Until then its own step goes on underneath.
     const f = this.feet[i]; if (this.lw[i] > 0.5) return;
-    if (free) { this.keep(f, R, th, s.yaw); f.y = DIM.ankle; f.on = f.early = true; f.tilt = f.ft = f.at = 0; } else if (!T.free) { const u = f.on ? 0.5 : f.u; this.keep(f, R, th, s.yaw); f.lx = f.x - s.x - this.ox; f.lz = f.z - s.z - this.oz; f.on = false; f.u = u; }
+    if (free) { this.keep(f, R, th, s.yaw); f.y = DIM.ankle; f.on = f.early = true; f.tilt = f.ft = f.at = 0; } else if (!T.free && f.on) { this.keep(f, R, th, s.yaw); f.lx = f.x - s.x - this.ox; f.lz = f.z - s.z - this.oz; f.on = false; f.u = 0; }
   }
   /** Eyes and neck first, then a little of the chest. The head stays steady over a moving body. */
   watch(dt, s, p, cs) {
@@ -277,6 +278,8 @@ export class Animator {
     this.lookYaw = this.fresh ? ly : damp(this.lookYaw, ly, 10, dt); this.lookPitch = this.fresh ? lp : damp(this.lookPitch, lp, 10, dt);
     p[C.sy] += this.lookYaw * 0.2; p[C.hy] = clamp(this.lookYaw - p[C.yaw] - p[C.sy], -1.25, 1.25); p[C.hp] = this.lookPitch * 0.8 - (p[C.pitch] + p[C.sp]) * 0.8; p[C.hr] = -(p[C.roll] + p[C.sr]) * 0.75;
   }
+  /** The lowest point under a foot. */
+  sole(R, k) { let low = 9; for (const z of ENDS) { R.point(SOLES[k], 0, -SOLE, z, out); low = Math.min(low, out.y); } return low; }
   /** Both hands on the ball. */
   hold(dt, R, yaw, fx, fz) {
     if (!this.hands && this.handW < 0.01) return; this.handW = damp(this.handW, this.hands ? 1 : 0, 18, dt); if (this.hands) Object.assign(this.handAt, this.hands); const h = this.handAt, r = h.r || 0.1, cx = Math.cos(yaw), cz = -Math.sin(yaw);
@@ -284,8 +287,15 @@ export class Animator {
   }
   /** Nothing goes through the ground. */
   floor(R, y) {
-    const p = R.p, f = Math.max(0, y > 0.02 ? 0 : y); let lo = Math.min(p[P.shL * 3 + 1] - 0.048, p[P.shR * 3 + 1] - 0.048, p[1] - 0.1); for (const i of SOLES) for (const z of ENDS) { R.point(i, 0, -SOLE, z, out); lo = Math.min(lo, out.y); }
+    const p = R.p, f = Math.max(0, y > 0.02 ? 0 : y), plan = this.planned, seat = smooth(0.34, 0.2, p[1] - f); let lo = p[1] - 0.1;
+    // A leg that a plan puts in its place (footwork.mjs) does not lift him, wherever the pose has it. Nor do the legs of somebody who sits or lies there.
+    for (let k = 0; k < 2; k++) { const low = Math.min(p[(k ? P.shR : P.shL) * 3 + 1] - 0.048, this.sole(R, k)); lo = Math.min(lo, low < f ? lerp(low, f, Math.max(plan[k], seat)) : low); }
     R.point(P.head, 0, HEADY, 0, out); lo = Math.min(lo, out.y - HEADR); for (const h of BACK) { R.point(P.chest, 0, h, 0, out); lo = Math.min(lo, out.y - 0.115); } if (lo < f) for (let i = 1; i < 45; i += 3) p[i] += f - lo;
+    // They bend: the knee goes up, and the foot rests on the ground.
+    for (let k = 0; k < 2; k++) {
+      const w = seat > 0 ? 1 - plan[k] : 0, th = k ? P.thR : P.thL, a = (th + 2) * 3, up = w > 0 ? f - this.sole(R, k) : 0; plan[k] = 0;
+      if (up > 0.001) { R.point(th, 0, 0, 1, out); R.ik(th, p[a], p[a + 1] + up, p[a + 2], out.x - p[th * 3], out.y - p[th * 3 + 1], out.z - p[th * 3 + 2], w); }
+    }
     // An arm does not lift him: it bends.
     for (let k = 0; k < 2; k++) { const u = k ? P.uaR : P.uaL, h = (u + 2) * 3, e = (u + 1) * 3 + 1; if (p[h + 1] < f + 0.045 || p[e] < f + 0.045) { R.point(P.chest, k ? -1 : 1, 0.6, -0.6, out); R.ik(u, p[h], Math.max(p[h + 1], f + 0.045), p[h + 2], out.x - p[3], Math.max(0.5, out.y - p[4]), out.z - p[5], 1, -1); } }
   }

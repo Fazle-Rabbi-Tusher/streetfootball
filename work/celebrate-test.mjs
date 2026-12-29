@@ -17,7 +17,8 @@ const ready=page=>page.waitForFunction(()=>checkGame.game&&document.querySelecto
 const kickoff=async page=>{await page.evaluate(()=>{const g=checkGame.game;if(g.phase==='goal')g.delay=Math.min(g.delay,.1)});await page.waitForFunction(()=>checkGame.game.phase==='ready',null,LONG)}
 const cheering=(page,seconds)=>page.waitForFunction(s=>checkGame.game.players[0].celT>s,seconds,LONG)
 const charged=(page,much)=>page.waitForFunction(v=>checkGame.game.ch[0].on&&checkGame.game.charge>=v,much,LONG)
-const lobbed=(page,n)=>page.waitForFunction(n=>checkGame.game.lobs[0]>=n,n,LONG)
+// Who it is meant for is noted in the same picture: on a slow computer the ball would be with him before the test has asked.
+const lobbed=(page,n)=>page.waitForFunction(n=>{const g=checkGame.game;if(g.lobs[0]<n)return false;window.meant=g.receiver?.i;return true},n,LONG)
 const shot=(page,name)=>page.screenshot({path:'snapshots/'+name+'.jpg',type:'jpeg',quality:85})
 // Roll the ball into a goal: side 0 scores in the far one, side 1 in the other. One begins by itself after two seconds,
 // so the match stands still as soon as the buttons show, and go() lets it run again.
@@ -63,7 +64,7 @@ const lobbing=p=>p.evaluate(()=>{
   for(const q of g.team(1))Object.assign(q,{x:-12,z:q.role*2-2,stun:60})
   Object.assign(a,{x:4,z:.5});Object.assign(b,{x:11,z:-.5})
 })
-const after=p=>p.evaluate(()=>({i:checkGame.game.receiver?.i,lobs:checkGame.game.lobs[0],shots:checkGame.game.stats[0].shots,on:checkGame.game.ch[0].on}))
+const after=p=>p.evaluate(()=>({i:window.meant,lobs:checkGame.game.lobs[0],shots:checkGame.game.stats[0].shots,on:checkGame.game.ch[0].on}))
 try{
   // ---- Computer
   const size={width:1280,height:720},page=await browser.newPage({viewport:size});watch(page)
@@ -113,7 +114,7 @@ try{
   assert.ok(await page.isVisible('#power'),'the power bar shows');assert.ok(await page.evaluate(()=>checkGame.game.ch[0].kind==='lob'&&checkGame.game.charge>.4&&!checkGame.game.pending))
   await shot(page,'lob-power');await charged(page,.8);await page.keyboard.up('q');await lobbed(page,1)
   let l=await after(page);assert.equal(l.lobs,1);assert.equal(l.i,2,'a long hold finds the far one')
-  await lobbing(page);await page.keyboard.press('q');await lobbed(page,2)
+  await lobbing(page);await page.evaluate(()=>{for(const t of ['keydown','keyup'])dispatchEvent(new KeyboardEvent(t,{code:'KeyQ'}))});await lobbed(page,2)
   l=await after(page);assert.equal(l.lobs,2);assert.equal(l.i,1,'a tap finds the near one');assert.equal(l.shots,0)
   // ---- Gamepad
   await page.evaluate(()=>{
@@ -155,7 +156,8 @@ try{
       // On an upright phone the whole group has to fit into the narrow width, so each of them is smaller there. Who sits in a boat or is head over heels is not measured.
       if(five[n]!=='boat'&&five[n]!=='flip')assert.ok(at.high>(name==='port'?.18:.25),name+': '+five[n]+' is big enough '+at.high)
       if(!hand)await shot(p,'celebrate-phone-'+name+'-on')
-      await step(p,100);await p.waitForTimeout(1600);await p.evaluate(()=>{const g=checkGame.game;g.since=.6;if(!g.celebrate('six',0)){g.celebrate('heart',0);checkGame.step(40);g.since=.6;g.celebrate('six',0)}});const word=await says(p,150);assert.equal(!!word,name!=='small',name+': a word over him unless they are off "'+word+'"');await go(p)
+      // Some of them are over sooner than others: the match must not go on yet.
+      await p.evaluate(()=>{for(let i=0;i<100&&checkGame.game.delay>.3;i++)checkGame.step(1)});await p.waitForTimeout(1600);await p.evaluate(()=>{const g=checkGame.game;g.since=.6;if(!g.celebrate('six',0)){g.celebrate('heart',0);checkGame.step(40);g.since=.6;g.celebrate('six',0)}});const word=await says(p,150);assert.equal(!!word,name!=='small',name+': a word over him unless they are off "'+word+'"');await go(p)
       await kickoff(p)
     }
     if(name==='land'){

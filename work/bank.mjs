@@ -322,7 +322,7 @@ export function* bank(root){
   const race=group(root,0,0,-Z*k-1.7),ring=tube(race,0x1f1f21,1.05,.33,.1,.33,.33,.06,20);ring.rotation.x=PI/2;tube(race,0x8d8f6a,1.05,.33,.1,.25,.25,.064,20).rotation.x=PI/2;yield
   line(race,0xc9a860,[.3,.72,.14],[.86,.5,.12],.014);batch(race,true);yield
   yield* people(race,[[0,0,.74],[-1.5,.12,.68],[-2.7,-.1,.78]].map(([x,z,scale],i)=>({g:person(null,0,0,0,{run:true,scale}),x,z,turn:PI/2,mood:MOOD.run,seed:i*2.1,keen:.3})));yield
-  return {mirror:null,air:AIR,lens:LENS,
+  return {mirror:null,fans:folk.map(({x,y,z})=>({x,y,z})),air:AIR,lens:LENS,
     night(v){stuff.emissiveIntensity=v*1.15;weave.emissiveIntensity=v*1.3;for(const net of nets)net.night(v)},
     animate(game,t){
       gale.value=game.elapsed;sway(game);for(const net of nets)net(game,t)

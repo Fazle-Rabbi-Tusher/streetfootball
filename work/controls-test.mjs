@@ -61,7 +61,7 @@ try{
       // Let go from inside the page, on the first picture that is in the band. A slow computer can jump over it, then try again.
       const hit=await page.evaluate(()=>new Promise(done=>{const look=()=>{const c=checkGame.game.ch[0];if(!c.on||c.v>c.hi)return done(false);if(c.v>=c.lo)return done(true);requestAnimationFrame(look)};look()}).then(ok=>{if(ok)dispatchEvent(new KeyboardEvent('keyup',{code:'KeyJ'}));return ok}))
       await up()
-      if(hit){await page.waitForSelector('#perfect',{state:'visible',timeout:3000});assert.equal(await page.textContent('#perfect'),'Perfect!');return}
+      if(hit){await page.waitForSelector('#pop',{state:'visible',timeout:3000});assert.equal(await page.textContent('#pop'),'Perfect!');return}
       await page.waitForTimeout(700)
     }
     assert.fail('never inside the band')
