@@ -212,7 +212,7 @@ function runTo(o,s,p,x,z,dt,fast=6.3){
 }
 function friend(g,o,p,n,dt){
   const s=g.scorer;spot(o,s,p,n);const d=hypot(O.x-p.x,O.z-p.z),v=hypot(p.vx,p.vz),on=p.part===O.part&&O.part>0
-  p.partT=(p.partT||0)+dt;const at=o.at[p.i]||={x:0,z:0},fixed=hypot(O.x-at.x,O.z-at.z)<.5*dt;at.x=O.x;at.z=O.z
+  p.partT=(p.partT||0)+dt;const at=o.at[p.i]||={x:0,z:0};at.x=O.x;at.z=O.z
   if(O.part===4){
     // The two at his side go down on their knees as well, a moment later.
     if(on){const k=Math.exp(-dt*(p.partT<1?3.2:14));p.vx*=k;p.vz*=k;face(p,o.head,dt,8);return}
@@ -226,8 +226,7 @@ function friend(g,o,p,n,dt){
   }
   if(d<(on?.85:.42)||O.go&&d<.9){
     if(O.go||d>.14&&!on)steer(p,(O.x-p.x)*(O.go?5:3),(O.z-p.z)*(O.go?5:3),dt);else steer(p,0,0,dt)
-    // As long as the scorer still runs out, a place next to him moves with him. Cartwheels are cheered on the way.
-    if(on||hypot(p.vx,p.vz)<1.9&&(O.go||fixed||o.id===6)){if(!on)p.partT=0;p.part=O.part;p.turn=O.part===12||O.part===7||O.part===24||O.part===23?O.turn:1;face(p,O.face,dt)}
+    if(on||hypot(p.vx,p.vz)<1.9){if(!on)p.partT=0;p.part=O.part;p.turn=O.part===12||O.part===7||O.part===24||O.part===23?O.turn:1;face(p,O.face,dt)}
     return
   }
   p.part=0

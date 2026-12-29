@@ -98,7 +98,6 @@ export function* people(scene,list){
   // The same movement for the picture and for the shadow.
   const dark=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});dark.customProgramCacheKey=()=>'folk shade'
   dark.onBeforeCompile=s=>{Object.assign(s.uniforms,own);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+LIVE).replace('#include <begin_vertex>','vec3 transformed=position,flat3=vec3(0.,1.,0.);live(transformed,flat3);')}
-  // Some cameras of a goal stand among those who sit behind it. Whoever would fill such a picture is not drawn in it.
-  watching||=folkPaint({uniforms:own,pars:LIVE,move:'live(where,objectNormal);if(distance(cameraPosition.xz,root.xz)<1.35)where=root.xyz;',key:'crowd'})
+  watching||=folkPaint({uniforms:own,pars:LIVE,move:'live(where,objectNormal);',key:'crowd'})
   return put(hold,geo,[watching,dark])
 }

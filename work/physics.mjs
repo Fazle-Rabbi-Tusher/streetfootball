@@ -25,11 +25,7 @@ export function wet(x,z,rural){
 // is left of it between the houses of Old Dhaka. Use simulation time, so trajectory previews and the
 // host integrate the same gust.
 export const BREEZE=[.4,1,1,0]
-// How fast the way of a ball turns that spins once round itself in 2 PI seconds: radians a second, in the air.
-export const CURL=.022
 export function integrate(b,dt,rural,emit,time=0){
-  // While a scene stands still for a blink the ball does too: without this one that has just been struck would land where it lies.
-  if(!(dt>0))return
   const ground=b.y<=R+.0001&&b.vy<=0
   const wind=b.y>1?(BREEZE[+rural]||0)*clamp((b.y-1)*.7,0,1)*(1.8+.74*Math.sin(3.15*time-1.46*b.x/K+.84*b.z/K)):0
   const v=Math.hypot(b.vx-wind,b.vz)
@@ -37,7 +33,7 @@ export function integrate(b,dt,rural,emit,time=0){
   // Rolling resistance is speed dependent. Air drag is proportional to speed squared.
   const loss=ground?1.22+.34*soft(rural)+.37*v+mud*(2.34+.43*v):.0108*v*v
   const scale=v>0?Math.max(0,1-dt*loss/v):0
-  const curl=b.spin*dt*(ground?.007:CURL)
+  const curl=b.spin*dt*(ground?.007:.022)
   const nx=b.vx-b.vz*curl,nz=b.vz+b.vx*curl
   b.vx=(nx-wind)*scale+wind;b.vz=nz*scale
   b.spin*=Math.exp(-(ground?2.37:.54)*dt)
@@ -97,10 +93,9 @@ export function boundaries(b,emit){
   return 0
 }
 export const netDepth=y=>1.32-.47*y/BAR
-/** The ball in the goal. room: so much sooner the cloth stops it, for somebody who is between the two. */
-export function netStep(b,dt,rural,emit,room=0){
+export function netStep(b,dt,rural,emit){
   integrate(b,dt,rural,emit)
-  const s=Math.sign(b.x),depth=netDepth(b.y)-room,most=.6-room*.55
+  const s=Math.sign(b.x),depth=netDepth(b.y)
   if(b.y>BAR-R){b.y=BAR-R;b.vy=-Math.abs(b.vy)*.21}
   if(Math.abs(b.z)>MOUTH-R){b.z=Math.sign(b.z)*(MOUTH-R);b.vz*=-.22}
   if(Math.abs(b.x)>X+depth-R){
@@ -110,7 +105,7 @@ export function netStep(b,dt,rural,emit,room=0){
     // The cloth gives, pulls back like a soft spring and swallows nearly all of the speed.
     b.vx-=s*dt*(past*(v>0?150:26)+v*(v>0?6.5:7))
     const hold=Math.exp(-dt*7);b.vy*=hold;b.vz*=hold
-    if(past>most){b.x=s*(X+depth-R+most);b.vx=Math.min(0,b.vx*s)*s}
+    if(past>.6){b.x=s*(X+depth-R+.6);b.vx=Math.min(0,b.vx*s)*s}
   }else b.net=false
   if(s*b.x<X+R){b.x=s*(X+R);b.vx*= -.26}
 }

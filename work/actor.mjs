@@ -14,13 +14,12 @@
 //     ready     0..1 knees bent and hands up     hands  {x,y,z,r} both hands go there, null: they do not
 //     yaw       turned by this much more         still  the feet do not walk, however he is moved
 //     walk      true: the legs run by themselves under the move, false: they are the move's (left out: as the move has it)
-//     touch     the next touch of the ball on the run as nextTouch() below has it, null: none (left out: the actor finds it himself)
 //     fix       fix(rig,actor,step): the last word on the pose, before it is made metres. Use rig.ik() here.
 //                When the next move starts, what a fix did to him fades out like everything else.
 // Lengths in all of this are in the size of the figure: metres on the pitch divided by SIZE.
 import {Animator} from './engine/doll/animator.mjs'
 import {CLIPS,addClips} from './engine/doll/clips.mjs'
-import {Rig,P,qslerp} from './engine/doll/skeleton.mjs'
+import {Rig,qslerp} from './engine/doll/skeleton.mjs'
 import {SIZE} from './engine/config.mjs'
 import {clamp,smooth} from './engine/core/math.mjs'
 import {SLIDE,ROLL,FEINT,leadingLeg,touchFoot,meetHeight,dropTime,BIKE} from './match.mjs'
@@ -69,13 +68,6 @@ function choose(game,p,began,a){
     const c=a.contact;c.x=(b.x-b.vx*since)/S;c.y=(b.y-b.vy*since)/S;c.z=(b.z-b.vz*since)/S;c.tc=0;a.dir[0]=b.vx/v;a.dir[1]=b.vz/v
     if(w.on&&playing===clip){w.on=false;return {go:hit+since}}
     w.on=false;return {clip,mirror:footOf(p,c.x*S-p.x,c.z*S-p.z),at:hit-.03+since,contact:c,dir:a.dir,blend:.07,go:hit+since}
-  }
-  // Somebody throws himself in the way of a shot (inWay in duel.mjs). His boot ends where the ball will come.
-  const u=game.duel
-  if(u?.man===p.i&&p.slide){
-    const left=(b.x-p.x)*cos(p.angle)-(b.z-p.z)*sin(p.angle)>0,T=SLIDE-p.slide,o=began('slide')?{clip:'slide',mirror:left,at:T}:{};w.on=false
-    o.fix=rig=>{const act=anim.act;if(act&&u.leg)rig.ik(act.c.mirror?P.thL:P.thR,u.leg[0]/S,.13,u.leg[1]/S,sin(p.angle),.5,cos(p.angle),smooth(.06,.22,T)*smooth(.62,.42,T))}
-    return o
   }
   if(began('slide')){w.on=false;return {clip:'slide',mirror:leadingLeg(p)>0,at:SLIDE-p.slide}}
   const free=!p.stun&&!p.slide&&!p.bike,next=free?coming(game,p,a.next):null
@@ -130,7 +122,7 @@ export class Actor{
     a.hands=o.hands!==undefined?o.hands:p.hands?Object.assign(this.held||={r:.12},this.ballAt):null
     s.x=p.x/S;s.y=0;s.z=p.z/S;s.yaw=p.angle+(o.yaw||0);s.vx=o.still?0:p.vx/S*real;s.vz=o.still?0:p.vz/S*real
     s.walk=o.walk;s.look=o.look!==undefined?o.look:this.ballAt;s.ready=o.ready!==undefined?o.ready:p.gk?.8:0
-    const n=s.touch=o.touch!==undefined?o.touch:o===NONE||!o.clip&&!o.still?this.nextTouch(game,p,v):null;if(n){n.x/=S;n.y/=S;n.z/=S}
+    const n=s.touch=o===NONE||!o.clip&&!o.still?this.nextTouch(game,p,v):null;if(n){n.x/=S;n.y/=S;n.z/=S}
     this.around(game,p,v)
     a.update(step,s);if(o.fix)o.fix(a.rig,this,step)
     // The animator blends its own poses, but does not know what a fix made of the last one.

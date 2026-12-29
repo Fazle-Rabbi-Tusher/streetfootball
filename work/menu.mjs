@@ -248,15 +248,10 @@ export class AudioFX{
     // On top of the sound of the kick: a deep thump and a short bright ring.
     if(e==='perfect'){this.tone(112,34,.3,1.9);this.tone(988,1480,.24,.2,.03,'triangle')}
     if(e==='lunge')this.hiss(.2,1500,.42,0,{to:600})
-    // Somebody lands on his back or his chest.
-    if(e==='fall'){this.hiss(.09,260,1.2,0,{type:'lowpass',rise:.004});this.tone(92,44,.14,.9);this.hiss(.2,900,.2,.02,{to:400})}
-    // The sole brushing over the ball, twice, and the leg after it.
-    if(e==='trick'){this.hiss(.11,1900,.36,.05,{to:900});this.hiss(.13,1300,.3,.2,{to:2400});this.hiss(.3,520,.4,.3,{rise:.14,to:1900})}
     // The sole brushing over the ball, twice.
     if(e==='skill'){this.hiss(.11,1900,.32,0,{to:900});this.hiss(.13,1300,.26,.13,{to:2400})}
     if(e==='beaten'){this.hiss(.26,700,.45,0,{to:2800});this.voices(240,370,.85,1.5,.05);this.claps(.9,.35,.25)}
-    // Somebody slides over the ground: cloth and soles scrape along it.
-    if(e==='slide'){this.tone(120,58,.1,.55);this.hiss(.75,1500,.5,0,{rise:.05,to:420});this.hiss(.6,3600,.16,.04,{rise:.1,to:1500})}
+    if(e==='slide'){this.hiss(.55,1250,.5,0,{rise:.04,to:380});this.hiss(.3,3400,.14)}
     if(e==='ready'||e==='end')for(const [at,len] of e==='end'?[[0,.2],[.3,.2],[.6,.75]]:[[0,.42]])this.whistle(at,len)
     // Celebrations: an arm or a body through the air, feet that land, a bat on a tennis ball, an oar on dry ground, the bell of a rickshaw, a camera.
     if(e==='cheer'){this.voices(260,360,1.2,1.7);this.claps(1.7,.55)}
@@ -316,28 +311,6 @@ export class AudioFX{
   // Runs f with its sounds sent past the filter. to: through this gain.
   near(f,to=this.master){if(!this.on||!this.ctx)return;this.out=to;try{f()}finally{this.out=this.world}}
   heart(seconds){for(let at=.05;at<seconds;at+=.5){this.tone(74,38,.17,1.5,at);this.tone(66,34,.2,1.05,at+.16)}}
-  /** The picture changes in the middle of a scene. part: what it shows now (montage.mjs). */
-  cut(part){
-    this.near(()=>{
-      if(part==='open'||part==='press')this.hiss(.16,520,.34,0,{rise:.05,to:1700})
-      else if(part==='fly'||part==='land'){this.hiss(.3,900,.42,0,{rise:.1,to:3600});this.tone(210,520,.26,.1,0,'triangle')}
-      else if(part==='glove'||part==='save'){this.tone(118,40,.42,1.25);this.hiss(.2,2600,.3,0,{rise:.03,to:500})}
-      else if(part==='joy')this.hiss(.24,700,.26,0,{rise:.09,to:2400})
-    })
-  }
-  /** The replay of a goal: 'on', 'hit' when its ball is struck, 'off'. */
-  again(what){
-    if(what==='hit'){this.tone(120,38,.3,.8);this.hiss(.05,900,.6,0,{rise:.002,to:300});this.hiss(.5,700,.3,.04,{rise:.12,to:2600})}
-    else this.near(()=>{this.hiss(.34,380,.5,0,{rise:.09,to:2900});this.hiss(.2,3200,.16,.05,{rise:.05,to:900})})
-  }
-  /** A shot is struck in a scene, louder than anything else in it. power: 0 a poor one, 1 good, 2 perfect. */
-  strike(power){
-    this.near(()=>{
-      const k=[.5,.75,1][power];if(!this.take('hard',1.7*k,{rate:.96-.06*power}))this.kick(.8+.25*power)
-      this.tone(140,34,.2+.1*power,1.5*k);this.hiss(.02,4200,.9*k,0,{type:'highpass',rise:.001})
-      if(power>1){this.tone(70,28,.7,1.5*k,.02);this.hiss(.55,360,.6*k,.03,{rise:.04,to:1700});this.hiss(.4,2600,.22*k,.02,{rise:.02,to:700})}
-    })
-  }
   /** seconds: how long there is nothing to do yet but wait. */
   duelStart(seconds){this.muffle(true);this.near(()=>this.heart(seconds))}
   /** seconds: from now to the perfect moment. clicks: when the hand of the wheel passes a spoke. All of it stops with the press. */
@@ -357,18 +330,14 @@ export class AudioFX{
       else{this.tone(233,150,.16,.8,0,'triangle');this.hiss(.04,700,.5,0,{rise:.001})}
     })
   }
-  /** ace: he won it with a perfect press, and not with a shot, which has a noise of its own. */
-  duelDone(won,ace=false){
+  duelDone(won){
     this.muffle(false)
     this.near(()=>{
       this.tone(104,34,.34,1.9);this.hiss(.07,420,1.1,0,{type:'lowpass',rise:.002})
-      if(won){for(const [at,deep] of [[.1,1],[.22,0],[.34,1]])this.dhol(at,deep,.6);if(!this.take('react',ace?.95:.6,{offset:.08,rise:.1,length:1.5,tail:.7}))this.voices(240,370,.8,1.1,.08)
-        if(ace&&!this.take('cheer',.8,{offset:.45,rise:.15,tail:1}))this.claps(1.6,.5,.4)}
+      if(won){for(const [at,deep] of [[.1,1],[.22,0],[.34,1]])this.dhol(at,deep,.6);if(!this.take('react',.6,{offset:.08,rise:.1,length:1.5,tail:.7}))this.voices(240,370,.8,1.1,.08)}
       else{this.tone(294,247,.2,.36,.08,'triangle');this.tone(220,147,.42,.4,.26,'triangle')}
     })
   }
-  /** One note for each star of a skill move, higher every time, just as they come up (duel-hud.mjs). */
-  stars(n){this.near(()=>{for(let i=0;i<n;i++){const f=[784,880,988,1175,1568][i],at=.12+i*.08;this.tone(f,f,.2,.3,at,'triangle');this.tone(f*2,f*2,.12,.1,at)}})}
   // The pea inside is what makes a whistle shake.
   whistle(offset,length){
     if(!this.on||!this.ctx)return

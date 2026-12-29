@@ -182,7 +182,7 @@ try{
     for(const f of ['volley','head','bike']){await p.evaluate(f=>{checkGame.game.user[f]=.3},f);await p.waitForTimeout(60);await check(p,at(f));await p.evaluate(f=>{checkGame.game.user[f]=0},f)}
     // A shot being held, and the word over a perfect one of ours. Over one of the others there is none.
     await p.evaluate(()=>{const g=checkGame.game;g.air=null;Object.assign(g.ch[0],{on:true,v:.75,kind:'shot',lo:.68,hi:.82})});await p.waitForTimeout(60);assert.ok(await p.isVisible('#power i'));await apart(p,'#power,#tools button,#score',at('power bar'))
-    for(const s of [1,0]){await p.evaluate(s=>checkGame.game.event('perfect',checkGame.game.team(s)[0]),s);await p.waitForTimeout(200);assert.equal(await p.isVisible('#pop'),!s,'perfect shot by side '+s);if(!s)assert.equal(await p.textContent('#pop'),'পারফেক্ট!');await check(p,at('perfect shot by side '+s))}
+    for(const s of [1,0]){await p.evaluate(s=>checkGame.game.event('perfect',checkGame.game.team(s)[0]),s);await p.waitForTimeout(200);assert.equal(await p.isVisible('#perfect'),!s,'perfect shot by side '+s);if(!s)assert.equal(await p.textContent('#perfect'),'পারফেক্ট!');await check(p,at('perfect shot by side '+s))}
     await p.evaluate(()=>{checkGame.game.ch[0].on=false})
     // Our goalkeeper has the ball, first in his hands and then at his feet.
     await freeze(p,false);await keeperBall(p);await p.waitForFunction(()=>checkGame.game.players[2*checkGame.game.n].hands);await freeze(p);await p.waitForTimeout(80);await check(p,at('keeper'));await apart(p,HUD,at('keeper'));await shot(p,name+'-keeper')

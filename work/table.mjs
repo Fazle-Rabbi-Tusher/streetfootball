@@ -14,7 +14,7 @@ import {dusk} from './engine/core/math.mjs'
 const DAY={aperture:.5,bloom:.55,exposure:1,open:[0,.2],vignette:.85,sat:1.06,contrast:.22,ink:.5,tint:[1,1,1],shade:[.94,.99,1.1]}
 const NIGHT={...DAY,bloom:.8,exposure:1.06,vignette:1,shade:[.9,.97,1.16]}
 // How much the crowd likes what it sees. A goal, a save and a won duel are cheered by one side only.
-const JOY={goal:1.3,duelwin:.8,save:.7,perfect:.7,volley:.6,post:.7,skill:.45,trick:.45,beaten:.6,shot:.4,net:.6}
+const JOY={goal:1.3,duelwin:.8,save:.7,perfect:.7,volley:.6,post:.7,skill:.45,beaten:.6,shot:.4,net:.6}
 const SHAVINGS=['#f3d6a2','#f7e2ba','#e6bd84'],colors=team=>[team?'#d3222a':'#0c8a55','#f8e8c8',...SHAVINGS]
 // The light of the room for the players. They are painted like on the other pitches (paint.mjs), which have no lamps like ours.
 const CLEAR=[0,0,999,0]
@@ -35,7 +35,7 @@ export function* table({scene,stage}){
     lens:k=>mixLens(DAY,NIGHT,k),
     update(dt,t,game){
       const slow=dt*(game.speed??1),b=game.b;G.uTime.value=air.uClock.value=t
-      for(const g of world.goals){const back=game.back&&game.back.x*g.side>0?game.back:null;g.ball.r=back?.23:.137;g.follow(back||b,slow)}
+      for(const g of world.goals)g.follow(b,slow)
       arena.score(game.points[0],game.points[1]);if(game.phase==='goal')arena.excite(.8,game.goalTeam?1:-1)
       arena.update(dt)
       if(arena.steam>.2&&(puff-=dt)<0){puff=.07;fx.puff(arena.stack.x,arena.stack.y,arena.stack.z,2,{cols:['#fbf3e4','#e9e2da'],v:.5,up:2.2,size:.5,life:1.5,a:.7})}
@@ -51,7 +51,7 @@ export function* table({scene,stage}){
       else if(e==='pass'||e==='lob'||e==='flick')fx.puff(b.x,.05,b.z,4,{v:.8,up:.8,size:.2,a:.5})
       else if(e==='bounce'&&v>3)fx.puff(b.x,.04,b.z,3+v*.4,{v:.5+v*.06,up:.5,size:.16,a:.4})
       else if(e==='wall'&&v>4)fx.shave(b.x,b.y,b.z,Math.min(7,v*.4)|0,{v:1.4,up:1,life:1})
-      else if(['slide','lunge','take','trick','block','fall'].includes(e))fx.puff(p.x,.05,p.z,10,{v:1.4,up:.9,size:.24,a:.5})
+      else if(e==='slide'||e==='lunge'||e==='take')fx.puff(p.x,.05,p.z,10,{v:1.4,up:.9,size:.24,a:.5})
       else if(e==='save')fx.puff(b.x,b.y,b.z,9,{cols:['#fff8e6'],v:1.4,up:.6,size:.15})
     },
     reset(){fx.clear();for(const g of world.goals)g.reset()},dispose(){arena.dispose()}}

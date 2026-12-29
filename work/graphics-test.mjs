@@ -74,7 +74,7 @@ const jobs={
   },
   // Without one shader the rest is drawn all the same.
   async missing(){
-    const p=await make({},()=>{const G=WebGL2RenderingContext.prototype,old=G.shaderSource;G.shaderSource=function(s,t){const bad=t.replace(/uniform float turn\b[^;]*;/,'$& oops ');window.broken||=bad!==t;return old.call(this,s,bad)}})
+    const p=await make({},()=>{const G=WebGL2RenderingContext.prototype,old=G.shaderSource;G.shaderSource=function(s,t){window.broken||=t.includes('uniform float turn;void main()');return old.call(this,s,t.replace('uniform float turn;void main()','uniform float turn;oops main()'))}})
     await play(p);assert.deepEqual(await p.evaluate(()=>[broken,checkGame.game.phase]),[true,'ready']);await early(p,'one shader is missing');await p.context().close();console.log('A device without one shader passed.')
   }
 }

@@ -13,8 +13,7 @@ g.action('pass',{x:0,z:1})
 advance(g,110,right)
 assert.equal(g.user.i,1);assert.equal(g.owner,g.user)
 assert.equal(g.stats[0].passes,1)
-// With an opponent before him it is a body feint. With room round him it is a street move, see below.
-Object.assign(g.players[3],{x:g.user.x+1.9,z:g.user.z,stun:9});g.action('skill',right)
+g.action('skill',right)
 advance(g,15,right)
 assert.ok(g.user.feint>0);assert.ok(g.user.energy<1)
 g.restart(0)
@@ -888,7 +887,7 @@ console.log('Perfect shot: sweet spot, speed, placing, goalkeeper, computer play
   // A slide while he is still stumbling, and a tackle just before he has got over the last one.
   for(const [stun,goes] of [[.25,true],[.7,false]]){const {m,u}=roll(8,0);m.receiver=null;u.stun=stun;m.action('slide',right);advance(m,40);assert.equal(u.slide>0,goes,'slides after '+stun)}
   {const {m,u}=roll(3,0);m.receiver=null;u.wait=.3;m.action('shoot',right);assert.ok(!u.lunging);advance(m,45);assert.ok(m.events.includes('lunge'))}
-  {const {m,u}=roll(8,0);m.receiver=null;u.skillWait=.2;m.action('skill',right);assert.ok(!u.feint);advance(m,30);assert.ok(u.feint>0&&!m.trick,'without the ball it is a body feint')}
+  {const {m,u}=roll(8,0);m.receiver=null;u.skillWait=.2;m.action('skill',right);assert.ok(!u.feint);advance(m,30);assert.ok(u.feint>0)}
   // A loose ball in front of their goal: he goes for it and shoots in one go. In his own half he only takes it.
   for(const [x,shoots] of [[X-6,true],[-4,false]]){
     const {m,u}=roll(8,0);m.receiver=null;Object.assign(u,{x,z:0});Object.assign(m.b,{x:x+1.3,z:.2,vx:0,vz:0});m.action('shoot',right);advance(m,70);assert.equal(m.stats[0].shots,+shoots,'at '+x);if(!shoots)assert.equal(m.owner,u)
@@ -896,27 +895,4 @@ console.log('Perfect shot: sweet spot, speed, placing, goalkeeper, computer play
   // The ball comes to his feet before he has it.
   {const {m,u}=roll(7,8);for(let i=0;i<200&&m.owner!==u;i++)advance(m,1);assert.equal(m.owner,u);assert.ok(Math.hypot(m.b.x-u.x,m.b.z-u.z)<.62)}
   console.log('Presses that come too early, loose balls and first touches passed.')
-}
-{
-  // Feint with nobody near: a street move at full speed. None comes again soon. Nothing jumps, he keeps the ball, and what he presses meanwhile is kept.
-  const {SKILLS}=await import('./skills.mjs'),dt=1/120,far=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),seen=[],names=[]
-  const give=(m,x,z,v={x:0,z:0})=>{const u=m.user;Object.assign(u,{x,z,vx:v.x*3,vz:v.z*3,fx:v.x||1,fz:v.z,stun:0,energy:1});Object.assign(m.b,{x:x+u.fx*.45,z:z+u.fz*.45,y:R,vx:v.x*3,vy:0,vz:v.z*3,shot:false,spin:0});m.owner=m.hit=u;m.receiver=m.air=null;m.phase='play';return u}
-  for(let i=0;i<48;i++){
-    const m=isolation(),turn=i%8*Math.PI/4,k={x:Math.cos(turn),z:Math.sin(turn)},u=give(m,i%5*3-6,i%3*2-2,k);advance(m,40,k);if(m.owner!==u)continue
-    const e=u.energy;m.action('skill',k);assert.ok(m.trick&&!m.duel&&m.events.includes('trick')&&!u.feint);assert.ok(u.energy<e);const s=SKILLS.get(m.trick.move);seen.push(s.id);names.push(s.key);let was={x:u.x,z:u.z,bx:m.b.x,by:m.b.y,bz:m.b.z},n=0
-    while(m.trick&&n++<600){
-      assert.equal(m.speed,1);advance(m,1,k);const v=Math.hypot(u.x-was.x,u.z-was.z)/dt,w=Math.hypot(m.b.x-was.bx,m.b.y-was.by,m.b.z-was.bz)/dt;assert.ok(v<12&&w<26,s.key+' jumps '+v+' '+w);assert.equal(m.owner,u);was={x:u.x,z:u.z,bx:m.b.x,by:m.b.y,bz:m.b.z}
-      if(n===20&&i%2)m.action(i%4>1?'pass':'shoot',{x:1,z:0});if(n===50&&i%4===1)m.action('release',{x:1,z:0})
-    }
-    assert.ok(n*dt<2.9&&Math.abs(n*dt-s.long)<.05,s.key+' lasts '+n*dt);assert.equal(m.stats[0].tricks,1);assert.ok(far(m.b,u)<1.1&&m.b.y<.6,s.key+': the ball is at his feet')
-    if(i%2){let c=0;while(!m.stats[0][i%4>1?'passes':'shots']&&c++<90)advance(m,1,k);assert.ok(c<90,s.key+', then a '+(i%4>1?'pass':'shot'))}else{advance(m,60,k);assert.equal(m.owner,u,s.key)}
-  }
-  const all=new Set(seen);assert.equal(all.size,12,'many different ones: '+[...new Set(names)]);for(let i=0;i+6<=seen.length;i++)assert.equal(new Set(seen.slice(i,i+6)).size,6,'none again so soon: '+names.slice(i,i+6))
-  // With room for all of them there are eight others in between.
-  {const m=isolation(),l=[],{flaunt}=await import('./duel.mjs');for(const p of m.players.slice(1))p.x=-12.5;for(let i=0;i<200;i++){const u=give(m,2,0);m.trick=null;assert.ok(flaunt(m,u,{x:1,z:0}));l.push(m.trick.move);if(i>7)assert.equal(new Set(l.slice(-9)).size,9,'none again so soon: '+l.slice(-9))}}
-  // Nobody goes in on him while he shows it. Out of breath there is none, and next to a wall only one that he has the room for.
-  {const m=isolation(),o=m.players[3],u=give(m,0,0);m.duels=true;m.truce=0;m.action('skill',right);assert.ok(m.trick);while(m.trick){Object.assign(o,{x:u.x-1,z:u.z+.3,stun:0,wait:0});assert.ok(!m.engage('tackle',o,u)&&!m.duel);advance(m,1,right)}}
-  {const m=isolation(),u=give(m,0,0);u.energy=.05;m.action('skill',right);assert.ok(!m.trick)}
-  for(const [x,z,k] of [[0,Z-.5,{x:0,z:1}],[X-.8,Z-.6,{x:.7,z:.7}],[1-X,4,{x:-1,z:0}]]){const m=isolation();give(m,x,z);for(const o of [0,1])Object.assign(m.keeper(o),{x:0,stun:99});m.action('skill',k);for(let i=0;i<360;i++){advance(m,1,k);assert.ok(Math.abs(m.user.x)<X&&Math.abs(m.user.z)<Z&&Math.abs(m.b.x)<=X&&Math.abs(m.b.z)<=Z)}}
-  console.log('Street moves on the run: '+all.size+' different ones, what is pressed meanwhile, no tackle, out of breath and beside the walls passed.')
 }
